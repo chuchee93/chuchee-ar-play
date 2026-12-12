@@ -14,3 +14,13 @@ publish, verify served copy.
 
 CORS locked to https://chuchee93.github.io, rate limit 20 req/min/IP,
 short in-character replies. Any AI failure falls back to scripted dialogue.
+
+## Wish inbox (v1.18.0)
+`POST /wish` (game, origin-locked, rate-limited) stores 💡 wish entries in
+R2 (`WISHES_BUCKET`, existing snackdash-menu bucket, `chuchee-wishes/`
+prefix — KV namespace creation is blocked by the API token's scope).
+`GET /wishes?since=<ms>` and `DELETE /wish?key=` require
+`Authorization: Bearer <WISH_READ_TOKEN>` (plain_text binding set at deploy;
+token kept privately at ~/workspace/chuchee-ar-play-wishes/read-token.txt,
+never in game code). Cron `chuchee-wish-inbox-daily` (~10am ET) reports new
+wishes to nick for approval; nothing is built without his OK.
