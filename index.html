@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.28.1";
+const W=420,H=760,VERSION="1.28.2";
 /* AI chat endpoint (Cloudflare Workers AI worker). Empty =
    scripted dialogue only. Set after the chuchee-chat worker is deployed and
    the worker in worker/chat-worker.js is deployed. */
@@ -2700,11 +2700,14 @@ function drawSellStall(){
  ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;ctx.strokeRect(cx-52,492,104,24);
  ctx.fillStyle="#17365e";ctx.font="bold 12.5px sans-serif";
  ctx.fillText("🧺 Town Sell Stall",cx,505);
- rr(cx-46,620,92,20,6,"#fff8ecdd");
- ctx.strokeStyle="#8a5a33";ctx.strokeRect(cx-46,620,92,20);
  ctx.fillStyle="#17365e";ctx.font="bold 10.5px sans-serif";
- ctx.fillText(Object.entries(SELL_CATS).map(([c,ic])=>
-   ic.split(" ")[0]+Math.round(stallWobble(c)*100)+"%").join(" "),cx,631);}
+ const priceTxt=Object.entries(SELL_CATS).map(([c,ic])=>
+   ic.split(" ")[0]+Math.round(stallWobble(c)*100)+"%").join("  ");
+ const boardW=Math.ceil(ctx.measureText(priceTxt).width)+22;
+ rr(cx-boardW/2,620,boardW,20,6,"#fff8ecdd");
+ ctx.strokeStyle="#8a5a33";ctx.strokeRect(cx-boardW/2,620,boardW,20);
+ ctx.fillStyle="#17365e";
+ ctx.fillText(priceTxt,cx,631);}
 function foregroundDecor(room){
  const items=[];
  const add=(y,fn)=>items.push({y,fn});
@@ -3210,7 +3213,7 @@ function currentSprite(){
    if(em==="angry")return{name:"face-angry"};
    if(em==="sleepy")return{name:"face-sleepy"};}
  return{name:"dir-"+chu.face};}
-const FIGH=96.6; // standing figure height (nick: 50% draw size, then +15% — every sprite/animation)
+const FIGH=101.43; // standing figure height (nick: 50% draw size, then +15%, then +5% — every sprite/animation)
 // Villager sprites are chibi-proportioned (bigger heads/mass than Chu at the
 // same 420px figure height), so at FIGH they towered over her. Per-villager
 // draw scale measured from sprite alpha area/width vs Chu so on-screen size
@@ -4550,14 +4553,14 @@ function drawSanta(){
    ctx.beginPath();ctx.ellipse(sl.x+40,sl.y+8,86,11,0,0,7);
    ctx.fillStyle="#00000030";ctx.fill();
    const sq=sl.settle>0?Math.sin(sl.settle*Math.PI)*4:0;
-   drawSprite("santa-sleigh",sl.x,sl.y-sl.air+sq,86.3);
+   drawSprite("santa-sleigh",sl.x,sl.y-sl.air+sq,90.6);
    let rf;
    if(sl.move&&sl.air>26)rf="reindeer-gallop-"+(Math.floor(performance.now()/150)%4);
    else if(sl.move&&sl.vy<-14)rf="reindeer-landing";
    else if(sl.move)rf="reindeer-takeoff";
    else rf=Math.floor(performance.now()/2600)%2?"reindeer-paw":"reindeer-breath";
    const bob=sl.air>4?Math.sin(performance.now()/150)*3:0;
-   drawSprite(rf,sl.x+74,sl.y-sl.air+bob+sq,75.9);
+   drawSprite(rf,sl.x+74,sl.y-sl.air+bob+sq,79.7);
    if(!sl.move&&rf==="reindeer-breath"){ctx.font="16px serif";
      ctx.fillText("💨",sl.x+196,sl.y-88);}
    if(sl.air>8){ctx.font="18px serif";
