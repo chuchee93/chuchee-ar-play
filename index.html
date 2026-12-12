@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.29.3";
+const W=420,H=760,VERSION="1.29.4";
 /* AI chat endpoint (Cloudflare Workers AI worker). Empty =
    scripted dialogue only. Set after the chuchee-chat worker is deployed and
    the worker in worker/chat-worker.js is deployed. */
@@ -870,15 +870,39 @@ function npcSprite(npc,st){
    if(st.face==="left")return{name:`npc-${id}-walk-side-${i}`,flip:true};
    if(["back","ne","nw"].includes(st.face))return{name:`npc-${id}-walk-back-${i}`};
    return{name:`npc-${id}-walk-front-${i}`};}
- if(now()<st.talkUntil&&frontish)
+ if(now()<st.talkUntil&&frontish&&!npcAsleep(id))
    return{name:"npc-"+id+(Math.floor(now()/170)%2?"-talk":"-front")};
  if(frontish&&now()<st.blinkUntil)return{name:"npc-"+id+"-blink"};
  return{name:"npc-"+id+"-"+(st.face||"front")};}
-function say(text,secs=3){const b=$("bubble");b.textContent=text;b.style.display=chu.room===viewRoom?"block":"none";
+/* No talking while napping/sleeping (nick, Dec 12): a sleeping or
+   napping character shows zzz only — no speech bubble, no talk-frame
+   mouth, no dialogue line, no AI exchange line. Every bubble in the
+   game funnels through say()/npcSay(), so the guard lives there and
+   also catches timed lines scheduled before they fell asleep. Chu
+   asleep = S.sleeping (noon-2 nap, bedtime, early tired sleep);
+   villager asleep = bedtime, home in bed, not still walking home
+   (walking home they may still say "I have to sleep"). Event nights
+   that waive bedtime (Firefly/NYE) leave everyone awake and talking. */
+function chuAsleep(){return !!S.sleeping||chu.pose==="sleep";}
+function npcAsleep(id){const st=npcState[id];if(!st)return false;
+ const npc=NPCS.find(n=>n.id===id);
+ return !!(npc&&isBedtime()&&st.room===npc.home&&!st.travel&&!st.path.length);}
+function charAsleep(id){return id==="chu"?chuAsleep():npcAsleep(id);}
+function hushChu(){chu.sayUntil=0;chu.talkUntil=0;chu.wagUntil=0;
+ const b=$("bubble");if(b)b.style.display="none";}
+function hushNpc(id){const st=npcState[id];if(!st)return;
+ st.bubble=null;st.bubbleUntil=0;st.talkUntil=0;
+ const nb=$("npcBubble");if(nb&&nb.dataset.who===id)nb.style.display="none";}
+function hushSleepers(){if(chuAsleep())hushChu();
+ for(const n of NPCS)if(npcAsleep(n.id))hushNpc(n.id);}
+function say(text,secs=3){
+ if(chuAsleep()){hushChu();return false;} // zzz only while asleep
+ const b=$("bubble");b.textContent=text;b.style.display=chu.room===viewRoom?"block":"none";
  chu.sayUntil=now()+secs*1000;chu.talkUntil=now()+secs*1000;
  // "*happy tail wag*" (and any tail-wag line) plays the tail-wag animation
  // for as long as that speech bubble is up
- if(/tail wag/i.test(text))chu.wagUntil=chu.sayUntil;}
+ if(/tail wag/i.test(text))chu.wagUntil=chu.sayUntil;
+ return true;}
 let toastT=null;
 function toast(t){const el=$("toast");el.textContent=t;el.style.display="block";
  clearTimeout(toastT);toastT=setTimeout(()=>el.style.display="none",2600);}
@@ -901,7 +925,8 @@ function ensureChuInBed(){
  if(!S.sleeping||chu.room==="ar")return;
  cancelTravel(chu);chu.room="bedroom";S.room="bedroom";
  chu.x=135;chu.y=368;chu.path=[];chu.face="front";
- chu.pose="sleep";chu.poseStart=now();chu.poseSecs=9999;chu.poseUntil=now()+9999*1000;}
+ chu.pose="sleep";chu.poseStart=now();chu.poseSecs=9999;chu.poseUntil=now()+9999*1000;
+ hushChu();} // in bed = zzz only, any live bubble dies here
 function busy(secs){chu.busyUntil=now()+secs*1000;}
 function setPose(pose,secs){chu.pose=pose;chu.poseStart=now();chu.poseSecs=secs;chu.poseUntil=now()+secs*1000;chu.path=[];}
 
@@ -3416,7 +3441,8 @@ function drawChu(){
  if(icon){ctx.font="24px serif";ctx.fillText(icon,chu.x,chu.y-fh-18);}
  // speech bubble anchored above her head, clamped inside the stage
  const b=$("bubble");
- if(chu.sayUntil>now()){const st=$("stage").getBoundingClientRect();
+ if(chuAsleep()){hushChu();} // zzz only
+ else if(chu.sayUntil>now()){const st=$("stage").getBoundingClientRect();
    const bx=clamp(chu.x,86,W-86),by=Math.max(96,chu.y-fh-24);
    b.style.left=(bx/W*st.width)+"px";b.style.top=(by/H*st.height)+"px";}
  else b.style.display="none";
@@ -3451,12 +3477,13 @@ function drawNPCs(){
    ctx.strokeStyle="#00000066";ctx.lineWidth=3;ctx.strokeText(npc.name,st.x,st.y+14);ctx.fillText(npc.name,st.x,st.y+14);
    // villager speech bubble anchored above their head
    const nb=$("npcBubble");
-   if(st.bubbleUntil>now()&&st.bubble){const stage=$("stage").getBoundingClientRect();
+   if(npcAsleep(npc.id)){hushNpc(npc.id);} // zzz only
+   else if(st.bubbleUntil>now()&&st.bubble){const stage=$("stage").getBoundingClientRect();
      nb.textContent=npc.name+": "+st.bubble;nb.style.display="block";
      const bx=clamp(st.x,86,W-86),by=Math.max(96,st.y-FIGH*ns-24);
      nb.style.left=(bx/W*stage.width)+"px";nb.style.top=(by/H*stage.height)+"px";}
    else if(nb.dataset.who===npc.id)nb.style.display="none";
-   if(st.bubbleUntil>now())nb.dataset.who=npc.id;
+   if(st.bubbleUntil>now()&&!npcAsleep(npc.id))nb.dataset.who=npc.id;
    ctx.globalAlpha=1;}}
 function drawBall(){if(!ball||ball.room!==viewRoom||ball.state==="carried")return;
  const z=ball.z||0,sh=clamp(1-z/320,0.35,1);
@@ -3831,7 +3858,7 @@ const SUGGESTIONS={
     if(r){busy(5);actBake(r.id);}else say("Nothing to bake with yet… 🌱",3);}}};
 function suggestToChu(kind){
  const sg=SUGGESTIONS[kind];if(!sg)return false;
- if(S.sleeping){say("Zzz… 💤",2.4);return false;}
+ if(S.sleeping){toast("💤 She's sleeping — zzz only");return false;}
  if(now()<suggestGlobalCd){say("One suggestion at a time, nick! 💙",2.8);return false;}
  if(now()<(suggestCd[kind]||0)){say("You just suggested that! Give me a bit… 🥺💙",3);return false;}
  suggestGlobalCd=now()+90000;suggestCd[kind]=now()+10*60000;
@@ -4337,11 +4364,13 @@ function contextNow(charId){
  if(h<9||h>=20)return"time";
  return pick(["greeting","garden","weather","friendship","idle"]);}
 function npcSay(id,text,secs=3.4){
- const st=npcState[id];if(!st)return;
+ const st=npcState[id];if(!st)return false;
+ if(npcAsleep(id)){hushNpc(id);return false;} // zzz only while asleep
  st.bubble=text;st.bubbleUntil=now()+secs*1000;st.talkUntil=now()+secs*1000;
- if(st.room===chu.room)st.face=dir8(chu.x-st.x,chu.y-st.y);}
+ if(st.room===chu.room)st.face=dir8(chu.x-st.x,chu.y-st.y);
+ return true;}
 function charSay(id,text,secs=3.4){
- if(id==="chu")say(text,secs);else npcSay(id,text,secs);}
+ return id==="chu"?say(text,secs):npcSay(id,text,secs);}
 /* villager-villager (and Chu) exchanges: alternating bubbles, talk frames */
 /* ---------- read-only Chat Log: what they conversed about today ----------
    Timestamped (Eastern) entries of villager-villager + Chu exchanges,
@@ -4405,7 +4434,9 @@ function linesRepeat(lines){
    if(!n||seen.has(n))return true;seen.add(n);}
  return false;}
 async function playExchange(aId,bId,ctx="greeting",opts={}){
- if(exchangeBusy||S.sleeping||isBedtime())return null; // asleep: no exchanges
+ // asleep/napping participant: no exchange at all (awake villagers may
+ // still chat while Chu naps — she just never speaks in it)
+ if(exchangeBusy||charAsleep(aId)||charAsleep(bId))return null;
  exchangeBusy=true;
  let lines=null,usedAI=false,aiTopic=null,aiWish=false;
  // Cadence (nick): they can afford ~117 AI conversations/day, so
@@ -4420,7 +4451,8 @@ async function playExchange(aId,bId,ctx="greeting",opts={}){
  const _today=etDay();
  if(S.aiBudget.day!==_today){S.aiBudget.day=_today;S.aiBudget.count=0;}
  const _h=etParts().hour;
- const awake=_h>=6&&_h<22&&!((aId==="chu"||bId==="chu")&&isNapTime());
+ const awake=_h>=6&&_h<22&&!charAsleep(aId)&&!charAsleep(bId)
+   &&!((aId==="chu"||bId==="chu")&&isNapTime()&&now()>=(chu.awakeGraceUntil||0));
  const aiExchangeOk=CHAT_API_URL&&awake
    &&S.aiBudget.count<AI_EXCHANGE_MAX_PER_DAY
    &&now()-S.aiBudget.last>=AI_EXCHANGE_MIN_GAP_MS;
@@ -4446,6 +4478,8 @@ async function playExchange(aId,bId,ctx="greeting",opts={}){
          if(!linesRepeat(cand)){lines=cand;usedAI=true;}
          else mem.lines.push(...cand.map(l=>l.text.slice(0,50)));}
      }catch(e){break;}}}
+ // fell asleep while the AI was thinking: drop the exchange, log nothing
+ if(charAsleep(aId)||charAsleep(bId)){exchangeBusy=false;return null;}
  if(!lines&&opts.scripted){lines=opts.scripted;aiWish=false;}
  if(!lines){
    aiTopic=null;aiWish=false;
@@ -4455,16 +4489,23 @@ async function playExchange(aId,bId,ctx="greeting",opts={}){
           {who:bId,text:lineCtx(bId,pick(["friendship","idle","greeting"]))}];
    if(chu.room===(npcState[aId]||{}).room&&aId!=="chu"&&bId!=="chu")
      lines.splice(2,0,{who:"chu",text:lineCtx("chu","friendship")});}
+ // Only lines actually spoken get logged: if someone falls asleep
+ // mid-exchange their remaining lines are suppressed (zzz only) and
+ // never enter the Chat Log or the wish inbox.
+ const spoken=[];let logged=false;
+ const finishExchange=()=>{if(logged)return;logged=true;exchangeBusy=false;
+   if(spoken.length>=2){
+     logConversation(spoken,ROOMNAMES[(npcState[aId]||{}).room]||ROOMNAMES[chu.room],usedAI,aiTopic,aiWish);
+     remember(aId,"Chatted with "+CHARNAME[bId]+": "+spoken[0].text);
+     remember(bId,"Chatted with "+CHARNAME[aId]);}};
  lines.forEach((l,i)=>setTimeout(()=>{
-   charSay(l.who,l.text,3.2);
-   const st=npcState[l.who];
-   if(st&&Math.random()<0.5)npcAnim(st,pick(["flavor","wave","cheer"]),1.6);
-   if(l.who==="chu"&&/tail wag/i.test(l.text))chu.wagUntil=now()+3200;
-   if(i===lines.length-1)setTimeout(()=>exchangeBusy=false,3400);
+   if(charSay(l.who,l.text,3.2)){
+     spoken.push(l);
+     const st=npcState[l.who];
+     if(st&&Math.random()<0.5)npcAnim(st,pick(["flavor","wave","cheer"]),1.6);
+     if(l.who==="chu"&&/tail wag/i.test(l.text))chu.wagUntil=now()+3200;}
+   if(i===lines.length-1)setTimeout(finishExchange,3400);
  },i*3400));
- logConversation(lines,ROOMNAMES[(npcState[aId]||{}).room]||ROOMNAMES[chu.room],usedAI,aiTopic,aiWish);
- remember(aId,"Chatted with "+CHARNAME[bId]+": "+lines[0].text);
- remember(bId,"Chatted with "+CHARNAME[aId]);
  return lines;}
 /* ---------- character memory (feeds AI exchanges) ---------- */
 S.chat=S.chat||{};
@@ -5860,6 +5901,7 @@ cv.addEventListener("pointercancel",()=>{if(ballDrag&&ball&&ball.state==="held")
 let lastT=performance.now(),decayT=0,hudT=0;
 function loop(t){
  const dt=Math.min(0.05,(t-lastT)/1000);lastT=t;
+ hushSleepers(); // nobody talks while napping/sleeping — zzz only
  if(S.sleeping){chu.path=[];if(chu.pose!=="sleep"||chu.room!=="bedroom")ensureChuInBed();}
  // movement along path
  if(chu.path.length){const[tx,ty]=chu.path[0];const dx=tx-chu.x,dy=ty-chu.y,d=Math.hypot(dx,dy);
@@ -5924,8 +5966,7 @@ async function checkUpdate(){try{
  viewRoom=chu.room;followChu=true;
  if(isNapTime()||S.sleeping){S.sleeping=true;ensureChuInBed();viewRoom="bedroom";}
  updateHUD();buildDrawer();checkMatureCrops();updateARBadge();
- if(isNapTime()||S.sleeping){
-   say(isNapTime()?"Nap time… 💤":"Shh… she's sleeping 💤",4);}
+ if(isNapTime()||S.sleeping){hushChu();} // asleep: zzz only, no bubble
  else say(pick(["Hi nick! 💙","You're here! 💙","I missed you!"]),3.4);
  checkUpdate();
  requestAnimationFrame(loop);
