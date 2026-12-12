@@ -75,7 +75,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.7.1";
+const W=420,H=760,VERSION="1.7.2";
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -573,6 +573,11 @@ function currentSprite(){
    if(em==="sleepy")return{name:"face-sleepy"};}
  return{name:"dir-"+chu.face};}
 const FIGH=168; // standing figure height on screen; all frames share this scale
+// Villager sprites are chibi-proportioned (bigger heads/mass than Chu at the
+// same 420px figure height), so at FIGH they towered over her. Per-villager
+// draw scale measured from sprite alpha area/width vs Chu so on-screen size
+// and body mass match hers naturally at the same depth, feet anchored.
+const NPC_SCALE={mochi:0.84,clover:0.80,pip:0.86,bramble:0.88};
 function drawSprite(name,x,y,h=FIGH,flip=false,sx=1,sy=1,rot=0){
  const im=IMG[name];if(!im)return 0;
  const k=h/420, cw=480*k; // canvas px -> screen px
@@ -642,7 +647,8 @@ function drawNPCs(){
    if(st.room!==chu.room)continue;
    const walking=st.path.length>0;
    const lift=st.airY||0;
-   ctx.beginPath();ctx.ellipse(st.x,st.y+5,Math.max(16,34-lift*0.4),9,0,0,7);ctx.fillStyle="#00000033";ctx.fill();
+   const ns=NPC_SCALE[npc.id]||0.85;
+   ctx.beginPath();ctx.ellipse(st.x,st.y+5,Math.max(14,(34-lift*0.4)*ns),9*ns,0,0,7);ctx.fillStyle="#00000033";ctx.fill();
    // villager 8-direction sprite, same canvas/feet anchor/scale as Chuchee.
    // Walking: grounded step cycle - alternating squash + slight tilt around
    // the feet anchor, feet never leave the ground. Idle: planted still.
@@ -651,8 +657,8 @@ function drawNPCs(){
    if(now()<st.squashUntil){sx=1.07;sy=0.90;}
    else if(st.hopping&&st.vy>120){sx=0.97;sy=1.04;}
    const sel=npcSprite(npc,st),spr=sel.name;
-   if(IMG[spr])drawSprite(spr,st.x,st.y-lift,FIGH,!!sel.flip,sx,sy,rot);
-   else if(IMG["npc-"+npc.id])drawSprite("npc-"+npc.id,st.x,st.y-lift,FIGH,false,sx,sy,rot);
+   if(IMG[spr])drawSprite(spr,st.x,st.y-lift,FIGH*ns,!!sel.flip,sx,sy,rot);
+   else if(IMG["npc-"+npc.id])drawSprite("npc-"+npc.id,st.x,st.y-lift,FIGH*ns,false,sx,sy,rot);
    else{ctx.font="64px serif";ctx.fillText(npc.emoji,st.x,st.y-70);}
    ctx.font="bold 13px sans-serif";ctx.fillStyle="#fff";
    ctx.strokeStyle="#00000066";ctx.lineWidth=3;ctx.strokeText(npc.name,st.x,st.y+20);ctx.fillText(npc.name,st.x,st.y+20);}}
@@ -1208,9 +1214,9 @@ cv.addEventListener("pointerdown",e=>{
      if(S.plots[i]){if(growth(S.plots[i])>=1)actHarvest(i);else actWater(i);}
      else{panelTab=i;openPanel("plant");}
      return;}}}
- // tap NPC (sprite rect + name: x±40, y-178..y+30)
- for(const npc of NPCS){const st=npcState[npc.id];
-   if(st.room===chu.room&&Math.abs(p.x-st.x)<=40&&p.y>st.y-178&&p.y<st.y+30){
+ // tap NPC (drawn sprite rect at NPC_SCALE + name)
+ for(const npc of NPCS){const st=npcState[npc.id],ns=NPC_SCALE[npc.id]||0.85;
+   if(st.room===chu.room&&Math.abs(p.x-st.x)<=44*ns+6&&p.y>st.y-(FIGH*ns+12)&&p.y<st.y+30){
      chatNPC(npc.id);return;}}
  // tap the ball
  if(ball&&ball.room===chu.room&&Math.hypot(p.x-ball.x,p.y-(ball.y-12))<26){actFetch();return;}
