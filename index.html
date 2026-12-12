@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.28.3";
+const W=420,H=760,VERSION="1.29.0";
 /* AI chat endpoint (Cloudflare Workers AI worker). Empty =
    scripted dialogue only. Set after the chuchee-chat worker is deployed and
    the worker in worker/chat-worker.js is deployed. */
@@ -315,15 +315,15 @@ if(!S.bonds)S.bonds={"mochi-clover":2,"mochi-pip":1.5,"mochi-bramble":1,"clover-
    berries/honey land in produce, sell at shops, bake into seasonal
    recipes. Nodes regrow over ~2 days after being picked clean. */
 const FORAGE_NODES=[
- {id:"park-bush1",kind:"wildberry",room:"park",x:36,y:462,max:3},
- {id:"park-bush2",kind:"wildberry",room:"park",x:384,y:462,max:3},
+ {id:"park-bush1",kind:"wildberry",room:"park",x:64,y:462,max:3,spot:[36,512]},
+ {id:"park-bush2",kind:"wildberry",room:"park",x:356,y:462,max:3,spot:[384,530]},
  {id:"park-bush3",kind:"wildberry",room:"park",x:210,y:692,max:3,spot:[262,700]},
- {id:"garden-bush1",kind:"wildberry",room:"garden",x:36,y:688,max:2,spot:[76,688]},
- {id:"garden-bush2",kind:"wildberry",room:"garden",x:384,y:688,max:2,spot:[344,688]},
+ {id:"garden-bush1",kind:"wildberry",room:"garden",x:28,y:688,max:2,spot:[76,688]},
+ {id:"garden-bush2",kind:"wildberry",room:"garden",x:392,y:688,max:2,spot:[344,688]},
  {id:"town-bush1",kind:"wildberry",room:"town",x:145,y:380,max:2},
  {id:"town-bush2",kind:"wildberry",room:"town",x:275,y:380,max:2},
- {id:"park-hive1",kind:"honey",room:"park",x:98,y:338,max:2,spot:[98,404]},
- {id:"park-hive2",kind:"honey",room:"park",x:322,y:338,max:2,spot:[322,404]},
+ {id:"park-hive1",kind:"honey",room:"park",x:98,y:338,max:2,spot:[110,436]},
+ {id:"park-hive2",kind:"honey",room:"park",x:322,y:338,max:2,spot:[322,428]},
  {id:"garden-hive",kind:"honey",room:"garden",x:348,y:262,max:2,spot:[348,374]}];
 const forageInSeason=node=>plantById(node.kind).seasons.includes(season());
 function forageState(node){
@@ -718,48 +718,61 @@ const SPRITES=["dir-front","dir-back","dir-left","dir-right","dir-se","dir-sw","
 /* ---------- rooms & colliders ---------- */
 // collider: [x,y,w,h,label]
 const ROOMS={
- living:{indoor:true,colliders:[[30,300,180,70,"couch"],[300,250,90,120,"bookshelf"],[330,520,60,60,"flower"],[20,520,70,50,"table"]],
-   spots:{couch:[120,385],read:[345,400],flower:[320,600],window:[210,300]}},
- kitchen:{indoor:true,colliders:[[20,240,90,150,"fridge"],[150,300,140,60,"counter"],[300,480,90,70,"table"],[40,560,80,50,"bowl"]],
-   spots:{fridge:[150,330],table:[345,580],bowl:[128,592],oven:[220,398]}},
- bathroom:{indoor:true,colliders:[[30,280,170,90,"tub"],[310,270,70,80,"toilet"],[300,480,90,60,"sink"]],
-   spots:{tub:[115,395],toilet:[345,375],sink:[345,565]}},
- bedroom:{indoor:true,colliders:[[40,300,190,110,"bed"],[320,280,70,90,"dresser"],[330,520,60,60,"lamp"]],
+ living:{indoor:true,colliders:[[30,282,180,88,"couch"],[300,250,90,120,"bookshelf"],[20,520,70,50,"coffee table"],[150,540,120,86,"fireplace"],[386,584,18,60,"floor lamp"],[38,622,92,36,"dog bed"],[338,540,44,44,"flower pot"]],
+   spots:{couch:[120,385],read:[345,400],flower:[320,600],window:[252,300]}},
+ kitchen:{indoor:true,colliders:[[20,240,90,150,"fridge"],[150,288,140,72,"stove counter"],[300,480,90,70,"table"],[38,569,84,32,"food bowl"]],
+   spots:{fridge:[132,420],table:[345,580],bowl:[142,592],oven:[220,398]}},
+ bathroom:{indoor:true,colliders:[[30,282,170,90,"tub"],[314,292,62,92,"toilet"],[300,480,90,60,"sink"]],
+   spots:{tub:[115,395],toilet:[345,410],sink:[345,565]}},
+ bedroom:{indoor:true,colliders:[[40,300,190,110,"bed"],[320,280,70,90,"dresser"],[333,532,32,60,"floor lamp"],[246,458,32,24,"slippers"]],
    spots:{bed:[135,440],lamp:[300,600]}},
- garden:{indoor:false,colliders:[[8,672,56,32,"bush"],[356,672,56,32,"bush"]],spots:{gate:[210,700]}},
- town:{indoor:false,colliders:[[14,225,104,150,"shop"],[158,225,104,150,"mochi house"],[302,225,104,150,"clover house"],[34,520,104,150,"pip house"],[282,520,104,150,"bramble house"],
-   [26,392,10,34,"lamp"],[384,392,10,34,"lamp"],[26,486,10,34,"lamp"],[384,486,10,34,"lamp"],
-   [128,368,34,26,"bush"],[258,368,34,26,"bush"],[162,560,96,52,"sell stall"],[164,686,92,20,"bench"],[120,686,24,24,"mailbox"]],
+ garden:{indoor:false,colliders:[[0,672,56,32,"bush"],[364,672,56,32,"bush"],[40,252,10,38,"tree trunk"],[370,250,12,48,"tree trunk"],[4,300,412,14,"fence"],[192,262,36,44,"scarecrow"],[304,586,28,84,"garden lantern"],[84,700,36,16,"flower bed"],[160,700,70,16,"flower bed"],[270,700,66,16,"flower bed"]],spots:{gate:[210,680]}},
+ town:{indoor:false,colliders:[[14,225,104,150,"shop"],[158,225,104,150,"mochi house"],[302,225,104,150,"clover house"],[20,520,104,150,"pip house"],[296,520,104,150,"bramble house"],
+   [26,366,10,60,"lamp"],[384,366,10,60,"lamp"],[26,460,10,60,"lamp"],[384,460,10,60,"lamp"],
+   [114,360,62,40,"bush"],[244,360,62,40,"bush"],[147,536,126,78,"sell stall"],[98,696,104,34,"bench"],[21,682,30,40,"mailbox"],
+   [6,362,128,20,"fence"],[292,362,116,20,"fence"],[170,362,80,16,"flower bed"],
+   [136,318,10,34,"tree trunk"],[280,318,10,34,"tree trunk"]],
    spots:{shop:[66,392],street:[210,490]}},
- shop:{indoor:true,colliders:[[40,300,340,60,"counter"],[30,180,80,90,"shelf"],[310,180,80,90,"shelf"]],
+ shop:{indoor:true,colliders:[[40,288,340,72,"counter"],[30,180,80,90,"shelf"],[310,180,80,90,"shelf"]],
    spots:{counter:[210,410]}},
- park:{indoor:false,colliders:[[30,300,80,80,"tree"],[310,300,80,80,"tree"],[150,560,120,40,"bench"],[280,600,110,70,"pond"],
-   [14,448,44,30,"bush"],[362,448,44,30,"bush"],[188,678,44,30,"bush"],[26,540,10,34,"lamp"],[384,540,10,34,"lamp"],
+ park:{indoor:false,colliders:[[63,330,14,58,"tree trunk"],[343,330,14,58,"tree trunk"],[205,300,10,42,"tree trunk"],[158,558,104,37,"bench"],[279,601,112,68,"pond"],
+   [36,442,56,40,"bush"],[328,442,56,40,"bush"],[178,670,64,44,"bush"],[43,514,10,60,"lamp"],[367,514,10,60,"lamp"],
+   [8,376,112,20,"fence"],[300,376,106,20,"fence"],[120,404,180,16,"flower bed"],[84,416,12,34,"park sign post"],[84,638,28,28,"picnic basket"],
    [58,440,16,84,"bandstand post"],[346,440,16,84,"bandstand post"],[66,446,288,12,"bandstand rail"],
-   [52,490,128,12,"bandstand rail"],[240,490,128,12,"bandstand rail"]],
-   spots:{bench:[210,530],pond:[250,620],grass:[210,610],bandstand:[210,560]}},
- "friend-mochi":{indoor:true,colliders:[[40,320,160,70,"couch"],[35,435,170,62,"bed"],[35,435,170,62,"bed"],[35,435,170,62,"bed"],[35,435,170,62,"bed"],[300,300,80,80,"cat tree"]],spots:{couch:[120,420],bed:[120,475]}},
- "friend-clover":{indoor:true,colliders:[[40,320,160,70,"couch"],[35,435,170,62,"bed"],[35,435,170,62,"bed"],[35,435,170,62,"bed"],[35,435,170,62,"bed"],[300,300,80,80,"plant"]],spots:{couch:[120,420],bed:[120,475]}},
- "friend-pip":{indoor:true,colliders:[[40,320,160,70,"couch"],[35,435,170,62,"bed"],[35,435,170,62,"bed"],[35,435,170,62,"bed"],[35,435,170,62,"bed"],[300,300,80,80,"kite shelf"]],spots:{couch:[120,420],bed:[120,475]}},
- "friend-bramble":{indoor:true,colliders:[[40,320,160,70,"couch"],[35,435,170,62,"bed"],[35,435,170,62,"bed"],[35,435,170,62,"bed"],[35,435,170,62,"bed"],[300,300,80,80,"shelf"]],spots:{couch:[120,420],bed:[120,475]}},
+   [52,490,128,12,"bandstand rail"],[240,490,128,12,"bandstand rail"],
+   [224,498,20,20,"music stand"],[156,502,20,20,"music stand"],[102,506,20,20,"music stand"],[292,502,20,20,"music stand"],[344,506,20,20,"music stand"]],
+   spots:{bench:[210,620],pond:[250,620],grass:[210,610],bandstand:[210,545]}},
+ "friend-mochi":{indoor:true,colliders:[[30,282,180,88,"couch"],[35,435,170,62,"bed"],[252,288,140,66,"shop counter"],[252,360,70,54,"sink"]],spots:{couch:[120,385],bed:[120,520],sink:[287,452]}},
+ "friend-clover":{indoor:true,colliders:[[30,282,180,88,"couch"],[35,435,170,62,"bed"],[252,288,140,66,"shop counter"],[252,360,70,54,"sink"]],spots:{couch:[120,385],bed:[120,520],sink:[287,452]}},
+ "friend-pip":{indoor:true,colliders:[[30,282,180,88,"couch"],[35,435,170,62,"bed"],[252,288,140,66,"shop counter"],[252,360,70,54,"sink"]],spots:{couch:[120,385],bed:[120,520],sink:[287,452]}},
+ "friend-bramble":{indoor:true,colliders:[[30,282,180,88,"couch"],[35,435,170,62,"bed"],[252,288,140,66,"shop counter"],[252,360,70,54,"sink"]],spots:{couch:[120,385],bed:[120,520],sink:[287,452]}},
  ar:{indoor:false,colliders:[],spots:{}}};
 const PLOTPOS=Array.from({length:12},(_,i)=>[55+(i%4)*85,330+Math.floor(i/4)*105]);
 const VPLOTPOS=Array.from({length:6},(_,i)=>[62+(i%3)*105,565+Math.floor(i/3)*92]); // villager garden corner
 const isFriendRoom=r=>r.startsWith("friend-");
 const friendIdOf=r=>r.slice(7);
+let _collCache={t:0,map:{}};
 function collidersFor(room){
+ const t=now();
+ if(t-_collCache.t>1000)_collCache={t,map:{}};
+ if(_collCache.map[room])return _collCache.map[room];
  const c=[...(ROOMS[room]?.colliders||[])];
- if(room==="garden")for(const[x,y]of PLOTPOS)c.push([x-34,y-26,68,52,"plot"]);
- if(isFriendRoom(room))for(const[x,y]of VPLOTPOS)c.push([x-36,y-26,72,52,"vplot"]);
+ /* Garden plots are the ONE walk-through exception (nick, Dec 12):
+    she tends them standing in the soil. Everything else is solid. */
  try{if(xmasTreeUp()&&XMAS_TREE_SPOT[room]){const[tx,ty]=XMAS_TREE_SPOT[room];
-   c.push([tx-34,ty-30,68,42,"christmas tree"]);}}catch(e){}
+   c.push(room==="living"?[300,478,120,44,"christmas tree"]:[312,486,108,56,"christmas tree"]);}}catch(e){}
  try{for(const sm of Object.values(ensureSnowmen().built))
-   if(sm.room===room)c.push([sm.x-10,sm.y-8,20,14,"snowman"]);}catch(e){}
- return c;}
+   if(sm.room===room)c.push([sm.x-13,sm.y-10,26,18,"snowman"]);}catch(e){}
+ _collCache.map[room]=c;return c;}
 function blocked(room,x,y){
  if(x<26||x>W-26||y<190||y>H-30)return true;
  for(const[cx,cy,cw,ch]of collidersFor(room))
-   if(x>cx-8&&x<cx+cw+8&&y>cy-6&&y<cy+ch+14)return true;
+   if(x>cx-7&&x<cx+cw+7&&y>cy-5&&y<cy+ch+9)return true;
+ return false;}
+function segBlocked(room,x1,y1,x2,y2){ // sampled straight-line check
+ const d=Math.hypot(x2-x1,y2-y1),n=Math.max(1,Math.ceil(d/4));
+ for(let i=1;i<n;i++){const t=i/n;
+   if(blocked(room,x1+(x2-x1)*t,y1+(y2-y1)*t))return true;}
  return false;}
 /* BFS pathfinding on 14px grid — she walks AROUND furniture */
 function findPath(room,sx,sy,tx,ty){
@@ -779,11 +792,23 @@ function findPath(room,sx,sy,tx,ty){
    for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){
      const nx=x+dx,ny=y+dy;
      if(nx<0||ny<0||nx>=gw||ny>=gh||prev.has(key(nx,ny))||!free(nx,ny))continue;
+     // no corner cutting: a diagonal step needs both side cells free too
+     if(dx&&dy&&(!free(x+dx,y)||!free(x,y+dy)))continue;
      prev.set(key(nx,ny),[x,y]);q.push([nx,ny]);}}
- if(!prev.has(key(...goal)))return[[tx,ty]];
+ if(!prev.has(key(...goal))){ // unreachable (e.g. behind a fence): walk as close as possible
+   let best=start,bd=1e18;
+   for(const k of prev.keys()){const x=k%gw,y=(k-x)/gw;
+     const d=(x-goal[0])**2+(y-goal[1])**2;if(d<bd){bd=d;best=[x,y];}}
+   goal=best;}
  const path=[];let cur=goal;
  while(cur){path.unshift([cur[0]*cell,cur[1]*cell]);cur=prev.get(key(...cur));}
- path.push([clamp(tx,26,W-26),clamp(ty,190,H-30)]);
+ while(path.length>1&&blocked(room,path[0][0],path[0][1]))path.shift();
+ /* Final step only if the exact target is free AND the straight line
+    to it clips nothing — never walk INTO an object to reach a spot
+    inside its collider; stopping at the nearest free cell is arrival. */
+ const fx=clamp(tx,26,W-26),fy=clamp(ty,190,H-30),last=path[path.length-1];
+ if(!blocked(room,fx,fy)&&last&&!segBlocked(room,last[0],last[1],fx,fy))
+   path.push([fx,fy]);
  // simplify collinear points
  return path.filter((p,i)=>i===0||i===path.length-1||
    Math.sign(p[0]-path[i-1][0])!==Math.sign(path[i+1][0]-p[0])||
@@ -896,8 +921,8 @@ const TOWN_BUILDINGS={
  shop:{x:14,y:225,w:104,h:150,door:[66,392],label:"🐾 Paw Shop",roof:"#c94f6d",wall:"#f2c48d",row:"top"},
  "friend-mochi":{x:158,y:225,w:104,h:150,door:[210,392],label:"🐱 Mochi",roof:"#e07b39",wall:"#f7e3c8",row:"top"},
  "friend-clover":{x:302,y:225,w:104,h:150,door:[354,392],label:"🐰 Clover",roof:"#5aa469",wall:"#dff3e2",row:"top"},
- "friend-pip":{x:34,y:520,w:104,h:150,door:[86,512],label:"🐦 Pip",roof:"#5a7ac8",wall:"#d9ecf7",row:"bottom"},
- "friend-bramble":{x:282,y:520,w:104,h:150,door:[334,512],label:"🦊 Bramble",roof:"#b85c38",wall:"#f3ddc8",row:"bottom"}};
+ "friend-pip":{x:20,y:520,w:104,h:150,door:[72,512],label:"🐦 Pip",roof:"#5a7ac8",wall:"#d9ecf7",row:"bottom"},
+ "friend-bramble":{x:296,y:520,w:104,h:150,door:[348,512],label:"🦊 Bramble",roof:"#b85c38",wall:"#f3ddc8",row:"bottom"}};
 const STREET={y:404,h:76}; // road band between the sidewalks
 const WORLD_GRAPH={
  living:["kitchen","bedroom","bathroom","garden","town"],
@@ -934,8 +959,8 @@ function routeRooms(from,to){
  return[from,to];}
 function roomHomeSpot(room){
  return{garden:[210,680],park:[210,470],town:[210,492],shop:[210,410],
-  "friend-mochi":[180,470],"friend-clover":[180,470],
-  "friend-pip":[180,470],"friend-bramble":[180,470]}[room]||[210,560];}
+  "friend-mochi":[240,470],"friend-clover":[240,470],
+  "friend-pip":[240,470],"friend-bramble":[240,470]}[room]||[210,560];}
 function actorWalk(actor,x,y,speed){
  actor.path=findPath(actor.room,actor.x,actor.y,x,y);
  if(speed)actor.speed=speed;}
@@ -1055,7 +1080,7 @@ function ensureSnowmen(){
  for(const[who,sm]of Object.entries(S.snowmen.built)){
    if(sm.room==="park"&&sm.x>116&&sm.x<304&&sm.y>366&&sm.y<484){
      delete S.snowmen.built[who];
-     const spot=[[210,500],[90,520],[330,520],[210,660],[70,660]]
+     const spot=[[96,560],[324,560],[210,640],[120,700],[300,700]]
        .find(([x,y])=>snowmanSpotFree("park",x,y));
      if(spot){sm.x=spot[0];sm.y=spot[1];}
      S.snowmen.built[who]=sm;save();}}
@@ -1094,6 +1119,7 @@ function snowmanSpotFree(room,x,y){
      if(distToSeg(x,y,...seg)<40)return false;
    if(rectHit(x,y,[114,398,192,28],16)||rectHit(x,y,[140,390,140,70],24)||rectHit(x,y,[46,618,104,70],16))return false;} // incl. Paw Park sign + post
  if(room==="garden"){
+   for(const[px,py]of PLOTPOS)if(rectHit(x,y,[px-34,py-26,68,52],30))return false; // never on a plot
    if(distToSeg(x,y,210,716,210,620)<42)return false;
    if(rectHit(x,y,[114,694,192,28],14))return false;
    if(Math.hypot(x-210,y-290)<56)return false;} // scarecrow
@@ -1183,7 +1209,7 @@ function setSnowFrame(id,frame,secs){
 function startSnowballFight(a,b){
  if(season()!=="winter"||snowFight)return false;
  snowFight={a,b,turn:a,throws:0,maxThrows:6,stage:"grab",stageUntil:now()+800,
-   spots:{[a]:[130,520],[b]:[290,520]}};
+   spots:{[a]:[110,580],[b]:[310,580]}};
  for(const id of[a,b]){
    const[tx,ty]=snowFight.spots[id];
    if(id==="chu"){chu.x=tx;chu.y=ty;chu.face="front";}
@@ -1205,7 +1231,7 @@ function maybeSnowballFight(){
  if(!pair)return;
  snowFightPending={pair,until:now()+90000};
  snowFightCd=now()+rnd(6,12)*60*1000;
- const spots=[[130,520],[290,520]];
+ const spots=[[110,580],[310,580]];
  pair.forEach((id,i)=>{
    if(id==="chu"){say("Snowball fight at the park! ❄️",3.4);
      chuGo("park",spots[i],null,{purpose:"snowball fight"});}
@@ -1384,7 +1410,7 @@ function drawSnowman(sm,progress=1){
    forming conversation is chat-logged and "their band" is an AI topic. */
 const BAND_INSTRUMENTS={chu:{name:"guitar",icon:"🎸"},mochi:{name:"violin",icon:"🎻"},
  clover:{name:"flute",icon:"🪈"},pip:{name:"trumpet",icon:"🎺"},bramble:{name:"drums",icon:"🥁"}};
-const BAND_SPOTS={chu:[210,508],mochi:[142,512],clover:[78,516],pip:[278,512],bramble:[342,516]};
+const BAND_SPOTS={chu:[210,508],mochi:[142,512],clover:[88,516],pip:[278,512],bramble:[330,516]};
 const BAND_AUDIENCE_SPOTS=[[96,616],[156,632],[216,622],[268,640]];
 function bandState(){
  if(!S.band)S.band={formed:false,formedDay:null,skill:0,practiceDay:null,
@@ -1856,6 +1882,9 @@ function sfx(name){
   case"boop":T(880,0.14,"sine",0.10);T(1320,0.18,"sine",0.07,0.08);break;
   case"pet":T(mf(72),0.3,"triangle",0.08);T(mf(76),0.35,"triangle",0.07,0.12);break;
   case"gift":T(mf(79),0.25,"triangle",0.09);T(mf(84),0.4,"triangle",0.09,0.13);break;
+  case"brush":for(let i=0;i<8;i++)N(0.09,2600,0.035,i*0.22);break;
+  case"spit":N(0.16,900,0.07,0,"lowpass");T(300,0.12,"sine",0.05,0.05);break;
+  case"rinse":N(0.5,1800,0.045,0,"highpass");T(700,0.2,"sine",0.04,0.3);break;
  }}
 /* event stingers */
 function stinger(kind){
@@ -2678,7 +2707,7 @@ function drawSellStall(){
  rr(cx-54,574,108,16,5,"#c99a68");rr(cx-50,588,100,24,5,"#8a5a33");
  ctx.fillStyle="#00000022";for(let i=0;i<4;i++)ctx.fillRect(cx-42+i*26,590,3,20);
  // crates either side, full of produce
- for(const sx of[cx-72,cx+48]){
+ for(const sx of[cx-64,cx+38]){
    rr(sx,588,26,24,4,"#a9744f");ctx.strokeStyle="#7a4f2a";ctx.lineWidth=2;
    ctx.strokeRect(sx,588,26,24);ctx.beginPath();
    ctx.moveTo(sx,600);ctx.lineTo(sx+26,600);ctx.stroke();
@@ -2719,10 +2748,10 @@ function foregroundDecor(room){
    for(const nd of FORAGE_NODES.filter(n=>n.room==="town"))
      add(nd.y+16,()=>berryBush(nd.x,nd.y,nd));
    add(614,()=>drawSellStall()); // universal sell point, depth-sorted
-   add(716,()=>benchDraw(210,700));} // bench on grass lot, not street/crosswalk
+   add(730,()=>benchDraw(150,712));} // bench on grass lot, clear of the centre door
  if(room==="park"){
    add(556,()=>drawBandstandFront()); // rails/steps/stands in front of feet
-   for(const[x,y]of[[31,574],[389,574]])add(y,()=>lampPost(x,y));
+   for(const[x,y]of[[48,574],[372,574]])add(y,()=>lampPost(x,y));
    for(const nd of FORAGE_NODES.filter(n=>n.room==="park"&&n.kind==="wildberry"))
      add(nd.y+16,()=>berryBush(nd.x,nd.y,nd));}
  if(room==="garden"){
@@ -2817,6 +2846,7 @@ function drawRoom(){
      ctx.font="18px serif";ctx.fillText("🌙",182,448);
      // their shop stand / counter, detailed with lantern
      drawShopCounter(252,288,140,66,fid);
+     drawSinkVanity(252,360,70,54); // their bathroom sink (teeth brushing)
      ctx.fillStyle="#17365e";ctx.font="bold 15px sans-serif";
      ctx.fillText(SHOPS[fid].title,322,272);
      ctx.font="bold 13px sans-serif";ctx.fillText("🪙 "+v.coins,322,368);
@@ -2871,7 +2901,7 @@ function drawRoom(){
    // hive hangs from the underside of the canopy, behind the fence
    beehive(348,262,FORAGE_NODES.find(n=>n.id==="garden-hive"));
    fenceRun(4,412,318);
-   flowerBed(120,700,180);
+   flowerBed(84,700,36);flowerBed(160,700,70);flowerBed(270,700,66);
    // scarecrow fully visible above the plots, watching over them
    ctx.fillStyle="#8a5a33";ctx.fillRect(207,278,6,26);ctx.fillRect(188,286,44,5);
    ctx.font="22px serif";ctx.fillText("🎃",210,272);
@@ -2899,13 +2929,13 @@ function drawRoom(){
            ctx.font=(13+(k===1?4:0))+"px serif";ctx.fillText("⭐",sx,sy);}
          ctx.globalAlpha=1;}
        if(canWater(p)&&p.moisture<35&&st<3){ctx.font="14px serif";ctx.fillText("💧?",x-26,y-34);}}}
-   // garden lantern post by the bucket, lit at dusk/night
-   rr(365,668,6,42,3,"#3a4452");
-   rr(356,644,24,26,6,"#2c3542");
-   rr(360,648,16,17,4,lampsOn()?"#ffe6a3":"#cfdde8");
-   if(lampsOn()){ctx.beginPath();ctx.arc(368,656,4,0,7);
+   // garden lantern post by the bucket, lit at dusk/night (clear of the park door)
+   rr(313,612,6,42,3,"#3a4452");
+   rr(304,588,24,26,6,"#2c3542");
+   rr(308,592,16,17,4,lampsOn()?"#ffe6a3":"#cfdde8");
+   if(lampsOn()){ctx.beginPath();ctx.arc(316,600,4,0,7);
      ctx.fillStyle="#fff6d8";ctx.fill();}
-   ctx.font="26px serif";ctx.fillText("🪣",368,712);}
+   ctx.font="26px serif";ctx.fillText("🪣",316,664);}
  else if(r==="town"){drawSky(r);ground();
    const sea=season();
    // lots: mowed stripes behind each row of houses
@@ -2928,7 +2958,7 @@ function drawRoom(){
      else pathStones(b.door[0],512,b.door[0],b.y+66);}
    // fences + flower beds along the lots
    fenceRun(6,128,378);fenceRun(292,408,378);
-   flowerBed(170,362,80);flowerBed(42,676,88);flowerBed(290,676,88);
+   flowerBed(170,362,80);
    tree(140,318,.62);tree(284,318,.62); // street trees between top lots
    // every building is real: the Paw Shop + each friend's own house,
    // each with its own door she visibly walks through
@@ -2985,9 +3015,9 @@ function drawRoom(){
          ctx.lineTo(dx+6+i*10,dy+8);ctx.lineTo(dx-4+i*10,dy+8);ctx.fill();}}}
    // stone path from the crosswalk to the Town Sell Stall
    pathStones(210,504,210,640);
-   // mailbox on the grass lot beside the stall (not in the street)
-   rr(128,700,10,22,3,"#5a4632");rr(118,684,30,18,7,"#3f8cff");
-   ctx.font="12px serif";ctx.fillText("✉️",133,694);
+   // mailbox on the grass lot beside the stall (not in the street, off the doors)
+   rr(31,700,10,22,3,"#5a4632");rr(21,684,30,18,7,"#3f8cff");
+   ctx.font="12px serif";ctx.fillText("✉️",36,694);
    ctx.fillStyle="#17365e";ctx.font="bold 13px sans-serif";
    ctx.fillText("🏠 Chu's house ↓",210,742);
    ctx.fillText("🌻 Garden ↓",64,742);ctx.fillText("🌳 Park ↓",356,742);}
@@ -3086,8 +3116,8 @@ function drawRoom(){
    if(r==="living"){ // detailed fireplace + floor lamp + dog bed
      drawFireplace(150,540,120,86);
      drawFloorLamp(398,640);
-     ctx.beginPath();ctx.ellipse(84,664,46,18,0,0,7);ctx.fillStyle="#5a7ac8";ctx.fill();
-     ctx.beginPath();ctx.ellipse(84,660,36,13,0,0,7);ctx.fillStyle="#9fd0ff";ctx.fill();}
+     ctx.beginPath();ctx.ellipse(84,640,46,18,0,0,7);ctx.fillStyle="#5a7ac8";ctx.fill();
+     ctx.beginPath();ctx.ellipse(84,636,36,13,0,0,7);ctx.fillStyle="#9fd0ff";ctx.fill();}
    if(r==="shop"){ // bunting + jar shelves + rug
      rr(60,560,300,90,24,"#c94f6d33");
      const cols=["#ff9ec6","#ffd94d","#7ee08a","#6fc3ff"];
@@ -3257,6 +3287,43 @@ function drawCoffeeMug(x,y,scale=1){
    ctx.quadraticCurveTo(mx+(off+Math.sin(t*3+off)*3)*scale,my-20*scale,
      mx+off*scale,my-27*scale);ctx.stroke();}
  ctx.font=Math.round(24*scale)+"px serif";ctx.fillText("☕",mx,my);}
+/* toothbrush fitted to the paw: handle gripped at hand height, head at
+   the mouth scrubbing side to side, foam builds, then spit + rinse */
+function drawToothbrush(x,y,scale,startedAt){
+ const e=(now()-startedAt)/1000,t=performance.now()/1000;
+ const mouthX=x+7*scale,mouthY=y-76*scale;
+ if(e<3.6){ // scrubbing
+   const scrub=Math.sin(t*16)*5*scale;
+   const hx=x+26*scale+scrub*.5,hy=y-50*scale; // paw grip
+   ctx.strokeStyle="#3f8cff";ctx.lineWidth=4.4*scale;ctx.lineCap="round";
+   ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(mouthX+scrub,mouthY);ctx.stroke();
+   ctx.fillStyle="#fff"; // bristles at the teeth
+   ctx.beginPath();ctx.ellipse(mouthX+scrub,mouthY,6*scale,4*scale,0,0,7);ctx.fill();
+   ctx.fillStyle="#bfe9ff";
+   ctx.beginPath();ctx.ellipse(mouthX+scrub,mouthY-2*scale,5*scale,2.6*scale,0,0,7);ctx.fill();
+   // foam bubbles around the mouth, growing as she brushes
+   const n=Math.min(9,2+Math.floor(e*2.2));
+   ctx.fillStyle="#ffffffee";
+   for(let i=0;i<n;i++){const a=i*2.4,r=(7+(i%3)*3)*scale;
+     ctx.beginPath();
+     ctx.arc(mouthX+Math.cos(a)*r,mouthY+Math.sin(a)*r*.62,(2.4+(i%3))*scale,0,7);ctx.fill();}
+ }else if(e<4.4){ // spit into the sink
+   ctx.strokeStyle="#dff3ff";ctx.lineWidth=3*scale;ctx.lineCap="round";
+   ctx.beginPath();ctx.moveTo(mouthX,mouthY+3*scale);
+   ctx.quadraticCurveTo(mouthX+8*scale,mouthY+22*scale,mouthX+4*scale,y-34*scale);ctx.stroke();
+   ctx.fillStyle="#ffffffdd";ctx.font=Math.round(15*scale)+"px serif";
+   ctx.fillText("🫧",mouthX+10*scale,y-30*scale);
+ }else if(e<5.6){ // rinse cup to the mouth
+   const lift=Math.min(1,(e-4.4)/0.35),drop=e>5.25?Math.min(1,(e-5.25)/0.35):0;
+   const cx=x+(26-14*(lift-drop))*scale,cy=y-(50+24*(lift-drop))*scale;
+   ctx.font=Math.round(21*scale)+"px serif";ctx.fillText("🥛",cx,cy);
+   if(lift>=1&&!drop){ctx.strokeStyle="#bfe9ff";ctx.lineWidth=2*scale;
+     ctx.beginPath();ctx.moveTo(cx-4*scale,cy-6*scale);
+     ctx.lineTo(mouthX,mouthY+2*scale);ctx.stroke();}
+ }else{ // sparkly clean smile
+   ctx.font=Math.round(17*scale)+"px serif";
+   ctx.fillText("✨",mouthX+13*scale,mouthY-6*scale);
+   ctx.fillText("🦷",mouthX-14*scale,mouthY-4*scale);}}
 function drawChu(){
  const t=performance.now()/1000;
  const moving=chu.path.length>0;
@@ -3291,6 +3358,7 @@ function drawChu(){
  if(chu.carryBall){ctx.font="16px serif";ctx.fillText("🎾",chu.x+18,chu.y-48);}
  drawBasket(chu.x,chu.y-lift,chu.face,chu.carryBasket,0.5);
  if(chu.coffeeUntil>now())drawCoffeeMug(chu.x,chu.y-lift,FIGH/101);
+ if(chu.pose==="brush")drawToothbrush(chu.x,chu.y-lift,FIGH/101,chu.poseStart);
  if(chu.pose==="sleep"){ctx.font="bold 24px sans-serif";ctx.fillStyle="#cfe6ff";
    const zz=Math.floor(t*1.2)%3;ctx.fillText("z".repeat(zz+1),chu.x+30,chu.y-fh-2);}
  if(chu.pose==="water"&&chu.waterTarget){
@@ -3346,6 +3414,7 @@ function drawNPCs(){
    else{ctx.font="64px serif";ctx.fillText(npc.emoji,st.x,st.y-70);}
    drawBasket(st.x,st.y-lift,st.face,st.carryBasket,ns*0.5);
    if(st.coffeeUntil>now())drawCoffeeMug(st.x,st.y-lift,FIGH*ns/101);
+   if(st.brushUntil>now())drawToothbrush(st.x,st.y-lift,FIGH*ns/101,st.brushStart);
    ctx.font="bold 11px sans-serif";ctx.fillStyle="#fff";
    ctx.strokeStyle="#00000066";ctx.lineWidth=3;ctx.strokeText(npc.name,st.x,st.y+14);ctx.fillText(npc.name,st.x,st.y+14);
    // villager speech bubble anchored above their head
@@ -3672,7 +3741,7 @@ function chuVisitFriend(id,opts={}){
    say(npc.name+" is at the "+(ROOMNAMES[st.room]||"town")+
      " — I'll go meet them! 💙",3.6);
  const dest=st.room;
- const target=dest===npc.home?[180,470]
+ const target=dest===npc.home?[240,470]
    :[clamp(st.x-58,40,W-40),clamp(st.y,360,H-60)];
  chuGo(dest,target,greet,{purpose:"visit "+npc.name});
  toast("📍 Chuchee is heading to "+npc.name);
@@ -4013,7 +4082,7 @@ function cookTogether(aId,bId,room){
  // side by side at the counter: alternating stir/taste, chat, then eat.
  // Nobody teleports: both walk there (through town + doors if needed)
  // and cooking starts only once both have actually arrived.
- const spots=room==="kitchen"?[[185,430],[262,430]]:[[150,440],[272,440]];
+ const spots=room==="kitchen"?[[185,430],[262,430]]:[[238,440],[322,440]];
  const actors=[aId,bId].map(id=>id==="chu"?chu:npcState[id]);
  if(actors.some(a=>a.travel))return{room,pending:true};
  let arrived=0;
@@ -4106,7 +4175,7 @@ function friendshipEvent(){
    else setTimeout(()=>playExchange(visitor.id,host.id,
      need.length?"garden":"play"),3000);
    save();};
- npcGo(visitor,host.home,[150,470],arrive,
+ npcGo(visitor,host.home,[240,470],arrive,
    {purpose:"visit "+host.name});
  return{visitor:visitor.id,host:host.id,traveling:true};}
 // daily routines: sleep night at home, morning garden, shop hours,
@@ -4117,7 +4186,7 @@ function villagerRoutine(){
  if(isStorm()){ // thunderstorm: everyone walks home and stays inside
    for(const npc of NPCS){const st=npcState[npc.id];
      if(st.room!==npc.home&&!st.travel)
-       npcGo(npc,npc.home,[210,470],null,{purpose:"home from storm"});}
+       npcGo(npc,npc.home,[240,470],null,{purpose:"home from storm"});}
    return;}
  for(const npc of NPCS){const st=npcState[npc.id];
    if(st.travel)continue; // already walking somewhere
@@ -4135,7 +4204,7 @@ function villagerRoutine(){
        h<9?"Morning! I have to tend my garden! 🌻":
        h<17?"I have to open my shop! 🛒":"Time to wander! 💙");
      const target=room==="shop"?[300,410]
-       :room===npc.home?(isBedtime()?[120,475]:[210,470])
+       :room===npc.home?(isBedtime()?[120,475]:[240,470])
        :room==="park"?[210,470]:[rnd(90,330),492];
      npcGo(npc,room,target,()=>{
        if(isBedtime()&&st.room===npc.home){st.x=120;st.y=468;
@@ -4789,7 +4858,12 @@ function eventState(){const y=etParts().year;
  if(!S.events||S.events.year!==y)
    S.events={year:y,done:{},items:{},summaries:[],lastSeen:etDay()};
  return S.events;}
-const EVENT_SPOTS=[[70,520],[140,560],[210,520],[280,560],[350,520]];
+const EVENT_SPOTS_BY_ROOM={
+ park:[[64,560],[120,700],[210,640],[300,700],[356,560]],
+ town:[[66,440],[140,492],[210,440],[280,492],[354,440]],
+ garden:[[70,640],[140,640],[210,640],[280,640],[350,640]],
+ living:[[70,460],[140,480],[210,480],[280,460],[350,460]]};
+const EVENT_SPOTS_FRIEND=[[70,540],[140,560],[210,560],[280,540],[350,560]];
 let eventGathered=null,eventCheckT=0;
 function eventSpriteFor(id,ev){return"event-"+id+"-"+ev.sprite;}
 function startEvent(ev){
@@ -4802,7 +4876,7 @@ function startEvent(ev){
  log(ev.icon+" "+ev.name+" — everyone gathers in the "+ROOMNAMES[ev.room]);
  const ids=["chu","mochi","clover","pip","bramble"];
  ids.forEach((id,i)=>{
-   const spot=EVENT_SPOTS[i];
+   const spot=(EVENT_SPOTS_BY_ROOM[ev.room]||EVENT_SPOTS_FRIEND)[i];
    const arrive=()=>{
      if(id==="chu"){chu.eventSprite=eventSpriteFor(id,ev);chu.face="front";
        say(pick(ev.lines),4.2);hearts(chu.x,chu.y-130,8,ev.icon);}
@@ -4999,7 +5073,7 @@ function npcSellTrip(npc){
        log(npc.name+" sold "+res.sold+" items at "+dest.label+" for 🪙"+res.total+" 🧺");}
      save();updateHUD();
      const home=npc.id==="bramble"&&etParts().hour>=9&&etParts().hour<17?"shop":npc.home;
-     npcGo(npc,home,home==="shop"?[300,410]:[210,470],null,{purpose:"home from selling"});
+     npcGo(npc,home,home==="shop"?[300,410]:[240,470],null,{purpose:"home from selling"});
    },500+items.length*320+500);
  },{purpose:"sell at "+dest.label});
  return true;}
@@ -5123,7 +5197,7 @@ function chuAskForFood(){
  say("No food and no coins… I'll ask "+npc.name+" for help! 🥺💙",3.8);
  busy(4);
  const dest=st.room;
- const target=dest===npc.home?[180,470]
+ const target=dest===npc.home?[240,470]
    :[clamp(st.x-58,40,W-40),clamp(st.y,360,H-60)];
  chuGo(dest,target,()=>{
    if(st.room!==chu.room){ // they moved: follow once, then ask anyway
@@ -5171,7 +5245,7 @@ function npcAskForFood(npc){
    else chu.face=dir8(st.x-chu.x,st.y-chu.y);
    foodAskScene(npc.id,helperId,room,()=>{
      setTimeout(()=>{if(!st.travel)
-       npcGo(npc,npc.home,[210,470],null,{purpose:"home after asking for food"});
+       npcGo(npc,npc.home,[240,470],null,{purpose:"home after asking for food"});
      },5000);});
  },{purpose:"ask "+CHARNAME[helperId]+" for food"});
  return true;}
@@ -5353,6 +5427,8 @@ function selfCare(){
  if(n.cleanliness<=50&&careReady("bath",1800)){
    say(pick(["I have to take a bath! 🫧","I'm grubby — bubble time! 🛁"]),3.2);
    busy(6);actBath();return true;}
+ const bSlot=brushSlot();
+ if(bSlot&&!brushDone("chu",bSlot)&&chu.room!=="ar"){chuBrush(bSlot);return true;}
  if(chuCoffee())return true; // evening dip + before 8 PM: coffee, not a nap
  if((n.energy<=50||(phase()==="night"&&n.energy<75))&&careReady("sleep",1800)){
    say(pick(["I have to rest… 💤","So sleepy… nap time. 😴"]),3.2);
@@ -5397,6 +5473,53 @@ function selfCare(){
    return true;}
  return false;}
 
+/* ---------- hygiene: brush teeth 7 AM + 8 PM daily, everyone ----------
+   Scripted: walk to the bathroom sink (villagers: their own sink),
+   scrub with foam, spit, rinse, sparkly line. Once per slot per day;
+   a missed slot is caught up within the hour, never while asleep. */
+const BRUSH_LINES={chu:["Brush brush brush! 🪥💙","Minty fresh! 🦷✨","Two minutes of scrubbing! 🪥"],
+ mochi:["Mrrp — minty whiskers! 🪥","Brush time, then breakfast. 🦷"],
+ clover:["Hop hop — brush brush! 🪥","Carrot breath? Never! 🦷✨"],
+ pip:["Tweet — sparkly beak! 🪥","Singing while I brush! 🎵🦷"],
+ bramble:["A shopkeeper's smile sells seeds. 🪥","Minty fresh, ready for customers! 🦷"]};
+function brushSlot(){const h=etParts().hour;
+ return h===7?"am":h===20?"pm":null;}
+function brushDone(id,slot){S.brush=S.brush||{};
+ return !!(S.brush[id]&&S.brush[id][slot]===etDay());}
+function brushMark(id,slot){S.brush=S.brush||{};
+ S.brush[id]=S.brush[id]||{};S.brush[id][slot]=etDay();save();}
+function chuBrush(slot){
+ brushMark("chu",slot);busy(8);
+ say(slot==="am"?"Morning teeth time! 🪥":"Bedtime teeth time! 🪥",3.2);
+ chuGo("bathroom",ROOMS.bathroom.spots.sink,()=>{
+   chu.face="front";setPose("brush",6.2);busy(6.5);sfx("brush");
+   setTimeout(()=>sfx("spit"),3700);setTimeout(()=>sfx("rinse"),4500);
+   setTimeout(()=>{say(pick(BRUSH_LINES.chu),3.4);
+     S.needs.cleanliness=clamp(S.needs.cleanliness+4,0,100);gainHappy(2);
+     hearts(chu.x,chu.y-120,5,"🦷");log("Chu brushed her teeth 🪥🦷");
+     afterCare();},6300);},{purpose:"brush teeth"});}
+function npcBrush(npc,slot){
+ const st=npcState[npc.id];brushMark(npc.id,slot);
+ st.visitUntil=now()+120000;
+ if(st.room===chu.room)npcSay(npc.id,slot==="am"?"Teeth time! 🪥":"Brush before bed! 🪥",3);
+ npcGo(npc,npc.home,ROOMS[npc.home].spots.sink,()=>{
+   st.face="front";st.path=[];st.brushStart=now();st.brushUntil=now()+6200;
+   npcAnim(st,"flavor",6.2);
+   if(st.room===chu.room){sfx("brush");
+     setTimeout(()=>sfx("spit"),3700);setTimeout(()=>sfx("rinse"),4500);}
+   setTimeout(()=>{if(st.room===chu.room)npcSay(npc.id,pick(BRUSH_LINES[npc.id]),3.4);
+     log(npc.name+" brushed their teeth 🪥🦷");save();},6300);},
+   {purpose:"brush teeth"});}
+let brushT=5;
+function brushTick(dt){
+ brushT-=dt;if(brushT>0)return;brushT=20;
+ const slot=brushSlot();if(!slot||isBedtime())return;
+ if(!S.sleeping&&!chu.travel&&chu.room!=="ar"&&!brushDone("chu",slot)
+    &&!chu.pose&&now()>=chu.busyUntil)chuBrush(slot);
+ for(const npc of NPCS){const st=npcState[npc.id];
+   if(brushDone(npc.id,slot)||st.travel||st.brushUntil>now()
+      ||st.cookUntil>now()||st.eatUntil>now())continue;
+   npcBrush(npc,slot);}}
 /* ---------- autonomy: her own life ---------- */
 let autoT=rnd(4,8),wanderT=rnd(35,70);
 const IDLE_LINES=["La la la~ 🎵","What a nice day!","*sniff sniff* 🌼","I love my flower. 🌸",
@@ -5721,7 +5844,7 @@ function loop(t){
  if(chu.path.length&&chu.room===viewRoom&&!S.sleeping)sfx("step");
  stepPhysics(dt);stepBall(dt);
  travelTick(chu,dt,true);
- autonomy(dt);npcLife(dt);arDesireTick(dt);snowPlayTick(dt);xmasTick(dt);eventsTick(dt);bandTick(dt);
+ autonomy(dt);npcLife(dt);brushTick(dt);arDesireTick(dt);snowPlayTick(dt);xmasTick(dt);eventsTick(dt);bandTick(dt);
  decayT+=dt;if(decayT>20){decayT=0;applyDecay();stormRoll();}
  hudT+=dt;if(hudT>2){hudT=0;updateHUD();checkMatureCrops();}
  // draw
