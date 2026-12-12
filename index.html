@@ -75,7 +75,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.4.0";
+const W=420,H=760,VERSION="1.5.0";
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -223,7 +223,7 @@ const SPRITES=["dir-front","dir-back","dir-left","dir-right","dir-se","dir-sw","
  "face-blink","face-talk","face-talk-wide","face-sad","face-angry","face-sleepy",
  ...Array.from({length:6},(_,i)=>"walk-side-"+i),...Array.from({length:4},(_,i)=>"walk-front-"+i),
  ...Array.from({length:4},(_,i)=>"walk-back-"+i),...Array.from({length:6},(_,i)=>"hop-"+i),
- ...Array.from({length:6},(_,i)=>"pose-"+i),...Array.from({length:6},(_,i)=>"action-"+i),
+ ...Array.from({length:6},(_,i)=>"pose-"+i),...Array.from({length:6},(_,i)=>"action-"+i),...Array.from({length:4},(_,i)=>"tailwag-"+i),
  ...ALLPLANTS.flatMap(pl=>[0,1,2,3].map(st=>"crop-"+pl.id+"-"+st)),
  ...NPCS.map(n=>"npc-"+n.id)];
 /* ---------- rooms & colliders ---------- */
@@ -288,7 +288,7 @@ function findPath(room,sx,sy,tx,ty){
 const chu={x:S.x||210,y:S.y||520,room:S.room in ROOMS?S.room:"living",path:[],speed:120,
  anim:"idle",animT:0,face:"front",busyUntil:0,pose:null,poseUntil:0,sayUntil:0,
  emotion:"happy",blinkT:rnd(2,5),blink:0,talkUntil:0,lazyTarget:null,lazyTries:0,carryBall:false,
- airY:0,vy:0,hopping:false,squashUntil:0,bakingUntil:0};
+ airY:0,vy:0,hopping:false,squashUntil:0,bakingUntil:0,wagUntil:0};
 /* ---------- gravity: firmly planted, real hop arcs ---------- */
 const GRAV=1500; // px/s^2
 function startHop(height=40){
@@ -303,7 +303,10 @@ function stepPhysics(dt){
 let ball=null,particles=[],npcState={};
 for(const n of NPCS)npcState[n.id]={room:n.home,x:rnd(90,330),y:rnd(420,600),path:[],t:rnd(2,8),visitUntil:0};
 function say(text,secs=3){const b=$("bubble");b.textContent=text;b.style.display="block";
- chu.sayUntil=now()+secs*1000;chu.talkUntil=now()+secs*1000;}
+ chu.sayUntil=now()+secs*1000;chu.talkUntil=now()+secs*1000;
+ // "*happy tail wag*" (and any tail-wag line) plays the tail-wag animation
+ // for as long as that speech bubble is up
+ if(/tail wag/i.test(text))chu.wagUntil=chu.sayUntil;}
 let toastT=null;
 function toast(t){const el=$("toast");el.textContent=t;el.style.display="block";
  clearTimeout(toastT);toastT=setTimeout(()=>el.style.display="none",2600);}
@@ -512,6 +515,12 @@ function currentSprite(){
    return{name:"hop-"+f,lift:chu.airY};}
  if(now()<chu.squashUntil)return{name:"hop-5"}; // landing crouch
  if(chu.face==="front"){
+   // tail wag: whole-model frames, tail sweeping left<->right (ping-pong),
+   // same canvas/feet anchor as dir-front; wins over talk cycle while the
+   // "*happy tail wag*" bubble (or a petting joy moment) is active
+   if(chu.wagUntil>now()&&!S.sleeping){
+     const wag=[0,1,2,3,2,1];
+     return{name:"tailwag-"+wag[Math.floor(t*8)%6]};}
    // Her ACTUAL eyes blink and her ACTUAL mouth opens: whole-model sprites,
    // same canvas/anchor as dir-front, so the swap has zero shift.
    const em=emotion();
@@ -835,6 +844,7 @@ function playNPC(id){const npc=NPCS.find(n=>n.id===id);
  if(S.friends[id]>=5)award("besties");
  hearts(chu.x,chu.y-130,8);log("Played with "+npc.name);afterCare();}
 function petHer(){if(S.sleeping){wake();return;}
+ chu.wagUntil=now()+2400; // happy moment: tail wags after the hop lands
  startHop(30);say(pick(["Hehe! 💙","That tickles!","More pets please!"]));
  S.needs.happiness=clamp(S.needs.happiness+3,0,100);hearts(chu.x,chu.y-140,6);afterCare();}
 function boop(){if(S.sleeping){wake();return;}
@@ -1169,7 +1179,7 @@ cv.addEventListener("pointerup",e=>{if(!drag)return;const p=stagePos(e);const wa
  else if(fromTop>=0.40&&fromTop<0.62){ // belly rubs
    if(chu.pose==="lay"||chu.pose==="dangle"){say("Hehehe! Belly rubs! 💙");startHop(26);}
    else{say("Hehe! 💙");}
-   hearts(chu.x,chu.y-rc.fh*0.5,7,"💗");S.needs.happiness=clamp(S.needs.happiness+3,0,100);afterCare();}
+   chu.wagUntil=now()+2200;hearts(chu.x,chu.y-rc.fh*0.5,7,"💗");S.needs.happiness=clamp(S.needs.happiness+3,0,100);afterCare();}
  else{say(pick(["Hm? 💙","Hi nick!","*ears perk*","Whatcha doing?"]));
    hearts(chu.x,chu.y-rc.fh*0.85,4);}});
 /* ---------- main loop ---------- */
