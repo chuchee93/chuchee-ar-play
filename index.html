@@ -73,7 +73,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.0.0";
+const W=420,H=760,VERSION="1.1.0";
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -196,6 +196,7 @@ applyDecay();
 const IMG={};
 function loadImg(name){return new Promise(res=>{const i=new Image();i.onload=()=>{IMG[name]=i;res();};i.onerror=res;i.src="assets/"+name+".png";});}
 const SPRITES=["dir-front","dir-back","dir-left","dir-right","dir-se","dir-sw","dir-ne","dir-nw",
+ "face-blink","face-talk","face-talk-wide","face-sad","face-angry","face-sleepy",
  ...Array.from({length:6},(_,i)=>"walk-side-"+i),...Array.from({length:4},(_,i)=>"walk-front-"+i),
  ...Array.from({length:4},(_,i)=>"walk-back-"+i),...Array.from({length:6},(_,i)=>"hop-"+i),
  ...Array.from({length:6},(_,i)=>"pose-"+i),...Array.from({length:6},(_,i)=>"action-"+i)];
@@ -205,7 +206,7 @@ const ROOMS={
  living:{indoor:true,colliders:[[30,300,180,70,"couch"],[300,250,90,120,"bookshelf"],[330,520,60,60,"flower"],[20,520,70,50,"table"]],
    spots:{couch:[120,385],read:[345,400],flower:[320,600],window:[210,300]}},
  kitchen:{indoor:true,colliders:[[20,240,90,150,"fridge"],[150,300,140,60,"counter"],[300,480,90,70,"table"],[40,560,80,50,"bowl"]],
-   spots:{fridge:[150,330],table:[345,580],bowl:[150,585]}},
+   spots:{fridge:[150,330],table:[345,580],bowl:[128,592]}},
  bathroom:{indoor:true,colliders:[[30,280,170,90,"tub"],[310,270,70,80,"toilet"],[300,480,90,60,"sink"]],
    spots:{tub:[115,395],toilet:[345,375],sink:[345,565]}},
  bedroom:{indoor:true,colliders:[[40,300,190,110,"bed"],[320,280,70,90,"dresser"],[330,520,60,60,"lamp"]],
@@ -325,6 +326,7 @@ function wallRoom(wall,floor){ctx.fillStyle=wall;ctx.fillRect(0,0,W,330);
  if(phase()==="night"||phase()==="dusk"){const lg=ctx.createRadialGradient(210,300,10,210,300,330);
    lg.addColorStop(0,"#ffd98a44");lg.addColorStop(1,"#00000000");ctx.fillStyle=lg;ctx.fillRect(0,0,W,H);}}
 function drawRoom(){
+ ctx.textAlign="center";ctx.textBaseline="middle";
  const r=chu.room;
  if(r==="ar"){ctx.clearRect(0,0,W,H);return;}
  if(r==="living"||r==="friend-mochi"||r==="friend-clover"){
@@ -335,15 +337,15 @@ function drawRoom(){
    if(r==="living"){rr(300,250,90,120,8,"#8a5a33"); // bookshelf
      const cols=["#e74c3c","#f39c12","#2ecc71","#3498db","#9b59b6","#e91e63"];
      for(let s=0;s<3;s++)for(let i=0;i<6;i++)rr(308+i*13,262+s*38,10,30,2,cols[(i+s)%6]);
-     rr(338,540,44,44,8,"#c96f4a");ctx.font="34px serif";ctx.fillText("🌸",340,548);}
-   else{ctx.font="44px serif";ctx.fillText(r==="friend-mochi"?"🐱":"🥕",318,330);}
-   rr(20,520,70,50,10,"#8a5a33");ctx.font="26px serif";ctx.fillText("☕",40,528);}
+     rr(338,540,44,44,8,"#c96f4a");ctx.font="34px serif";ctx.fillText("🌸",360,560);}
+   else{ctx.font="44px serif";ctx.fillText(r==="friend-mochi"?"🐱":"🥕",340,340);}
+   rr(20,520,70,50,10,"#8a5a33");ctx.font="26px serif";ctx.fillText("☕",55,545);}
  else if(r==="kitchen"){wallRoom("#f7ecd2","#cbb28a");
    rr(20,240,90,150,12,"#dfe9f2");ctx.strokeStyle="#9db8cc";ctx.strokeRect(20,240,90,150);
-   ctx.font="30px serif";ctx.fillText("🧲",48,300);
+   ctx.font="30px serif";ctx.fillText("🧲",65,315);
    rr(150,300,140,60,8,"#a9744f");rr(150,288,140,20,8,"#e8dcc8");
-   ctx.font="28px serif";ctx.fillText("🍞 🍎",176,296);
-   rr(300,480,90,70,12,"#a9744f");ctx.font="30px serif";ctx.fillText("🍲",328,492);
+   ctx.font="28px serif";ctx.fillText("🍞 🍎",220,318);
+   rr(300,480,90,70,12,"#a9744f");ctx.font="30px serif";ctx.fillText("🍲",345,515);
    ctx.beginPath();ctx.ellipse(80,585,42,16,0,0,7);ctx.fillStyle="#3f8cff";ctx.fill();
    ctx.beginPath();ctx.ellipse(80,580,34,11,0,0,7);ctx.fillStyle="#8a5a33";ctx.fill();}
  else if(r==="bathroom"){wallRoom("#cfeef5","#a8d4e0");
@@ -353,12 +355,12 @@ function drawRoom(){
    ctx.fillStyle="#fff";for(let i=0;i<12;i++){ctx.beginPath();ctx.arc(58+(i*29)%116,292+(i*13)%18,6+(i%3)*3,0,7);ctx.fill();}
    rr(322,300,46,44,12,"#fff");rr(314,344,62,14,7,"#dfe9f2");rr(330,358,30,26,6,"#fff"); // toilet
    rr(300,480,90,60,10,"#ffffff");ctx.beginPath();ctx.ellipse(345,505,30,12,0,0,7);ctx.fillStyle="#bfe9ff";ctx.fill();
-   ctx.font="28px serif";ctx.fillText("🪥",330,452);}
+   ctx.font="28px serif";ctx.fillText("🪥",345,465);}
  else if(r==="bedroom"){wallRoom("#e3d5f2","#9a7ab8");
    rr(40,330,190,80,16,"#5a7ac8");rr(40,300,190,52,16,"#7a9ae0"); // bed
    rr(52,308,64,36,12,"#fff");rr(40,352,190,58,14,"#ff9ec6");
-   ctx.font="24px serif";ctx.fillText("⭐ 🌙",120,250);
-   rr(320,280,70,90,8,"#8a5a33");ctx.font="28px serif";ctx.fillText("🧸",338,296);
+   ctx.font="24px serif";ctx.fillText("⭐ 🌙",175,252);
+   rr(320,280,70,90,8,"#8a5a33");ctx.font="28px serif";ctx.fillText("🧸",355,325);
    rr(344,540,10,44,4,"#666");ctx.beginPath();ctx.moveTo(326,540);ctx.lineTo(372,540);ctx.lineTo(360,508);ctx.lineTo(338,508);ctx.fillStyle="#ffd98a";ctx.fill();}
  else if(r==="garden"){drawSky();ground();
    ctx.fillStyle="#8a5a33";for(let x=8;x<W;x+=42)ctx.fillRect(x,282,8,44);ctx.fillRect(0,296,W,7);
@@ -367,30 +369,29 @@ function drawRoom(){
      rr(x-34,y-26,68,52,10,p?"#6b4429":"#7d5233");
      ctx.fillStyle="#00000022";for(let k=0;k<3;k++)ctx.fillRect(x-28,y-16+k*15,56,4);
      if(p){const pl=plantById(p.id);const g=growth(p);
-       ctx.font=(16+g*22)+"px serif";ctx.textAlign="center";
-       ctx.fillText(g>=1?pl.icon:g>0.55?"🌿":g>0.25?"🌱":"·",x,y-4);
-       if(g>=1){ctx.font="15px serif";ctx.fillText("✨",x+22,y-30);}
-       if(p.moisture<28){ctx.font="14px serif";ctx.fillText("💧?",x-22,y-30);}
-       ctx.textAlign="left";}}
-   ctx.font="26px serif";ctx.fillText("🪣",356,700);}
+       ctx.font=(16+g*22)+"px serif";
+       ctx.fillText(g>=1?pl.icon:g>0.55?"🌿":g>0.25?"🌱":"·",x,y-2);
+       if(g>=1){ctx.font="15px serif";ctx.fillText("✨",x+24,y-20);}
+       if(p.moisture<28){ctx.font="14px serif";ctx.fillText("💧?",x-24,y-20);}}}
+   ctx.font="26px serif";ctx.fillText("🪣",368,712);}
  else if(r==="town"){drawSky();ground();
    ctx.fillStyle="#b8b0a4";ctx.fillRect(0,430,W,H-430);
    ctx.fillStyle="#fff8";for(let y=470;y<H;y+=64)ctx.fillRect(196,y,28,34);
    rr(20,260,150,140,10,"#f2c48d");ctx.beginPath();ctx.moveTo(8,262);ctx.lineTo(95,200);ctx.lineTo(182,262);ctx.fillStyle="#c94f6d";ctx.fill();
    rr(66,320,58,80,8,"#8a5a33");rr(34,282,44,40,6,"#bfe9ff");
-   ctx.fillStyle="#17365e";ctx.font="bold 19px sans-serif";ctx.fillText("🐾 PAW SHOP",30,246);
+   ctx.fillStyle="#17365e";ctx.font="bold 19px sans-serif";ctx.fillText("🐾 PAW SHOP",95,246);
    rr(250,260,150,140,10,"#a8d4f0");ctx.beginPath();ctx.moveTo(238,262);ctx.lineTo(325,200);ctx.lineTo(412,262);ctx.fillStyle="#5a7ac8";ctx.fill();
-   rr(300,320,52,80,8,"#5a4a7a");ctx.fillStyle="#17365e";ctx.font="bold 16px sans-serif";ctx.fillText("🏠 Friends",282,246);
+   rr(300,320,52,80,8,"#5a4a7a");ctx.fillStyle="#17365e";ctx.font="bold 16px sans-serif";ctx.fillText("🏠 Friends",325,246);
    tree(210,470,.7);}
  else if(r==="shop"){wallRoom("#f7e3c8","#b98a5e");
    rr(30,180,80,90,8,"#a9744f");rr(310,180,80,90,8,"#a9744f");
-   ctx.font="26px serif";ctx.fillText("🌱🧁",38,196);ctx.fillText("🎾🧼",318,196);
+   ctx.font="26px serif";ctx.fillText("🌱🧁",70,225);ctx.fillText("🎾🧼",350,225);
    rr(40,300,340,60,10,"#8a5a33");rr(40,288,340,20,8,"#c99a68");
-   ctx.fillStyle="#17365e";ctx.font="bold 20px sans-serif";ctx.fillText("🐾 Paw Shop",150,140);}
+   ctx.fillStyle="#17365e";ctx.font="bold 20px sans-serif";ctx.fillText("🐾 Paw Shop",210,140);}
  else if(r==="park"){drawSky();ground();tree(70,330,1.1);tree(350,330,1.1);
    rr(150,560,120,18,8,"#8a5a33");rr(150,584,120,14,6,"#a9744f");
    ctx.beginPath();ctx.ellipse(335,635,56,34,0,0,7);ctx.fillStyle="#7ec3f5";ctx.fill();
-   ctx.font="26px serif";ctx.fillText("🦆",316,622);
+   ctx.font="26px serif";ctx.fillText("🦆",335,632);
    ctx.font="20px serif";for(let i=0;i<8;i++)ctx.fillText(pick(["🌼","🌸","🌷"]),30+(i*53)%360,430+(i*37)%260);}
  // weather overlay outdoors / window light indoors
  const outdoor=["garden","town","park"].includes(r);
@@ -427,61 +428,65 @@ function currentSprite(){
    if(Math.abs(dx)>Math.abs(dy)*1.4)return{name:"walk-side-"+(f%6),flip:dx<0};
    if(dy>0)return{name:"walk-front-"+(f%4)};
    return{name:"walk-back-"+(f%4)};}
- if(chu.hopUntil>now())return{name:"hop-"+(Math.floor(t*7)%6)};
+ if(chu.hopUntil>now()){const f=Math.floor(t*7)%6;
+   return{name:"hop-"+f,lift:[0,0,26,34,22,0][f]};}
+ if(chu.face==="front"){
+   // Her ACTUAL eyes blink and her ACTUAL mouth opens: whole-model sprites,
+   // same canvas/anchor as dir-front, so the swap has zero shift.
+   const em=emotion();
+   if(chu.talkUntil>now()){
+     const cyc=["face-talk","face-talk-wide","face-talk","dir-front"];
+     return{name:cyc[Math.floor(t*7)%4]};}
+   if(chu.blink>0)return{name:"face-blink"};
+   if(em==="sad"||em==="hungry")return{name:"face-sad"};
+   if(em==="angry")return{name:"face-angry"};
+   if(em==="sleepy")return{name:"face-sleepy"};}
  return{name:"dir-"+chu.face};}
-function drawSprite(name,x,y,h,flip=false){
- const im=IMG[name];if(!im)return;
- const w=h*im.width/im.height;
+const FIGH=168; // standing figure height on screen; all frames share this scale
+function drawSprite(name,x,y,h=FIGH,flip=false){
+ const im=IMG[name];if(!im)return 0;
+ const k=h/420, cw=480*k; // canvas px -> screen px
  ctx.save();ctx.translate(x,y);if(flip)ctx.scale(-1,1);
- ctx.drawImage(im,-w/2,-h,w,h);ctx.restore();
- return w;}
+ ctx.drawImage(im,-240*k,-465*k,cw,cw);ctx.restore();
+ return cw;}
+// figure height as a fraction of standing height, per sprite (for head/bubble/tap math)
+const SPR_FRAC={"pose-0":.69,"pose-1":.88,"pose-2":.31,"pose-3":.30,"pose-4":.98,
+ "action-0":.71,"action-3":.73,"action-4":.95,"hop-1":.79,"hop-3":.77,"hop-5":.73};
+const sprH=name=>FIGH*(SPR_FRAC[name]||1);
 function drawChu(){
  const t=performance.now()/1000;
  const moving=chu.path.length>0;
- let bob=0,h=168;
- if(!moving&&!chu.pose)bob=Math.sin(t*2.2)*2.5; // breathing
- if(chu.pose==="sleep"||chu.pose==="lay")h=104;
- if(chu.pose==="sit"||chu.pose==="read"||chu.pose==="dangle"||chu.pose==="toilet"||chu.pose==="bath")h=138;
- // shadow
- ctx.beginPath();ctx.ellipse(chu.x,chu.y+6,42,11,0,0,7);ctx.fillStyle="#00000038";ctx.fill();
  const spr=currentSprite();
  const name=typeof spr==="string"?spr:spr.name,flip=typeof spr==="object"&&spr.flip;
- drawSprite(name,chu.x,chu.y+bob,h,flip);
- if(chu.carryBall){ctx.font="26px serif";ctx.fillText("🎾",chu.x+22,chu.y-h*0.52);}
- if(chu.pose==="bath"){ctx.fillStyle="#ffffffdd";
+ const lift=(typeof spr==="object"&&spr.lift)||0;
+ let bob=0;
+ if(!moving&&!chu.pose&&!lift)bob=Math.sin(t*2.2)*2; // breathing, whole body
+ const fh=sprH(name);
+ // shadow anchored under her feet; shrinks when airborne, widens when laying
+ const shW=chu.pose==="lay"||chu.pose==="sleep"?64:42-lift*0.45;
+ ctx.beginPath();ctx.ellipse(chu.x,chu.y+6,Math.max(18,shW),10,0,0,7);
+ ctx.fillStyle="#00000038";ctx.fill();
+ drawSprite(name,chu.x,chu.y+bob-lift,FIGH,flip);
+ if(chu.pose==="bath"){ // tub front occludes her lower body: she sits IN the tub
+   rr(30,322,170,48,20,"#ffffff");rr(30,322,170,16,8,"#eaf6ff");
+   ctx.fillStyle="#ffffffdd";
    for(let i=0;i<16;i++){ctx.beginPath();ctx.arc(chu.x-52+(i*37)%104,chu.y-16-(i*17)%36,7+(i%3)*4,0,7);ctx.fill();}
-   ctx.font="22px serif";ctx.fillText("🫧",chu.x+38,chu.y-h-6);}
+   ctx.font="22px serif";ctx.fillText("🫧",chu.x+52,chu.y-fh-4);}
+ if(chu.carryBall){ctx.font="26px serif";ctx.fillText("🎾",chu.x+34,chu.y-92);}
  if(chu.pose==="sleep"){ctx.font="bold 24px sans-serif";ctx.fillStyle="#cfe6ff";
-   const zz=Math.floor(t*1.2)%3;ctx.fillText("z".repeat(zz+1),chu.x+52,chu.y-h+6-Math.sin(t*2)*4);}
+   const zz=Math.floor(t*1.2)%3;ctx.fillText("z".repeat(zz+1),chu.x+58,chu.y-fh-2-Math.sin(t*2)*4);}
  if(chu.pose==="water"){ctx.strokeStyle="#7ec3f5";ctx.lineWidth=2.5;
    for(let i=0;i<8;i++){const px=chu.x+58+rnd(-4,14);ctx.beginPath();ctx.moveTo(px,chu.y-58);ctx.lineTo(px+rnd(-3,3),chu.y-16);ctx.stroke();}}
- // face: blink + talk + emotion, only on front-facing stills so it never floats
- const frontStill=name==="dir-front"||name==="dir-se"||name==="dir-sw";
- if(frontStill&&!chu.pose){
-   const eyeY=chu.y-h*0.845+bob,eyeDX=h*0.088;
-   if(chu.blink>0){ctx.strokeStyle="#17365e";ctx.lineWidth=3;ctx.lineCap="round";
-     for(const s of[-1,1]){ctx.beginPath();ctx.arc(chu.x+s*eyeDX,eyeY-3,9,0.15*Math.PI,0.85*Math.PI);ctx.stroke();}}
-   const em=emotion();
-   if(em==="angry"){ctx.strokeStyle="#17365e";ctx.lineWidth=3.5;ctx.lineCap="round";
-     ctx.beginPath();ctx.moveTo(chu.x-eyeDX-11,eyeY-17);ctx.lineTo(chu.x-eyeDX+9,eyeY-9);
-     ctx.moveTo(chu.x+eyeDX+11,eyeY-17);ctx.lineTo(chu.x+eyeDX-9,eyeY-9);ctx.stroke();}
-   if(em==="sad"||em==="sleepy"){ctx.strokeStyle="#17365e";ctx.lineWidth=3;ctx.lineCap="round";
-     for(const s of[-1,1]){ctx.beginPath();ctx.moveTo(chu.x+s*eyeDX-10,eyeY-13);ctx.lineTo(chu.x+s*eyeDX+10,eyeY-16);ctx.stroke();}}
-   if(chu.talkUntil>now()){const open=3+Math.abs(Math.sin(t*11))*6;
-     ctx.beginPath();ctx.ellipse(chu.x,chu.y-h*0.745+bob,7,open,0,0,7);
-     ctx.fillStyle="#7a2b3a";ctx.fill();ctx.beginPath();
-     ctx.ellipse(chu.x,chu.y-h*0.745+bob+open*0.4,4.5,open*0.45,0,0,7);ctx.fillStyle="#ff8fab";ctx.fill();}
-   if(em==="hungry"){ctx.font="17px serif";ctx.fillText("💧",chu.x+24,chu.y-h*0.72+bob);}
- }
- // need icon over head
+ // need icon anchored above her actual head
  const n=S.needs;let icon=null;
  if(!S.sleeping){if(n.bathroom>85)icon="🚽";else if(n.hunger<25)icon="🍽️";
    else if(n.cleanliness<25)icon="🛁";else if(n.energy<22)icon="💤";else if(n.happiness<25)icon="💙";}
- if(icon){ctx.font="24px serif";ctx.fillText(icon,chu.x-12,chu.y-h-16+Math.sin(t*3)*3);}
- // speech bubble follows her
+ if(icon){ctx.font="24px serif";ctx.fillText(icon,chu.x,chu.y-fh-18+Math.sin(t*3)*3);}
+ // speech bubble anchored above her head, clamped inside the stage
  const b=$("bubble");
  if(chu.sayUntil>now()){const st=$("stage").getBoundingClientRect();
-   b.style.left=(chu.x/W*st.width)+"px";b.style.top=((chu.y-h-26)/H*st.height)+"px";}
+   const bx=clamp(chu.x,86,W-86),by=Math.max(96,chu.y-fh-24);
+   b.style.left=(bx/W*st.width)+"px";b.style.top=(by/H*st.height)+"px";}
  else b.style.display="none";}
 function drawNPCs(){
  for(const npc of NPCS){const st=npcState[npc.id];
@@ -499,15 +504,16 @@ function drawNPCs(){
      ctx.beginPath();ctx.moveTo(st.x+22,st.y-84);ctx.lineTo(st.x+38,st.y-78);ctx.lineTo(st.x+22,st.y-72);ctx.fillStyle="#f5b93f";ctx.fill();}
    ctx.fillStyle="#17365e";ctx.beginPath();ctx.arc(st.x-9,st.y-88,3.4,0,7);ctx.arc(st.x+9,st.y-88,3.4,0,7);ctx.fill();
    ctx.strokeStyle="#17365e";ctx.lineWidth=2.4;ctx.beginPath();ctx.arc(st.x,st.y-78,7,0.15*Math.PI,0.85*Math.PI);ctx.stroke();
-   ctx.font="bold 13px sans-serif";ctx.textAlign="center";ctx.fillStyle="#fff";
-   ctx.strokeStyle="#00000066";ctx.lineWidth=3;ctx.strokeText(npc.name,st.x,st.y+22);ctx.fillText(npc.name,st.x,st.y+22);
-   ctx.textAlign="left";}}
+   ctx.font="bold 13px sans-serif";ctx.fillStyle="#fff";
+   ctx.strokeStyle="#00000066";ctx.lineWidth=3;ctx.strokeText(npc.name,st.x,st.y+20);ctx.fillText(npc.name,st.x,st.y+20);}}
 function drawBall(){if(!ball||ball.room!==chu.room)return;
  ctx.beginPath();ctx.ellipse(ball.x,ball.y+4,13,4,0,0,7);ctx.fillStyle="#00000033";ctx.fill();
- ctx.font="30px serif";ctx.fillText("🎾",ball.x-15,ball.y-8);}
+ ctx.font="30px serif";ctx.textAlign="center";ctx.textBaseline="middle";
+ ctx.fillText("🎾",ball.x,ball.y-12);}
 function drawParticles(dt){particles=particles.filter(p=>p.life>0);
  for(const p of particles){p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;
-   ctx.globalAlpha=clamp(p.life,0,1);ctx.font="19px serif";ctx.fillText(p.emoji,p.x,p.y);}
+   ctx.globalAlpha=clamp(p.life,0,1);ctx.font="19px serif";
+   ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(p.emoji,p.x,p.y);}
  ctx.globalAlpha=1;}
 /* ---------- care actions & 50/50 laziness ---------- */
 function convince(actionName,doIt){
@@ -533,13 +539,13 @@ function actEat(foodId){
 function actBath(){convince("bath",()=>{
   if(chu.room!=="bathroom")goRoom("bathroom",210,560);
   const[tx,ty]=ROOMS.bathroom.spots.tub;goTo(tx,ty);busy(1);
-  setTimeout(()=>{setPose("bath",4);say("Splash splash! 🫧");
+  setTimeout(()=>{chu.x=115;chu.y=352;setPose("bath",4);say("Splash splash! 🫧");
     S.needs.cleanliness=100;S.needs.happiness=clamp(S.needs.happiness+10,0,100);
     S.counts.bath++;award("first-bath");hearts(chu.x,chu.y-130,7,"🫧");afterCare();},1100);});}
 function actToilet(){convince("toilet",()=>{
   if(chu.room!=="bathroom")goRoom("bathroom",210,560);
   const[tx,ty]=ROOMS.bathroom.spots.toilet;goTo(tx,ty);busy(1);
-  setTimeout(()=>{setPose("toilet",2.6);say("Privacy please! 🚪");
+  setTimeout(()=>{chu.x=345;chu.y=402;setPose("toilet",2.6);say("Privacy please! 🚪");
     setTimeout(()=>{S.needs.bathroom=0;say("Ahh, much better! 💙");toast("🚽 Flush!");
       S.needs.happiness=clamp(S.needs.happiness+4,0,100);afterCare();},2400);},1100);});}
 function actSleep(where){convince("sleep",()=>{
@@ -547,7 +553,8 @@ function actSleep(where){convince("sleep",()=>{
   if(where==="couch"&&chu.room!=="living")goRoom("living",210,560);
   const spot=where==="bed"?ROOMS.bedroom.spots.bed:ROOMS.living.spots.couch;
   goTo(spot[0],spot[1]);
-  setTimeout(()=>{S.sleeping=true;setPose("sleep",9999);say("Night night… 💤");afterCare();},1000);});}
+  setTimeout(()=>{if(where==="bed"){chu.x=135;chu.y=368;}else{chu.x=120;chu.y=362;}
+    S.sleeping=true;setPose("sleep",9999);say("Night night… 💤");afterCare();},1000);});}
 function wake(grumpy=true){if(!S.sleeping&&chu.pose!=="sleep")return false;
  S.sleeping=false;chu.pose=null;setPose("stretch",1.8);
  if(grumpy){chu.grumpyUntil=now()+6000;say("Mmm… five more minutes… 😖");}
@@ -571,10 +578,15 @@ function actFetch(){
          S.stars+=1;hearts(chu.x,chu.y-130,6);afterCare();}},180);},950);}},180);}
 function actRead(){if(chu.room!=="living")goRoom("living",210,560);
  const[sx,sy]=ROOMS.living.spots.couch;goTo(sx,sy);
- setTimeout(()=>{setPose("read",6);say("Once upon a time… 📖");
+ setTimeout(()=>{chu.x=120;chu.y=356;setPose("read",6);say("Once upon a time… 📖");
    S.needs.happiness=clamp(S.needs.happiness+7,0,100);afterCare();},1000);}
-function actSitLay(pose){setPose(pose,8);
- say(pose==="lay"?"Comfy… 💙":"Sitting pretty!");S.needs.happiness=clamp(S.needs.happiness+3,0,100);afterCare();}
+function actSitLay(pose){
+ // on the couch she sits/lays ON the cushion; elsewhere she settles where she is
+ if(chu.room==="living"){const[sx,sy]=ROOMS.living.spots.couch;goTo(sx,sy);
+   setTimeout(()=>{chu.x=120;chu.y=pose==="lay"?362:pose==="dangle"?394:356;
+     setPose(pose,8);say(pose==="lay"?"Comfy… 💙":"Sitting pretty!");},900);}
+ else{setPose(pose,8);say(pose==="lay"?"Comfy… 💙":"Sitting pretty!");}
+ S.needs.happiness=clamp(S.needs.happiness+3,0,100);afterCare();}
 function actWater(plotIdx){
  if(chu.room!=="garden")goRoom("garden",210,680);
  const targets=plotIdx!=null?[plotIdx]:S.plots.map((p,i)=>p?i:-1).filter(i=>i>=0);
@@ -780,7 +792,8 @@ function autonomy(dt){
  if(isNapTime()&&!S.sleeping){say("Nap time… noon already? 💤");
    if(chu.room!=="living")goRoom("living",210,560);
    const[sx,sy]=ROOMS.living.spots.couch;goTo(sx,sy);
-   setTimeout(()=>{if(isNapTime()){S.sleeping=true;setPose("sleep",9999);save();}},1200);return;}
+   setTimeout(()=>{if(isNapTime()){chu.x=120;chu.y=362;
+     S.sleeping=true;setPose("sleep",9999);save();}},1200);return;}
  autoT-=dt;wanderT-=dt;
  if(wanderT<=0){wanderT=rnd(45,90);
    // wander between areas on her own
@@ -797,7 +810,10 @@ function autonomy(dt){
  else if(roll<0.46){say(pick(IDLE_LINES));}
  else if(roll<0.54){chu.hopUntil=now()+1800;say("Whee! 💙");}
  else if(roll<0.62&&r==="garden"){actWater();}
- else if(roll<0.70&&r==="living"){setPose(pick(["read","dangle","lay"]),6);}
+ else if(roll<0.70&&r==="living"){const pose=pick(["read","dangle","lay"]);
+   const[sx,sy]=ROOMS.living.spots.couch;goTo(sx,sy);
+   setTimeout(()=>{if(chu.room==="living"){chu.x=120;
+     chu.y=pose==="lay"?362:pose==="dangle"?394:356;setPose(pose,6);}},900);}
  else if(roll<0.78){ // lazy care attempt: she thinks about it, doesn't do it
    const n=S.needs;
    if(n.hunger<35)say("I'm hungry… but the couch is so comfy. 🥺");
@@ -892,42 +908,72 @@ function photoAR(){
  }catch(e){toast("Photo failed on this device");}}
 /* ---------- input: tap her / tap floor / drag her gently ---------- */
 let drag=null;
+// Her visible rectangle right now: feet anchor at (chu.x,chu.y), figure
+// height from the current sprite, width from its true proportions.
+function chuRect(){
+ const spr=currentSprite();const name=typeof spr==="string"?spr:spr.name;
+ const fh=sprH(name);
+ const w=FIGH*0.62; // body width incl. tail swing, centered on her axis
+ return{left:chu.x-w/2,right:chu.x+w/2,top:chu.y-fh,bottom:chu.y+8,fh};}
 function stagePos(e){const r=$("stage").getBoundingClientRect();
  const t=e.touches?e.touches[0]:e;
  return{x:(t.clientX-r.left)/r.width*W,y:(t.clientY-r.top)/r.height*H};}
+// Furniture/object tap zones = the exact rectangles drawn on screen.
+const TAPZONES={
+ living:[{r:[30,282,180,88],fn:()=>actSitLay("dangle")},
+         {r:[300,250,90,120],fn:actRead},
+         {r:[330,520,60,64],fn:()=>{say("My flower! 🌸");hearts(360,540,5,"🌸");}}],
+ kitchen:[{r:[20,240,90,150],fn:()=>actEat(Object.keys(S.inv.food).find(k=>S.inv.food[k]>0)||"muffin")},
+          {r:[38,564,84,36],fn:()=>actEat(Object.keys(S.inv.food).find(k=>S.inv.food[k]>0)||"muffin")}],
+ bathroom:[{r:[30,282,170,88],fn:actBath},{r:[310,270,70,114],fn:actToilet}],
+ bedroom:[{r:[40,300,190,110],fn:()=>actSleep("bed")}],
+ town:[{r:[8,200,174,200],fn:()=>{goRoom("shop",210,560);say("Hi Bramble! 🦊");}},
+       {r:[238,200,174,200],fn:()=>visitFriend(pick(["mochi","clover"]))}],
+ shop:[{r:[40,288,340,72],fn:()=>openPanel("shop")}],
+ park:[{r:[150,556,120,42],fn:()=>{goTo(210,556);setTimeout(()=>{chu.x=210;chu.y=612;setPose("dangle",8);say("Park bench break! 🌳");},800);}},
+       {r:[279,601,112,68],fn:()=>{say("Hi ducky! 🦆");hearts(335,610,5);}}]};
 cv.addEventListener("pointerdown",e=>{
  const p=stagePos(e);
- const dx=p.x-chu.x,dy=p.y-(chu.y-84);
- if(Math.abs(dx)<58&&p.y>chu.y-190&&p.y<chu.y+16){
-   drag={sx:p.x,sy:p.y,moved:false,t:now()};return;}
- // tap garden plot?
+ const rc=chuRect();
+ if(p.x>rc.left-8&&p.x<rc.right+8&&p.y>rc.top-8&&p.y<rc.bottom){
+   drag={sx:p.x,sy:p.y,gx:p.x-chu.x,gy:p.y-chu.y,moved:false};return;}
+ // tap garden plot (drawn 68x52 at PLOTPOS)
  if(chu.room==="garden"){for(let i=0;i<12;i++){const[px,py]=PLOTPOS[i];
-   if(Math.abs(p.x-px)<36&&Math.abs(p.y-py)<30){
+   if(Math.abs(p.x-px)<=34&&Math.abs(p.y-py)<=26){
      if(S.plots[i]){if(growth(S.plots[i])>=1)actHarvest(i);else actWater(i);}
      else{panelTab=i;openPanel("plant");}
      return;}}}
- // tap NPC?
+ // tap NPC (drawn head+body+name: x±30, y-150..y+28)
  for(const npc of NPCS){const st=npcState[npc.id];
-   if(st.room===chu.room&&Math.hypot(p.x-st.x,p.y-(st.y-60))<52){chatNPC(npc.id);return;}}
+   if(st.room===chu.room&&Math.abs(p.x-st.x)<=34&&p.y>st.y-152&&p.y<st.y+30){
+     chatNPC(npc.id);return;}}
+ // tap the ball
+ if(ball&&ball.room===chu.room&&Math.hypot(p.x-ball.x,p.y-(ball.y-12))<26){actFetch();return;}
+ // tap furniture / buildings (exact drawn rects)
+ for(const z of TAPZONES[chu.room]||[]){const[x,y,w,h]=z.r;
+   if(p.x>=x&&p.x<=x+w&&p.y>=y&&p.y<=y+h){if(!S.sleeping)z.fn();return;}}
  if(S.sleeping){toast("She's asleep… tap her to wake her 💤");return;}
  chu.pose=null;goTo(p.x,p.y,135);});
 cv.addEventListener("pointermove",e=>{if(!drag)return;const p=stagePos(e);
  if(Math.hypot(p.x-drag.sx,p.y-drag.sy)>16){drag.moved=true;
-   // gentle drag (convincing) — colliders still respected, no resizing ever
-   const nx=clamp(p.x,30,W-30),ny=clamp(p.y+60,210,H-36);
+   // gentle drag (convincing): grab point stays under the finger, no jump,
+   // colliders still respected, no resizing ever
+   const nx=clamp(p.x-drag.gx,30,W-30),ny=clamp(p.y-drag.gy,210,H-36);
    if(!blocked(chu.room,nx,ny)){chu.x=nx;chu.y=ny;chu.path=[];chu.pose=null;}}});
 cv.addEventListener("pointerup",e=>{if(!drag)return;const p=stagePos(e);const wasDrag=drag.moved;drag=null;
  if(wasDrag){say("Okay okay, I'm here! 💙");return;}
- // tap zones on her: head / nose / belly / body
  if(S.sleeping||chu.pose==="sleep"){wake();return;}
- const relY=(chu.y-p.y)/168;
- if(relY>0.78&&Math.abs(p.x-chu.x)<20)boop();
- else if(relY>0.72)petHer();
- else if(relY>0.34&&relY<0.62){ // belly rubs
+ // zones measured on her visible figure: head top 30%, nose center of face,
+ // belly 40-62% down from the top of the figure
+ const rc=chuRect();const fromTop=(p.y-rc.top)/rc.fh;
+ if(fromTop<0.30&&Math.abs(p.x-chu.x)<16&&fromTop>0.10)boop();
+ else if(fromTop<0.32)petHer();
+ else if(fromTop>=0.40&&fromTop<0.62){ // belly rubs
    if(chu.pose==="lay"||chu.pose==="dangle"){say("Hehehe! Belly rubs! 💙");chu.hopUntil=now()+800;}
    else{say("Hehe! 💙");}
-   hearts(chu.x,chu.y-90,7,"💗");S.needs.happiness=clamp(S.needs.happiness+3,0,100);afterCare();}
- else{say(pick(["Hm? 💙","Hi nick!","*ears perk*","Whatcha doing?"]));hearts(chu.x,chu.y-140,4);}});
+   hearts(chu.x,chu.y-rc.fh*0.5,7,"💗");S.needs.happiness=clamp(S.needs.happiness+3,0,100);afterCare();}
+ else{say(pick(["Hm? 💙","Hi nick!","*ears perk*","Whatcha doing?"]));
+   hearts(chu.x,chu.y-rc.fh*0.85,4);}});
 /* ---------- main loop ---------- */
 let lastT=performance.now(),decayT=0,hudT=0;
 function loop(t){
