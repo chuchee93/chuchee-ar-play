@@ -37,6 +37,8 @@ video#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;disp
 #bubble:after{content:"";position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);border:9px solid transparent;border-top-color:#fff;border-bottom:0}
 #pawBtn{position:absolute;right:14px;bottom:calc(6px + env(safe-area-inset-bottom));width:66px;height:66px;border-radius:50%;border:3px solid #fff;background:linear-gradient(145deg,#3f8cff,#1b4f9e);color:#fff;font-size:32px;z-index:9;box-shadow:0 6px 18px #0007;cursor:pointer}
 #pawBtn:active{transform:scale(.94)}
+#arBadge{position:absolute;right:6px;bottom:calc(62px + env(safe-area-inset-bottom));z-index:10;background:linear-gradient(145deg,#ff7eb6,#d84f92);color:#fff;border:2.5px solid #fff;border-radius:999px;padding:3px 9px;font-size:13px;font-weight:900;display:none;box-shadow:0 4px 12px #0008;pointer-events:none;animation:arPulse 1.6s ease-in-out infinite}
+@keyframes arPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
 #drawer{position:absolute;left:0;right:0;bottom:0;z-index:8;background:#10233ff2;border-top:3px solid #3f8cff;border-radius:22px 22px 0 0;padding:12px 12px calc(86px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .32s cubic-bezier(.2,1.4,.4,1);max-height:72%;overflow-y:auto}
 #drawer.open{transform:translateY(0)}
 #drawer h3{margin:8px 2px 6px;font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:#9fd0ff}
@@ -79,12 +81,13 @@ button.act.ghost{background:#ffffff1c}
 <div id="cropBanner"></div>
 <div id="toast"></div>
 <button id="pawBtn" aria-label="Menu">🐾</button>
+<div id="arBadge">📷💙</div>
 <div id="drawer"></div>
 <div class="panel" id="panel"><button class="act ghost close" id="panelClose">✕ Close</button><h2 id="panelTitle"></h2><div class="tabs" id="panelTabs"></div><div class="scroll" id="panelBody"></div></div>
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.11.0";
+const W=420,H=760,VERSION="1.12.0";
 /* AI chat endpoint (Cloudflare Workers AI worker). Empty =
    scripted dialogue only. Set after the chuchee-chat worker is deployed and
    the worker in worker/chat-worker.js is deployed. */
@@ -195,7 +198,87 @@ function attentionToday(){if(S.attention.day!==etDay())S.attention={day:etDay(),
  return S.attention.points;}
 function happyCap(){return 50+50*Math.min(1,attentionToday()/ATTENTION_GOAL);}
 function gainHappy(x){S.needs.happiness=clamp(S.needs.happiness+x,0,happyCap());}
-function addAttention(p){attentionToday();S.attention.points+=p;save();}
+function addAttention(p){attentionToday();S.attention.points+=p;S.attention.lastAt=now();save();}
+/* AR hangout desire: she wants to come hang out in nick's world.
+   Scripted, zero AI tokens. Triggers are NOT a fixed schedule — she asks
+   occasionally when she's bored (idle, nothing going on for a while) or
+   when she misses nick (attention low / long since his last visit).
+   Max twice a day, long cooldown, silent while sleeping/napping; a
+   thunderstorm doesn't stop her asking (AR is indoors, cozy). Ignoring
+   her just makes her a little wistful — no extra punishment beyond the
+   existing happiness model. Entering Your Room fulfills it: +2 nick
+   attention (toward his half of her happiness) and a happy hangout. */
+S.arDesire=S.arDesire||{day:etDay(),asks:0,active:false,reason:null,askedAt:0,
+ lastAskAt:0,lastFulfilled:0,hangouts:0,boredSec:0,boredAt:rnd(240,480),wistful:false};
+function arDesire(){const d=S.arDesire;
+ if(d.day!==etDay()){d.day=etDay();d.asks=0;d.boredSec=0;d.boredAt=rnd(240,480);}
+ return d;}
+function arDesireMeter(){const d=arDesire();
+ const bored=Math.min(55,d.boredSec/Math.max(60,d.boredAt)*55);
+ const miss=attentionToday()===0?35:attentionToday()<ATTENTION_GOAL?18:0;
+ const sinceHang=d.lastFulfilled?Math.min(25,(now()-d.lastFulfilled)/3600e3*3):15;
+ return Math.round(clamp(d.active?100:bored+miss+sinceHang,0,100));}
+function arMissingNick(){const h=etParts().hour;
+ if(h<9||isNapTime())return false;
+ if(attentionToday()===0)return true;
+ return attentionToday()<ATTENTION_GOAL&&S.attention.lastAt&&
+   now()-S.attention.lastAt>6*3600e3;}
+function updateARBadge(){const el=$("arBadge");if(!el)return;
+ el.style.display=arDesire().active&&chu.room!=="ar"?"block":"none";}
+const AR_ASK_BORED=["I'm boooored… can I come hang out in your world? 📷💙",
+ "Nothing's happening here… let me visit your room! 📷",
+ "*flops* …take me to your world, nick? 💙📷",
+ "I wanna explore your room! Open the camera? 📷💙"];
+const AR_ASK_MISS=["I miss you, nick… can I hang out in your world? 🥺📷",
+ "Wish I was in your room right now… 📷💙",
+ "Come get me? I wanna be where you are. 🥺💙",
+ "Your world, please? I miss my nick. 📷💗"];
+function maybeAskAR(reason){const d=arDesire();
+ if(d.active||chu.room==="ar"||S.sleeping||isNapTime())return false;
+ if(d.asks>=2)return false;                       // twice a day, max
+ if(now()-d.lastAskAt<3*3600e3)return false;      // long cooldown, no nagging
+ if(now()-d.lastFulfilled<2*3600e3)return false;  // just hung out
+ d.active=true;d.reason=reason;d.askedAt=now();d.lastAskAt=now();d.asks++;
+ d.wistful=false;
+ say(pick(reason==="missing"?AR_ASK_MISS:AR_ASK_BORED)+(isStorm()?" Cozy inside with you sounds perfect 🌩️🏠":""),5);
+ toast("📷 Chu wants to hang out in your world! Tap 🐾 → Your Room");
+ log("Chu asked to hang out in nick's world 📷💙");
+ updateARBadge();save();updateHUD();
+ return true;}
+const AR_HANGOUT_LINES=["Your room is my favorite place. 💙","*sniff sniff* Smells like nick! 💗",
+ "Ooh, what's that over there? 👀","I could hang out here all day. 📷💙",
+ "Throw the ball for me? Fetch in your world! 🎾","Photo together? Say cheese! 📷",
+ "*happy tail wag* Best hangout ever.","Look, look — I'm really here! 💙"];
+let arHangoutT=rnd(40,75);
+function arDesireTick(dt){const d=arDesire();
+ if(chu.room==="ar"){d.boredSec=0;arHangoutT-=dt;
+   if(arHangoutT<=0&&!S.sleeping){arHangoutT=rnd(45,90);
+     say(pick(AR_HANGOUT_LINES),4);}return;}
+ if(d.active){ // unfulfilled ask fades after ~2h: wistful, not punished
+   if(now()-d.askedAt>2*3600e3){d.active=false;d.wistful=true;d.boredSec=0;
+     if(!S.sleeping&&!isNapTime())
+       say(pick(["Maybe later, then… 💙","I'll be here when you're ready. 🥺💙"]),4);
+     updateARBadge();save();updateHUD();}
+   return;}
+ if(S.sleeping||isNapTime())return; // silent while sleeping/napping
+ const idle=!chu.pose&&!chu.path.length&&now()>=chu.busyUntil&&
+   chu.bakingUntil<=now()&&!exchangeBusy;
+ if(idle)d.boredSec+=dt;else d.boredSec=Math.max(0,d.boredSec-dt*3);
+ const missing=arMissingNick();
+ // boredom threshold is randomized (4-8 min idle); missing nick lowers
+ // the bar — she asks sooner. Occasional, never clockwork.
+ if(d.boredSec>=d.boredAt||(missing&&d.boredSec>=d.boredAt*0.45)){
+   if(maybeAskAR(missing?"missing":"bored"))d.boredSec=0;
+   else{d.boredSec=d.boredAt*0.5;d.boredAt=rnd(240,480);}}}
+function fulfillARDesire(){const d=arDesire();
+ const wanted=d.active;
+ const credit=wanted||now()-d.lastFulfilled>4*3600e3;
+ d.active=false;d.reason=null;d.boredSec=0;d.wistful=false;
+ if(credit){d.lastFulfilled=now();d.hangouts++;
+   addAttention(2);gainHappy(9);hearts(chu.x,chu.y-140,10,"💗");
+   log("AR hangout in nick's world 📷💙");}
+ updateARBadge();save();
+ return{wanted,credit};}
 /* Active villagers: own coins, garden plots, produce; bonds between them.
    They tend their gardens twice a day themselves (morning + later), so
    their crops grow without player interaction. */
@@ -1117,6 +1200,7 @@ function updateHUD(){
   `<span class="pill">🪙 ${S.coins}</span><span class="pill">⭐ ${S.stars}</span>`+
   `<span class="pill">📍 ${ROOMNAMES[chu.room]}</span>`+
   (maturePlots().length?`<span class="pill" style="background:#d18a12dd;border-color:#ffe9a8">🌟 ${maturePlots().length} ready 🌻</span>`:"")+
+  (arDesire().active&&chu.room!=="ar"?`<span class="pill" style="background:#d84f92dd;border-color:#ffd3e8">📷💙 hang out?</span>`:"")+
   `<span id="meters">${m("🍽️",n.hunger)}${m("💙",n.happiness)}${m("⚡",n.energy)}${m("🫧",n.cleanliness)}${m("🚽",n.bathroom,true)}${m("❤️",n.health)}</span>`;}
 function roomActions(){
  const r=chu.room,a=[];
@@ -1136,7 +1220,12 @@ function roomActions(){
  if(isFriendRoom(r)){const id=friendIdOf(r);
    B("💬 Chat",()=>chatNPC(id));B("🎾 Play together",()=>playNPC(id));
    B("🛒 "+SHOPS[id].title,()=>openPanel("vshop-"+id),"gold");}
- if(r==="ar"){B("📷 Photo",photoAR);}
+ if(r==="ar"){B("👀 Look around",()=>{startHop(30);
+     say(pick(["Ooh, what's that? 👀💙","Your room is so cozy! 🛋️","*sniff sniff* I like it here. 💗",
+       "Is that your stuff, nick? 👀","Best room ever. No contest. 💙"]),4);
+     hearts(chu.x,chu.y-140,6);},"pink");
+   B("🎾 Fetch in AR",()=>actFetch(),"green");
+   B("📷 Photo together",()=>{say("Cheese! 📷💙",3);photoAR();},"pink");}
  return a;}
 function visitFriend(id){const npc=NPCS.find(n=>n.id===id);
  goRoom(npc.home,150,470);
@@ -1185,8 +1274,8 @@ function buildDrawer(){
  add("dLove","💬 Talk to Chu",()=>openChat("chu"),"pink");
  for(const n of NPCS)add("dLove","💬 "+n.name,()=>openChat(n.id),"ghost");
  for(const a of roomActions())add("dActions",a.label,a.fn,a.cls);
- for(const r of rooms)add("dRooms",(r==="ar"?"📷 ":r==="garden"?"🌻 ":r==="town"?"🏘️ ":r==="park"?"🌳 ":"🏠 ")+ROOMNAMES[r]+(r==="garden"&&maturePlots().length?" 🌟"+maturePlots().length+" ready":""),
-   ()=>{if(r==="ar")enterAR();else{exitAR();goRoom(r,210,560);}closeDrawer();},r===chu.room?"pink":"ghost");
+ for(const r of rooms)add("dRooms",(r==="ar"?"📷 ":r==="garden"?"🌻 ":r==="town"?"🏘️ ":r==="park"?"🌳 ":"🏠 ")+ROOMNAMES[r]+(r==="garden"&&maturePlots().length?" 🌟"+maturePlots().length+" ready":"")+(r==="ar"&&arDesire().active?" 💙 she wants to hang out!":""),
+   ()=>{if(r==="ar")enterAR();else{exitAR();goRoom(r,210,560);}closeDrawer();},r===chu.room||(r==="ar"&&arDesire().active)?"pink":"ghost");
  add("dTown","🛒 Paw Shop",()=>openPanel("shop"),"gold");
  add("dTown","🎒 Inventory",()=>openPanel("inv"));
  add("dTown","💗 Friends & gifts",()=>openPanel("friends"),"pink");
@@ -1295,7 +1384,8 @@ function renderPanel(){
      <div class="card">⚡ Energy ${Math.round(n.energy)}%<br>🫧 Clean ${Math.round(n.cleanliness)}%</div>
      <div class="card">🚽 Bathroom ${Math.round(n.bathroom)}%<br>❤️ Health ${Math.round(n.health)}%</div>
      <div class="card">💙 Nick attention today<br>${attentionToday()}/${ATTENTION_GOAL} ${attentionToday()>=ATTENTION_GOAL?"· full heart! 💗":attentionToday()===0?"· she misses you 🥺":""}</div>
-     <div class="card">🎾 Fetch ×${S.counts.fetch}<br>🌱 Harvests ×${S.counts.harvest}<br>🧑‍🍳 Baked ×${S.counts.bake||0}</div></div>`+
+     <div class="card">🎾 Fetch ×${S.counts.fetch}<br>🌱 Harvests ×${S.counts.harvest}<br>🧑‍🍳 Baked ×${S.counts.bake||0}</div>
+     <div class="card">📷💙 AR hangout desire<br><span class="bar" style="display:inline-block;width:90px;vertical-align:middle"><span class="fill" style="display:block;width:${arDesireMeter()}%"></span></span> ${arDesireMeter()}%<br>${arDesire().active?"She's asking to visit your world! 🥺":arDesire().wistful?"A little wistful… maybe later 💙":"Content for now 💙"} · asked ${arDesire().asks}/2 today · hangouts ×${arDesire().hangouts}</div></div>`+
      (maturePlots().length?`<h3 style="color:#ffe9a8">🌟 Ready to harvest</h3>`+
        maturePlots().map(i=>`<div class="card" style="margin-bottom:6px">🌟 ${plantById(S.plots[i].id).icon} <b>${plantById(S.plots[i].id).name}</b> is ready in the garden!</div>`).join(""):"")+
      `<h3 style="color:#9fd0ff">🏆 Achievements</h3>`+
@@ -1996,12 +2086,18 @@ function npcLife(dt){
 let arStream=null,arContext="living",followMode=false,stepCount=0,lastStep=0;
 async function enterAR(){
  goRoom("ar",210,600);
+ const f=fulfillARDesire();arHangoutT=rnd(40,75);
  try{arStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});
    const v=$("cam");v.srcObject=arStream;v.style.display="block";
-   say("I'm in your room! 📷💙");
+   say(f.wanted?pick(["You came and got me!! 📷💗","I'm in your world!! *happy tail wag* 💙",
+       "Best day ever — hanging out with nick! 💗"])
+     :"I'm in your room! 📷💙",4.5);
  }catch(e){toast("Camera unavailable — she'll play over a cozy backdrop");
-   say("No camera? I'll imagine your room! 💙");}
- updateARBar();}
+   say(f.wanted?"Even imagined, hanging out with you is the best. 💙"
+     :"No camera? I'll imagine your room! 💙",4.5);}
+ if(f.credit)setTimeout(()=>{if(chu.room==="ar")
+   say(pick(["Fetch in your world? 🎾","Photo together? 📷💙","Show me around! 👀"]),4);},5200);
+ updateARBar();updateHUD();}
 function exitAR(){if(arStream){arStream.getTracks().forEach(t=>t.stop());arStream=null;}
  $("cam").style.display="none";followMode=false;updateARBar();}
 function updateARBar(){
@@ -2143,7 +2239,7 @@ function loop(t){
  chu.blinkT-=dt;if(chu.blinkT<=0){chu.blink=0.14;chu.blinkT=rnd(1.8,4.6);}
  if(chu.blink>0)chu.blink-=dt;
  stepPhysics(dt);
- autonomy(dt);npcLife(dt);
+ autonomy(dt);npcLife(dt);arDesireTick(dt);
  decayT+=dt;if(decayT>20){decayT=0;applyDecay();stormRoll();}
  hudT+=dt;if(hudT>2){hudT=0;updateHUD();checkMatureCrops();}
  // draw
@@ -2177,7 +2273,7 @@ async function checkUpdate(){try{
 (async()=>{
  await Promise.all(SPRITES.map(loadImg));
  if(chu.room==="ar")chu.room="living";
- updateHUD();buildDrawer();checkMatureCrops();
+ updateHUD();buildDrawer();checkMatureCrops();updateARBadge();
  if(isNapTime()||S.sleeping){S.sleeping=true;setPose("sleep",9999);
    say(isNapTime()?"Nap time… 💤":"Shh… she's sleeping 💤",4);}
  else say(pick(["Hi nick! 💙","You're here! 💙","I missed you!"]),3.4);
