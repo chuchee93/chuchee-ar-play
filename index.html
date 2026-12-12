@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.20.1";
+const W=420,H=760,VERSION="1.21.0";
 /* AI chat endpoint (Cloudflare Workers AI worker). Empty =
    scripted dialogue only. Set after the chuchee-chat worker is deployed and
    the worker in worker/chat-worker.js is deployed. */
@@ -1484,6 +1484,14 @@ function updateHUD(){
 function roomActions(){
  const r=viewRoom,a=[];
  const B=(label,fn,cls="")=>a.push({label,fn,cls});
+ // Player input never commands Chu (nick): she moves only by her own
+ // autonomy. Drawer actions here are camera/panel only — looking inside
+ // a building moves nick's view, never Chu. Affection + fetch live in
+ // the Love section; tap-wake stays.
+ if(r==="town"){B("🐾 Look inside Paw Shop",
+     ()=>{browseRoom("shop");closeDrawer();});
+   for(const n of NPCS)B("🏠 Look inside "+n.name+"'s house",
+     ()=>{lookInsideFriend(n.id);closeDrawer();});}
  if(r!==chu.room){ // nick is just looking around: nothing here moves her
    if(r==="shop")B("🛒 Shop",()=>openPanel("shop"));
    if(r==="kitchen")B("🧑‍🍳 Recipe Book",()=>openPanel("recipes"),"gold");
@@ -1492,20 +1500,9 @@ function roomActions(){
    B("💙 Go to Chu ("+ROOMNAMES[chu.room]+")",()=>{viewChu();closeDrawer();},"pink");
    return a;}
  if(S.sleeping){B("☀️ Wake her",()=>wake());return a;}
- if(r==="living"){B("🛋️ Sit on couch",()=>actSitLay("dangle"));B("🛋️ Lay on couch",()=>actSitLay("lay"));
-   B("📖 Read together",actRead);}
  if(r==="kitchen"){B("🧑‍🍳 Recipe Book",()=>openPanel("recipes"),"gold");}
- if(r==="bedroom"){B("🛏️ Lay down",()=>actSitLay("lay"));}
- if(r==="town"){B("🐾 Enter Paw Shop",()=>{closeDrawer();
-     chuGo("shop",[210,410],()=>say("Hi Bramble! 🦊"),{purpose:"shopping"});});
-   for(const n of NPCS)B("🏠 Visit "+n.name,()=>visitFriend(n.id));}
  if(r==="shop"){B("🛒 Shop",()=>openPanel("shop"));}
- if(r==="park"){
-   if(season()==="winter")B("❄️ Play in snow",()=>{startHop(44);say("Snow day! ❄️💙");gainHappy(4);afterCare();});
-   else if(season()==="fall")B("🍂 Leaf pile",()=>{startHop(40);say("Crunch crunch! 🍂");gainHappy(4);afterCare();});
-   else B("🌼 Sniff flowers",()=>{say("Mmm, pretty! 🌼");gainHappy(4);afterCare();});}
  if(isFriendRoom(r)){const id=friendIdOf(r);
-   B("🎾 Play together",()=>playNPC(id));
    B("🛒 "+SHOPS[id].title,()=>openPanel("vshop-"+id),"gold");}
  if(r==="ar"){B("👀 Look around",()=>{startHop(30);
      say(pick(["Ooh, what's that? 👀💙","Your room is so cozy! 🛋️","*sniff sniff* I like it here. 💗",
@@ -1549,20 +1546,12 @@ function chuVisitFriend(id,opts={}){
  chuGo(dest,target,greet,{purpose:"visit "+npc.name});
  toast("📍 Chuchee is heading to "+npc.name);
  return true;}
-function visitFriend(id){chuVisitFriend(id);}
+// nick looking inside a friend's house: camera ONLY, Chu is not sent.
+function lookInsideFriend(id){browseRoom("friend-"+id);}
 function chatNPC(id){const npc=NPCS.find(n=>n.id===id);const st=npcState[id];
  st.face=dir8(chu.x-st.x,chu.y-st.y);npcAnim(st,"wave",1.3);npcHop(st,26);
  npcSay(id,lineCtx(id,contextNow(id)),3.6);
  S.friends[id]=clamp((S.friends[id]||0)+0.2,0,10);afterCare();}
-function playNPC(id){const npc=NPCS.find(n=>n.id===id);const st=npcState[id];
- startHop(48);npcHop(st,48);npcAnim(st,"cheer",1.8); // tag: cheer, hop, dash off
- st.path=findPath(st.room,st.x,st.y,rnd(60,W-60),rnd(400,H-90));
- say("Tag! You're it, "+npc.name+"! 🏃");
- S.friends[id]=clamp((S.friends[id]||0)+0.5,0,10);
- gainHappy(8);
- S.needs.cleanliness=clamp(S.needs.cleanliness-5,0,100);
- if(S.friends[id]>=5)award("besties");
- hearts(chu.x,chu.y-130,8);log("Played with "+npc.name);afterCare();}
 function petHer(){if(S.sleeping){wake();return;}addAttention(1);
  chu.wagUntil=now()+2400; // happy moment: tail wags after the hop lands
  startHop(30);say(pick(["Hehe! 💙","That tickles!","More pets please!"]));
@@ -1720,7 +1709,7 @@ function renderPanel(){
      const baked=RECIPES.filter(rc=>(S.inv.products[rc.id]||0)>0);
      return `<div class="shopitem"><div class="ic"><img src="assets/npc-${npc.id}.png" alt="${npc.name}" style="width:44px;height:58px;object-fit:contain"></div><div class="inf">
        <div class="nm">${npc.name}</div><div class="ds">${"💗".repeat(Math.min(5,Math.round(f)))}${"🤍".repeat(Math.max(0,5-Math.round(f)))} · in the ${ROOMNAMES[npcState[npc.id].room]||"town"}<br>🪙 ${S.villagers[npc.id].coins} · 🌻 garden ${S.villagers[npc.id].plots.filter(pl=>pl&&growthStage(pl)>=3).length} ready · ${SHOPS[npc.id].title}</div></div>
-       <button class="act" data-visit="${npc.id}">Visit</button>
+       <button class="act" data-visit="${npc.id}">Look inside</button>
        <button class="act gold" data-vshop="${npc.id}">Shop</button>
        ${flowers.length?`<button class="act pink" data-gift="${npc.id}:${flowers[0].id}">Gift ${flowers[0].icon}</button>`:""}
        ${baked.length?`<button class="act gold" data-giftprod="${npc.id}:${baked[0].id}">Gift ${baked[0].icon}</button>`:""}</div>`;}).join("")+
@@ -1732,7 +1721,7 @@ function renderPanel(){
      const[n,f]=b.dataset.gift.split(":");giftFlower(n,f);});
    body.querySelectorAll("[data-giftprod]").forEach(b=>b.onclick=()=>{
      const[n,f]=b.dataset.giftprod.split(":");giftProduct(n,f);});
-   body.querySelectorAll("[data-visit]").forEach(b=>b.onclick=()=>{closePanel();visitFriend(b.dataset.visit);});
+   body.querySelectorAll("[data-visit]").forEach(b=>b.onclick=()=>{closePanel();lookInsideFriend(b.dataset.visit);});
    body.querySelectorAll("[data-vshop]").forEach(b=>b.onclick=()=>openPanel("vshop-"+b.dataset.vshop));}
  else if(panelKind==="chatlog"){chatLogDayCheck();
    $("panelTitle").textContent="💬 Chat Log";
@@ -2601,8 +2590,12 @@ function photoAR(){
        a.download="chuchee.png";a.click();}
      toast("📷 Photo saved!");});
  }catch(e){toast("Photo failed on this device");}}
-/* ---------- input: tap her / tap floor / drag her gently ---------- */
-let drag=null;
+/* ---------- input: affection + ball + looking around ONLY ----------
+   Nick's taps never influence Chu's movement: no tap-to-walk, no
+   grab/drag her. She moves only by her own autonomy. What taps do:
+   pat / belly rub / boop / tap-wake her, hold + toss the fetch ball,
+   read info (plots, furniture), greet a villager, and move nick's
+   camera inside town buildings to look around. */
 // Her visible rectangle right now: feet anchor at (chu.x,chu.y), figure
 // height from the current sprite, width from its true proportions.
 function chuRect(){
@@ -2615,20 +2608,20 @@ function stagePos(e){const r=$("stage").getBoundingClientRect();
  return{x:(t.clientX-r.left)/r.width*W,y:(t.clientY-r.top)/r.height*H};}
 // Furniture/object tap zones = the exact rectangles drawn on screen.
 const TAPZONES={
- living:[{r:[30,282,180,88],fn:()=>actSitLay("dangle")},
-         {r:[300,250,90,120],fn:actRead},
+ living:[{r:[30,282,180,88],info:true,fn:()=>toast("Chu's couch 🛋️")},
+         {r:[300,250,90,120],info:true,fn:()=>toast("Her bookshelf 📖")},
          {r:[330,520,60,64],info:true,fn:()=>{say("My flower! 🌸");hearts(360,540,5,"🌸");}}],
  kitchen:[{r:[150,288,140,72],info:true,fn:()=>openPanel("recipes")},
           {r:[20,240,90,150],info:true,fn:()=>say("Snacks live here! I'll eat when I'm hungry 🍽️")},
           {r:[38,564,84,36],info:true,fn:()=>say("My bowl! 🥣")}],
  bathroom:[{r:[30,282,170,88],info:true,fn:()=>say("Bubble bath later! 🫧")},{r:[310,270,70,114],info:true,fn:()=>say("Privacy please! 🚪")}],
- bedroom:[{r:[40,300,190,110],fn:()=>actSitLay("lay")}],
+ bedroom:[{r:[40,300,190,110],info:true,fn:()=>toast("Chu's bed 🛏️")}],
+ // tapping a town building: nick's camera goes inside to look around
+ // (whoever is there) — Chu is never sent; she goes only if she decides
  town:[...Object.entries(TOWN_BUILDINGS).map(([room,b])=>({r:[b.x,b.y-16,b.w,b.h+16],
-        fn:()=>{if(room==="shop")chuGo("shop",[210,410],
-          ()=>say("Hi Bramble! 🦊"),{purpose:"shopping"});
-          else visitFriend(room.slice(7));}}))],
+        info:true,fn:()=>browseRoom(room)}))],
  shop:[{r:[40,288,340,72],info:true,fn:()=>openPanel("shop")}],
- park:[{r:[150,556,120,42],fn:()=>{goTo(210,556);setTimeout(()=>{chu.x=210;chu.y=612;setPose("dangle",8);say("Park bench break! 🌳");},800);}},
+ park:[{r:[150,556,120,42],info:true,fn:()=>toast("Park bench 🌳")},
        {r:[279,601,112,68],info:true,fn:()=>{if(season()==="winter"){say("The pond is frozen! ❄️");hearts(335,610,5,"❄️");}
          else{say("Hi ducky! 🦆");hearts(335,610,5);}}}]};
 cv.addEventListener("pointerdown",e=>{
@@ -2639,7 +2632,15 @@ cv.addEventListener("pointerdown",e=>{
    say("Throw it throw it! 🎾",2.4);return;}
  const rc=chuRect();
  if(chu.room===viewRoom&&p.x>rc.left-8&&p.x<rc.right+8&&p.y>rc.top-8&&p.y<rc.bottom){
-   drag={sx:p.x,sy:p.y,gx:p.x-chu.x,gy:p.y-chu.y,moved:false};return;}
+   if(S.sleeping||chu.pose==="sleep"){wake();return;}
+   // zones on her visible figure: nose center-face, head top, belly mid
+   const fromTop=(p.y-rc.top)/rc.fh;
+   if(fromTop<0.30&&Math.abs(p.x-chu.x)<16&&fromTop>0.10)boop();
+   else if(fromTop<0.32)petHer();
+   else if(fromTop>=0.40&&fromTop<0.62)bellyRub();
+   else{say(pick(["Hm? 💙","Hi nick!","*ears perk*","Whatcha doing?"]));
+     hearts(chu.x,chu.y-rc.fh*0.85,4);}
+   return;}
  // tap garden plot (drawn 68x52 at PLOTPOS)
  if(viewRoom==="garden"){for(let i=0;i<12;i++){const[px,py]=PLOTPOS[i];
    if(Math.abs(p.x-px)<=34&&Math.abs(p.y-py)<=26){
@@ -2659,50 +2660,26 @@ cv.addEventListener("pointerdown",e=>{
  for(const npc of NPCS){const st=npcState[npc.id],ns=NPC_SCALE[npc.id]||0.85;
    if(st.room===viewRoom&&Math.abs(p.x-st.x)<=44*ns+6&&p.y>st.y-(FIGH*ns+12)&&p.y<st.y+30){
      chatNPC(npc.id);return;}}
- // tap furniture / buildings (exact drawn rects)
+ // tap furniture / buildings (exact drawn rects): info + camera only.
+ // Town buildings take nick's camera inside, even while Chu sleeps.
  for(const z of TAPZONES[viewRoom]||[]){const[x,y,w,h]=z.r;
-   if(p.x>=x&&p.x<=x+w&&p.y>=y&&p.y<=y+h){
-     if(S.sleeping&&!z.info){toast("She's asleep in bed… 💤");return;}
-     // command taps only work where she actually is; town buildings are
-     // an explicit "go visit" and still send her walking there herself
-     if(chu.room!==viewRoom&&!z.info&&viewRoom!=="town"){
-       toast("Chu is in the "+ROOMNAMES[chu.room]+" 💙");return;}
-     z.fn();return;}}
- if(S.sleeping){toast("She's asleep in bed… tap her to wake her 💤");return;}
- if(chu.room!==viewRoom){toast("Chu is in the "+ROOMNAMES[chu.room]+" 💙");return;}
- cancelTravel(chu);chu.pose=null;goTo(p.x,p.y,135);});
+   if(p.x>=x&&p.x<=x+w&&p.y>=y&&p.y<=y+h){z.fn();return;}}
+ // tapping the floor does nothing — she walks where she decides to walk
+});
 cv.addEventListener("pointermove",e=>{const p=stagePos(e);
  if(ballDrag&&ball&&ball.state==="held"){
    ball.x=clamp(p.x,20,W-20);ball.y=clamp(p.y+12,300,H-36);ball.z=44;
    ballDrag.samples.push({x:p.x,y:p.y,t:performance.now()});
-   ballDrag.samples=ballDrag.samples.filter(q=>performance.now()-q.t<160);
-   return;}
- if(!drag)return;
- if(Math.hypot(p.x-drag.sx,p.y-drag.sy)>16){drag.moved=true;
-   // gentle drag (convincing): grab point stays under the finger, no jump,
-   // colliders still respected, no resizing ever
-   const nx=clamp(p.x-drag.gx,30,W-30),ny=clamp(p.y-drag.gy,210,H-36);
-   if(!blocked(chu.room,nx,ny)){cancelTravel(chu);chu.x=nx;chu.y=ny;chu.path=[];chu.pose=null;}}});
-cv.addEventListener("pointerup",e=>{const p=stagePos(e);
+   ballDrag.samples=ballDrag.samples.filter(q=>performance.now()-q.t<160);}});
+cv.addEventListener("pointerup",e=>{
  if(ballDrag&&ball&&ball.state==="held"){
    const sm=ballDrag.samples;ballDrag=null;
    let vx=0,vy=0;
    if(sm.length>1){const a=sm[0],b=sm[sm.length-1],dt=Math.max(0.016,(b.t-a.t)/1000);
      vx=(b.x-a.x)/dt;vy=(b.y-a.y)/dt;}
-   throwBall(vx,vy);return;}
- if(!drag)return;const wasDrag=drag.moved;drag=null;
- if(wasDrag){say("Okay okay, I'm here! 💙");return;}
- if(S.sleeping||chu.pose==="sleep"){wake();return;}
- // zones measured on her visible figure: head top 30%, nose center of face,
- // belly 40-62% down from the top of the figure
- const rc=chuRect();const fromTop=(p.y-rc.top)/rc.fh;
- if(fromTop<0.30&&Math.abs(p.x-chu.x)<16&&fromTop>0.10)boop();
- else if(fromTop<0.32)petHer();
- else if(fromTop>=0.40&&fromTop<0.62)bellyRub();
- else{say(pick(["Hm? 💙","Hi nick!","*ears perk*","Whatcha doing?"]));
-   hearts(chu.x,chu.y-rc.fh*0.85,4);}});
+   throwBall(vx,vy);}});
 cv.addEventListener("pointercancel",()=>{if(ballDrag&&ball&&ball.state==="held"){
-  ball.state="drop";ball.z=44;ball.vz=0;}ballDrag=null;drag=null;});
+  ball.state="drop";ball.z=44;ball.vz=0;}ballDrag=null;});
 /* ---------- main loop ---------- */
 let lastT=performance.now(),decayT=0,hudT=0;
 function loop(t){
