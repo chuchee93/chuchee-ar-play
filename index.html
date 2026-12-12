@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.25.3";
+const W=420,H=760,VERSION="1.25.4";
 /* AI chat endpoint (Cloudflare Workers AI worker). Empty =
    scripted dialogue only. Set after the chuchee-chat worker is deployed and
    the worker in worker/chat-worker.js is deployed. */
@@ -418,7 +418,7 @@ function etHourAt(ts){return +new Intl.DateTimeFormat("en-US",{timeZone:"America
 const scheduledSleep=h=>h>=22||h<6||(h>=12&&h<14); // night + noon-2 nap
 /* Scripted economy helpers (zero AI tokens): she earns by selling
    harvest/bakes, buys food when stock is low, buys seasonal seeds for
-   empty plots. Player buying/gifting stays optional, never required. */
+   empty plots. Her money is hers: nick has no shop/buying UI at all. */
 const foodStock=()=>Object.values(S.inv.food).reduce((a,b)=>a+b,0)+
   Object.values(S.inv.products).reduce((a,b)=>a+b,0);
 function sellSurplus(targetCoins){ // sell produce/products until target reached
@@ -2019,7 +2019,7 @@ function convince(actionName,doIt){
 function afterCare(){save();updateHUD();}
 function actEat(foodId){
  const food=FOODS.find(f=>f.id===foodId)||FOODS[0];
- if((S.inv.food[food.id]||0)<=0){toast("No "+food.name+" — buy some at the Paw Shop!");say("We're out… shop time? 🛒");return;}
+ if((S.inv.food[food.id]||0)<=0){toast("No "+food.name+" — Chu will shop for herself 🛒");say("We're out… I'll go shopping myself! 🛒");return;}
  convince("eat",()=>{
    busy(1);
    chuGo("kitchen",[300,605],()=>{chu.x=300;chu.y=605;setPose("eatmeal",4.2);
@@ -2064,17 +2064,6 @@ function actEatProduct(id){const r=recipeById(id);if(!r||(S.inv.products[id]||0)
      S.inv.products[id]--;S.needs.hunger=clamp(S.needs.hunger+r.hunger,0,100);
      gainHappy(r.happy);
      S.counts.feed++;award("first-feed");hearts(chu.x,chu.y-120,7,"💙");afterCare();});});}
-function sellProduct(id){if((S.inv.products[id]||0)<=0)return;const r=recipeById(id);
- S.inv.products[id]--;S.coins+=r.sell;S.counts.sell++;award("first-sale");
- say("Bramble: Homemade! 🪙"+r.sell+"!");log("Sold "+r.name+" for "+r.sell+" coins");
- afterCare();renderPanel();}
-function giftProduct(npcId,id){if((S.inv.products[id]||0)<=0)return;const r=recipeById(id);
- S.inv.products[id]--;S.friends[npcId]=clamp((S.friends[npcId]||0)+1.5,0,10);
- S.counts.gift++;award("first-gift");if(S.friends[npcId]>=5)award("besties");
- const npc=NPCS.find(n=>n.id===npcId);
- npcAnim(npcState[npcId],"cheer",1.8);npcHop(npcState[npcId],40);say("I baked this for you, "+npc.name+"! "+r.icon);
- hearts(chu.x,chu.y-130,10,"💗");log("Gifted "+r.name+" to "+npc.name);
- afterCare();closePanel();}
 function actBath(){convince("bath",()=>{
   const[tx,ty]=ROOMS.bathroom.spots.tub;busy(1);
   chuGo("bathroom",[tx,ty],()=>{chu.x=115;chu.y=352;setPose("bath",4);say("Splash splash! 🫧");
@@ -2103,14 +2092,14 @@ function wake(grumpy=true){if(!S.sleeping&&chu.pose!=="sleep")return false;
    Chu chases, grabs it, brings it back, drops it wagging, ready again.
    Only an EXTREMELY hard toss (LOST_SPEED, real effort — normal and
    strong tosses are always safe) loses the ball off-screen. Then fetch
-   is unavailable until Chu buys a new ball herself or nick gifts one. */
+   is unavailable until Chu buys a new ball herself. */
 const LOST_SPEED=3200; // px/s in game coords: crossing the whole screen in ~0.13s
 let ballDrag=null;
 function actFetch(player=true){
  if(S.sleeping){wake();return;}
  if(player){closeDrawer();cancelTravel(chu);}
  if((S.inv.ball||0)<=0){say(pick(["My ball is gone… 🥺","No ball… I miss fetch. 🎾💔"]),3.6);
-   toast("No tennis ball — Chu will buy one herself, or gift her one at the Paw Shop 🎾");return;}
+   toast("No tennis ball — Chu will buy one herself 🎾");return;}
  if(ball&&ball.room===chu.room&&["idle","drop","held"].includes(ball.state)){
    if(player)say("Hold the ball and toss it! 🎾",3);return;}
  if(ball&&["thrown","return"].includes(ball.state))return;
@@ -2133,7 +2122,7 @@ function loseBall(){
  chu.sadUntil=now()+90000;chu.path=[];chu.carryBall=false;
  say(pick(["My ball… it's gone. 🥺🎾","Oh no… where did it go? 💔",
    "That was my favorite ball… 🥺"]),4.5);
- toast("🎾 Ball lost! Fetch unavailable until Chu buys a new one or you gift her one");
+ toast("🎾 Ball lost! Fetch unavailable until Chu buys a new one herself");
  log("The tennis ball was lost on a mighty toss 🎾💨");
  gainHappy(-6);save();updateHUD();}
 function stepBall(dt){
@@ -2228,15 +2217,6 @@ function actHarvest(plotIdx){const p=S.plots[plotIdx];if(!p)return;
    S.inv.produce[p.id]=(S.inv.produce[p.id]||0)+1;
    S.grown[p.id]=(S.grown[p.id]||0)+1;S.counts.harvest++;award("first-harvest");
    say("Harvested "+pl.icon+" "+pl.name+"!");log("Harvested "+pl.name);hearts(x,y-40,6,"✨");afterCare();});}
-function giftFlower(npcId,flowerId){
- if((S.inv.produce[flowerId]||0)<=0)return;
- S.inv.produce[flowerId]--;S.friends[npcId]=clamp((S.friends[npcId]||0)+1,0,10);
- S.counts.gift++;award("first-gift");
- if(S.friends[npcId]>=5)award("besties");
- const npc=NPCS.find(n=>n.id===npcId);
- npcAnim(npcState[npcId],"cheer",1.8);npcHop(npcState[npcId],40);say("For you, "+npc.name+"! "+plantById(flowerId).icon);
- hearts(chu.x,chu.y-130,9,"💗");log("Gifted "+plantById(flowerId).name+" to "+npc.name);
- afterCare();closePanel();}
 /* ---------- mature-crop notifications ---------- */
 // In-app notification system: banner + garden badge + Care Book log.
 // (True push while the app is closed isn't possible from the GitHub Pages
@@ -2286,17 +2266,11 @@ function roomActions(){
    for(const n of NPCS)B("🏠 Look inside "+n.name+"'s house",
      ()=>{lookInsideFriend(n.id);closeDrawer();});}
  if(r!==chu.room){ // nick is just looking around: nothing here moves her
-   if(r==="shop")B("🛒 Shop",()=>openPanel("shop"));
    if(r==="kitchen")B("🧑‍🍳 Recipe Book",()=>openPanel("recipes"),"gold");
-   if(isFriendRoom(r))B("🛒 "+SHOPS[friendIdOf(r)].title,
-     ()=>openPanel("vshop-"+friendIdOf(r)),"gold");
    B("💙 Go to Chu ("+ROOMNAMES[chu.room]+")",()=>{viewChu();closeDrawer();},"pink");
    return a;}
  if(S.sleeping){B("☀️ Wake her",()=>wake());return a;}
  if(r==="kitchen"){B("🧑‍🍳 Recipe Book",()=>openPanel("recipes"),"gold");}
- if(r==="shop"){B("🛒 Shop",()=>openPanel("shop"));}
- if(isFriendRoom(r)){const id=friendIdOf(r);
-   B("🛒 "+SHOPS[id].title,()=>openPanel("vshop-"+id),"gold");}
  if(r==="ar"){B("👀 Look around",()=>{startHop(30);
      say(pick(["Ooh, what's that? 👀💙","Your room is so cozy! 🛋️","*sniff sniff* I like it here. 💗",
        "Is that your stuff, nick? 👀","Best room ever. No contest. 💙"]),4);
@@ -2375,9 +2349,8 @@ function buildDrawer(){
  for(const a of roomActions())add("dActions",a.label,a.fn,a.cls);
  for(const r of rooms)add("dRooms",(r==="ar"?"📷 ":r==="garden"?"🌻 ":r==="town"?"🏘️ ":r==="park"?"🌳 ":"🏠 ")+ROOMNAMES[r]+(r==="garden"&&maturePlots().length?" 🌟"+maturePlots().length+" ready":"")+(r==="ar"&&arDesire().active?" 💙 she wants to hang out!":""),
    ()=>{if(r==="ar")enterAR();else browseRoom(r);closeDrawer();},r===viewRoom||(r==="ar"&&arDesire().active)?"pink":"ghost");
- add("dTown","🛒 Paw Shop",()=>openPanel("shop"),"gold");
  add("dTown","🎒 Inventory",()=>openPanel("inv"));
- add("dTown","💗 Friends & gifts",()=>openPanel("friends"),"pink");
+ add("dTown","💗 Friends",()=>openPanel("friends"),"pink");
  add("dTown","🧑‍🍳 Recipe Book",()=>openPanel("recipes"),"gold");
  add("dTown","📖 Care Book",()=>openPanel("care"));
  add("dTown","🌿 Almanac",()=>openPanel("almanac"));
@@ -2389,72 +2362,15 @@ $("pawBtn").onclick=()=>{buildDrawer();$("drawer").classList.toggle("open");};
 let panelKind=null,panelTab="buy";
 function closePanel(){$("panel").classList.remove("open");panelKind=null;}
 $("panelClose").onclick=closePanel;
-function openPanel(kind){panelKind=kind;closeDrawer();$("panel").classList.add("open");renderPanel();}
+function openPanel(kind){if(kind==="shop"||String(kind).startsWith("vshop-"))return; // no player shop menus: her money is hers
+ panelKind=kind;closeDrawer();$("panel").classList.add("open");renderPanel();}
 function tabs(list){const t=$("panelTabs");t.innerHTML="";
  for(const[id,label]of list){const b=document.createElement("button");
    b.className="act "+(panelTab===id?"pink":"ghost");b.textContent=label;
    b.onclick=()=>{panelTab=id;renderPanel();};t.appendChild(b);}}
 function renderPanel(){
  const body=$("panelBody");
- if(panelKind==="shop"){$("panelTitle").textContent="🐾 Paw Shop · 🪙 "+S.coins;
-   tabs([["buy","🛒 Buy"],["sell","💰 Sell"]]);
-   if(panelTab==="buy"){let h="";
-     const item=(icon,name,desc,price,fn,dis)=>`<div class="shopitem"><div class="ic">${icon}</div>
-       <div class="inf"><div class="nm">${name}</div><div class="ds">${desc}</div></div>
-       <button class="act gold" data-buy="${fn}" ${dis?"disabled":""}>🪙 ${price}</button></div>`;
-     h+="<h3 style='color:#9fd0ff'>Seeds ("+season()+")</h3>";
-     for(const p of ALLPLANTS){const ok=p.seasons.includes(season());
-       h+=item(p.icon,p.name+" seeds",p.kind+" · "+p.days+" days · sells 🪙"+p.sell+" · "+p.seasons.join("/")+(ok?"":" · ❌ out of season")+" · owned "+(S.inv.seeds[p.id]||0),p.seed,"seed:"+p.id,!ok||S.coins<p.seed);}
-     h+="<h3 style='color:#9fd0ff'>Food & supplies</h3>";
-     for(const f of FOODS.filter(f=>!f.shop))h+=item(f.icon,f.name,"+"+f.hunger+" hunger · owned "+(S.inv.food[f.id]||0),f.price,"food:"+f.id,S.coins<f.price);
-     h+=item("🎾","Tennis Ball","For fetch! Owned "+(S.inv.ball||0),15,"ball",S.coins<15);
-     h+=item("🧼","Soap","Bath bubbles. Owned "+(S.inv.soap||0),6,"soap",S.coins<6);
-     body.innerHTML=h;}
-   else{let h="";const ids=Object.keys(S.inv.produce).filter(k=>S.inv.produce[k]>0);
-     const pids=Object.keys(S.inv.products).filter(k=>S.inv.products[k]>0);
-     if(!ids.length&&!pids.length)h="<p class='small'>Nothing to sell yet — grow something in the garden! 🌱</p>";
-     for(const id of pids){const r=recipeById(id);
-       h+=`<div class="shopitem"><div class="ic">${r.icon}</div><div class="inf">
-         <div class="nm">${r.name} ×${S.inv.products[id]} 🧑‍🍳</div><div class="ds">Homemade! Bramble pays 🪙${r.sell} each</div></div>
-         <button class="act green" data-sellprod="${id}">Sell 1</button></div>`;}
-     for(const id of ids){const p=plantById(id);
-       h+=`<div class="shopitem"><div class="ic">${p.icon}</div><div class="inf">
-         <div class="nm">${p.name} ×${S.inv.produce[id]}</div><div class="ds">Bramble pays 🪙${p.sell} each</div></div>
-         <button class="act green" data-sell="${id}">Sell 1</button></div>`;}
-     body.innerHTML=h;}
-   body.querySelectorAll("[data-buy]").forEach(b=>b.onclick=()=>buy(b.dataset.buy));
-   body.querySelectorAll("[data-sell]").forEach(b=>b.onclick=()=>sell(b.dataset.sell));
-   body.querySelectorAll("[data-sellprod]").forEach(b=>b.onclick=()=>sellProduct(b.dataset.sellprod));}
- else if(panelKind&&panelKind.startsWith("vshop-")){
-   const shopId=panelKind.slice(6),npc=NPCS.find(n=>n.id===shopId),v=S.villagers[shopId];
-   $("panelTitle").textContent=SHOPS[shopId].title+" · 🪙 "+S.coins;
-   tabs([["buy","🛒 Buy"],["sell","💰 Sell"]]);
-   const item=(icon,name,desc,price,fn,dis)=>`<div class="shopitem"><div class="ic">${icon}</div>
-     <div class="inf"><div class="nm">${name}</div><div class="ds">${desc}</div></div>
-     <button class="act gold" data-vbuy="${fn}" ${dis?"disabled":""}>🪙 ${price}</button></div>`;
-   let h=`<p class='small'>${SHOPS[shopId].buy}. ${npc.name} has 🪙${v.coins}.</p>`;
-   if(panelTab==="buy"){
-     if(shopId==="mochi")for(const f of FOODS.filter(f=>f.shop==="mochi"))
-       h+=item(f.icon,f.name,"+"+f.hunger+" hunger · +"+f.happy+" happy · owned "+(S.inv.food[f.id]||0),f.price,"food:"+f.id,S.coins<f.price);
-     if(shopId==="clover")for(const f of FLOWERS){const ok=f.seasons.includes(season());
-       const price=Math.round(f.seed*(ok?1:2.2));
-       h+=item(f.icon,f.name+" seeds",(ok?"In season":"⭐ Rare out-of-season")+" · "+f.days+" days · sells 🪙"+f.sell+" · owned "+(S.inv.seeds[f.id]||0),price,"seed:"+f.id,S.coins<price);}
-     if(shopId==="pip")for(const t of TOYS.filter(t=>!t.giftOnly))
-       h+=item(t.icon,t.name,t.desc+" · owned "+(S.inv.toys[t.id]||0),t.price,"toy:"+t.id,S.coins<t.price);
-     if(shopId==="bramble")h+="<p class='small'>Bramble's full stock is at the Paw Shop in town 🐾</p>";
-   }else{
-     const ids=Object.keys(S.inv.produce).filter(k=>S.inv.produce[k]>0);
-     if(!ids.length)h+="<p class='small'>Nothing to sell yet — grow something! 🌱</p>";
-     for(const id of ids){const pl=plantById(id),price=villagerSellPrice(shopId,id);
-       h+=`<div class="shopitem"><div class="ic">${pl.icon}</div><div class="inf">
-         <div class="nm">${pl.name} ×${S.inv.produce[id]}</div>
-         <div class="ds">${npc.name} pays 🪙${price} each${price>pl.sell?" (premium!)":""}</div></div>
-         <button class="act green" data-vsell="${id}">Sell 1</button></div>`;}}
-   body.innerHTML=h;
-   body.querySelectorAll("[data-vbuy]").forEach(b=>b.onclick=()=>{
-     const[kind,id]=b.dataset.vbuy.split(":");buyFromVillager(shopId,kind,id);});
-   body.querySelectorAll("[data-vsell]").forEach(b=>b.onclick=()=>sellToVillager(shopId,b.dataset.vsell));}
- else if(panelKind==="recipes"){$("panelTitle").textContent="🧑‍🍳 Recipe Book";tabs([]);
+ if(panelKind==="recipes"){$("panelTitle").textContent="🧑‍🍳 Recipe Book";tabs([]);
    body.innerHTML="<p class='small'>Chuchee bakes garden crops in the kitchen oven herself — baked goods sell for more than the raw ingredients, fill her up more, and make great gifts. Recipes unlock as she grows their ingredients.</p>"+
    RECIPES.map(r=>{const known=recipeKnown(r);
      const ing=Object.entries(r.ing).map(([id,n])=>{const p=plantById(id);
@@ -2474,12 +2390,11 @@ function renderPanel(){
    for(const f of FORAGE)if(S.inv.produce[f.id])h+=card(f.icon,f.name+" (foraged)",S.inv.produce[f.id]);
    for(const f of FOODS)if(S.inv.food[f.id])h+=card(f.icon,f.name,S.inv.food[f.id]);
    for(const r of RECIPES)if(S.inv.products[r.id])h+=card(r.icon,r.name+" 🧑‍🍳",S.inv.products[r.id]);
-   for(const t of TOYS)if(S.inv.toys[t.id])h+=`<div class="card">${t.icon} <b>${t.name}</b><br>× ${S.inv.toys[t.id]}<br><button class="act pink" data-toy="${t.id}">Play</button></div>`;
+   for(const t of TOYS)if(S.inv.toys[t.id])h+=card(t.icon,t.name,S.inv.toys[t.id]);
    {const gx=xmasState().gifts.chu;
     if(gx&&gx.placed)h+=`<div class="card">🎄 <b>Santa's gift</b><br>${gx.opened?XMAS_GIFTS[gx.gift].icon+" "+XMAS_GIFTS[gx.gift].name+"<br><span class='ds'>"+XMAS_GIFTS[gx.gift].card+"</span>":"🎁 Wrapped, under the tree… open Christmas morning!"}</div>`;}
    h+=card("🎾","Tennis Ball",S.inv.ball||0)+card("🧼","Soap",S.inv.soap||0)+card("📖","Book",S.inv.book||0);
-   body.innerHTML=h+"</div><p class='small'>Chuchee plants, waters, harvests, and bakes on her own. Sell or gift the results. Gift flowers and baked goods from the Friends page. 💗</p>";
-   body.querySelectorAll("[data-toy]").forEach(b=>b.onclick=()=>useToy(b.dataset.toy));}
+   body.innerHTML=h+"</div><p class='small'>Look-only: this is Chuchee's own inventory and her own coins. She plants, waters, harvests, bakes, buys, and sells on her own. 💗</p>";}
  else if(panelKind==="care"){$("panelTitle").textContent="📖 Care Book";tabs([]);
    const n=S.needs;
    body.innerHTML=`<div class="grid2">
@@ -2504,24 +2419,14 @@ function renderPanel(){
        ${p.kind} · ${p.days} days · ${p.seasons.join("/")}<br>Seed 🪙${p.seed} · Sell 🪙${p.sell}${got?"<br>Grown ×"+got:""}</div>`;}).join("")+"</div>";}
  else if(panelKind==="friends"){$("panelTitle").textContent="💗 Friends";tabs([]);
    body.innerHTML=NPCS.map(npc=>{const f=S.friends[npc.id]||0;
-     const flowers=FLOWERS.filter(fl=>(S.inv.produce[fl.id]||0)>0);
-     const baked=RECIPES.filter(rc=>(S.inv.products[rc.id]||0)>0);
      return `<div class="shopitem"><div class="ic"><img src="assets/npc-${npc.id}.png" alt="${npc.name}" style="width:44px;height:58px;object-fit:contain"></div><div class="inf">
        <div class="nm">${npc.name}</div><div class="ds">${"💗".repeat(Math.min(5,Math.round(f)))}${"🤍".repeat(Math.max(0,5-Math.round(f)))} · in the ${ROOMNAMES[npcState[npc.id].room]||"town"}<br>🪙 ${S.villagers[npc.id].coins}${xmasState().gifts[npc.id]&&xmasState().gifts[npc.id].opened?" · 🎄 Santa gave: "+XMAS_GIFTS[xmasState().gifts[npc.id].gift].icon+" "+XMAS_GIFTS[xmasState().gifts[npc.id].gift].name:""} · 🌻 garden ${S.villagers[npc.id].plots.filter(pl=>pl&&growthStage(pl)>=3).length} ready · ${SHOPS[npc.id].title}</div></div>
-       <button class="act" data-visit="${npc.id}">Look inside</button>
-       <button class="act gold" data-vshop="${npc.id}">Shop</button>
-       ${flowers.length?`<button class="act pink" data-gift="${npc.id}:${flowers[0].id}">Gift ${flowers[0].icon}</button>`:""}
-       ${baked.length?`<button class="act gold" data-giftprod="${npc.id}:${baked[0].id}">Gift ${baked[0].icon}</button>`:""}</div>`;}).join("")+
+       <button class="act" data-visit="${npc.id}">Look inside</button></div>`;}).join("")+
      "<h3 style='color:#9fd0ff'>💞 Villager friendships</h3>"+
      NPCS.flatMap((a,i)=>NPCS.slice(i+1).map(b=>
        `<div class="card" style="margin-bottom:6px">${a.emoji} ${a.name} + ${b.emoji} ${b.name}: ${"💗".repeat(Math.min(5,Math.round(bondOf(a.id,b.id))))}${"🤍".repeat(Math.max(0,5-Math.round(bondOf(a.id,b.id))))}</div>`)).join("")+
-     "<p class='small'>Villagers tend their own gardens twice a day, run their shops, visit and help each other, and hang out together. Gift flowers, baked goods, or toys to build friendship. 💙</p>";
-   body.querySelectorAll("[data-gift]").forEach(b=>b.onclick=()=>{
-     const[n,f]=b.dataset.gift.split(":");giftFlower(n,f);});
-   body.querySelectorAll("[data-giftprod]").forEach(b=>b.onclick=()=>{
-     const[n,f]=b.dataset.giftprod.split(":");giftProduct(n,f);});
-   body.querySelectorAll("[data-visit]").forEach(b=>b.onclick=()=>{closePanel();lookInsideFriend(b.dataset.visit);});
-   body.querySelectorAll("[data-vshop]").forEach(b=>b.onclick=()=>openPanel("vshop-"+b.dataset.vshop));}
+     "<p class='small'>Villagers tend their own gardens twice a day, run their shops, visit and help each other, and hang out together. Chu handles her own shopping and gifts. 💙</p>";
+   body.querySelectorAll("[data-visit]").forEach(b=>b.onclick=()=>{closePanel();lookInsideFriend(b.dataset.visit);});}
  else if(panelKind==="events"){$("panelTitle").textContent="🎉 Town Events";tabs([]);
    const es=eventState(),up=upcomingEvents(8);
    body.innerHTML="<p class='small'>Real-life seasonal calendar, Eastern Time. Everyone travels to events themselves — you just watch and enjoy. 🎄 Christmas has its own magic (trees Dec 1, Santa Dec 24, 11 PM).</p>"
@@ -2543,19 +2448,6 @@ function renderPanel(){
        "</div>").join("")
       :"<p class='small'>No conversations logged "+(panelTab==="yesterday"?"yesterday":"yet today")+". When Chu and the villagers chat, it will show up here. 💙</p>");}
 }
-function buy(what){const[kind,id]=what.split(":");
- if(kind==="seed"){const p=plantById(id);if(S.coins<p.seed)return;S.coins-=p.seed;
-   S.inv.seeds[id]=(S.inv.seeds[id]||0)+1;say(p.icon+" seeds!");}
- else if(kind==="food"){const f=FOODS.find(x=>x.id===id);if(S.coins<f.price)return;S.coins-=f.price;
-   S.inv.food[id]=(S.inv.food[id]||0)+1;say(f.icon+" yummy!");}
- else if(kind==="ball"){if(S.coins<15)return;const wasLost=(S.inv.ball||0)<=0;S.coins-=15;S.inv.ball=(S.inv.ball||0)+1;chu.sadUntil=0;say(wasLost?"A new ball?! For me?! 🎾💙 Fetch is back!":"New ball! 🎾");}
- else if(kind==="soap"){if(S.coins<6)return;S.coins-=6;S.inv.soap=(S.inv.soap||0)+1;}
- afterCare();renderPanel();}
-function sell(id){if((S.inv.produce[id]||0)<=0)return;const p=plantById(id);
- S.inv.produce[id]--;S.coins+=p.sell;S.villagers.bramble.coins=Math.max(0,S.villagers.bramble.coins-p.sell);
- S.counts.sell++;award("first-sale");
- say("Bramble: Pleasure doing business! 🪙");log("Sold "+p.name+" for "+p.sell+" coins");
- afterCare();renderPanel();}
 /* ---------- active villagers: gardens, routines, friendship ---------- */
 // Villagers reliably water their own gardens twice daily themselves
 // (morning + later) with no player interaction; friendship help-watering
@@ -2602,38 +2494,9 @@ function stormRoll(){
  save();return struck;}
 // catch up villager gardens for time away, then tend once for today
 tendVillagers((now()-Math.min(...NPCS.map(n=>S.villagers[n.id].lastTend||now())))/864e5);
-function villagerSellPrice(shopId,plantId){
- return Math.round(plantById(plantId).sell*SHOPS[shopId].sellMult(plantId));}
-function sellToVillager(shopId,plantId){
- if((S.inv.produce[plantId]||0)<=0)return false;
- const price=villagerSellPrice(shopId,plantId),v=S.villagers[shopId];
- if(v.coins<price){toast(NPCS.find(n=>n.id===shopId).name+" is short on coins right now 🪙");return false;}
- S.inv.produce[plantId]--;S.coins+=price;v.coins-=price;
- v.produce[plantId]=(v.produce[plantId]||0)+1;
- S.counts.sell++;award("first-sale");
- log("Sold "+plantById(plantId).name+" to "+NPCS.find(n=>n.id===shopId).name+" for "+price+" coins");
- afterCare();renderPanel();return true;}
-function buyFromVillager(shopId,kind,id){
- const v=S.villagers[shopId];let price=0;
- if(kind==="food"){const f=FOODS.find(x=>x.id===id);price=f.price;
-   if(S.coins<price)return;S.inv.food[id]=(S.inv.food[id]||0)+1;say(f.icon+" yummy!");}
- else if(kind==="toy"){const t=TOYS.find(x=>x.id===id);price=t.price;
-   if(S.coins<price)return;S.inv.toys[id]=(S.inv.toys[id]||0)+1;
-   gainHappy(6);say(t.icon+" "+t.name+"!");}
- else if(kind==="seed"){const pl=plantById(id);
-   price=Math.round(pl.seed*(shopId==="clover"&&!pl.seasons.includes(season())?2.2:1)); // rare seasonal premium
-   if(S.coins<price)return;S.inv.seeds[id]=(S.inv.seeds[id]||0)+1;say(pl.icon+" seeds!");}
- else return;
- S.coins-=price;v.coins+=price;afterCare();renderPanel();}
 function useToy(id){if((S.inv.toys[id]||0)<=0)return;const t=TOYS.find(x=>x.id===id);
  gainHappy(t.happy);
  say(t.icon+" "+t.name+" time!");startHop(38);hearts(chu.x,chu.y-130,7,"✨");afterCare();closePanel();}
-function giftToy(npcId,id){if((S.inv.toys[id]||0)<=0)return;
- S.inv.toys[id]--;S.friends[npcId]=clamp((S.friends[npcId]||0)+2,0,10);
- const npc=NPCS.find(n=>n.id===npcId);
- npcAnim(npcState[npcId],"cheer",1.8);npcHop(npcState[npcId],42);
- say("For you, "+npc.name+"! "+TOYS.find(t=>t.id===id).icon);
- hearts(chu.x,chu.y-130,10,"💗");afterCare();closePanel();}
 // friendship event: good friends visit, help-water (only if a watering is
 // still needed today), hang out and play together — visible in the world
 let friendEventT=rnd(40,80);
@@ -3993,7 +3856,7 @@ const TAPZONES={
  // (whoever is there) — Chu is never sent; she goes only if she decides
  town:[...Object.entries(TOWN_BUILDINGS).map(([room,b])=>({r:[b.x,b.y-16,b.w,b.h+16],
         info:true,fn:()=>browseRoom(room)}))],
- shop:[{r:[40,288,340,72],info:true,fn:()=>openPanel("shop")}],
+ shop:[{r:[40,288,340,72],info:true,fn:()=>toast("Paw Shop counter — Chu does her own shopping 🐾🛒")}],
  park:[{r:[150,556,120,42],info:true,fn:()=>toast("Park bench 🌳")},
        {r:[279,601,112,68],info:true,fn:()=>{if(season()==="winter"){say("The pond is frozen! ❄️");hearts(335,610,5,"❄️");}
          else{say("Hi ducky! 🦆");hearts(335,610,5);}}}]};
