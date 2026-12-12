@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.29.4";
+const W=420,H=760,VERSION="1.29.5";
 /* AI chat endpoint (Cloudflare Workers AI worker). Empty =
    scripted dialogue only. Set after the chuchee-chat worker is deployed and
    the worker in worker/chat-worker.js is deployed. */
@@ -737,7 +737,7 @@ const ROOMS={
    spots:{counter:[210,410]}},
  park:{indoor:false,colliders:[[63,330,14,58,"tree trunk"],[343,330,14,58,"tree trunk"],[205,300,10,42,"tree trunk"],[158,558,104,37,"bench"],[279,601,112,68,"pond"],
    [36,442,56,40,"bush"],[328,442,56,40,"bush"],[178,670,64,44,"bush"],[43,514,10,60,"lamp"],[367,514,10,60,"lamp"],
-   [8,376,112,20,"fence"],[300,376,106,20,"fence"],[120,404,180,16,"flower bed"],[84,416,12,34,"park sign post"],[84,638,28,28,"picnic basket"],
+   [8,376,112,20,"fence"],[300,376,106,20,"fence"],[120,404,180,16,"flower bed"],[98,564,8,34,"park sign post"],[84,638,28,28,"picnic basket"],
    [58,440,16,84,"bandstand post"],[346,440,16,84,"bandstand post"],[66,446,288,12,"bandstand rail"],
    [52,490,128,12,"bandstand rail"],[240,490,128,12,"bandstand rail"],
    [224,498,20,20,"music stand"],[156,502,20,20,"music stand"],[102,506,20,20,"music stand"],[292,502,20,20,"music stand"],[344,506,20,20,"music stand"]],
@@ -1100,14 +1100,20 @@ function ensureSnowmen(){
    return S.snowmen;}
  if(S.snowmen.seasonKey!==winterKey())
    S.snowmen={seasonKey:winterKey(),built:{}};
- // migrate any snowman overlapping the Paw Park sign to open ground
+ // migrate snowmen off the bandstand stage (some were built before the
+ // bandstand existed) and out from under the relocated Paw Park sign,
+ // to genuinely open ground — searched, not a fixed list that can fill up
  if(!ensureSnowmen._migrating){ensureSnowmen._migrating=true;
  for(const[who,sm]of Object.entries(S.snowmen.built)){
-   if(sm.room==="park"&&sm.x>116&&sm.x<304&&sm.y>366&&sm.y<484){
+   const onStage=sm.room==="park"&&sm.x>36&&sm.x<384&&sm.y>430&&sm.y<548;
+   const underSign=sm.room==="park"&&sm.x>48&&sm.x<156&&sm.y>524&&sm.y<612;
+   if(onStage||underSign){
      delete S.snowmen.built[who];
-     const spot=[[96,560],[324,560],[210,640],[120,700],[300,700]]
-       .find(([x,y])=>snowmanSpotFree("park",x,y));
-     if(spot){sm.x=spot[0];sm.y=spot[1];}
+     let spot=null;
+     for(let y=560;y<=700&&!spot;y+=10)for(let x=56;x<=W-56&&!spot;x+=10)
+       if(snowmanSpotFree("park",x,y))spot={room:"park",x,y};
+     if(!spot)spot=findSnowmanSpot(who);
+     if(spot){sm.room=spot.room;sm.x=spot.x;sm.y=spot.y;}
      S.snowmen.built[who]=sm;save();}}
  ensureSnowmen._migrating=false;}
  return S.snowmen;}
@@ -1142,7 +1148,9 @@ function snowmanSpotFree(room,x,y){
  if(room==="park"){
    for(const seg of[[64,716,150,620],[150,620,210,560],[210,560,300,600],[356,716,300,620]])
      if(distToSeg(x,y,...seg)<40)return false;
-   if(rectHit(x,y,[114,398,192,28],16)||rectHit(x,y,[140,390,140,70],24)||rectHit(x,y,[46,618,104,70],16))return false;} // incl. Paw Park sign + post
+   if(rectHit(x,y,[114,398,192,28],16)||rectHit(x,y,[140,390,140,70],24)||rectHit(x,y,[46,618,104,70],16))return false;
+   if(rectHit(x,y,[44,436,332,100],20))return false; // bandstand stage — never on stage (nick)
+   if(rectHit(x,y,[60,540,84,58],16))return false;} // Paw Park sign, lower-left of the stage
  if(room==="garden"){
    for(const[px,py]of PLOTPOS)if(rectHit(x,y,[px-34,py-26,68,52],30))return false; // never on a plot
    if(distToSeg(x,y,210,716,210,620)<42)return false;
@@ -1154,7 +1162,7 @@ function findSnowmanSpot(who){
  const seed=[...who].reduce((a,c)=>a+c.charCodeAt(0),0);
  const cands=[];
  for(const room of rooms)
-   for(let y=380;y<=700;y+=20)for(let x=56;x<=W-56;x+=20)
+   for(let y=380;y<=700;y+=10)for(let x=56;x<=W-56;x+=10) // fine grid: open ground is scarce
      if(snowmanSpotFree(room,x,y))cands.push({room,x,y});
  if(!cands.length)return null;
  // deterministic-ish shuffle so builders spread out, still varied
@@ -2727,6 +2735,14 @@ function flowerBed(x,y,w){rr(x,y,w,16,8,"#6b4a2e");
  const icons=sea==="fall"?["🍂","🌼"]:["🌼","🌸","🌷"];
  for(let i=0;i<Math.floor(w/22);i++){ctx.font="14px serif";
    ctx.fillText(icons[i%icons.length],x+12+i*22,y+2);}}
+function drawParkSign(){ // Paw Park sign: lower-left open ground, clear of
+ // the bandstand, lamp, bench and picnic blanket (nick, Dec 12)
+ ctx.fillStyle="#00000022";ctx.beginPath();
+ ctx.ellipse(102,600,34,6,0,0,7);ctx.fill();
+ rr(98,564,8,34,3,"#8a5a33");rr(60,540,84,24,8,"#a9744f");
+ ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;ctx.strokeRect(60,540,84,24);
+ ctx.fillStyle="#fff8ec";ctx.font="bold 13px sans-serif";
+ ctx.fillText("🌳 Paw Park",102,553);}
 function benchDraw(x,y){ctx.fillStyle="#00000022";
  ctx.beginPath();ctx.ellipse(x,y+16,52,8,0,0,7);ctx.fill();
  rr(x-52,y-16,104,10,5,"#8a5a33");rr(x-52,y-2,104,9,4,"#a9744f");
@@ -2805,6 +2821,7 @@ function foregroundDecor(room){
    add(730,()=>benchDraw(150,712));} // bench on grass lot, clear of the centre door
  if(room==="park"){
    add(556,()=>drawBandstandFront()); // rails/steps/stands in front of feet
+   add(598,()=>drawParkSign()); // lower-left open spot, clear of the bandstand (nick)
    for(const[x,y]of[[48,574],[372,574]])add(y,()=>lampPost(x,y));
    for(const nd of FORAGE_NODES.filter(n=>n.room==="park"&&n.kind==="wildberry"))
      add(nd.y+16,()=>berryBush(nd.x,nd.y,nd));}
@@ -3097,9 +3114,6 @@ function drawRoom(){
    rr(52,624,92,58,8,"#e86a8a");ctx.fillStyle="#ffffff66";
    for(let i=0;i<4;i++)ctx.fillRect(52+i*24,624,12,58);
    ctx.font="24px serif";ctx.fillText("🧺",98,652);
-   // park sign
-   rr(86,416,8,34,3,"#8a5a33");rr(48,398,84,24,8,"#a9744f");
-   ctx.fillStyle="#fff8ec";ctx.font="bold 13px sans-serif";ctx.fillText("🌳 Paw Park",90,411);
    benchDraw(210,574);
    const sea=season();
    ctx.beginPath();ctx.ellipse(335,635,56,34,0,0,7);
