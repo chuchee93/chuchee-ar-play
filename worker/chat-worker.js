@@ -4,11 +4,10 @@
 // Cloudflare account, free tier. Groq signup errored and Gemini wanted
 // billing info, so this replaced both.
 //
-// Modes:
-//   {mode:"chat", character, message, personality, context, memories, history}
-//     -> {reply}
+// Modes (exchange only — player chat input was removed to protect
+// the daily AI limit; nick reads conversations in the Chat Log):
 //   {mode:"exchange", a, b, context, state, bond}
-//     -> {lines:[{who,text}, ...]}
+//     -> {lines:[{who,text}, ...]}  hard cap: 2-4 lines, <=80 chars each
 
 const ALLOWED_ORIGIN = "https://chuchee93.github.io";
 const MODEL = "@cf/meta/llama-3.2-3b-instruct";
@@ -31,7 +30,10 @@ const NAME = { chu: "Chuchee", mochi: "Mochi", clover: "Clover", pip: "Pip", bra
 // (~0.026/input token, ~0.075/output token): we charge 0.08/input token
 // and 0.23/output token. Typical chat (~250 in + 60 out) ~= 34 est. neurons,
 // so 2,000 allows ~58 AI chats per character per day worst-case, while real
-// usage lands near 11 neurons/message (~1/3 of estimate).
+// usage lands near 1/3 of estimate. Lean exchange (max_tokens 64,
+// <=4 lines x 80 chars, lean prompt) ~= 32 est. neurons total,
+// ~16 per speaker; 8 exchanges/day worst-case same pair ~= 128 est.
+// per character — far inside the 2,000 cap.
 const CHAR_DAILY_CAP = 2000;
 const GLOBAL_DAILY_CAP = 9000;
 let budgetDay = "";
@@ -121,37 +123,6 @@ export default {
     try { body = await req.json(); } catch { return json({ error: "bad json" }, 400, origin); }
 
     try {
-      if (body.mode === "chat") {
-        const id = NAME[body.character] ? body.character : "chu";
-        const message = String(body.message || "").slice(0, 300);
-        if (!message) return json({ error: "empty message" }, 400, origin);
-        const ctx = body.context || {};
-        const system =
-          "You are " + PERSONALITY[id] +
-          " You live in a cozy little town with Chuchee, Mochi, Clover, Pip and Bramble. " +
-          "Reply in character, warm and brief: 1-2 short sentences, max 40 words. " +
-          "Never break character, never mention being an AI or a language model. " +
-          "Current town state: " + JSON.stringify(ctx).slice(0, 350) +
-          ". Memories: " + (body.memories || []).slice(0, 3).join(" | ").slice(0, 300);
-        const history = (body.history || []).slice(-4).map((m) => ({
-          role: m.who === "you" ? "user" : "assistant",
-          content: String(m.text || "").slice(0, 300),
-        }));
-        const cacheKey = id + "|" + message.toLowerCase() + "|" +
-          JSON.stringify(ctx).slice(0, 200);
-        const cached = cacheGet(cacheKey);
-        if (cached) return json({ reply: cached, cached: true, budget: budgetState() }, 200, origin);
-        const est = estimateNeurons(system.length + message.length +
-          history.reduce((n, m) => n + m.content.length, 0), 60);
-        if (!reserve({ [id]: est }))
-          return json({ error: "daily AI budget reached for " + id }, 429, origin);
-        const reply = await ai(env, system,
-          [...history, { role: "user", content: message }], 60);
-        if (reply) cacheSet(cacheKey, reply.slice(0, 300));
-        if (!reply) return json({ error: "empty reply" }, 502, origin);
-        return json({ reply: reply.slice(0, 300), budget: budgetState() }, 200, origin);
-      }
-
       if (body.mode === "exchange") {
         const a = NAME[body.a] ? body.a : "mochi";
         const b = NAME[body.b] ? body.b : "clover";
@@ -159,18 +130,21 @@ export default {
           "Write a tiny cozy conversation between two villagers in a cute farming town. " +
           NAME[a] + ": " + PERSONALITY[a] + " " + NAME[b] + ": " + PERSONALITY[b] +
           " Context: " + String(body.context || "greeting") +
-          ". Town state: " + JSON.stringify(body.state || {}).slice(0, 300) +
+          ". Town state: " + JSON.stringify(body.state || {}).slice(0, 180) +
           ". Friendship bond: " + (body.bond ?? "n/a") +
           ". Output ONLY 4 lines, alternating speakers, format exactly:\n" +
           a + ": <line>\n" + b + ": <line>\n" + a + ": <line>\n" + b + ": <line>\n" +
-          "Each line max 14 words, warm, in character, occasional emoji.";
-        const est = estimateNeurons(system.length + 30, 90);
+          "Each line VERY short: max 80 characters, warm, in character, occasional emoji.";
+        const est = estimateNeurons(system.length + 30, 64);
         if (!reserve({ [a]: Math.ceil(est / 2), [b]: Math.ceil(est / 2) }))
           return json({ error: "daily AI budget reached" }, 429, origin);
-        const text = await ai(env, system, [{ role: "user", content: "Write the conversation now." }], 90);
+        const text = await ai(env, system, [{ role: "user", content: "Write the conversation now." }], 64);
         const lines = text.split("\n").map((l) => {
           const m = l.match(/^\s*(chu|mochi|clover|pip|bramble)\s*:\s*(.+)$/i);
-          return m ? { who: m[1].toLowerCase(), text: m[2].trim().slice(0, 160) } : null;
+          if (!m) return null;
+          let t = m[2].trim();
+          if (t.length > 80) t = t.slice(0, 80).replace(/\s+\S*$/, ""); // hard cap ~80 chars
+          return { who: m[1].toLowerCase(), text: t };
         }).filter(Boolean).slice(0, 4);
         if (lines.length < 2) return json({ error: "no lines" }, 502, origin);
         return json({ lines, budget: budgetState() }, 200, origin);

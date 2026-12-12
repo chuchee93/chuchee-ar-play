@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.15.0";
+const W=420,H=760,VERSION="1.16.0";
 /* AI chat endpoint (Cloudflare Workers AI worker). Empty =
    scripted dialogue only. Set after the chuchee-chat worker is deployed and
    the worker in worker/chat-worker.js is deployed. */
@@ -1447,7 +1447,7 @@ function roomActions(){
    else if(season()==="fall")B("🍂 Leaf pile",()=>{startHop(40);say("Crunch crunch! 🍂");gainHappy(4);afterCare();});
    else B("🌼 Sniff flowers",()=>{say("Mmm, pretty! 🌼");gainHappy(4);afterCare();});}
  if(isFriendRoom(r)){const id=friendIdOf(r);
-   B("💬 Chat",()=>chatNPC(id));B("🎾 Play together",()=>playNPC(id));
+   B("🎾 Play together",()=>playNPC(id));
    B("🛒 "+SHOPS[id].title,()=>openPanel("vshop-"+id),"gold");}
  if(r==="ar"){B("👀 Look around",()=>{startHop(30);
      say(pick(["Ooh, what's that? 👀💙","Your room is so cozy! 🛋️","*sniff sniff* I like it here. 💗",
@@ -1495,8 +1495,7 @@ function visitFriend(id){chuVisitFriend(id);}
 function chatNPC(id){const npc=NPCS.find(n=>n.id===id);const st=npcState[id];
  st.face=dir8(chu.x-st.x,chu.y-st.y);npcAnim(st,"wave",1.3);npcHop(st,26);
  npcSay(id,lineCtx(id,contextNow(id)),3.6);
- S.friends[id]=clamp((S.friends[id]||0)+0.2,0,10);afterCare();
- openChat(id);}
+ S.friends[id]=clamp((S.friends[id]||0)+0.2,0,10);afterCare();}
 function playNPC(id){const npc=NPCS.find(n=>n.id===id);const st=npcState[id];
  startHop(48);npcHop(st,48);npcAnim(st,"cheer",1.8); // tag: cheer, hop, dash off
  st.path=findPath(st.room,st.x,st.y,rnd(60,W-60),rnd(400,H-90));
@@ -1521,19 +1520,18 @@ function boop(){if(S.sleeping){wake();return;}addAttention(1);
 function buildDrawer(){
  const d=$("drawer");
  const rooms=["living","kitchen","bathroom","bedroom","garden","town","park","ar"];
- d.innerHTML=`<h3>💙 Love & chat</h3><div class="btnrow" id="dLove"></div>
+ d.innerHTML=`<h3>💙 Love</h3><div class="btnrow" id="dLove"></div>
   <h3>${ROOMNAMES[chu.room]}</h3><div class="btnrow" id="dActions"></div>
   <h3>Go to</h3><div class="btnrow" id="dRooms"></div>
   <h3>Town & stuff</h3><div class="btnrow" id="dTown"></div>
-  <p class="small">Chuchee is in the ${ROOMNAMES[chu.room]} · Day ${ageDays()} · ${S.streak}-day streak · ${season()} in Clinton, NC. She looks after herself and her garden — you just bring the love, fetch, and conversation. 💙</p>`;
+  <p class="small">Chuchee is in the ${ROOMNAMES[chu.room]} · Day ${ageDays()} · ${S.streak}-day streak · ${season()} in Clinton, NC. She looks after herself and her garden — you just bring the love and fetch. 💙</p>`;
  const add=(parent,label,fn,cls="")=>{const b=document.createElement("button");
    b.className="act "+cls;b.textContent=label;b.onclick=()=>{fn();buildDrawer();};$(parent).appendChild(b);};
  add("dLove","🤚 Head pats",()=>{petHer();closeDrawer();},"pink");
  add("dLove","💗 Belly rubs",()=>{bellyRub();closeDrawer();},"pink");
  add("dLove","👃 Boop nose",()=>{boop();closeDrawer();},"pink");
  add("dLove","🎾 Play Fetch",()=>{actFetch();closeDrawer();},"green");
- add("dLove","💬 Talk to Chu",()=>openChat("chu"),"pink");
- for(const n of NPCS)add("dLove","💬 "+n.name,()=>openChat(n.id),"ghost");
+ add("dLove","💬 Chat Log",()=>openPanel("chatlog"),"ghost");
  for(const a of roomActions())add("dActions",a.label,a.fn,a.cls);
  for(const r of rooms)add("dRooms",(r==="ar"?"📷 ":r==="garden"?"🌻 ":r==="town"?"🏘️ ":r==="park"?"🌳 ":"🏠 ")+ROOMNAMES[r]+(r==="garden"&&maturePlots().length?" 🌟"+maturePlots().length+" ready":"")+(r==="ar"&&arDesire().active?" 💙 she wants to hang out!":""),
    ()=>{if(r==="ar")enterAR();else{exitAR();goRoom(r,210,560);}closeDrawer();},r===chu.room||(r==="ar"&&arDesire().active)?"pink":"ghost");
@@ -1664,7 +1662,6 @@ function renderPanel(){
      const baked=RECIPES.filter(rc=>(S.inv.products[rc.id]||0)>0);
      return `<div class="shopitem"><div class="ic"><img src="assets/npc-${npc.id}.png" alt="${npc.name}" style="width:44px;height:58px;object-fit:contain"></div><div class="inf">
        <div class="nm">${npc.name}</div><div class="ds">${"💗".repeat(Math.min(5,Math.round(f)))}${"🤍".repeat(Math.max(0,5-Math.round(f)))} · in the ${ROOMNAMES[npcState[npc.id].room]||"town"}<br>🪙 ${S.villagers[npc.id].coins} · 🌻 garden ${S.villagers[npc.id].plots.filter(pl=>pl&&growthStage(pl)>=3).length} ready · ${SHOPS[npc.id].title}</div></div>
-       <button class="act pink" data-chat="${npc.id}">💬 Chat</button>
        <button class="act" data-visit="${npc.id}">Visit</button>
        <button class="act gold" data-vshop="${npc.id}">Shop</button>
        ${flowers.length?`<button class="act pink" data-gift="${npc.id}:${flowers[0].id}">Gift ${flowers[0].icon}</button>`:""}
@@ -1677,23 +1674,21 @@ function renderPanel(){
      const[n,f]=b.dataset.gift.split(":");giftFlower(n,f);});
    body.querySelectorAll("[data-giftprod]").forEach(b=>b.onclick=()=>{
      const[n,f]=b.dataset.giftprod.split(":");giftProduct(n,f);});
-   body.querySelectorAll("[data-chat]").forEach(b=>b.onclick=()=>openChat(b.dataset.chat));
    body.querySelectorAll("[data-visit]").forEach(b=>b.onclick=()=>{closePanel();visitFriend(b.dataset.visit);});
    body.querySelectorAll("[data-vshop]").forEach(b=>b.onclick=()=>openPanel("vshop-"+b.dataset.vshop));}
- else if(panelKind&&panelKind.startsWith("chat-")){
-   const id=panelKind.slice(5),c=S.chat[id];tabs([]);
-   $("panelTitle").textContent="💬 Talk with "+CHARNAME[id]+(CHAT_API_URL?"":" · scripted");
-   body.innerHTML="<div class='chatlog'>"+
-     (c.log.length?c.log.map(m=>`<div class="chatmsg ${m.who==="you"?"you":"them"}">${m.text.replace(/</g,"&lt;")}</div>`).join("")
-       :"<p class='small'>Say hi to "+CHARNAME[id]+"! They remember your chats. 💙</p>")+
-     "</div><div class='chatrow'><input id='chatInput' maxlength='200' placeholder='Type a message…' autocomplete='off'>"+
-     "<button class='act pink' id='chatSend'>Send</button></div>"+
-     (CHAT_API_URL?"":"<p class='small'>AI chat activates once the town AI worker is connected — until then "+CHARNAME[id]+" replies from their scripted lines.</p>");
-   const send=()=>sendChat(id);
-   $("chatSend").onclick=send;
-   $("chatInput").addEventListener("keydown",e=>{if(e.key==="Enter")send();});
-   setTimeout(()=>{const i=$("chatInput");if(i)i.focus();
-     const sc=$("panelBody");if(sc)sc.scrollTop=sc.scrollHeight;},60);}
+ else if(panelKind==="chatlog"){chatLogDayCheck();
+   $("panelTitle").textContent="💬 Chat Log";
+   tabs([["today","Today"],["yesterday","Yesterday"]]);
+   const logData=panelTab==="yesterday"?S.chatLogPrev:S.chatLog;
+   const entries=(logData&&logData.entries)||[];
+   body.innerHTML="<p class='small'>What everyone talked about "+
+     (panelTab==="yesterday"?"yesterday":"today")+
+     " — read-only. The log resets at midnight Eastern. 💙</p>"+
+     (entries.length?entries.map(e=>
+       `<div class="card" style="margin-bottom:8px"><div class="ds">🕐 ${e.time} · 📍 ${e.where}${e.ai?" · ✨ AI":""}</div>`+
+       e.lines.map(l=>`<div style="margin-top:4px"><b>${CHARNAME[l.who]||l.who}:</b> ${String(l.text).replace(/</g,"&lt;")}</div>`).join("")+
+       "</div>").join("")
+      :"<p class='small'>No conversations logged "+(panelTab==="yesterday"?"yesterday":"yet today")+". When Chu and the villagers chat, it will show up here. 💙</p>");}
 }
 function buy(what){const[kind,id]=what.split(":");
  if(kind==="seed"){const p=plantById(id);if(S.coins<p.seed)return;S.coins-=p.seed;
@@ -1842,12 +1837,14 @@ function sharedMeal(aId,bId,room,dish){
        st.x=seat[0];st.y=seat[1];
        st.eatStart=now();st.eatOff=off;st.eatUntil=now()+secs*1000;});}};
  place(aId,A.seat,0);place(bId,B.seat,0.55);
- const talk=(id,delay)=>setTimeout(()=>{
+ const mealLines=[aId,bId,aId,bId].map(id=>({who:id,text:pick(MEAL_LINES[id])}));
+ logConversation(mealLines,ROOMNAMES[room]||"Town",false);
+ const talk=(l,delay)=>setTimeout(()=>{
    if(chu.room!==room)return;
-   const line=pick(MEAL_LINES[id]);
-   if(id==="chu")say(line,3.4);else npcSay(id,line,3.4);
+   if(l.who==="chu")say(l.text,3.4);else npcSay(l.who,l.text,3.4);
    hearts(210,400,4,"💗");},delay);
- talk(aId,3200);talk(bId,6600);talk(aId,10000);talk(bId,13200);
+ talk(mealLines[0],3200);talk(mealLines[1],6600);
+ talk(mealLines[2],10000);talk(mealLines[3],13200);
  if(aId==="chu"||bId==="chu"){const other=aId==="chu"?bId:aId;
    S.friends[other]=clamp((S.friends[other]||0)+0.5,0,10);
    S.needs.hunger=clamp(S.needs.hunger+35,0,100);gainHappy(10);
@@ -2079,18 +2076,40 @@ function npcSay(id,text,secs=3.4){
 function charSay(id,text,secs=3.4){
  if(id==="chu")say(text,secs);else npcSay(id,text,secs);}
 /* villager-villager (and Chu) exchanges: alternating bubbles, talk frames */
+/* ---------- read-only Chat Log: what they conversed about today ----------
+   Timestamped (Eastern) entries of villager-villager + Chu exchanges,
+   AI and notable scripted. No player input. Resets at midnight
+   Eastern: yesterday is archived (one day), today starts fresh. */
+function etTimeLabel(){return new Intl.DateTimeFormat("en-US",
+ {timeZone:"America/New_York",hour:"numeric",minute:"2-digit"}).format(new Date());}
+function chatLogDayCheck(){
+ const today=etDay();
+ if(!S.chatLog||S.chatLog.day!==today){
+   if(S.chatLog&&S.chatLog.entries&&S.chatLog.entries.length)
+     S.chatLogPrev=S.chatLog; // archive yesterday
+   S.chatLog={day:today,entries:[]};save();}
+ return S.chatLog;}
+function logConversation(lines,where,ai){
+ if(!lines||lines.length<2)return;
+ const cl=chatLogDayCheck();
+ cl.entries.push({t:Date.now(),time:etTimeLabel(),
+   where:where||ROOMNAMES[chu.room]||"Town",ai:!!ai,
+   lines:lines.map(l=>({who:l.who,text:String(l.text).slice(0,300)}))});
+ if(cl.entries.length>60)cl.entries=cl.entries.slice(-60);
+ save();}
 let exchangeBusy=false;
 async function playExchange(aId,bId,ctx="greeting"){
  if(exchangeBusy||S.sleeping)return null;
  exchangeBusy=true;
- let lines=null;
+ let lines=null,usedAI=false;
  // budget guard: scripted dialogue carries everything routine; AI
- // villager exchanges are VERY occasional so the daily budget is never
- // burned in a few hours — max 4/day, at least 3 hours apart, spread
- // across the day. Player-initiated chat is always allowed (nick's
- // choice, see sendChat); worker still enforces each character's
+ // villager exchanges are occasional and SHORT (hard cap: 2-4 lines,
+ // each max ~80 characters, lean prompt) so the daily budget is never
+ // burned in a few hours — max 8/day, at least 90 minutes apart.
+ // There is no player chat input (protects the daily AI limit);
+ // worker still enforces each character's
  // 2,000-neuron/day cap + 9,000 global stop, scripted fallback beyond.
- const AI_EXCHANGE_MAX_PER_DAY=4,AI_EXCHANGE_MIN_GAP_MS=3*60*60*1000;
+ const AI_EXCHANGE_MAX_PER_DAY=8,AI_EXCHANGE_MIN_GAP_MS=90*60*1000;
  S.aiBudget=S.aiBudget||{day:"",count:0,last:0};
  const _today=new Date().toDateString();
  if(S.aiBudget.day!==_today){S.aiBudget.day=_today;S.aiBudget.count=0;}
@@ -2100,7 +2119,9 @@ async function playExchange(aId,bId,ctx="greeting"){
    S.aiBudget.count++;S.aiBudget.last=now();save();
    try{const r=await aiFetch({mode:"exchange",a:aId,b:bId,context:ctx,
      state:townContext(aId),bond:aId==="chu"||bId==="chu"?null:bondOf(aId,bId)});
-     if(r&&Array.isArray(r.lines)&&r.lines.length>=2)lines=r.lines.slice(0,4);
+     if(r&&Array.isArray(r.lines)&&r.lines.length>=2){
+       lines=r.lines.slice(0,4).map(l=>({who:l.who,
+         text:String(l.text).slice(0,80)}));usedAI=true;}
    }catch(e){}}
  if(!lines){
    const c2=ctx==="greeting"?contextNow(aId):ctx;
@@ -2116,10 +2137,11 @@ async function playExchange(aId,bId,ctx="greeting"){
    if(l.who==="chu"&&/tail wag/i.test(l.text))chu.wagUntil=now()+3200;
    if(i===lines.length-1)setTimeout(()=>exchangeBusy=false,3400);
  },i*3400));
+ logConversation(lines,ROOMNAMES[(npcState[aId]||{}).room]||ROOMNAMES[chu.room],usedAI);
  remember(aId,"Chatted with "+CHARNAME[bId]+": "+lines[0].text);
  remember(bId,"Chatted with "+CHARNAME[aId]);
  return lines;}
-/* ---------- chat with Chu & villagers (AI-ready) ---------- */
+/* ---------- character memory (feeds AI exchanges) ---------- */
 S.chat=S.chat||{};
 for(const id of["chu","mochi","clover","pip","bramble"])
   S.chat[id]=S.chat[id]||{log:[],mem:[]};
@@ -2143,48 +2165,6 @@ async function aiFetch(payload){
   if(!r.ok)throw new Error("ai "+r.status);
   return await r.json();}
  finally{clearTimeout(to);}}
-function scriptedReply(id,msg){
- const m=msg.toLowerCase();
- const has=(...ws)=>ws.some(w=>m.includes(w));
- if(has("storm","thunder","lightning"))return lineCtx(id,"storm");
- if(has("garden","crop","plant","water","harvest","seed"))return lineCtx(id,has("harvest")?"harvest":"garden");
- if(has("shop","buy","sell","coin","price"))return lineCtx(id,"shop");
- if(has("weather","rain","snow","sunny","cold","hot"))return lineCtx(id,"weather");
- if(has("play","fetch","tag","game","kite"))return lineCtx(id,"play");
- if(has("gift","flower","present","for you"))return lineCtx(id,"gift");
- if(has("friend","love","like you","best"))return lineCtx(id,"friendship");
- if(has("hi","hello","hey","morning","afternoon","evening"))return lineCtx(id,"greeting");
- if(has("bye","goodnight","see you"))return pick(["Bye for now! 💙","See you soon!","Come back anytime!"]);
- if(has("sad","tired","hungry","sick","bad day"))
-   return id==="chu"?"Aww… hug? It will get better 💙":lineCtx(id,"friendship");
- if(has("who are you","your name"))return"I'm "+CHARNAME[id]+"! "+PERSONALITY[id].split(". ")[1]+".";
- return lineCtx(id,contextNow(id));}
-async function sendChat(id){
- const inp=$("chatInput");if(!inp)return;
- const msg=inp.value.trim();if(!msg)return;
- inp.value="";
- const c=S.chat[id];
- c.log.push({who:"you",text:msg});c.log=c.log.slice(-40);
- remember(id,"nick said: "+msg);
- renderPanel();
- let reply=null;
- if(CHAT_API_URL){
-   try{const r=await aiFetch({mode:"chat",character:id,message:msg,
-     personality:PERSONALITY[id],context:townContext(id),
-     memories:c.mem.slice(0,3),history:c.log.slice(-4)});
-     if(r&&r.reply)reply=String(r.reply).slice(0,300);
-   }catch(e){}}
- if(!reply)reply=scriptedReply(id,msg); // graceful scripted fallback
- c.log.push({who:id,text:reply});c.log=c.log.slice(-40);
- remember(id,CHARNAME[id]+" replied: "+reply);
- if(id==="chu"){addAttention(2);say(reply,4);gainHappy(2);}
- else{npcSay(id,reply,4);
-   S.friends[id]=clamp((S.friends[id]||0)+0.1,0,10);
-   if(S.friends[id]>=5)award("besties");}
- save();renderPanel();
- const sc=$("panelBody");if(sc)sc.scrollTop=sc.scrollHeight;
- return reply;}
-function openChat(id){panelTab="chat";openPanel("chat-"+id);}
 
 /* ---------- scripted self-care: 50% thresholds, zero AI tokens ----------
    Each status is checked; at ~half a script activates with a spoken
