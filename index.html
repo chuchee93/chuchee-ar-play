@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.17.0";
+const W=420,H=760,VERSION="1.18.0";
 /* AI chat endpoint (Cloudflare Workers AI worker). Empty =
    scripted dialogue only. Set after the chuchee-chat worker is deployed and
    the worker in worker/chat-worker.js is deployed. */
@@ -2096,7 +2096,16 @@ function logConversation(lines,where,ai,topic,wish){
    where:where||ROOMNAMES[chu.room]||"Town",ai:!!ai,topic:topic||null,wish:!!wish,
    lines:lines.map(l=>({who:l.who,text:String(l.text).slice(0,300)}))});
  if(cl.entries.length>150)cl.entries=cl.entries.slice(-150);
- save();}
+ save();
+ // Wish inbox: send just the 💡 wish line to the chat worker so Chu can
+ // check daily and bring the idea to nick for approval (never auto-built).
+ if(wish&&CHAT_API_URL){
+   const wl=lines.find(l=>/i wish/i.test(l.text))||lines[0];
+   try{fetch(CHAT_API_URL+"/wish",{method:"POST",
+     headers:{"Content-Type":"application/json"},
+     body:JSON.stringify({character:wl.who,text:String(wl.text).slice(0,200),
+       timestamp:Date.now(),where:where||ROOMNAMES[chu.room]||"Town"})})
+     .catch(()=>{});}catch(e){}}}
 let exchangeBusy=false;
 /* AI conversation topics: casual town talk, rotated so they never
    repeat — weather, gardens, shops, meals, friendship, seasons,

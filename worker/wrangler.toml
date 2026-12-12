@@ -5,3 +5,7 @@ workers_dev = true
 
 [ai]
 binding = "AI"
+
+[[r2_buckets]]
+binding = "WISHES_BUCKET"
+bucket_name = "snackdash-menu"

@@ -6,8 +6,19 @@
 //
 // Modes (exchange only — player chat input was removed to protect
 // the daily AI limit; nick reads conversations in the Chat Log):
-//   {mode:"exchange", a, b, context, state, bond}
+//   POST / {mode:"exchange", a, b, context, state, bond}
 //     -> {lines:[{who,text}, ...]}  hard cap: 2-4 lines, <=80 chars each
+// Wish inbox (nick approved Dec 12): ~1-in-10 exchanges voice a 💡 wish
+// for something the town is missing. The game posts just that wish here so
+// Chu can check daily and bring ideas to nick for approval — never built
+// without his OK.
+//   POST /wish {character, text, timestamp, where}  (origin-locked, rate-limited)
+//   GET  /wishes?since=<ms>  (Authorization: Bearer <WISH_READ_TOKEN>)
+//   DELETE /wish?key=<key>   (same token; cleanup)
+// Storage: R2 binding WISHES_BUCKET (existing snackdash-menu bucket,
+// chuchee-wishes/ prefix) — the API token cannot create KV namespaces
+// (401), so R2 is the durable store. Read token is a worker plain_text
+// binding set at deploy time, never present in public game code.
 
 const ALLOWED_ORIGIN = "https://chuchee93.github.io";
 const MODEL = "@cf/meta/llama-3.2-3b-instruct";
@@ -86,8 +97,8 @@ function rateLimited(ip) {
 function cors(origin) {
   return {
     "Access-Control-Allow-Origin": origin === ALLOWED_ORIGIN ? origin : ALLOWED_ORIGIN,
-    "Access-Control-Allow-Methods": "POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization",
     "Content-Type": "application/json",
   };
 }
@@ -111,10 +122,80 @@ async function ai(env, system, turns, maxTokens) {
   return String(out?.response || "").trim();
 }
 
+// ---- Wish inbox ----
+const WISH_PREFIX = "chuchee-wishes/";
+const wishHits = new Map();
+function wishRateLimited(ip) {
+  const t = Date.now();
+  const arr = (wishHits.get(ip) || []).filter((x) => t - x < 60000);
+  arr.push(t); wishHits.set(ip, arr);
+  return arr.length > 10; // wishes are ~10/day; 10/min is plenty
+}
+function readAuthed(req, env) {
+  const tok = env.WISH_READ_TOKEN || "";
+  if (!tok) return false;
+  const auth = req.headers.get("Authorization") || "";
+  return auth === "Bearer " + tok;
+}
+async function handleWishPost(req, env, origin) {
+  if (!env.WISHES_BUCKET) return json({ error: "wish store not configured" }, 503, origin);
+  const ip = req.headers.get("CF-Connecting-IP") || "unknown";
+  if (wishRateLimited(ip)) return json({ error: "slow down a little" }, 429, origin);
+  let body;
+  try { body = await req.json(); } catch { return json({ error: "bad json" }, 400, origin); }
+  const character = NAME[body.character] ? body.character : null;
+  const text = String(body.text || "").trim().slice(0, 200);
+  if (!character || !text) return json({ error: "character and text required" }, 400, origin);
+  const ts = Number(body.timestamp) > 0 ? Number(body.timestamp) : Date.now();
+  const entry = {
+    character, name: NAME[character], text,
+    timestamp: ts, where: String(body.where || "").slice(0, 40),
+    test: body.test === true, receivedAt: Date.now(),
+  };
+  const key = WISH_PREFIX + ts + "-" + Math.random().toString(36).slice(2, 10) + ".json";
+  await env.WISHES_BUCKET.put(key, JSON.stringify(entry),
+    { httpMetadata: { contentType: "application/json" } });
+  return json({ ok: true, key }, 200, origin);
+}
+async function handleWishesGet(req, env, origin, url) {
+  if (!readAuthed(req, env)) return json({ error: "unauthorized" }, 401, origin);
+  if (!env.WISHES_BUCKET) return json({ error: "wish store not configured" }, 503, origin);
+  const since = Number(url.searchParams.get("since") || 0);
+  const listed = await env.WISHES_BUCKET.list({ prefix: WISH_PREFIX, limit: 500 });
+  const wishes = [];
+  for (const obj of listed.objects) {
+    const m = obj.key.slice(WISH_PREFIX.length).match(/^(\d+)-/);
+    if (since && m && Number(m[1]) <= since) continue;
+    const got = await env.WISHES_BUCKET.get(obj.key);
+    if (!got) continue;
+    try { wishes.push({ key: obj.key, ...(await got.json()) }); } catch { /* skip bad */ }
+  }
+  wishes.sort((x, y) => x.timestamp - y.timestamp);
+  return json({ wishes }, 200, origin);
+}
+async function handleWishDelete(req, env, origin, url) {
+  if (!readAuthed(req, env)) return json({ error: "unauthorized" }, 401, origin);
+  if (!env.WISHES_BUCKET) return json({ error: "wish store not configured" }, 503, origin);
+  const key = url.searchParams.get("key") || "";
+  if (!key.startsWith(WISH_PREFIX)) return json({ error: "bad key" }, 400, origin);
+  await env.WISHES_BUCKET.delete(key);
+  return json({ ok: true }, 200, origin);
+}
+
 export default {
   async fetch(req, env) {
     const origin = req.headers.get("Origin") || "";
+    const url = new URL(req.url);
     if (req.method === "OPTIONS") return new Response(null, { headers: cors(origin) });
+    // Wish inbox routes (read/delete are token-protected, no origin needed)
+    if (url.pathname === "/wish" && req.method === "POST") {
+      if (origin && origin !== ALLOWED_ORIGIN) return json({ error: "origin not allowed" }, 403, origin);
+      return handleWishPost(req, env, origin);
+    }
+    if (url.pathname === "/wishes" && req.method === "GET")
+      return handleWishesGet(req, env, origin, url);
+    if (url.pathname === "/wish" && req.method === "DELETE")
+      return handleWishDelete(req, env, origin, url);
     if (req.method !== "POST") return json({ error: "POST only" }, 405, origin);
     if (origin && origin !== ALLOWED_ORIGIN) return json({ error: "origin not allowed" }, 403, origin);
     if (!env.AI) return json({ error: "AI binding not configured" }, 503, origin);
