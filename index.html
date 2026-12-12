@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.13.1";
+const W=420,H=760,VERSION="1.14.0";
 /* AI chat endpoint (Cloudflare Workers AI worker). Empty =
    scripted dialogue only. Set after the chuchee-chat worker is deployed and
    the worker in worker/chat-worker.js is deployed. */
@@ -619,6 +619,7 @@ function emotion(){
  if(n.bathroom>85)return"urgent";
  if(n.hunger<25)return"hungry";
  if(n.energy<22)return"sleepy";
+ if(chu.sadUntil>now())return"sad";
  if(n.cleanliness<25||n.happiness<25)return"sad";
  if(attentionToday()===0&&etParts().hour>=10&&n.happiness<=56)return"sad"; // misses nick
  if(chu.grumpyUntil>now())return"angry";
@@ -993,10 +994,15 @@ function drawNPCs(){
      nb.style.left=(bx/W*stage.width)+"px";nb.style.top=(by/H*stage.height)+"px";}
    else if(nb.dataset.who===npc.id)nb.style.display="none";
    if(st.bubbleUntil>now())nb.dataset.who=npc.id;}}
-function drawBall(){if(!ball||ball.room!==chu.room)return;
- ctx.beginPath();ctx.ellipse(ball.x,ball.y+4,13,4,0,0,7);ctx.fillStyle="#00000033";ctx.fill();
+function drawBall(){if(!ball||ball.room!==chu.room||ball.state==="carried")return;
+ const z=ball.z||0,sh=clamp(1-z/320,0.35,1);
+ ctx.beginPath();ctx.ellipse(ball.x,ball.y+4,13*sh,4*sh,0,0,7);ctx.fillStyle="#00000033";ctx.fill();
+ ctx.save();ctx.translate(ball.x,ball.y-12-z);ctx.rotate(ball.roll||0);
  ctx.font="30px serif";ctx.textAlign="center";ctx.textBaseline="middle";
- ctx.fillText("🎾",ball.x,ball.y-12);}
+ ctx.fillText("🎾",0,0);ctx.restore();
+ if(ball.state==="idle"&&ball.player){ctx.font="bold 12px sans-serif";ctx.fillStyle="#fff";
+  ctx.strokeStyle="#00000088";ctx.lineWidth=3;const t="hold & toss! 🎾";
+  ctx.strokeText(t,ball.x,ball.y-44-z);ctx.fillText(t,ball.x,ball.y-44-z);}}
 function drawParticles(dt){particles=particles.filter(p=>p.life>0);
  for(const p of particles){p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;
    ctx.globalAlpha=clamp(p.life,0,1);ctx.font="19px serif";
@@ -1093,24 +1099,89 @@ function wake(grumpy=true){if(!S.sleeping&&chu.pose!=="sleep")return false;
  S.sleeping=false;chu.pose=null;setPose("stretch",1.8);
  if(grumpy){chu.grumpyUntil=now()+6000;say("Mmm… five more minutes… 😖");}
  else say("I'm up, I'm up! ☀️");afterCare();return true;}
+/* ---------- fetch: real ball physics, nick throws, Chu retrieves ----------
+   Press Play Fetch: menu closes, ball drops in and bounces to rest.
+   Nick tap-and-holds the ball to pick it up, drags, and tosses it —
+   throw velocity comes from the swipe. Ball arcs, bounces and rolls;
+   Chu chases, grabs it, brings it back, drops it wagging, ready again.
+   Only an EXTREMELY hard toss (LOST_SPEED, real effort — normal and
+   strong tosses are always safe) loses the ball off-screen. Then fetch
+   is unavailable until Chu buys a new ball herself or nick gifts one. */
+const LOST_SPEED=3200; // px/s in game coords: crossing the whole screen in ~0.13s
+let ballDrag=null;
 function actFetch(player=true){
  if(S.sleeping){wake();return;}
- if((S.inv.ball||0)<=0){toast("No tennis ball — the Paw Shop sells them!");return;}
- const bx=clamp(chu.x+rnd(-170,170),50,W-50),by=clamp(chu.y+rnd(-40,150),300,H-70);
- ball={x:bx,y:by,room:chu.room};say("I got it I got it! 🎾");
- goTo(bx,by+16,205);busy(1);
- const check=setInterval(()=>{if(!ball){clearInterval(check);return;}
-   if(chu.path.length===0){clearInterval(check);
-     setPose("grab",0.9);
-     setTimeout(()=>{ball=null;chu.carryBall=true;goTo(210,600,185);
-       const back=setInterval(()=>{if(chu.path.length===0){clearInterval(back);
-         chu.carryBall=false;startHop(46);say("Again again! 🎾");
-         gainHappy(9);
-         S.needs.cleanliness=clamp(S.needs.cleanliness-7,0,100); // playing gets her dirty
-         S.needs.energy=clamp(S.needs.energy-4,0,100);
-         if(player)addAttention(2);
-         S.counts.fetch++;if(S.counts.fetch>=10)award("fetch10");
-         S.stars+=1;hearts(chu.x,chu.y-130,6);afterCare();}},180);},950);}},180);}
+ if(player)closeDrawer();
+ if((S.inv.ball||0)<=0){say(pick(["My ball is gone… 🥺","No ball… I miss fetch. 🎾💔"]),3.6);
+   toast("No tennis ball — Chu will buy one herself, or gift her one at the Paw Shop 🎾");return;}
+ if(ball&&ball.room===chu.room&&["idle","drop","held"].includes(ball.state)){
+   if(player)say("Hold the ball and toss it! 🎾",3);return;}
+ if(ball&&["thrown","return"].includes(ball.state))return;
+ ball={x:210,y:648,room:chu.room,z:190,vx:0,vy:0,vz:0,roll:0,state:"drop",
+   player,bounces:0,chaseT:0,grabbed:false};
+ chu.pose=null;
+ say(player?"Hold the ball and toss it for me! 🎾":"Fetch time! 🎾",3.4);
+ if(!player)setTimeout(()=>{if(ball&&ball.state==="idle")throwBall(rnd(-750,750),rnd(-260,-80));},1400);}
+function throwBall(vx,vy){
+ if(!ball)return;
+ const speed=Math.hypot(vx,vy);
+ ball.vx=vx;ball.vy=vy;ball.vz=clamp(speed*0.5,130,540);
+ ball.state=speed>LOST_SPEED?"lost":"thrown";ball.grabbed=false;ball.chaseT=0;
+ if(ball.state==="lost"){say("Whoa whoa whoa—! 🎾💨",3);}
+ else if(speed>=160){say(pick(["I got it I got it! 🎾","On it!! 💨","Fetch!! 🎾"]),2.6);
+   startHop(30);busy(20);}
+ else ball.state="drop";}
+function loseBall(){
+ ball=null;S.inv.ball=Math.max(0,(S.inv.ball||0)-1);
+ chu.sadUntil=now()+90000;chu.path=[];chu.carryBall=false;
+ say(pick(["My ball… it's gone. 🥺🎾","Oh no… where did it go? 💔",
+   "That was my favorite ball… 🥺"]),4.5);
+ toast("🎾 Ball lost! Fetch unavailable until Chu buys a new one or you gift her one");
+ log("The tennis ball was lost on a mighty toss 🎾💨");
+ gainHappy(-6);save();updateHUD();}
+function stepBall(dt){
+ if(!ball||ball.room!==chu.room)return;
+ if(ball.state==="held"||ball.state==="carried")return;
+ ball.vz-=GRAV*dt;ball.z+=ball.vz*dt;
+ ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;ball.roll+=ball.vx*dt/16;
+ if(ball.z<=0){ball.z=0;
+   if(ball.vz<-170){ball.vz=-ball.vz*0.55;ball.vx*=0.74;ball.vy*=0.74;ball.bounces++;}
+   else{ball.vz=0;const f=Math.max(0,1-2.6*dt);ball.vx*=f;ball.vy*=f;}}
+ if(ball.state==="lost"){
+   if(ball.x<-60||ball.x>W+60||ball.y<80||ball.y>H+60)loseBall();
+   return;}
+ if(ball.x<26){ball.x=26;ball.vx=Math.abs(ball.vx)*0.6;}
+ if(ball.x>W-26){ball.x=W-26;ball.vx=-Math.abs(ball.vx)*0.6;}
+ if(ball.y<300){ball.y=300;ball.vy=Math.abs(ball.vy)*0.6;}
+ if(ball.y>H-44){ball.y=H-44;ball.vy=-Math.abs(ball.vy)*0.6;}
+ const speed=Math.hypot(ball.vx,ball.vy);
+ if(ball.state==="drop"&&ball.z===0&&ball.vz===0&&speed<24){ball.state="idle";ball.vx=ball.vy=0;}
+ if(ball.state==="thrown"){
+   busy(2);ball.chaseT-=dt;
+   if(ball.chaseT<=0){ball.chaseT=0.28;
+     goTo(clamp(ball.x,36,W-36),clamp(ball.y+14,320,H-40),238);
+     if(Math.random()<0.4)startHop(26);}
+   const d=Math.hypot(chu.x-ball.x,chu.y-(ball.y+14));
+   if(!ball.grabbed&&d<44&&ball.z<46&&speed<330){
+     ball.grabbed=true;ball.state="return";chu.carryBall=true;ball.vx=ball.vy=0;
+     setPose("grab",0.95);say("Got it! 🎾💙",2.2);
+     setTimeout(()=>{if(ball&&ball.state==="return")goTo(210,606,205);},600);}
+   return;}
+ if(ball.state==="return"){
+   busy(2);ball.x=chu.x+34;ball.y=chu.y-80;ball.z=0;
+   if(chu.path.length===0&&!chu.pose){
+     chu.carryBall=false;
+     ball={x:210,y:656,room:chu.room,z:56,vx:0,vy:0,vz:0,roll:0,state:"drop",
+       player:ball.player,bounces:0,chaseT:0,grabbed:false};
+     chu.wagUntil=now()+3400;startHop(42);
+     say(pick(["Again again! *happy tail wag* 🎾","Your turn, nick! *happy tail wag* 💙",
+       "Throw it again! *happy tail wag* 🎾"]),3.4);
+     gainHappy(9);hearts(chu.x,chu.y-130,7,"💗");
+     S.needs.cleanliness=clamp(S.needs.cleanliness-6,0,100);
+     S.needs.energy=clamp(S.needs.energy-3,0,100);
+     if(ball.player)addAttention(2);
+     S.counts.fetch++;if(S.counts.fetch>=10)award("fetch10");
+     S.stars+=1;afterCare();}}}
 function actRead(){if(chu.room!=="living")goRoom("living",210,560);
  const[sx,sy]=ROOMS.living.spots.couch;goTo(sx,sy);
  setTimeout(()=>{chu.x=120;chu.y=356;setPose("read",6);say("Once upon a time… 📖");
@@ -1439,7 +1510,7 @@ function buy(what){const[kind,id]=what.split(":");
    S.inv.seeds[id]=(S.inv.seeds[id]||0)+1;say(p.icon+" seeds!");}
  else if(kind==="food"){const f=FOODS.find(x=>x.id===id);if(S.coins<f.price)return;S.coins-=f.price;
    S.inv.food[id]=(S.inv.food[id]||0)+1;say(f.icon+" yummy!");}
- else if(kind==="ball"){if(S.coins<15)return;S.coins-=15;S.inv.ball=(S.inv.ball||0)+1;say("New ball! 🎾");}
+ else if(kind==="ball"){if(S.coins<15)return;const wasLost=(S.inv.ball||0)<=0;S.coins-=15;S.inv.ball=(S.inv.ball||0)+1;chu.sadUntil=0;say(wasLost?"A new ball?! For me?! 🎾💙 Fetch is back!":"New ball! 🎾");}
  else if(kind==="soap"){if(S.coins<6)return;S.coins-=6;S.inv.soap=(S.inv.soap||0)+1;}
  afterCare();renderPanel();}
 function sell(id){if((S.inv.produce[id]||0)<=0)return;const p=plantById(id);
@@ -1974,6 +2045,13 @@ function selfCare(){
      S.coins-=7;S.inv.food.snack=(S.inv.food.snack||0)+1;
      say("Bramble: Meal + snack, stocked! 🍲🍓");log("Chu stocked up on food 🛒");});
    return true;}
+ if((S.inv.ball||0)<=0&&careReady("ballshop",900)){
+   shopTrip("I have to buy a new tennis ball! 🎾🛒",()=>{
+     sellSurplus(15);
+     if(S.coins>=15){S.coins-=15;S.inv.ball=(S.inv.ball||0)+1;chu.sadUntil=0;
+       say("New ball!! Fetch is back! 🎾💙",4);log("Chu bought herself a new tennis ball 🎾");}
+     else say("Still saving for a new ball… 🥺",3.4);});
+   return true;}
  if(n.happiness<happyCap()-15&&careReady("play",1800)){
    say("I have to play something fun! 🎾",3);
    const toy=TOYS.find(t=>(S.inv.toys[t.id]||0)>0);
@@ -1986,6 +2064,7 @@ let autoT=rnd(4,8),wanderT=rnd(35,70);
 const IDLE_LINES=["La la la~ 🎵","What a nice day!","*sniff sniff* 🌼","I love my flower. 🌸",
  "Wonder what Mochi's doing…","*happy tail wag*","Cloud watching is the best.","Maybe a snack later…"];
 function autonomy(dt){
+ if(ball&&["thrown","return","held"].includes(ball.state))return;
  if(selfCare())return; // scripted needs first, always
  if(S.sleeping||chu.pose||chu.path.length||now()<chu.busyUntil)return;
  // nap window
@@ -2176,6 +2255,10 @@ const TAPZONES={
          else{say("Hi ducky! 🦆");hearts(335,610,5);}}}]};
 cv.addEventListener("pointerdown",e=>{
  const p=stagePos(e);
+ if(ball&&ball.room===chu.room&&ball.state==="idle"&&
+    Math.hypot(p.x-ball.x,p.y-(ball.y-12))<44){
+   ball.state="held";ball.z=44;ballDrag={samples:[{x:p.x,y:p.y,t:performance.now()}]};
+   say("Throw it throw it! 🎾",2.4);return;}
  const rc=chuRect();
  if(p.x>rc.left-8&&p.x<rc.right+8&&p.y>rc.top-8&&p.y<rc.bottom){
    drag={sx:p.x,sy:p.y,gx:p.x-chu.x,gy:p.y-chu.y,moved:false};return;}
@@ -2198,20 +2281,31 @@ cv.addEventListener("pointerdown",e=>{
  for(const npc of NPCS){const st=npcState[npc.id],ns=NPC_SCALE[npc.id]||0.85;
    if(st.room===chu.room&&Math.abs(p.x-st.x)<=44*ns+6&&p.y>st.y-(FIGH*ns+12)&&p.y<st.y+30){
      chatNPC(npc.id);return;}}
- // tap the ball
- if(ball&&ball.room===chu.room&&Math.hypot(p.x-ball.x,p.y-(ball.y-12))<26){actFetch();return;}
  // tap furniture / buildings (exact drawn rects)
  for(const z of TAPZONES[chu.room]||[]){const[x,y,w,h]=z.r;
    if(p.x>=x&&p.x<=x+w&&p.y>=y&&p.y<=y+h){if(!S.sleeping)z.fn();return;}}
  if(S.sleeping){toast("She's asleep… tap her to wake her 💤");return;}
  chu.pose=null;goTo(p.x,p.y,135);});
-cv.addEventListener("pointermove",e=>{if(!drag)return;const p=stagePos(e);
+cv.addEventListener("pointermove",e=>{const p=stagePos(e);
+ if(ballDrag&&ball&&ball.state==="held"){
+   ball.x=clamp(p.x,20,W-20);ball.y=clamp(p.y+12,300,H-36);ball.z=44;
+   ballDrag.samples.push({x:p.x,y:p.y,t:performance.now()});
+   ballDrag.samples=ballDrag.samples.filter(q=>performance.now()-q.t<160);
+   return;}
+ if(!drag)return;
  if(Math.hypot(p.x-drag.sx,p.y-drag.sy)>16){drag.moved=true;
    // gentle drag (convincing): grab point stays under the finger, no jump,
    // colliders still respected, no resizing ever
    const nx=clamp(p.x-drag.gx,30,W-30),ny=clamp(p.y-drag.gy,210,H-36);
    if(!blocked(chu.room,nx,ny)){chu.x=nx;chu.y=ny;chu.path=[];chu.pose=null;}}});
-cv.addEventListener("pointerup",e=>{if(!drag)return;const p=stagePos(e);const wasDrag=drag.moved;drag=null;
+cv.addEventListener("pointerup",e=>{const p=stagePos(e);
+ if(ballDrag&&ball&&ball.state==="held"){
+   const sm=ballDrag.samples;ballDrag=null;
+   let vx=0,vy=0;
+   if(sm.length>1){const a=sm[0],b=sm[sm.length-1],dt=Math.max(0.016,(b.t-a.t)/1000);
+     vx=(b.x-a.x)/dt;vy=(b.y-a.y)/dt;}
+   throwBall(vx,vy);return;}
+ if(!drag)return;const wasDrag=drag.moved;drag=null;
  if(wasDrag){say("Okay okay, I'm here! 💙");return;}
  if(S.sleeping||chu.pose==="sleep"){wake();return;}
  // zones measured on her visible figure: head top 30%, nose center of face,
@@ -2222,6 +2316,8 @@ cv.addEventListener("pointerup",e=>{if(!drag)return;const p=stagePos(e);const wa
  else if(fromTop>=0.40&&fromTop<0.62)bellyRub();
  else{say(pick(["Hm? 💙","Hi nick!","*ears perk*","Whatcha doing?"]));
    hearts(chu.x,chu.y-rc.fh*0.85,4);}});
+cv.addEventListener("pointercancel",()=>{if(ballDrag&&ball&&ball.state==="held"){
+  ball.state="drop";ball.z=44;ball.vz=0;}ballDrag=null;drag=null;});
 /* ---------- main loop ---------- */
 let lastT=performance.now(),decayT=0,hudT=0;
 function loop(t){
@@ -2238,7 +2334,7 @@ function loop(t){
  // blink
  chu.blinkT-=dt;if(chu.blinkT<=0){chu.blink=0.14;chu.blinkT=rnd(1.8,4.6);}
  if(chu.blink>0)chu.blink-=dt;
- stepPhysics(dt);
+ stepPhysics(dt);stepBall(dt);
  autonomy(dt);npcLife(dt);arDesireTick(dt);
  decayT+=dt;if(decayT>20){decayT=0;applyDecay();stormRoll();}
  hudT+=dt;if(hudT>2){hudT=0;updateHUD();checkMatureCrops();}
