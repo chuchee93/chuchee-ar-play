@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.27.0";
+const W=420,H=760,VERSION="1.28.0";
 /* AI chat endpoint (Cloudflare Workers AI worker). Empty =
    scripted dialogue only. Set after the chuchee-chat worker is deployed and
    the worker in worker/chat-worker.js is deployed. */
@@ -536,6 +536,7 @@ function ledgerAdd(who,kind,amount,label){
  L.entries.unshift({day:etDay(),kind,amount,label});
  L.entries=L.entries.slice(0,24);}
 function earnCoins(who,amount,label){
+ if(amount>0)try{sfx("coins");}catch(e){}
  if(who==="chu")S.coins+=amount;else S.villagers[who].coins+=amount;
  ledgerAdd(who,"earn",amount,label);return amount;}
 function spendCoins(who,amount,label){ // caller checks affordability
@@ -704,6 +705,8 @@ const SPRITES=["dir-front","dir-back","dir-left","dir-right","dir-se","dir-sw","
  ...["cook","eat"].flatMap(k=>[0,1,2,3].map(i=>"npc-"+n.id+"-"+k+"-"+i))]),
  ...["cook","eat"].flatMap(k=>[0,1,2,3].map(i=>"chu-"+k+"-"+i)),
  ...Array.from({length:6},(_,i)=>"chu-snow-"+i),
+ ...Array.from({length:4},(_,i)=>"chu-band-"+i),
+ ...NPCS.flatMap(n=>Array.from({length:4},(_,i)=>"npc-"+n.id+"-band-"+i)),
  ...NPCS.flatMap(n=>Array.from({length:6},(_,i)=>"npc-"+n.id+"-snow-"+i)),
  ...["pot","pan","pie","bowl","meal","soup","cake","cocoa"].map(k=>"prop-"+k),
  ...["chu","mochi","clover","pip","bramble"].flatMap(id=>EVENT_SPRITES.map(k=>"event-"+id+"-"+k)),
@@ -728,8 +731,10 @@ const ROOMS={
  shop:{indoor:true,colliders:[[40,300,340,60,"counter"],[30,180,80,90,"shelf"],[310,180,80,90,"shelf"]],
    spots:{counter:[210,410]}},
  park:{indoor:false,colliders:[[30,300,80,80,"tree"],[310,300,80,80,"tree"],[150,560,120,40,"bench"],[280,600,110,70,"pond"],
-   [14,448,44,30,"bush"],[362,448,44,30,"bush"],[188,678,44,30,"bush"],[26,540,10,34,"lamp"],[384,540,10,34,"lamp"]],
-   spots:{bench:[210,530],pond:[250,620],grass:[210,470]}},
+   [14,448,44,30,"bush"],[362,448,44,30,"bush"],[188,678,44,30,"bush"],[26,540,10,34,"lamp"],[384,540,10,34,"lamp"],
+   [58,440,16,84,"bandstand post"],[346,440,16,84,"bandstand post"],[66,446,288,12,"bandstand rail"],
+   [52,490,128,12,"bandstand rail"],[240,490,128,12,"bandstand rail"]],
+   spots:{bench:[210,530],pond:[250,620],grass:[210,610],bandstand:[210,560]}},
  "friend-mochi":{indoor:true,colliders:[[40,320,160,70,"couch"],[35,435,170,62,"bed"],[35,435,170,62,"bed"],[35,435,170,62,"bed"],[35,435,170,62,"bed"],[300,300,80,80,"cat tree"]],spots:{couch:[120,420],bed:[120,475]}},
  "friend-clover":{indoor:true,colliders:[[40,320,160,70,"couch"],[35,435,170,62,"bed"],[35,435,170,62,"bed"],[35,435,170,62,"bed"],[35,435,170,62,"bed"],[300,300,80,80,"plant"]],spots:{couch:[120,420],bed:[120,475]}},
  "friend-pip":{indoor:true,colliders:[[40,320,160,70,"couch"],[35,435,170,62,"bed"],[35,435,170,62,"bed"],[35,435,170,62,"bed"],[35,435,170,62,"bed"],[300,300,80,80,"kite shelf"]],spots:{couch:[120,420],bed:[120,475]}},
@@ -824,6 +829,7 @@ function npcSprite(npc,st){
    if(st.face==="left")return{name:`npc-${id}-walk-side-${i}`,flip:true};
    if(["back","ne","nw"].includes(st.face))return{name:`npc-${id}-walk-back-${i}`};
    return{name:`npc-${id}-walk-front-${i}`};}
+ if(st.bandFrame!=null&&!st.path.length)return{name:"npc-"+id+"-band-"+st.bandFrame};
  if(st.eventSprite&&!st.path.length&&IMG[st.eventSprite])return{name:st.eventSprite};
  if(st.cookUntil>now()){const e=(now()-st.cookStart)/1000;
    return{name:"npc-"+id+"-cook-"+(e>st.cookSecs-1.2?3:e>st.cookSecs-2.4?2:Math.floor(e*2.2)%2)};}
@@ -958,7 +964,7 @@ function travelTick(actor,dt,isChu){
    if(t.stage==="walk-target"){actor.travel=null;actor.doorFade=1;
      if(t.onArrive)t.onArrive();return;}
    // reached the door: it opens, she steps through
-   t.stage="door-out";t.wait=0.55;
+   t.stage="door-out";t.wait=0.55;try{sfx("door");}catch(e){}
    t.doorFrom=actor.room;t.doorTo=t.route[t.leg+1];
    const[dx,dy]=doorPoint(actor.room,t.doorTo);
    actor.face=dir8(dx-actor.x,dy-actor.y)||"front";
@@ -1220,7 +1226,7 @@ function snowFightTick(dt){
    ball.x=ball.x0+(ball.x1-ball.x0)*ball.t;
    ball.y=ball.y0+(ball.y1-ball.y0)*ball.t-Math.sin(Math.PI*Math.min(1,ball.t))*86;
    if(ball.t>=1&&!ball.done){ball.done=true;
-     setSnowFrame(ball.target,5,1.1); // hit reaction / splat
+     try{sfx("splatsnow");}catch(e){}setSnowFrame(ball.target,5,1.1); // hit reaction / splat
      charSay(ball.target,pick(["Eep! Cold! 😆❄️","*splat* Hehehe! ☃️","You got me! 😄"]),2.6);
      hearts(ball.x1,ball.y1-90,6,"❄️");
      if(ball.target==="chu"||ball.from==="chu")gainHappy(3);}}
@@ -1236,7 +1242,7 @@ function snowFightTick(dt){
  else if(f.stage==="windup"){
    setSnowFrame(thrower,3,0.7);
    const from=actorPos(thrower),to=actorPos(target);
-   snowBalls.push({from:thrower,target,x0:from.x+(to.x>from.x?34:-34),y0:from.y-108,
+   try{sfx("snowthrow");}catch(e){}snowBalls.push({from:thrower,target,x0:from.x+(to.x>from.x?34:-34),y0:from.y-108,
      x1:to.x,y1:to.y-96,x:from.x,y:from.y-108,t:0,dur:0.72,done:false});
    f.throws++;f.stage="laugh";f.stageUntil=now()+1250;}
  else if(f.stage==="laugh"){
@@ -1365,6 +1371,504 @@ function drawSnowman(sm,progress=1){
  ctx.strokeStyle="#ffffffcc";ctx.lineWidth=3;
  const label=CHAR_NAMES[sm.who||""]||"";
  if(label){ctx.strokeText("☃️ "+label,x,y+22);ctx.fillText("☃️ "+label,x,y+22);}}
+/* ---------- park bandstand + the town band (Chu's wish, nick approved) ----------
+   Chu wished for a bandstand at the park; nick approved and designed the
+   band: one-time forming-a-band dialogue (Chu proposes, each villager
+   decides by personality/friendship — all five join with instruments
+   fitting who they are), daily practice that builds skill, a weekly
+   Saturday-evening concert for an audience, impromptu jam sessions, and
+   festival performances. Scripted decisions only (zero AI tokens); the
+   forming conversation is chat-logged and "their band" is an AI topic. */
+const BAND_INSTRUMENTS={chu:{name:"guitar",icon:"🎸"},mochi:{name:"violin",icon:"🎻"},
+ clover:{name:"flute",icon:"🪈"},pip:{name:"trumpet",icon:"🎺"},bramble:{name:"drums",icon:"🥁"}};
+const BAND_SPOTS={chu:[210,508],mochi:[142,512],clover:[78,516],pip:[278,512],bramble:[342,516]};
+const BAND_AUDIENCE_SPOTS=[[96,616],[156,632],[216,622],[268,640]];
+function bandState(){
+ if(!S.band)S.band={formed:false,formedDay:null,skill:0,practiceDay:null,
+  concertWeek:null,performances:0,eventDay:null};
+ return S.band;}
+const bandSkillLabel=()=>{const s=bandState().skill;
+ return s>=14?"town legends":s>=9?"really tight":s>=5?"getting good":s>=2?"finding their groove":"brand new";};
+let bandPerf=null,bandForming=null,bandCheckT=18,bandImpromptuCd=0;
+const BAND_FORM_LINES=[
+ ["chu","Everyone… I had an idea at the park. What if we formed a BAND? 🎸💙"],
+ ["mochi","A band? Mrrp… I do have my violin. Baking and bowing — yes, I'm in! 🎻"],
+ ["clover","Hop hop! My flute has been waiting for this! Count me in! 🪈🐰"],
+ ["pip","A BAND?! My trumpet was BORN for this! Tweet tweet, I'm in!! 🎺"],
+ ["bramble","Heh. Someone has to keep the beat. Drums are mine. I'm in. 🥁🦊"],
+ ["chu","Then it's official — the Paw Park Band! Practice every day, concert Saturdays! 🎵💙"]];
+function startBandForming(){
+ const b=bandState();if(b.formed||bandForming||bandPerf)return false;
+ if(S.sleeping||isNapTime()||isBedtime()||isWindDown()||isStorm())return false;
+ bandForming={step:0,nextAt:now()+600};
+ log("🎸 Chu has an idea for the town…");
+ return true;}
+function bandFormingTick(){
+ if(!bandForming||now()<bandForming.nextAt)return;
+ const[who,text]=BAND_FORM_LINES[bandForming.step];
+ charSay(who,text,4.4);
+ bandForming.step++;bandForming.nextAt=now()+4600;
+ if(bandForming.step>=BAND_FORM_LINES.length){
+   const b=bandState();b.formed=true;b.formedDay=etDay();bandForming=null;
+   for(const n of NPCS)S.friends[n.id]=clamp((S.friends[n.id]||0)+0.2,0,10);
+   gainHappy(10);hearts(chu.x,chu.y-140,10,"🎵");
+   log("🎸 The Paw Park Band is formed! Chu 🎸 · Mochi 🎻 · Clover 🪈 · Pip 🎺 · Bramble 🥁");
+   toast("🎵 The Paw Park Band is formed! Practice daily, concert Saturdays 🎸");
+   logConversation(BAND_FORM_LINES.map(([who,text])=>({who,text})),
+     "Park",false,"forming a band");
+   save();updateHUD();
+   // first practice right after forming, if the day allows
+   setTimeout(()=>startBandPerformance("practice"),7000);}}
+function bandFree(id){
+ if(id==="chu")return!S.sleeping&&!isNapTime()&&!chu.travel&&!chu.pose;
+ const st=npcState[id];
+ return!st.travel&&!(st.cookUntil>now())&&!(st.eatUntil>now())&&now()>st.visitUntil;}
+function startBandPerformance(kind,performers){
+ const b=bandState();
+ if(!b.formed||bandPerf||bandForming||snowFight)return false;
+ if(isBedtime()||isWindDown()||isStorm())return false;
+ const all=["chu","mochi","clover","pip","bramble"];
+ performers=performers||all;
+ if(kind!=="impromptu"&&!all.every(bandFree))return false;
+ if(kind==="impromptu"&&!performers.every(bandFree))return false;
+ const audience=all.filter(id=>!performers.includes(id)&&bandFree(id));
+ bandPerf={kind,performers,audience,stage:"gather",until:now()+120000,
+  playSecs:kind==="concert"?75:kind==="event"?40:kind==="practice"?45:35,
+  noteT:0,clapT:0,lineT:6};
+ const label={practice:"Band practice at the bandstand! 🎵",
+  concert:"Saturday concert at the bandstand! 🎶",
+  event:"Festival performance at the bandstand! 🎉",
+  impromptu:"Impromptu jam at the bandstand! 🎸"}[kind];
+ charSay(performers.includes("chu")?"chu":performers[0],label,4);
+ log("🎵 "+label);
+ performers.forEach(id=>{
+   const spot=BAND_SPOTS[id];
+   if(id==="chu"){busy(180);chuGo("park",spot,null,{purpose:"band "+kind});}
+   else{const st=npcState[id];st.visitUntil=now()+240000;
+     npcGo(NPCS.find(n=>n.id===id),"park",spot,null,{purpose:"band "+kind});}});
+ audience.forEach((id,i)=>{
+   const spot=BAND_AUDIENCE_SPOTS[i%BAND_AUDIENCE_SPOTS.length];
+   if(id==="chu"){busy(180);chuGo("park",spot,null,{purpose:"band audience"});}
+   else{const st=npcState[id];st.visitUntil=now()+240000;
+     npcGo(NPCS.find(n=>n.id===id),"park",spot,null,{purpose:"band audience"});}});
+ return true;}
+function bandArrived(id){
+ const p=actorPos(id);if(p.room!=="park")return false;
+ if(id==="chu"?chu.travel:npcState[id].travel)return false;
+ const spot=bandPerf.performers.includes(id)?BAND_SPOTS[id]
+   :BAND_AUDIENCE_SPOTS[bandPerf.audience.indexOf(id)%BAND_AUDIENCE_SPOTS.length];
+ return Math.hypot(p.x-spot[0],p.y-spot[1])<46;}
+const BAND_PLAY_LINES={chu:["*strumming* This is our song! 🎸💙","Feel that groove! 🎵"],
+ mochi:["Mrrp, the violin sings tonight 🎻","Bow and whisk — same magic! 🎻"],
+ clover:["*flute trill* Hop to the beat! 🪈","The breeze carries our tune! 🎵"],
+ pip:["*trumpet fanfare* TWEET! 🎺","Louder! The pond ducks love it! 🎺🦆"],
+ bramble:["*drumroll* Feel that beat! 🥁","Steady as a shop bell. 🥁"]};
+const BAND_AUDIENCE_LINES=["👏👏 Encore!!","*clapping* You sound amazing! 🎵",
+ "*dancing* Best band in town! 💃","Woohoo!! 🎶👏"];
+function bandQualityLine(){
+ const s=bandState().skill;
+ return s>=9?"They sound like they've played together forever. 🎶✨"
+  :s>=5?"Tight harmonies — all that practice shows! 🎵"
+  :s>=2?"A little wobbly, a lot of heart. 💙🎵"
+  :"First notes together — wobbly and wonderful. 🎸💙";}
+function bandFinish(){
+ const f=bandPerf;bandPerf=null;const b=bandState();
+ for(const id of f.performers){
+   if(id==="chu"){chu.pose=null;chu.busyUntil=0;}
+   else{const st=npcState[id];st.bandFrame=null;st.visitUntil=now()+8000;
+     npcAnim(st,"cheer",2);npcHop(st,30);}}
+ for(const id of f.audience){
+   if(id==="chu"){chu.pose=null;chu.busyUntil=0;}
+   else{const st=npcState[id];st.visitUntil=now()+8000;npcAnim(st,"cheer",2);}}
+ b.performances++;
+ if(f.kind==="practice"){b.skill=Math.min(20,b.skill+1);b.practiceDay=etDay();
+   log("🎵 Band practice done — skill growing ("+bandSkillLabel()+")");}
+ if(f.kind==="concert"){b.concertWeek=bandWeekKey();
+   S.stars+=2;log("🎶 Saturday concert! "+bandQualityLine());}
+ if(f.kind==="event")b.eventDay=etDay();
+ if(f.performers.includes("chu"))gainHappy(f.kind==="concert"?14:9);
+ for(const n of NPCS)if(f.performers.includes(n.id))
+   S.friends[n.id]=clamp((S.friends[n.id]||0)+0.15,0,10);
+ const a=f.performers[0],c=f.performers[f.performers.length-1];
+ logConversation([{who:a,text:bandQualityLine()},
+   {who:c===a?"mochi":c,text:"Same time tomorrow? The bandstand misses us already 🎵"}],
+   "Park",false,"the band");
+ save();updateHUD();}
+function bandWeekKey(){const p=etParts();
+ const d=new Date(Date.UTC(p.year,p.month-1,p.day,12));
+ const day=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-day);
+ return d.toISOString().slice(0,10);}
+const etWeekday=()=>{const p=etParts();
+ return new Date(Date.UTC(p.year,p.month-1,p.day,12)).getUTCDay();}; // 0 Sun..6 Sat
+function bandTick(dt){
+ bandFormingTick();
+ if(bandPerf){
+   const f=bandPerf;
+   if(f.stage==="gather"){
+     const everyone=[...f.performers,...f.audience];
+     if(everyone.every(bandArrived)){
+       f.stage="play";f.until=now()+f.playSecs*1000;
+       for(const id of f.performers){
+         const p=actorPos(id);
+         if(id==="chu"){chu.x=BAND_SPOTS.chu[0];chu.y=BAND_SPOTS.chu[1];
+           chu.face="front";setPose("band",f.playSecs+4);busy(f.playSecs+4);}
+         else{const st=npcState[id];st.x=BAND_SPOTS[id][0];st.y=BAND_SPOTS[id][1];
+           st.face="front";st.path=[];st.bandFrame=0;
+           st.visitUntil=now()+(f.playSecs+10)*1000;}}
+       try{if(f.kind==="concert"||f.kind==="event")stinger("concert");}catch(e){}
+       charSay(f.performers[0],
+         f.kind==="concert"?"Good evening, Paw Park! We're the Paw Park Band! 🎶"
+         :f.kind==="practice"?"From the top, everyone! 🎵":"One, two, three… 🎸",4);
+     }else if(now()>f.until){ // someone couldn't make it: call it off kindly
+       log("🎵 Band "+f.kind+" postponed — someone couldn't make it");
+       bandPerf=null;
+       if(chu.pose==="band"){chu.pose=null;chu.busyUntil=0;}
+       for(const n of NPCS)npcState[n.id].bandFrame=null;}
+   }else if(f.stage==="play"){
+     // playing animation: ready/strum/stroke frames cycle per instrument
+     const t=performance.now()/1000;
+     f.performers.forEach((id,i)=>{
+       const frame=[1,2,1,2,0][Math.floor(t*2.4+i*0.7)%5];
+       if(id!=="chu")npcState[id].bandFrame=frame;});
+     // music notes float up from the stage
+     f.noteT-=dt;
+     if(f.noteT<=0){f.noteT=0.45;
+       const id=pick(f.performers),p=actorPos(id);
+       particles.push({x:p.x+rnd(-16,16),y:p.y-86,vy:rnd(-52,-36),
+         vx:rnd(-14,14),life:1.8,emoji:pick(["🎵","🎶","♪"]),room:"park"});}
+     // audience claps and dances
+     f.clapT-=dt;
+     if(f.clapT<=0){f.clapT=1.6;
+       for(const id of f.audience){
+         if(id==="chu"){if(Math.random()<0.5)startHop(26);}
+         else{const st=npcState[id];
+           npcAnim(st,Math.random()<0.5?"cheer":"wave",1.5);
+           if(Math.random()<0.45)npcHop(st,26);}}}
+     f.lineT-=dt;
+     if(f.lineT<=0){f.lineT=rnd(9,15);
+       if(f.audience.length&&Math.random()<0.4)
+         charSay(pick(f.audience),pick(BAND_AUDIENCE_LINES),3.4);
+       else{const id=pick(f.performers);
+         charSay(id,pick(BAND_PLAY_LINES[id]),3.6);}}
+     if(now()>=f.until){f.stage="finale";f.until=now()+3200;
+       for(const id of f.performers){
+         if(id==="chu")setPose("bandfinale",3.2);
+         else npcState[id].bandFrame=3;}
+       charSay(f.performers[0],"Thank you, Paw Park! 🎶💙",3.4);
+       hearts(210,430,10,"🎵");}
+   }else if(f.stage==="finale"&&now()>=f.until)bandFinish();
+   return;}
+ // decisions (scripted, zero tokens)
+ bandCheckT-=dt;if(bandCheckT>0)return;bandCheckT=25;
+ const b=bandState(),p=etParts(),h=p.hour+p.minute/60;
+ if(!b.formed){if(h>=9&&h<19)startBandForming();return;}
+ if(isBedtime()||isWindDown()||isStorm()||S.sleeping||isNapTime())return;
+ // weekly Saturday evening concert (audience critters gather)
+ if(etWeekday()===6&&h>=18.5&&h<20&&b.concertWeek!==bandWeekKey()){
+   if(startBandPerformance("concert"))return;}
+ // festival/event performance in the park
+ const ev=activeEvent();
+ if(ev&&ev.room==="park"&&b.eventDay!==etDay()&&h>=10&&h<19){
+   if(startBandPerformance("event"))return;}
+ // daily practice, late afternoon
+ if(b.practiceDay!==etDay()&&h>=15&&h<18.5){
+   if(startBandPerformance("practice"))return;}
+ // occasional impromptu jam: 2-3 of them, the rest are the audience
+ if(now()>bandImpromptuCd&&h>=10&&h<19&&Math.random()<0.16){
+   const all=["chu","mochi","clover","pip","bramble"].filter(bandFree);
+   if(all.length>=3){
+     const shuffled=[...all].sort(()=>Math.random()-.5);
+     const performers=shuffled.slice(0,Math.random()<0.5?2:3);
+     if(startBandPerformance("impromptu",performers))
+       bandImpromptuCd=now()+rnd(2.5,5)*3600e3;}}}
+/* bandstand drawing: gazebo center of Paw Park facing the pond/audience.
+   Back structure + roof drawn with the room; front railings, steps and
+   string lights depth-sorted in front of the performers' feet. */
+function drawBandstandBack(){
+ const sea=season(),lit=lampsOn(),t=performance.now()/1000;
+ // platform: octagonal-ish wooden stage with plank lines + skirt
+ ctx.fillStyle="#00000026";ctx.beginPath();
+ ctx.ellipse(210,522,172,20,0,0,7);ctx.fill();
+ ctx.beginPath();
+ ctx.moveTo(52,478);ctx.lineTo(88,458);ctx.lineTo(332,458);ctx.lineTo(368,478);
+ ctx.lineTo(368,512);ctx.lineTo(332,528);ctx.lineTo(88,528);ctx.lineTo(52,512);
+ ctx.closePath();
+ ctx.fillStyle=vgrad(458,70,"#c99a68","#9a6b3f");ctx.fill();
+ ctx.strokeStyle="#7a4a28";ctx.lineWidth=2.4;ctx.stroke();
+ ctx.strokeStyle="rgba(90,55,25,.35)";ctx.lineWidth=1.6;
+ for(let x=84;x<360;x+=26){ctx.beginPath();
+   ctx.moveTo(x,462);ctx.lineTo(x-8,524);ctx.stroke();}
+ ctx.beginPath();ctx.moveTo(52,500);ctx.lineTo(368,500);
+ ctx.strokeStyle="rgba(90,55,25,.5)";ctx.stroke();
+ // back railing with balusters
+ ctx.strokeStyle="#fff3e0";ctx.lineWidth=4;ctx.lineCap="round";
+ ctx.beginPath();ctx.moveTo(72,452);ctx.lineTo(348,452);ctx.stroke();
+ ctx.lineWidth=2.6;
+ for(let x=80;x<=344;x+=16){ctx.beginPath();
+   ctx.moveTo(x,452);ctx.lineTo(x,478);ctx.stroke();}
+ // posts (back + front corners) with capitals
+ for(const px of[66,354]){
+   rr(px-6,384,12,96,4,vgrad(384,96,"#fff8ec","#e8d9bd"));
+   rr(px-9,378,18,10,3,"#c94f6d");rr(px-9,472,18,9,3,"#c94f6d");}
+ // roof: shingled cone-ish cap, finial, snow in winter
+ ctx.beginPath();ctx.moveTo(38,392);ctx.lineTo(210,306);ctx.lineTo(382,392);
+ ctx.lineTo(360,392);ctx.lineTo(210,326);ctx.lineTo(60,392);ctx.closePath();
+ ctx.fillStyle=vgrad(306,86,"#d96a86","#a83a58");ctx.fill();
+ ctx.strokeStyle="rgba(90,20,40,.45)";ctx.lineWidth=2;
+ for(let i=1;i<4;i++){const y=392-i*21,w=172-i*40;
+   ctx.beginPath();ctx.moveTo(210-w,y);ctx.lineTo(210+w,y);ctx.stroke();}
+ if(sea==="winter"){ctx.fillStyle="#ffffffdd";ctx.beginPath();
+   ctx.moveTo(120,350);ctx.lineTo(210,306);ctx.lineTo(300,350);
+   ctx.lineTo(282,352);ctx.lineTo(210,320);ctx.lineTo(138,352);
+   ctx.closePath();ctx.fill();}
+ ctx.strokeStyle="#8a5a33";ctx.lineWidth=3;
+ ctx.beginPath();ctx.moveTo(210,306);ctx.lineTo(210,288);ctx.stroke();
+ ctx.beginPath();ctx.arc(210,284,6,0,7);ctx.fillStyle="#ffd94d";ctx.fill();
+ ctx.font="17px serif";ctx.fillText("🎵",210,268);
+ // sign under the eaves
+ rr(128,392,164,24,9,"#fff8ec");ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;
+ ctx.strokeRect(128,392,164,24);
+ ctx.fillStyle="#17365e";ctx.font="bold 13px sans-serif";
+ ctx.fillText("🎶 Paw Park Bandstand",210,405);
+ // bunting under the roof edge
+ const cols=["#ff9ec6","#ffd94d","#8fd0ff","#9fe8a8","#c9a8ff"];
+ for(let i=0;i<9;i++){const x=84+i*31.5,y=424+Math.sin(i/8*Math.PI)*10;
+   ctx.fillStyle=cols[i%5];ctx.beginPath();
+   ctx.moveTo(x-9,y);ctx.lineTo(x+9,y);ctx.lineTo(x,y+15);ctx.closePath();ctx.fill();}
+ // string lights: swags post-to-post, glow when lamps are on
+ drawBandStringLights(72,392,210,418);drawBandStringLights(210,418,348,392);
+ if(lit)drawLightPool(210,524,150,"255,205,120",.30);}
+function drawBandStringLights(x1,y1,x2,y2){
+ const lit=lampsOn(),t=performance.now()/1000;
+ ctx.strokeStyle="rgba(40,30,20,.65)";ctx.lineWidth=1.8;
+ ctx.beginPath();ctx.moveTo(x1,y1);
+ ctx.quadraticCurveTo((x1+x2)/2,Math.max(y1,y2)+26,x2,y2);ctx.stroke();
+ const cols=["255,214,110","255,158,198","143,208,255","159,232,168"];
+ for(let i=1;i<8;i++){const u=i/8;
+   const x=x1+(x2-x1)*u,y=y1+(y2-y1)*u+Math.sin(u*Math.PI)*24+5;
+   const tw=.75+.25*Math.sin(t*3+i*1.7);
+   if(lit)drawGlow(x,y,17,cols[i%4],.55*tw);
+   ctx.beginPath();ctx.arc(x,y,3.4,0,7);
+   ctx.fillStyle=lit?"#fff3c4":"#e8e2d2";ctx.fill();
+   ctx.strokeStyle="#8a6a3a";ctx.lineWidth=1;ctx.stroke();}}
+function drawBandstandFront(){
+ // front railings either side of the center steps + music stands
+ ctx.strokeStyle="#fff3e0";ctx.lineCap="round";
+ for(const[x1,x2]of[[58,182],[238,362]]){
+   ctx.lineWidth=4.4;ctx.beginPath();ctx.moveTo(x1,496);ctx.lineTo(x2,496);ctx.stroke();
+   ctx.lineWidth=2.6;
+   for(let x=x1+8;x<x2;x+=15){ctx.beginPath();
+     ctx.moveTo(x,496);ctx.lineTo(x,520);ctx.stroke();}}
+ // steps down to the grass, center
+ for(let i=0;i<3;i++)rr(186-i*7,524+i*10,48+i*14,10,3,
+   vgrad(524+i*10,10,"#d9b183","#a9744f"));
+ // music stands with sheet music at each spot
+ for(const id of Object.keys(BAND_SPOTS)){
+   const[x,y]=BAND_SPOTS[id];
+   ctx.strokeStyle="#3a4452";ctx.lineWidth=2.2;
+   ctx.beginPath();ctx.moveTo(x+24,y+8);ctx.lineTo(x+24,y-26);ctx.stroke();
+   ctx.beginPath();ctx.moveTo(x+14,y+9);ctx.lineTo(x+34,y+9);ctx.stroke();
+   rr(x+11,y-44,27,20,2,"#fffdf4");
+   ctx.strokeStyle="#9aa7b5";ctx.lineWidth=1.2;
+   for(let i=0;i<3;i++){ctx.beginPath();
+     ctx.moveTo(x+14,y-38+i*6);ctx.lineTo(x+35,y-38+i*6);ctx.stroke();}
+   ctx.font="10px serif";ctx.fillText("♪",x+24,y-33);}
+ // front string-light swags between the front posts
+ drawBandStringLights(66,486,186,506);drawBandStringLights(234,506,354,486);
+ // audience critters at concerts: little town folk on the grass, clapping
+ if(bandPerf&&bandPerf.kind==="concert"&&bandPerf.stage!=="gather")
+   drawBandAudience();}
+function drawBandAudience(){
+ const t=performance.now()/1000;
+ const folk=[[70,618,"#c9a8ff","🐰"],[122,640,"#8fd0ff","🐱"],[176,626,"#ffd94d","🐦"],
+  [232,642,"#9fe8a8","🦊"],[286,624,"#ff9ec6","🐰"],[332,646,"#f2a65a","🐱"]];
+ folk.forEach(([x,y,col],i)=>{
+   const bob=Math.abs(Math.sin(t*3.2+i*1.3))*5;
+   ctx.fillStyle="#00000022";ctx.beginPath();
+   ctx.ellipse(x,y+16,17,4.4,0,0,7);ctx.fill();
+   // ears + head + body, simple cute town folk
+   ctx.fillStyle=col;
+   for(const ex of[-8,8]){ctx.beginPath();
+     ctx.ellipse(x+ex,y-26-bob,4.6,i%2?7:12,ex*.02,0,7);ctx.fill();}
+   ctx.beginPath();ctx.arc(x,y-14-bob,13,0,7);ctx.fill();
+   ctx.beginPath();ctx.ellipse(x,y+6-bob,15,13,0,0,7);ctx.fill();
+   ctx.fillStyle="#fff8ec";ctx.beginPath();
+   ctx.ellipse(x,y-10-bob,8,6.4,0,0,7);ctx.fill();
+   ctx.fillStyle="#26303a";
+   for(const ex of[-4.4,4.4]){ctx.beginPath();
+     ctx.arc(x+ex,y-16-bob,1.7,0,7);ctx.fill();}
+   // clapping paws
+   const cl=Math.sin(t*9+i*2)*4;
+   ctx.fillStyle=col;
+   for(const s of[-1,1]){ctx.beginPath();
+     ctx.arc(x+s*(7+cl*.4),y-2-bob-Math.abs(cl)*.5,4.6,0,7);ctx.fill();}});}
+
+/* ---------- sound: procedural WebAudio, no external files ----------
+   Cozy day/night soundtracks with seasonal + weather variants, action
+   sounds, the band playing in tune, event stingers. Starts on first
+   tap (iOS unlock), mute/volume in the drawer, bedtime = quiet. */
+const AUDIO_KEY="chuchee-audio-v1";
+let AU={ctx:null,master:null,music:null,sfx:null,noise:null,started:false,
+ muted:false,vol:0.8,step:0,nextNote:0,bar:0,rainGain:null,lastStepSfx:0};
+try{const a=JSON.parse(localStorage.getItem(AUDIO_KEY)||"{}");
+ if(typeof a.vol==="number")AU.vol=clamp(a.vol,0,1);AU.muted=!!a.muted;}catch(e){}
+function audioSave(){try{localStorage.setItem(AUDIO_KEY,
+ JSON.stringify({vol:AU.vol,muted:AU.muted}));}catch(e){}}
+function audioInit(){
+ if(AU.started){if(AU.ctx&&AU.ctx.state==="suspended")AU.ctx.resume();return;}
+ const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+ const ctx=new AC();AU.ctx=ctx;
+ AU.master=ctx.createGain();AU.master.connect(ctx.destination);
+ AU.music=ctx.createGain();AU.music.connect(AU.master);
+ AU.sfx=ctx.createGain();AU.sfx.connect(AU.master);
+ const len=ctx.sampleRate*2,buf=ctx.createBuffer(1,len,ctx.sampleRate),
+  d=buf.getChannelData(0);
+ for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+ AU.noise=buf;
+ // gentle rain bed, gain follows real weather
+ const rain=ctx.createBufferSource();rain.buffer=buf;rain.loop=true;
+ const rf=ctx.createBiquadFilter();rf.type="lowpass";rf.frequency.value=900;
+ AU.rainGain=ctx.createGain();AU.rainGain.gain.value=0;
+ rain.connect(rf);rf.connect(AU.rainGain);AU.rainGain.connect(AU.master);
+ rain.start();
+ AU.started=true;AU.nextNote=ctx.currentTime+0.1;audioApplyVol();
+ setInterval(audioScheduler,120);}
+function audioApplyVol(){
+ if(!AU.ctx)return;
+ const quiet=isBedtime()?0.35:1;
+ AU.master.gain.value=AU.muted?0:AU.vol*quiet;
+ AU.music.gain.value=0.5;AU.sfx.gain.value=0.9;}
+function audioSetVol(v){AU.vol=clamp(v,0,1);AU.muted=AU.vol===0;audioSave();audioApplyVol();}
+function audioToggleMute(){AU.muted=!AU.muted;audioSave();audioApplyVol();return AU.muted;}
+addEventListener("pointerdown",()=>audioInit(),{passive:true});
+const mf=m=>440*Math.pow(2,(m-69)/12); // midi -> freq
+function tone(freq,t,dur,type="sine",vol=0.15,dest,vib=0){
+ if(!AU.ctx)return;const ctx=AU.ctx,o=ctx.createOscillator(),g=ctx.createGain();
+ o.type=type;o.frequency.value=freq;
+ if(vib){const l=ctx.createOscillator(),lg=ctx.createGain();
+   l.frequency.value=5.4;lg.gain.value=freq*0.006;
+   l.connect(lg);lg.connect(o.frequency);l.start(t);l.stop(t+dur);}
+ g.gain.setValueAtTime(0,t);
+ g.gain.linearRampToValueAtTime(vol,t+0.02);
+ g.gain.exponentialRampToValueAtTime(0.0008,t+dur);
+ o.connect(g);g.connect(dest||AU.sfx);o.start(t);o.stop(t+dur+0.05);}
+function noiseHit(t,dur,freq=1200,vol=0.12,type="bandpass",dest){
+ if(!AU.ctx)return;const ctx=AU.ctx,s=ctx.createBufferSource();
+ s.buffer=AU.noise;s.loop=true;
+ const f=ctx.createBiquadFilter();f.type=type;f.frequency.value=freq;f.Q.value=0.8;
+ const g=ctx.createGain();g.gain.setValueAtTime(vol,t);
+ g.gain.exponentialRampToValueAtTime(0.0008,t+dur);
+ s.connect(f);f.connect(g);g.connect(dest||AU.sfx);
+ s.start(t);s.stop(t+dur+0.05);}
+/* soundtrack: chord loops by phase; seasonal timbre; weather variants.
+   Day = sunny major plucks, dusk = warm, night = slow sparse minor,
+   winter = bells, spring = bright + bird chirps, storm = low + sparse. */
+const PROG_DAY=[[60,64,67],[57,60,64],[53,57,60],[55,59,62]];   // C Am F G
+const PROG_NIGHT=[[57,60,64],[53,57,60],[48,52,55],[55,59,62]]; // Am F C G
+const PENTA=[0,2,4,7,9,12,14,16];
+function audioScheduler(){
+ if(!AU.ctx||AU.muted)return;
+ const ctx=AU.ctx;
+ // rain bed follows real weather; bedtime keeps everything hushed
+ const rainT=isStorm()?0.10:isRaining()?0.055:0;
+ AU.rainGain.gain.setTargetAtTime(rainT,ctx.currentTime,1.2);
+ audioApplyVol();
+ const ph=phase(),night=ph==="night"||isBedtime(),sea=season(),storm=isStorm();
+ const bandPlaying=bandPerf&&bandPerf.stage==="play";
+ const stepDur=night?0.62:storm?0.55:0.46; // eighth notes
+ while(AU.nextNote<ctx.currentTime+0.35){
+   const t=AU.nextNote,step=AU.step%16,bar=Math.floor(AU.step/16)%4;
+   const chord=(night?PROG_NIGHT:PROG_DAY)[bar];
+   const root=chord[0]-12;
+   if(!bandPlaying){ // soundtrack steps aside while the band plays
+     if(step===0){ // soft pad chord each bar
+       for(const n of chord)tone(mf(n),t,stepDur*15,"triangle",night?0.028:0.04,AU.music);
+       tone(mf(root),t,stepDur*8,"sine",0.07,AU.music);}
+     if(step===8)tone(mf(root+7),t,stepDur*7,"sine",0.05,AU.music);
+     // melody plucks on a pentatonic walk, sparser at night/storm
+     const density=night?0.30:storm?0.34:isRaining()?0.45:0.62;
+     if(step%2===0&&Math.random()<density){
+       const note=chord[0]+12+PENTA[Math.floor(Math.random()*PENTA.length)];
+       const type=sea==="winter"?"sine":sea==="summer"?"triangle":"triangle";
+       tone(mf(note),t,sea==="winter"?1.4:0.7,type,night?0.05:0.075,AU.music);
+       if(sea==="winter")tone(mf(note+12),t,1.1,"sine",0.02,AU.music);} // bell shimmer
+     if(sea==="spring"&&ph==="day"&&Math.random()<0.05){ // bird chirp
+       const f0=rnd(2400,3400);
+       tone(f0,t,0.09,"sine",0.03,AU.music);
+       tone(f0*1.25,t+0.11,0.08,"sine",0.025,AU.music);}
+     if(storm&&Math.random()<0.02)noiseHit(t,1.6,110,0.16,"lowpass",AU.music); // thunder
+   }else bandPlayStep(t,step,bar,chord);
+   AU.step++;AU.nextNote+=stepDur;}}
+/* the band, in tune together: same progression, each instrument its own
+   voice. Skill = tighter timing + fewer fluffed notes. */
+function bandPlayStep(t,step,bar,chord){
+ const f=bandPerf;if(!f)return;
+ const skill=bandState().skill;
+ const jitter=()=> (Math.random()-0.5)*Math.max(0,0.05-skill*0.004);
+ const fluff=()=>Math.random()<Math.max(0,0.10-skill*0.008)?1:0;
+ const has=id=>f.performers.includes(id);
+ if(has("bramble")){ // drums: kick on beats, hat offbeats, snare 4/12
+   if(step%4===0)tone(120,t+jitter(),0.16,"sine",0.20,AU.music);
+   if(step===4||step===12)noiseHit(t+jitter(),0.11,1800,0.13,"bandpass",AU.music);
+   if(step%2===1)noiseHit(t,0.04,7000,0.035,"highpass",AU.music);}
+ if(has("chu")&&step%2===0){ // guitar strum across the chord
+   chord.forEach((n,i)=>tone(mf(n+fluff()),t+i*0.018+jitter(),0.5,"triangle",0.055,AU.music));}
+ if(has("mochi")&&step%8===0){ // violin long bowed note
+   const n=chord[step===0?1:2]+12+fluff();
+   tone(mf(n),t+jitter(),1.7,"sawtooth",0.020,AU.music,1);}
+ if(has("clover")&&step%2===1&&Math.random()<0.8){ // flute melody
+   const n=chord[0]+24+PENTA[(step+bar*2)%PENTA.length]+fluff();
+   tone(mf(n),t+jitter(),0.34,"sine",0.05,AU.music,1);}
+ if(has("pip")&&(step===0||step===6||step===10)){ // trumpet fanfare notes
+   const n=chord[(step/2)%3]+12+fluff();
+   tone(mf(n),t+jitter(),0.42,"square",0.026,AU.music);}}
+/* action sounds, all synthesized */
+function sfx(name){
+ if(!AU.ctx||AU.muted)return;
+ if(name==="coins"||name==="step"){const n2=Date.now();
+   if(n2-(AU._throttle?.[name]||0)<(name==="step"?330:350))return;
+   AU._throttle=AU._throttle||{};AU._throttle[name]=n2;}
+ const t=AU.ctx.currentTime+0.01,soft=isBedtime()?0.5:1;
+ const T=(fr,dur,type,vol,dt=0)=>tone(fr,t+dt,dur,type,vol*soft);
+ const N=(dur,freq,vol,dt=0,type="bandpass")=>noiseHit(t+dt,dur,freq,vol*soft,type);
+ switch(name){
+  case"plant":N(0.14,500,0.10,0,"lowpass");T(196,0.16,"sine",0.10,0.03);break;
+  case"water":N(0.7,2400,0.06,0,"highpass");
+    for(let i=0;i<5;i++)T(rnd(900,1500),0.08,"sine",0.03,i*0.13);break;
+  case"harvest":N(0.1,900,0.08);T(mf(76),0.22,"triangle",0.10,0.05);
+    T(mf(81),0.3,"triangle",0.09,0.14);break;
+  case"cook":N(1.4,3200,0.035,0,"highpass");T(mf(69),0.3,"sine",0.05,0.2);break;
+  case"ding":T(mf(88),0.7,"sine",0.12);T(mf(93),0.5,"sine",0.05);break;
+  case"eat":for(let i=0;i<3;i++){T(rnd(300,420),0.09,"sine",0.09,i*0.28);
+    N(0.05,700,0.05,i*0.28);}break;
+  case"bath":N(0.8,1400,0.05,0,"lowpass");
+    for(let i=0;i<7;i++)T(rnd(600,1400),0.12,"sine",0.045,i*0.16);break;
+  case"step":N(0.05,rnd(500,800),0.028,0,"lowpass");break;
+  case"door":T(180,0.28,"sawtooth",0.022);N(0.06,2000,0.05,0.26);break;
+  case"coins":T(mf(91),0.14,"sine",0.10);T(mf(96),0.3,"sine",0.10,0.08);break;
+  case"bounce":T(320,0.16,"sine",0.11);T(190,0.14,"sine",0.08,0.05);break;
+  case"snowthrow":N(0.3,1600,0.07);break;
+  case"splatsnow":N(0.16,600,0.13,0,"lowpass");T(140,0.14,"sine",0.07);break;
+  case"hop":T(500,0.12,"sine",0.05);T(760,0.12,"sine",0.045,0.07);break;
+  case"boop":T(880,0.14,"sine",0.10);T(1320,0.18,"sine",0.07,0.08);break;
+  case"pet":T(mf(72),0.3,"triangle",0.08);T(mf(76),0.35,"triangle",0.07,0.12);break;
+  case"gift":T(mf(79),0.25,"triangle",0.09);T(mf(84),0.4,"triangle",0.09,0.13);break;
+ }}
+/* event stingers */
+function stinger(kind){
+ if(!AU.ctx||AU.muted)return;
+ const t=AU.ctx.currentTime+0.02;
+ const seq=(notes,type="triangle",vol=0.11,gap=0.16,dur=0.5)=>
+   notes.forEach((n,i)=>tone(mf(n),t+i*gap,dur,type,vol,AU.sfx));
+ if(kind==="festival")seq([60,64,67,72,76,79,84]);
+ else if(kind==="halloween")seq([57,60,63,57,55,51,57],"sawtooth",0.045,0.34,0.9);
+ else if(kind==="christmas")seq([76,79,84,79,81,84,88,84],"sine",0.10,0.22,0.9);
+ else if(kind==="birthday")seq([67,67,69,67,72,71,67,67,69,67,74,72],"triangle",0.10,0.21,0.45);
+ else if(kind==="fireworks"){for(let i=0;i<4;i++){
+   noiseHit(t+i*0.45,0.5,300,0.16,"lowpass",AU.sfx);
+   noiseHit(t+i*0.45+0.06,0.7,4000,0.05,"highpass",AU.sfx);}}
+ else if(kind==="concert")seq([60,64,67,72],"triangle",0.10,0.13,0.6);}
+
 /* ---------- drawing ---------- */
 const cv=$("game"),ctx=cv.getContext("2d");
 function rr(x,y,w,h,r,fill){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();}
@@ -2211,6 +2715,7 @@ function foregroundDecor(room){
    add(614,()=>drawSellStall()); // universal sell point, depth-sorted
    add(716,()=>benchDraw(210,700));} // bench on grass lot, not street/crosswalk
  if(room==="park"){
+   add(556,()=>drawBandstandFront()); // rails/steps/stands in front of feet
    for(const[x,y]of[[31,574],[389,574]])add(y,()=>lampPost(x,y));
    for(const nd of FORAGE_NODES.filter(n=>n.room==="park"&&n.kind==="wildberry"))
      add(nd.y+16,()=>berryBush(nd.x,nd.y,nd));}
@@ -2493,13 +2998,14 @@ function drawRoom(){
    pathStones(210,560,300,600);pathStones(356,716,300,620);
    fenceRun(8,120,392);fenceRun(300,406,392);
    flowerBed(120,404,180);
+   drawBandstandBack(); // Chu's wish: gazebo center park, facing the pond
    // picnic blanket + basket
    rr(52,624,92,58,8,"#e86a8a");ctx.fillStyle="#ffffff66";
    for(let i=0;i<4;i++)ctx.fillRect(52+i*24,624,12,58);
    ctx.font="24px serif";ctx.fillText("🧺",98,652);
    // park sign
-   rr(196,416,8,34,3,"#8a5a33");rr(158,398,84,24,8,"#a9744f");
-   ctx.fillStyle="#fff8ec";ctx.font="bold 13px sans-serif";ctx.fillText("🌳 Paw Park",200,411);
+   rr(86,416,8,34,3,"#8a5a33");rr(48,398,84,24,8,"#a9744f");
+   ctx.fillStyle="#fff8ec";ctx.font="bold 13px sans-serif";ctx.fillText("🌳 Paw Park",90,411);
    benchDraw(210,574);
    const sea=season();
    ctx.beginPath();ctx.ellipse(335,635,56,34,0,0,7);
@@ -2658,6 +3164,9 @@ const maturePlots=()=>S.plots.map((p,i)=>p&&growthStage(p)>=3?i:-1).filter(i=>i>
 function currentSprite(){
  const t=performance.now()/1000;
  if(S.sleeping)return{name:"pose-3"}; // asleep = sleeping pose, never standing
+ if(chu.pose==="band"){const t2=performance.now()/1000;
+   return{name:"chu-band-"+[1,2,1,2,0][Math.floor(t2*2.4)%5]};}
+ if(chu.pose==="bandfinale")return{name:"chu-band-3"};
  if(chu.eventSprite&&!chu.path.length&&IMG[chu.eventSprite])return{name:chu.eventSprite};
  if(chu.path.length&&(chu.pose==="cook"||chu.pose==="eatmeal")){
    const[tx,ty]=chu.path[0];const dx=tx-chu.x,dy=ty-chu.y;
@@ -2701,7 +3210,7 @@ function currentSprite(){
    if(em==="angry")return{name:"face-angry"};
    if(em==="sleepy")return{name:"face-sleepy"};}
  return{name:"dir-"+chu.face};}
-const FIGH=168; // standing figure height on screen; all frames share this scale
+const FIGH=84; // standing figure height (nick: characters were massive — 50% draw size, every sprite/animation)
 // Villager sprites are chibi-proportioned (bigger heads/mass than Chu at the
 // same 420px figure height), so at FIGH they towered over her. Per-villager
 // draw scale measured from sprite alpha area/width vs Chu so on-screen size
@@ -2746,9 +3255,10 @@ function drawChu(){
  const fh=sprH(name);
  ctx.globalAlpha=chu.doorFade??1; // stepping through a door
  // shadow anchored under her feet; shrinks when airborne, widens when laying
- const shW=chu.pose==="lay"||chu.pose==="sleep"?64:42;
+ const shW=chu.pose==="lay"||chu.pose==="sleep"?32:21;
  drawActorShadow(chu.x,chu.y,shW,lift);
- drawSprite(name,chu.x,chu.y-lift,FIGH,flip,sx,sy);
+ const snowBuildScale=(snowBuilding&&snowBuilding.who==="chu")?0.8:1; // building sequence: 60% smaller than original
+ drawSprite(name,chu.x,chu.y-lift,FIGH*snowBuildScale,flip,sx,sy);
  if(chu.pose==="bath"){ // tub front occludes her lower body: she sits IN the tub
    ctx.beginPath();ctx.moveTo(34,318);ctx.lineTo(196,318);
    ctx.quadraticCurveTo(192,370,166,370);ctx.lineTo(64,370);
@@ -2760,10 +3270,10 @@ function drawChu(){
    ctx.fillStyle="#ffffffdd";
    for(let i=0;i<16;i++){ctx.beginPath();ctx.arc(chu.x-52+(i*37)%104,chu.y-16-(i*17)%36,7+(i%3)*4,0,7);ctx.fill();}
    ctx.font="22px serif";ctx.fillText("🫧",chu.x+52,chu.y-fh-4);}
- if(chu.carryBall){ctx.font="26px serif";ctx.fillText("🎾",chu.x+34,chu.y-92);}
- drawBasket(chu.x,chu.y-lift,chu.face,chu.carryBasket,1);
+ if(chu.carryBall){ctx.font="16px serif";ctx.fillText("🎾",chu.x+18,chu.y-48);}
+ drawBasket(chu.x,chu.y-lift,chu.face,chu.carryBasket,0.5);
  if(chu.pose==="sleep"){ctx.font="bold 24px sans-serif";ctx.fillStyle="#cfe6ff";
-   const zz=Math.floor(t*1.2)%3;ctx.fillText("z".repeat(zz+1),chu.x+58,chu.y-fh-2);}
+   const zz=Math.floor(t*1.2)%3;ctx.fillText("z".repeat(zz+1),chu.x+30,chu.y-fh-2);}
  if(chu.pose==="water"&&chu.waterTarget){
    // can spout tip in the sprite sits at chu.x-34, chu.y-60 (measured on
    // action-4, pot removed); she stands so the spout is over the plot and
@@ -2798,11 +3308,11 @@ function drawNPCs(){
    const walking=st.path.length>0;
    if(isBedtime()&&st.room===npc.home&&!walking){ctx.font="bold 20px sans-serif";
      ctx.fillStyle="#cfe6ff";const zz=Math.floor(performance.now()/900)%3;
-     ctx.fillText("z".repeat(zz+1),st.x+44,st.y-118);}
+     ctx.fillText("z".repeat(zz+1),st.x+24,st.y-62);}
    const lift=st.airY||0;
    const ns=NPC_SCALE[npc.id]||0.85;
    ctx.globalAlpha=st.doorFade??1; // stepping through a door
-   drawActorShadow(st.x,st.y,34*ns,lift);
+   drawActorShadow(st.x,st.y,17*ns,lift);
    // villager 8-direction sprite, same canvas/feet anchor/scale as Chuchee.
    // Walking: grounded step cycle - alternating squash + slight tilt around
    // the feet anchor, feet never leave the ground. Idle: planted still.
@@ -2811,12 +3321,13 @@ function drawNPCs(){
    if(now()<st.squashUntil){sx=1.07;sy=0.90;}
    else if(st.hopping&&st.vy>120){sx=0.97;sy=1.04;}
    const sel=npcSprite(npc,st),spr=sel.name;
-   if(IMG[spr])drawSprite(spr,st.x,st.y-lift,FIGH*ns,!!sel.flip,sx,sy,rot);
-   else if(IMG["npc-"+npc.id])drawSprite("npc-"+npc.id,st.x,st.y-lift,FIGH*ns,false,sx,sy,rot);
+   const sbScale=(snowBuilding&&snowBuilding.who===npc.id)?0.8:1;
+   if(IMG[spr])drawSprite(spr,st.x,st.y-lift,FIGH*ns*sbScale,!!sel.flip,sx,sy,rot);
+   else if(IMG["npc-"+npc.id])drawSprite("npc-"+npc.id,st.x,st.y-lift,FIGH*ns*sbScale,false,sx,sy,rot);
    else{ctx.font="64px serif";ctx.fillText(npc.emoji,st.x,st.y-70);}
-   drawBasket(st.x,st.y-lift,st.face,st.carryBasket,ns);
-   ctx.font="bold 13px sans-serif";ctx.fillStyle="#fff";
-   ctx.strokeStyle="#00000066";ctx.lineWidth=3;ctx.strokeText(npc.name,st.x,st.y+20);ctx.fillText(npc.name,st.x,st.y+20);
+   drawBasket(st.x,st.y-lift,st.face,st.carryBasket,ns*0.5);
+   ctx.font="bold 11px sans-serif";ctx.fillStyle="#fff";
+   ctx.strokeStyle="#00000066";ctx.lineWidth=3;ctx.strokeText(npc.name,st.x,st.y+14);ctx.fillText(npc.name,st.x,st.y+14);
    // villager speech bubble anchored above their head
    const nb=$("npcBubble");
    if(st.bubbleUntil>now()&&st.bubble){const stage=$("stage").getBoundingClientRect();
@@ -2855,7 +3366,7 @@ function actEat(foodId){
    busy(1);
    chuGo("kitchen",[300,605],()=>{chu.x=300;chu.y=605;setPose("eatmeal",4.2);
      mealState={room:"kitchen",table:[345,500],until:now()+4200};
-     say("Nom nom nom! "+food.icon);
+     sfx("eat");say("Nom nom nom! "+food.icon);
      S.inv.food[food.id]--;S.needs.hunger=clamp(S.needs.hunger+food.hunger,0,100);
      gainHappy(food.happy);
      if(food.bladder)S.needs.bathroom=clamp(S.needs.bathroom+food.bladder,0,100);
@@ -2873,7 +3384,7 @@ function actBake(recipeId){
    chuGo("kitchen",[ox,oy],()=>{if(!canBake(r))return;
      for(const[id,n]of Object.entries(r.ing))S.inv.produce[id]-=n;
      chu.face="front";chu.bakingUntil=now()+5200;setPose("cook",5.2);
-     say("Cooking "+r.name+"… stir stir! ♨️",3.6);
+     sfx("cook");say("Cooking "+r.name+"… stir stir! ♨️",3.6);
      // ingredient crop icons hop into the pot
      Object.keys(r.ing).forEach((id,i)=>{for(let k=0;k<r.ing[id];k++)
        setTimeout(()=>hearts(chu.x-30+k*28,chu.y-96,1,plantById(id)?.icon||"🌱"),400+i*700+k*350);});
@@ -2881,7 +3392,7 @@ function actBake(recipeId){
      setTimeout(()=>{chu.bakingUntil=0;chu.face="front";
        S.inv.products[r.id]=(S.inv.products[r.id]||0)+1;
        S.counts.bake++;award("first-bake");startHop(34);
-       say("Ding! "+r.icon+" "+r.name+" ready!");toast("♨️ Baked "+r.icon+" "+r.name);
+       sfx("ding");say("Ding! "+r.icon+" "+r.name+" ready!");toast("♨️ Baked "+r.icon+" "+r.name);
        log("Baked "+r.name);hearts(chu.x,chu.y-140,8,"✨");afterCare();
        maybeCookTogether(r);},5300);
    });});}
@@ -2891,13 +3402,13 @@ function actEatProduct(id){const r=recipeById(id);if(!r||(S.inv.products[id]||0)
    busy(1);
    chuGo("kitchen",[300,605],()=>{chu.x=300;chu.y=605;setPose("eatmeal",4.2);
      mealState={room:"kitchen",table:[345,500],until:now()+4200};
-     say("Mmm! "+r.icon+" "+r.name+"!");
+     sfx("eat");say("Mmm! "+r.icon+" "+r.name+"!");
      S.inv.products[id]--;S.needs.hunger=clamp(S.needs.hunger+r.hunger,0,100);
      gainHappy(r.happy);
      S.counts.feed++;award("first-feed");hearts(chu.x,chu.y-120,7,"💙");afterCare();});});}
 function actBath(){convince("bath",()=>{
   const[tx,ty]=ROOMS.bathroom.spots.tub;busy(1);
-  chuGo("bathroom",[tx,ty],()=>{chu.x=115;chu.y=352;setPose("bath",4);say("Splash splash! 🫧");
+  chuGo("bathroom",[tx,ty],()=>{chu.x=115;chu.y=352;setPose("bath",4);sfx("bath");say("Splash splash! 🫧");
     S.needs.cleanliness=100;gainHappy(10);
     S.counts.bath++;award("first-bath");hearts(chu.x,chu.y-130,7,"🫧");afterCare();});});}
 function actToilet(){convince("toilet",()=>{
@@ -2962,7 +3473,7 @@ function stepBall(dt){
  ball.vz-=GRAV*dt;ball.z+=ball.vz*dt;
  ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;ball.roll+=ball.vx*dt/16;
  if(ball.z<=0){ball.z=0;
-   if(ball.vz<-170){ball.vz=-ball.vz*0.55;ball.vx*=0.74;ball.vy*=0.74;ball.bounces++;}
+   if(ball.vz<-170){ball.vz=-ball.vz*0.55;ball.vx*=0.74;ball.vy*=0.74;ball.bounces++;try{sfx("bounce");}catch(e){}}
    else{ball.vz=0;const f=Math.max(0,1-2.6*dt);ball.vx*=f;ball.vy*=f;}}
  if(ball.state==="lost"){
    if(ball.x<-60||ball.x>W+60||ball.y<80||ball.y>H+60)loseBall();
@@ -3028,7 +3539,7 @@ function actWater(plotIdx){
      const w=setInterval(()=>{if(chu.path.length===0){clearInterval(w);
        chu.x=x+34;chu.y=y+58;chu.face="left";
        chu.waterTarget={x,y:y+12};
-       setPose("water",1.6);const p=S.plots[targets[i]];if(p)waterPlot(p);
+       setPose("water",1.6);sfx("water");const p=S.plots[targets[i]];if(p)waterPlot(p);
        save();updateHUD();
        i++;setTimeout(()=>{chu.waterTarget=null;next();},1700);}},180);};
    next();});}
@@ -3039,7 +3550,7 @@ function actPlant(plotIdx,seedId){
  if(!pl.seasons.includes(season())){toast(pl.name+" can't grow in "+season()+"!");return;}
  if((S.inv.seeds[seedId]||0)<=0){toast("No "+pl.name+" seeds!");return;}
  S.inv.seeds[seedId]--;S.plots[plotIdx]={id:seedId,plantedAt:now(),moisture:80,notified:false,waterDay:etDay(),waterCount:0,dryPenalty:0};
- say("Grow big and strong! "+pl.icon);log("Planted "+pl.name);afterCare();closePanel();}
+ sfx("plant");say("Grow big and strong! "+pl.icon);log("Planted "+pl.name);afterCare();closePanel();}
 function actHarvest(plotIdx){const p=S.plots[plotIdx];if(!p)return;
  const pl=plantById(p.id);
  if(growth(p)<1){toast(pl.name+" needs "+Math.ceil(pl.days-(now()-p.plantedAt)/864e5)+" more day(s)");return;}
@@ -3047,7 +3558,7 @@ function actHarvest(plotIdx){const p=S.plots[plotIdx];if(!p)return;
  chuGo("garden",[x,y+52],()=>{setPose("grab",1);S.plots[plotIdx]=null;
    S.inv.produce[p.id]=(S.inv.produce[p.id]||0)+1;
    S.grown[p.id]=(S.grown[p.id]||0)+1;S.counts.harvest++;award("first-harvest");
-   say("Harvested "+pl.icon+" "+pl.name+"!");log("Harvested "+pl.name);hearts(x,y-40,6,"✨");afterCare();});}
+   sfx("harvest");say("Harvested "+pl.icon+" "+pl.name+"!");log("Harvested "+pl.name);hearts(x,y-40,6,"✨");afterCare();});}
 /* ---------- mature-crop notifications ---------- */
 // In-app notification system: banner + garden badge + Care Book log.
 // (True push while the app is closed isn't possible from the GitHub Pages
@@ -3150,7 +3661,7 @@ function chatNPC(id){const npc=NPCS.find(n=>n.id===id);const st=npcState[id];
  st.face=dir8(chu.x-st.x,chu.y-st.y);npcAnim(st,"wave",1.3);npcHop(st,26);
  npcSay(id,lineCtx(id,contextNow(id)),3.6);
  S.friends[id]=clamp((S.friends[id]||0)+0.2,0,10);afterCare();}
-function petHer(){if(S.sleeping){wake();return;}addAttention(1);
+function petHer(){if(S.sleeping){wake();return;}addAttention(1);sfx("pet");
  chu.wagUntil=now()+2400; // happy moment: tail wags after the hop lands
  startHop(30);say(pick(["Hehe! 💙","That tickles!","More pets please!"]));
  gainHappy(3);hearts(chu.x,chu.y-140,6);afterCare();}
@@ -3159,14 +3670,64 @@ function bellyRub(){if(S.sleeping){wake();return;}addAttention(1);
  else say("Hehe! 💙");
  chu.wagUntil=now()+2200;hearts(chu.x,chu.y-90,7,"💗");
  gainHappy(3);afterCare();}
-function boop(){if(S.sleeping){wake();return;}addAttention(1);
+function boop(){if(S.sleeping){wake();return;}addAttention(1);sfx("boop");
  say("Boop! 👃💙");hearts(chu.x,chu.y-150,5,"💗");
  gainHappy(2);afterCare();}
+
+/* ---------- gentle suggestions (nick): influence, never control ----------
+   Nick may SUGGEST bath/eat/sleep/garden/water/cook. Chu decides by
+   need, mood and laziness, with dialogue either way. Cooldowns stop
+   spam. Her autonomy remains in charge — a suggestion is just a nudge
+   from someone she loves (e.g. she needs a bath but hasn't gone). */
+let suggestCd={},suggestGlobalCd=0;
+const SUGGESTIONS={
+ bath:{label:"🛁 Suggest a bath",need:()=>100-S.needs.cleanliness,
+  yes:["Okay okay, bath time! 🫧💙","Fineee, bubbles it is! 🛁","You’re right, I’m grubby. Bath! 🫧"],
+  no:["Five more minutes… I’m not THAT grubby. 🥺","But I just got comfy… later? 💙","Bath later. Snuggles now. 💗"],
+  run:()=>{busy(6);actBath();}},
+ eat:{label:"🍽️ Suggest a meal",need:()=>100-S.needs.hunger,
+  yes:["Ooh, yes! Snack time! 🍽️💙","My tummy agrees with you! 🧁"],
+  no:["I’m still full-ish… later? 🥺","Five more minutes, then food. 💙"],
+  run:()=>{busy(4);eatAuto();}},
+ sleep:{label:"💤 Suggest rest",need:()=>100-S.needs.energy,
+  yes:["*yawn* Okay… bed sounds nice. 💤💙","You’re right, I’m sleepy. Night night soon… 🌙"],
+  no:["Five more minutes… I’m not sleepy! 🥺","But I’m having fun… 💙"],
+  run:()=>{busy(3);actSleep(phase()==="night"?"bed":"couch");}},
+ garden:{label:"🌻 Suggest garden time",need:()=>maturePlots().length?85:S.plots.some(p=>!p)?55:35,
+  yes:["Garden time! My favorite! 🌻💙","Yes! Let’s see what’s growing! 🌱"],
+  no:["The garden can wait a tiny bit… 🥺","Five more minutes of doing nothing? 💙"],
+  run:()=>{busy(4);if(!gardenAuto())chuGo("garden",[210,620],null,{purpose:"garden"});}},
+ water:{label:"💧 Suggest watering",need:()=>plotsNeedingWater(S.plots).length?85:10,
+  yes:["Watering time! Drink up, little plants! 💧🌱","Okay! Twice a day keeps them growing! 💧"],
+  no:["They’re still damp… later? 💧🥺","Five more minutes… the plants understand. 💙"],
+  run:()=>{busy(4);actWater();}},
+ cook:{label:"🧑‍🍳 Suggest cooking",need:()=>RECIPES.some(r=>canBake(r))?60:5,
+  yes:["Cooking! Stir stir stir! ♨️💙","Yes! Something yummy coming up! 🧁"],
+  no:["No ingredients ready… shop later? 🥺","Five more minutes, chef is resting. 💙"],
+  run:()=>{const r=RECIPES.find(r=>canBake(r));
+    if(r){busy(5);actBake(r.id);}else say("Nothing to bake with yet… 🌱",3);}}};
+function suggestToChu(kind){
+ const sg=SUGGESTIONS[kind];if(!sg)return false;
+ if(S.sleeping){say("Zzz… 💤",2.4);return false;}
+ if(now()<suggestGlobalCd){say("One suggestion at a time, nick! 💙",2.8);return false;}
+ if(now()<(suggestCd[kind]||0)){say("You just suggested that! Give me a bit… 🥺💙",3);return false;}
+ suggestGlobalCd=now()+90000;suggestCd[kind]=now()+10*60000;
+ const need=sg.need(),mood=(S.needs.happiness-50)/200; // -0.25..+0.25
+ const lazy=Math.random()*0.35;                        // her lazy streak
+ let p=need>=70?0.95:need>=50?0.82:need>=30?0.58:0.32;
+ p=clamp(p+mood-lazy+(attentionToday()>0?0.08:0),0.05,0.97);
+ const accept=Math.random()<p;
+ say(pick(accept?sg.yes:sg.no),3.8);
+ log("💡 Nick suggested "+kind+" — Chu "+(accept?"agreed 💙":"said later 🥺"));
+ if(accept){gainHappy(2);setTimeout(()=>{if(!S.sleeping)sg.run();},1300);}
+ else gainHappy(1); // she likes being thought of either way
+ save();return accept;}
 function buildDrawer(){
  const d=$("drawer");
  const rooms=["living","kitchen","bathroom","bedroom","garden","town","park","ar"];
  d.innerHTML=`<h3>💙 Love</h3><div class="btnrow" id="dLove"></div>
   <h3>${ROOMNAMES[viewRoom]}</h3><div class="btnrow" id="dActions"></div>
+  <h3>💡 Suggest (she decides)</h3><div class="btnrow" id="dSuggest"></div>
   <h3>Look around</h3><div class="btnrow" id="dRooms"></div>
   <h3>Town & stuff</h3><div class="btnrow" id="dTown"></div>
   <p class="small">Chuchee is in the ${ROOMNAMES[chu.room]}${viewRoom!==chu.room?" · you're looking at the "+ROOMNAMES[viewRoom]:""} · Day ${ageDays()} · ${S.streak}-day streak · ${season()} in Clinton, NC. She looks after herself and her garden — you just bring the love and fetch. 💙</p>`;
@@ -3178,8 +3739,13 @@ function buildDrawer(){
  add("dLove","🎾 Play Fetch",()=>{viewChu();actFetch();closeDrawer();},"green");
  add("dLove","💬 Chat Log",()=>openPanel("chatlog"),"ghost");
  for(const a of roomActions())add("dActions",a.label,a.fn,a.cls);
+ for(const[kind,sg]of Object.entries(SUGGESTIONS))
+   add("dSuggest",sg.label,()=>{viewChu();suggestToChu(kind);closeDrawer();},"ghost");
  for(const r of rooms)add("dRooms",(r==="ar"?"📷 ":r==="garden"?"🌻 ":r==="town"?"🏘️ ":r==="park"?"🌳 ":"🏠 ")+ROOMNAMES[r]+(r==="garden"&&maturePlots().length?" 🌟"+maturePlots().length+" ready":"")+(r==="ar"&&arDesire().active?" 💙 she wants to hang out!":""),
    ()=>{if(r==="ar")enterAR();else browseRoom(r);closeDrawer();},r===viewRoom||(r==="ar"&&arDesire().active)?"pink":"ghost");
+ add("dTown",AU.muted?"🔇 Sound off":"🔊 Sound on",()=>{audioInit();audioToggleMute();});
+ add("dTown","🔉 Quieter",()=>{audioInit();audioSetVol(AU.vol-0.2);});
+ add("dTown","🔊 Louder",()=>{audioInit();audioSetVol(AU.vol+0.2);});
  add("dTown","🎒 Inventory",()=>openPanel("inv"));
  add("dTown","💗 Friends",()=>openPanel("friends"),"pink");
  add("dTown","🧑‍🍳 Recipe Book",()=>openPanel("recipes"),"gold");
@@ -3692,7 +4258,7 @@ const AI_TOPICS=["the weather","their gardens","the shops","a meal they cooked",
  "friendship","the season","town events","what they are doing today",
  "the bakery","flowers","the park","fetch","coins and prices","crops growing",
  "rain or sunshine","the pond","songs","books and toys","baking","harvests",
- "watering twice a day","visiting friends","the Paw Shop","morning routines",
+ "watering twice a day","visiting friends","the Paw Shop","morning routines","their band and the bandstand concerts",
  "evening plans","stars and sky","seeds","soap and baths","naps","the town"];
 const normLine=t=>String(t).toLowerCase().replace(/[^a-z0-9 ]/g,"").replace(/\s+/g," ").trim();
 function recentExchangeMemory(){
@@ -3850,7 +4416,7 @@ function xmasGiftFor(id){
 function xmasPlaceGift(id){
  const x=xmasState();
  if(x.gifts[id]&&x.gifts[id].placed)return false;
- x.gifts[id]={gift:xmasGiftFor(id),placed:true,opened:false,at:now()};
+ x.gifts[id]={gift:xmasGiftFor(id),placed:true,opened:false,at:now()};try{stinger("christmas");}catch(e){}
  save();return true;}
 function xmasGrant(id,giftId){
  if(id==="chu"){
@@ -3984,14 +4550,14 @@ function drawSanta(){
    ctx.beginPath();ctx.ellipse(sl.x+40,sl.y+8,86,11,0,0,7);
    ctx.fillStyle="#00000030";ctx.fill();
    const sq=sl.settle>0?Math.sin(sl.settle*Math.PI)*4:0;
-   drawSprite("santa-sleigh",sl.x,sl.y-sl.air+sq,150);
+   drawSprite("santa-sleigh",sl.x,sl.y-sl.air+sq,75);
    let rf;
    if(sl.move&&sl.air>26)rf="reindeer-gallop-"+(Math.floor(performance.now()/150)%4);
    else if(sl.move&&sl.vy<-14)rf="reindeer-landing";
    else if(sl.move)rf="reindeer-takeoff";
    else rf=Math.floor(performance.now()/2600)%2?"reindeer-paw":"reindeer-breath";
    const bob=sl.air>4?Math.sin(performance.now()/150)*3:0;
-   drawSprite(rf,sl.x+128,sl.y-sl.air+bob+sq,132);
+   drawSprite(rf,sl.x+64,sl.y-sl.air+bob+sq,66);
    if(!sl.move&&rf==="reindeer-breath"){ctx.font="16px serif";
      ctx.fillText("💨",sl.x+196,sl.y-88);}
    if(sl.air>8){ctx.font="18px serif";
@@ -4208,6 +4774,8 @@ function startEvent(ev){
  const es=eventState(),key=ev.id+"-"+etDay();
  if(es.done[key]||eventGathered===key)return;
  eventGathered=key;
+ try{stinger(ev.id==="halloween"?"halloween":ev.id==="newyear"?"fireworks":
+   ev.id.startsWith("birthday")?"birthday":"festival");}catch(e){}
  toast(ev.icon+" "+ev.name+" today! "+ev.desc);
  log(ev.icon+" "+ev.name+" — everyone gathers in the "+ROOMNAMES[ev.room]);
  const ids=["chu","mochi","clover","pip","bramble"];
@@ -4970,7 +5538,10 @@ const TAPZONES={
        ...Object.entries(TOWN_BUILDINGS).map(([room,b])=>({r:[b.x,b.y-16,b.w,b.h+16],
         info:true,fn:()=>browseRoom(room)}))],
  shop:[{r:[40,288,340,72],info:true,fn:()=>toast("Paw Shop counter — Chu does her own shopping 🐾🛒")}],
- park:[{r:[150,556,120,42],info:true,fn:()=>toast("Park bench 🌳")},
+ park:[{r:[44,300,332,232],info:true,fn:()=>toast(bandState().formed?
+        "🎶 Paw Park Bandstand — Chu 🎸 Mochi 🎻 Clover 🪈 Pip 🎺 Bramble 🥁 · skill: "+bandSkillLabel()+" · concert Saturdays 🎵"
+        :"🎶 Paw Park Bandstand — Chu wished for this! 💙")},
+       {r:[150,556,120,42],info:true,fn:()=>toast("Park bench 🌳")},
        {r:[279,601,112,68],info:true,fn:()=>{if(season()==="winter"){say("The pond is frozen! ❄️");hearts(335,610,5,"❄️");}
          else{say("Hi ducky! 🦆");hearts(335,610,5);}}}]};
 cv.addEventListener("pointerdown",e=>{
@@ -5007,7 +5578,7 @@ cv.addEventListener("pointerdown",e=>{
          :"Empty plot 🌱");return;}}}
  // tap NPC (drawn sprite rect at NPC_SCALE + name)
  for(const npc of NPCS){const st=npcState[npc.id],ns=NPC_SCALE[npc.id]||0.85;
-   if(st.room===viewRoom&&Math.abs(p.x-st.x)<=44*ns+6&&p.y>st.y-(FIGH*ns+12)&&p.y<st.y+30){
+   if(st.room===viewRoom&&Math.abs(p.x-st.x)<=22*ns+6&&p.y>st.y-(FIGH*ns+12)&&p.y<st.y+30){
      chatNPC(npc.id);return;}}
  // tap furniture / buildings (exact drawn rects): info + camera only.
  // Town buildings take nick's camera inside, even while Chu sleeps.
@@ -5046,9 +5617,10 @@ function loop(t){
  // blink
  chu.blinkT-=dt;if(chu.blinkT<=0){chu.blink=0.14;chu.blinkT=rnd(1.8,4.6);}
  if(chu.blink>0)chu.blink-=dt;
+ if(chu.path.length&&chu.room===viewRoom&&!S.sleeping)sfx("step");
  stepPhysics(dt);stepBall(dt);
  travelTick(chu,dt,true);
- autonomy(dt);npcLife(dt);arDesireTick(dt);snowPlayTick(dt);xmasTick(dt);eventsTick(dt);
+ autonomy(dt);npcLife(dt);arDesireTick(dt);snowPlayTick(dt);xmasTick(dt);eventsTick(dt);bandTick(dt);
  decayT+=dt;if(decayT>20){decayT=0;applyDecay();stormRoll();}
  hudT+=dt;if(hudT>2){hudT=0;updateHUD();checkMatureCrops();}
  // draw
