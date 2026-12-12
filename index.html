@@ -84,7 +84,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.9.2";
+const W=420,H=760,VERSION="1.9.3";
 /* AI chat endpoint (Cloudflare Workers AI worker). Empty =
    scripted dialogue only. Set after the chuchee-chat worker is deployed and
    the worker in worker/chat-worker.js is deployed. */
@@ -1445,7 +1445,13 @@ async function playExchange(aId,bId,ctx="greeting"){
  if(exchangeBusy||S.sleeping)return null;
  exchangeBusy=true;
  let lines=null;
- if(CHAT_API_URL){ // AI exchange when enabled, scripted otherwise
+ // budget guard: scripted first for routine talk; AI exchanges are occasional
+ S.aiBudget=S.aiBudget||{day:"",count:0,last:0};
+ const _today=new Date().toDateString();
+ if(S.aiBudget.day!==_today){S.aiBudget.day=_today;S.aiBudget.count=0;}
+ const aiExchangeOk=CHAT_API_URL&&S.aiBudget.count<4&&now()-S.aiBudget.last>2*3600*1000;
+ if(aiExchangeOk){ // AI exchange when enabled + within budget, scripted otherwise
+   S.aiBudget.count++;S.aiBudget.last=now();save();
    try{const r=await aiFetch({mode:"exchange",a:aId,b:bId,context:ctx,
      state:townContext(aId),bond:aId==="chu"||bId==="chu"?null:bondOf(aId,bId)});
      if(r&&Array.isArray(r.lines)&&r.lines.length>=2)lines=r.lines.slice(0,4);
@@ -1519,7 +1525,7 @@ async function sendChat(id){
  if(CHAT_API_URL){
    try{const r=await aiFetch({mode:"chat",character:id,message:msg,
      personality:PERSONALITY[id],context:townContext(id),
-     memories:c.mem,history:c.log.slice(-8)});
+     memories:c.mem.slice(0,3),history:c.log.slice(-4)});
      if(r&&r.reply)reply=String(r.reply).slice(0,300);
    }catch(e){}}
  if(!reply)reply=scriptedReply(id,msg); // graceful scripted fallback

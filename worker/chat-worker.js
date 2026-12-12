@@ -22,14 +22,62 @@ const PERSONALITY = {
 };
 const NAME = { chu: "Chuchee", mochi: "Mochi", clover: "Clover", pip: "Pip", bramble: "Bramble" };
 
-// simple per-IP rate limit (in-memory; resets on worker restart)
-const hits = new Map();
+// ---- Budget guard (nick: never hit the free limit) ----
+// Workers AI free tier = 10,000 neurons/day. Split evenly: 2,000 estimated
+// neurons per character per day hard cap (Chu, Mochi, Clover, Pip, Bramble);
+// a capped character falls back to scripted dialogue, others unaffected.
+// Global safety stop at 9,000 estimated neurons (1,000 margin).
+// Estimate is deliberately ~3x the published llama-3.1-8b neuron rates
+// (~0.026/input token, ~0.075/output token): we charge 0.08/input token
+// and 0.23/output token. Typical chat (~250 in + 60 out) ~= 34 est. neurons,
+// so 2,000 allows ~58 AI chats per character per day worst-case, while real
+// usage lands near 11 neurons/message (~1/3 of estimate).
+const CHAR_DAILY_CAP = 2000;
+const GLOBAL_DAILY_CAP = 9000;
+let budgetDay = "";
+let charUsed = {};   // per-character estimated neurons today
+let globalUsed = 0;
+function rollDay() {
+  const d = new Date().toISOString().slice(0, 10); // UTC day, matches CF reset
+  if (d !== budgetDay) { budgetDay = d; charUsed = {}; globalUsed = 0; }
+}
+function estimateNeurons(inputChars, maxOutTokens) {
+  return Math.ceil((inputChars / 4) * 0.08 + maxOutTokens * 0.23);
+}
+// Reserve budget before calling AI. charges: {charId: estNeurons}
+function reserve(charges) {
+  rollDay();
+  let total = 0;
+  for (const [id, est] of Object.entries(charges)) {
+    if ((charUsed[id] || 0) + est > CHAR_DAILY_CAP) return false;
+    total += est;
+  }
+  if (globalUsed + total > GLOBAL_DAILY_CAP) return false;
+  for (const [id, est] of Object.entries(charges))
+    charUsed[id] = (charUsed[id] || 0) + est;
+  globalUsed += total;
+  return true;
+}
+// brief cache for identical chat context (10 min) — free repeat replies
+const replyCache = new Map();
+function cacheGet(key) {
+  const e = replyCache.get(key);
+  if (e && Date.now() - e.t < 600000) return e.v;
+  replyCache.delete(key); return null;
+}
+function cacheSet(key, v) {
+  if (replyCache.size > 200) replyCache.clear();
+  replyCache.set(key, { t: Date.now(), v });
+}
+// per-IP + global rate limits (in-memory; reset on worker restart)
+const hits = new Map(); const globalHits = [];
 function rateLimited(ip) {
   const t = Date.now();
   const arr = (hits.get(ip) || []).filter((x) => t - x < 60000);
-  arr.push(t);
-  hits.set(ip, arr);
-  return arr.length > 20; // 20 requests/minute/IP — inside free tier
+  arr.push(t); hits.set(ip, arr);
+  while (globalHits.length && t - globalHits[0] >= 60000) globalHits.shift();
+  globalHits.push(t);
+  return arr.length > 10 || globalHits.length > 30;
 }
 
 function cors(origin) {
@@ -77,14 +125,23 @@ export default {
           " You live in a cozy little town with Chuchee, Mochi, Clover, Pip and Bramble. " +
           "Reply in character, warm and brief: 1-2 short sentences, max 40 words. " +
           "Never break character, never mention being an AI or a language model. " +
-          "Current town state: " + JSON.stringify(ctx).slice(0, 600) +
-          ". Memories: " + (body.memories || []).slice(0, 6).join(" | ").slice(0, 600);
-        const history = (body.history || []).slice(-8).map((m) => ({
+          "Current town state: " + JSON.stringify(ctx).slice(0, 350) +
+          ". Memories: " + (body.memories || []).slice(0, 3).join(" | ").slice(0, 300);
+        const history = (body.history || []).slice(-4).map((m) => ({
           role: m.who === "you" ? "user" : "assistant",
           content: String(m.text || "").slice(0, 300),
         }));
+        const cacheKey = id + "|" + message.toLowerCase() + "|" +
+          JSON.stringify(ctx).slice(0, 200);
+        const cached = cacheGet(cacheKey);
+        if (cached) return json({ reply: cached, cached: true }, 200, origin);
+        const est = estimateNeurons(system.length + message.length +
+          history.reduce((n, m) => n + m.content.length, 0), 60);
+        if (!reserve({ [id]: est }))
+          return json({ error: "daily AI budget reached for " + id }, 429, origin);
         const reply = await ai(env, system,
-          [...history, { role: "user", content: message }], 90);
+          [...history, { role: "user", content: message }], 60);
+        if (reply) cacheSet(cacheKey, reply.slice(0, 300));
         if (!reply) return json({ error: "empty reply" }, 502, origin);
         return json({ reply: reply.slice(0, 300) }, 200, origin);
       }
@@ -96,12 +153,15 @@ export default {
           "Write a tiny cozy conversation between two villagers in a cute farming town. " +
           NAME[a] + ": " + PERSONALITY[a] + " " + NAME[b] + ": " + PERSONALITY[b] +
           " Context: " + String(body.context || "greeting") +
-          ". Town state: " + JSON.stringify(body.state || {}).slice(0, 500) +
+          ". Town state: " + JSON.stringify(body.state || {}).slice(0, 300) +
           ". Friendship bond: " + (body.bond ?? "n/a") +
           ". Output ONLY 4 lines, alternating speakers, format exactly:\n" +
           a + ": <line>\n" + b + ": <line>\n" + a + ": <line>\n" + b + ": <line>\n" +
           "Each line max 14 words, warm, in character, occasional emoji.";
-        const text = await ai(env, system, [{ role: "user", content: "Write the conversation now." }], 160);
+        const est = estimateNeurons(system.length + 30, 90);
+        if (!reserve({ [a]: Math.ceil(est / 2), [b]: Math.ceil(est / 2) }))
+          return json({ error: "daily AI budget reached" }, 429, origin);
+        const text = await ai(env, system, [{ role: "user", content: "Write the conversation now." }], 90);
         const lines = text.split("\n").map((l) => {
           const m = l.match(/^\s*(chu|mochi|clover|pip|bramble)\s*:\s*(.+)$/i);
           return m ? { who: m[1].toLowerCase(), text: m[2].trim().slice(0, 160) } : null;
