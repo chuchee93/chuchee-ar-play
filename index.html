@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.13.0";
+const W=420,H=760,VERSION="1.13.1";
 /* AI chat endpoint (Cloudflare Workers AI worker). Empty =
    scripted dialogue only. Set after the chuchee-chat worker is deployed and
    the worker in worker/chat-worker.js is deployed. */
@@ -1267,9 +1267,9 @@ function buildDrawer(){
   <p class="small">Chuchee is in the ${ROOMNAMES[chu.room]} · Day ${ageDays()} · ${S.streak}-day streak · ${season()} in Clinton, NC. She looks after herself and her garden — you just bring the love, fetch, and conversation. 💙</p>`;
  const add=(parent,label,fn,cls="")=>{const b=document.createElement("button");
    b.className="act "+cls;b.textContent=label;b.onclick=()=>{fn();buildDrawer();};$(parent).appendChild(b);};
- add("dLove","🤚 Head pats",()=>petHer(),"pink");
- add("dLove","💗 Belly rubs",()=>bellyRub(),"pink");
- add("dLove","👃 Boop nose",()=>boop(),"pink");
+ add("dLove","🤚 Head pats",()=>{petHer();closeDrawer();},"pink");
+ add("dLove","💗 Belly rubs",()=>{bellyRub();closeDrawer();},"pink");
+ add("dLove","👃 Boop nose",()=>{boop();closeDrawer();},"pink");
  add("dLove","🎾 Play Fetch",()=>{actFetch();closeDrawer();},"green");
  add("dLove","💬 Talk to Chu",()=>openChat("chu"),"pink");
  for(const n of NPCS)add("dLove","💬 "+n.name,()=>openChat(n.id),"ghost");
