@@ -11,7 +11,7 @@
 //     -> {lines:[{who,text}, ...]}
 
 const ALLOWED_ORIGIN = "https://chuchee93.github.io";
-const MODEL = "@cf/meta/llama-3.1-8b-instruct";
+const MODEL = "@cf/meta/llama-3.2-3b-instruct";
 
 const PERSONALITY = {
   chu: "Chuchee (Chu), a sweet blue dog girl with floppy ears and a pink flower. Warm, playful, a little lazy, loves her garden, muffins, fetch, and nick. Short cute sentences, occasional emoji.",
@@ -90,6 +90,12 @@ function cors(origin) {
 }
 const json = (obj, status, origin) =>
   new Response(JSON.stringify(obj), { status, headers: cors(origin) });
+function budgetState() {
+  rollDay();
+  const chars = {};
+  for (const id of Object.keys(NAME)) chars[id] = { used: charUsed[id] || 0, cap: CHAR_DAILY_CAP };
+  return { day: budgetDay, chars, global: { used: globalUsed, cap: GLOBAL_DAILY_CAP } };
+}
 
 async function ai(env, system, turns, maxTokens) {
   // turns: [{role:"user"|"assistant", content}]
@@ -134,7 +140,7 @@ export default {
         const cacheKey = id + "|" + message.toLowerCase() + "|" +
           JSON.stringify(ctx).slice(0, 200);
         const cached = cacheGet(cacheKey);
-        if (cached) return json({ reply: cached, cached: true }, 200, origin);
+        if (cached) return json({ reply: cached, cached: true, budget: budgetState() }, 200, origin);
         const est = estimateNeurons(system.length + message.length +
           history.reduce((n, m) => n + m.content.length, 0), 60);
         if (!reserve({ [id]: est }))
@@ -143,7 +149,7 @@ export default {
           [...history, { role: "user", content: message }], 60);
         if (reply) cacheSet(cacheKey, reply.slice(0, 300));
         if (!reply) return json({ error: "empty reply" }, 502, origin);
-        return json({ reply: reply.slice(0, 300) }, 200, origin);
+        return json({ reply: reply.slice(0, 300), budget: budgetState() }, 200, origin);
       }
 
       if (body.mode === "exchange") {
@@ -167,12 +173,12 @@ export default {
           return m ? { who: m[1].toLowerCase(), text: m[2].trim().slice(0, 160) } : null;
         }).filter(Boolean).slice(0, 4);
         if (lines.length < 2) return json({ error: "no lines" }, 502, origin);
-        return json({ lines }, 200, origin);
+        return json({ lines, budget: budgetState() }, 200, origin);
       }
 
       return json({ error: "unknown mode" }, 400, origin);
     } catch (e) {
-      return json({ error: "AI unavailable" }, 502, origin);
+      return json({ error: "AI unavailable", detail: String(e && e.message || e).slice(0, 200) }, 502, origin);
     }
   },
 };
