@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.25.0";
+const W=420,H=760,VERSION="1.25.1";
 /* AI chat endpoint (Cloudflare Workers AI worker). Empty =
    scripted dialogue only. Set after the chuchee-chat worker is deployed and
    the worker in worker/chat-worker.js is deployed. */
@@ -552,7 +552,8 @@ const SPRITES=["dir-front","dir-back","dir-left","dir-right","dir-se","dir-sw","
  ...NPCS.flatMap(n=>Array.from({length:6},(_,i)=>"npc-"+n.id+"-snow-"+i)),
  ...["pot","pan","pie","bowl","meal","soup","cake","cocoa"].map(k=>"prop-"+k),
  ...["chu","mochi","clover","pip","bramble"].flatMap(id=>EVENT_SPRITES.map(k=>"event-"+id+"-"+k)),
- "santa-walk-0","santa-walk-1","santa-stand","santa-place","santa-wave","santa-back","santa-sleigh","santa-reindeer"];
+ "santa-walk-0","santa-walk-1","santa-walk-2","santa-walk-3","santa-walk-front","santa-walk-back","santa-stand","santa-place","santa-wave","santa-back","santa-sleigh","santa-reindeer",
+ "reindeer-gallop-0","reindeer-gallop-1","reindeer-gallop-2","reindeer-gallop-3","reindeer-landing","reindeer-takeoff","reindeer-paw","reindeer-breath"];
 /* ---------- rooms & colliders ---------- */
 // collider: [x,y,w,h,label]
 const ROOMS={
@@ -3158,7 +3159,7 @@ function xmasOpenGift(id){
    like everyone else. Sleigh + reindeer park on the street. */
 const santa={active:false,visible:false,room:"town",x:210,y:470,
  frame:"santa-stand",flip:false,queue:[],wait:0,move:null,
- sleigh:{visible:false,room:"town",x:-160,y:472,air:150,move:null}};
+ sleigh:{visible:false,room:"town",x:-160,y:472,air:150,vy:0,settle:0,move:null}};
 function santaStep(step){santa.queue.push(step);}
 function santaWalk(room,x,y,speed){santaStep({move:{room,x,y,speed:speed||95}});}
 function santaDo(fn){santaStep({do:fn});}
@@ -3222,11 +3223,17 @@ function startSantaVisit(){
  return true;}
 function santaTick(dt){
  const sl=santa.sleigh;
+ if(sl.settle>0)sl.settle=Math.max(0,sl.settle-dt*2.2);
  if(sl.move){const m=sl.move,dx=m.x-sl.x,dy=m.y-sl.y,d=Math.hypot(dx,dy);
    const step=m.speed*dt;
-   if(d<=step){sl.x=m.x;sl.y=m.y;sl.air=m.air;sl.move=null;}
-   else{sl.x+=dx/d*step;sl.y+=dy/d*step;
-     sl.air+=(m.air-sl.air)*Math.min(1,dt*1.6);}}
+   // gravity arc: ease air toward target with acceleration, flare before touchdown
+   const airErr=m.air-sl.air;
+   sl.vy+=(airErr*3.2-sl.vy*2.4)*dt*3;
+   sl.air=Math.max(0,sl.air+sl.vy*dt);
+   if(d<=step&&Math.abs(airErr)<6){sl.x=m.x;sl.y=m.y;sl.air=m.air;sl.vy=0;
+     if(m.air===0)sl.settle=1; // runners settle into snow
+     sl.move=null;}
+   else if(d>step){sl.x+=dx/d*step;sl.y+=dy/d*step;}}
  if(!santa.active)return;
  if(santa.wait>0){santa.wait-=dt;return;}
  if(santa.move){const m=santa.move;
@@ -3234,7 +3241,9 @@ function santaTick(dt){
    const dx=m.x-santa.x,dy=m.y-santa.y,d=Math.hypot(dx,dy);
    const step=(m.speed||95)*dt;
    santa.flip=dx<-4;
-   santa.frame=Math.floor(performance.now()/280)%2?"santa-walk-0":"santa-walk-1";
+   const ph=Math.floor(performance.now()/170)%4;
+   santa.frame=Math.abs(dy)>Math.abs(dx)*1.6?(dy>0?"santa-walk-front":"santa-walk-back")
+     :"santa-walk-"+ph;
    if(d<=step){santa.x=m.x;santa.y=m.y;santa.move=null;
      santa.frame="santa-stand";}
    else{santa.x+=dx/d*step;santa.y+=dy/d*step;}
@@ -3251,8 +3260,17 @@ function drawSanta(){
  if(sl.visible&&sl.room===viewRoom){
    ctx.beginPath();ctx.ellipse(sl.x+40,sl.y+8,86,11,0,0,7);
    ctx.fillStyle="#00000030";ctx.fill();
-   drawSprite("santa-sleigh",sl.x,sl.y-sl.air,150);
-   drawSprite("santa-reindeer",sl.x+128,sl.y-sl.air,132);
+   const sq=sl.settle>0?Math.sin(sl.settle*Math.PI)*4:0;
+   drawSprite("santa-sleigh",sl.x,sl.y-sl.air+sq,150);
+   let rf;
+   if(sl.move&&sl.air>26)rf="reindeer-gallop-"+(Math.floor(performance.now()/150)%4);
+   else if(sl.move&&sl.vy<-14)rf="reindeer-landing";
+   else if(sl.move)rf="reindeer-takeoff";
+   else rf=Math.floor(performance.now()/2600)%2?"reindeer-paw":"reindeer-breath";
+   const bob=sl.air>4?Math.sin(performance.now()/150)*3:0;
+   drawSprite(rf,sl.x+128,sl.y-sl.air+bob+sq,132);
+   if(!sl.move&&rf==="reindeer-breath"){ctx.font="16px serif";
+     ctx.fillText("💨",sl.x+196,sl.y-88);}
    if(sl.air>8){ctx.font="18px serif";
      ctx.fillText("✨",sl.x-70,sl.y-sl.air-40);
      ctx.fillText("✨",sl.x+60,sl.y-sl.air-96);}}
