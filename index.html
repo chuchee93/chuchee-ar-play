@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.22.0";
+const W=420,H=760,VERSION="1.23.0";
 /* AI chat endpoint (Cloudflare Workers AI worker). Empty =
    scripted dialogue only. Set after the chuchee-chat worker is deployed and
    the worker in worker/chat-worker.js is deployed. */
@@ -546,6 +546,8 @@ const SPRITES=["dir-front","dir-back","dir-left","dir-right","dir-se","dir-sw","
  ...["hop-crouch","hop-air","wave","cheer","sit","blink","talk","flavor"].map(a=>"npc-"+n.id+"-"+a),
  ...["cook","eat"].flatMap(k=>[0,1,2,3].map(i=>"npc-"+n.id+"-"+k+"-"+i))]),
  ...["cook","eat"].flatMap(k=>[0,1,2,3].map(i=>"chu-"+k+"-"+i)),
+ ...Array.from({length:6},(_,i)=>"chu-snow-"+i),
+ ...NPCS.flatMap(n=>Array.from({length:6},(_,i)=>"npc-"+n.id+"-snow-"+i)),
  ...["pot","pan","pie","bowl","meal","soup","cake","cocoa"].map(k=>"prop-"+k)];
 /* ---------- rooms & colliders ---------- */
 // collider: [x,y,w,h,label]
@@ -581,6 +583,8 @@ function collidersFor(room){
  const c=[...(ROOMS[room]?.colliders||[])];
  if(room==="garden")for(const[x,y]of PLOTPOS)c.push([x-34,y-26,68,52,"plot"]);
  if(isFriendRoom(room))for(const[x,y]of VPLOTPOS)c.push([x-36,y-26,72,52,"vplot"]);
+ try{for(const sm of Object.values(ensureSnowmen().built))
+   if(sm.room===room)c.push([sm.x-27,sm.y-20,54,34,"snowman"]);}catch(e){}
  return c;}
 function blocked(room,x,y){
  if(x<26||x>W-26||y<190||y>H-30)return true;
@@ -840,22 +844,486 @@ function emotion(){
  if(chu.grumpyUntil>now())return"angry";
  if(n.happiness>70&&n.hunger>50)return"happy";
  return"content";}
+/* ---------- environment depth: weather sky, snowmen, snowball fights ----------
+   Scripted decisions only (zero AI tokens). Sky follows live Clinton
+   weather; snowmen are one-per-character-per-winter with unique designs;
+   snowball fights use fresh whole-frame sprite sheets per character. */
+function weatherSkyState(){
+ if(isStorm())return"storm";
+ if(isSnowing())return"snow";
+ if(isRaining())return"rain";
+ const c=WX.code;
+ if(c===3||c===45||c===48)return"cloudy";
+ if(c>=1&&c<=2)return"partly";
+ if(c>=51&&c<95)return snowCode(c)?"snow":"rain";
+ return"clear";}
+const SNOWMAN_DESIGNS=[
+ {name:"Classic Top Hat",hat:"top",scarf:"#d93a3a",tiers:3,arms:"up",extra:"buttons"},
+ {name:"Bowler & Bowtie",hat:"bowler",scarf:"#2e6fd8",tiers:2,arms:"wave",extra:"bowtie"},
+ {name:"Earmuffs Cutie",hat:"earmuffs",scarf:"#ff7eb6",tiers:3,arms:"down",extra:"heart"},
+ {name:"Bucket Head",hat:"bucket",scarf:"#3fbf72",tiers:2,arms:"up",extra:"broom"},
+ {name:"Santa Helper",hat:"santa",scarf:"#ffffff",tiers:3,arms:"wave",extra:"bell"},
+ {name:"Flower Crown",hat:"flowers",scarf:"#c39bff",tiers:2,arms:"down",extra:"flower"},
+ {name:"Tiny & Round",hat:"none",scarf:"#f5b93f",tiers:2,arms:"up",extra:"tiny",scale:.78},
+ {name:"Tall Gentleman",hat:"top",scarf:"#17365e",tiers:3,arms:"down",extra:"cane",scale:1.14},
+ {name:"Carrot Crown",hat:"carrots",scarf:"#e07840",tiers:3,arms:"wave",extra:"buttons"},
+ {name:"Star Scarf",hat:"earmuffs",scarf:"#ffd94d",tiers:2,arms:"up",extra:"star"}];
+function winterKey(){const p=etParts();return"winter-"+(p.month===12?p.year:p.year-1);}
+function ensureSnowmen(){
+ if(!S.snowmen)S.snowmen={seasonKey:winterKey(),built:{}};
+ if(season()!=="winter"){
+   if(Object.keys(S.snowmen.built||{}).length){
+     log("The snowmen melted into spring puddles 💧☃️");
+     S.snowmen={seasonKey:winterKey(),built:{}};save();}
+   return S.snowmen;}
+ if(S.snowmen.seasonKey!==winterKey())
+   S.snowmen={seasonKey:winterKey(),built:{}};
+ return S.snowmen;}
+const snowmanOf=id=>ensureSnowmen().built[id]||null;
+function usedSnowmanDesigns(){return Object.values(ensureSnowmen().built).map(s=>s.design);}
+function pickSnowmanDesign(){
+ const used=usedSnowmanDesigns();
+ const free=SNOWMAN_DESIGNS.map((d,i)=>i).filter(i=>!used.includes(i));
+ return free.length?pick(free):null;}
+const rectHit=(x,y,r,pad=0)=>x>r[0]-pad&&x<r[0]+r[2]+pad&&y>r[1]-pad&&y<r[1]+r[3]+pad;
+function distToSeg(px,py,x1,y1,x2,y2){
+ const dx=x2-x1,dy=y2-y1,L=dx*dx+dy*dy||1;
+ const t=clamp(((px-x1)*dx+(py-y1)*dy)/L,0,1);
+ return Math.hypot(px-(x1+dx*t),py-(y1+dy*t));}
+function snowmanSpotFree(room,x,y){
+ if(!["park","garden","town"].includes(room))return false;
+ if(x<52||x>W-52||y<360||y>H-64)return false;
+ // no overlap: houses/fences/decor/bushes/trees/bench/pond/plots/lamps
+ for(const c of collidersFor(room))if(rectHit(x,y,c,34))return false;
+ for(const nd of FORAGE_NODES)if(nd.room===room&&Math.hypot(x-nd.x,y-nd.y)<62)return false;
+ for(const sm of Object.values(ensureSnowmen().built))
+   if(sm.room===room&&Math.hypot(x-sm.x,y-sm.y)<84)return false;
+ if(snowBuilding&&snowBuilding.room===room&&
+    Math.hypot(x-snowBuilding.x,y-snowBuilding.y)<84)return false;
+ // keep off paths/street/sidewalks/flower beds/picnic blanket
+ if(room==="town"){
+   if(y>368&&y<516)return false; // sidewalks + street
+   for(const b of Object.values(TOWN_BUILDINGS))
+     if(Math.abs(x-b.door[0])<34&&y>360&&y<600)return false;
+   if(rectHit(x,y,[164,356,92,28],16)||rectHit(x,y,[60,670,100,28],16)||
+      rectHit(x,y,[260,670,100,28],16))return false;}
+ if(room==="park"){
+   for(const seg of[[64,716,150,620],[150,620,210,560],[210,560,300,600],[356,716,300,620]])
+     if(distToSeg(x,y,...seg)<40)return false;
+   if(rectHit(x,y,[114,398,192,28],16)||rectHit(x,y,[46,618,104,70],16))return false;}
+ if(room==="garden"){
+   if(distToSeg(x,y,210,716,210,620)<42)return false;
+   if(rectHit(x,y,[114,694,192,28],14))return false;
+   if(Math.hypot(x-210,y-340)<56)return false;} // scarecrow
+ return true;}
+function findSnowmanSpot(who){
+ const rooms=who==="chu"?["garden","park","town"]:["park","town","garden"];
+ const seed=[...who].reduce((a,c)=>a+c.charCodeAt(0),0);
+ const cands=[];
+ for(const room of rooms)
+   for(let y=380;y<=700;y+=20)for(let x=56;x<=W-56;x+=20)
+     if(snowmanSpotFree(room,x,y))cands.push({room,x,y});
+ if(!cands.length)return null;
+ // deterministic-ish shuffle so builders spread out, still varied
+ cands.sort((a,b)=>srand(seed*13+a.x*3+a.y)-srand(seed*13+b.x*3+b.y));
+ return cands[0];}
+const CHAR_NAMES={chu:"Chuchee",mochi:"Mochi",clover:"Clover",pip:"Pip",bramble:"Bramble"};
+let snowBuilding=null; // {who,room,x,y,design,until,stage}
+const SNOW_BUILD_LINES={chu:"I'm building a snowman! ☃️💙",mochi:"Snowman time, mrrp! ☃️",
+ clover:"Hop hop — snowman building! ☃️",pip:"A snowman! Sing while I roll! 🎵☃️",
+ bramble:"Building a snowman for the town! ☃️"};
+function startSnowmanBuild(who){
+ if(season()!=="winter"||snowBuilding||snowmanOf(who))return false;
+ const design=pickSnowmanDesign();if(design===null)return false;
+ const spot=findSnowmanSpot(who);if(!spot)return false;
+ const begin=()=>{
+   snowBuilding={who,room:spot.room,x:spot.x,y:spot.y,design,
+     until:now()+9000,stage:0};
+   if(who==="chu"){chu.face="front";setPose("snow0",9);busy(9);}
+   else{const st=npcState[who];st.face="front";st.snowUntil=now()+9000;
+     npcAnim(st,"snow-0",9);}
+   charSay(who,SNOW_BUILD_LINES[who],3.6);};
+ if(who==="chu"){
+   if(S.sleeping||chu.travel||chu.pose||chu.path.length)return false;
+   chuGo(spot.room,[spot.x+58,spot.y+6],begin,{purpose:"snowman"});
+ }else{
+   const npc=NPCS.find(n=>n.id===who),st=npcState[who];
+   if(st.travel||st.cookUntil>now()||st.eatUntil>now())return false;
+   st.visitUntil=now()+120000;
+   npcGo(npc,spot.room,[spot.x+58,spot.y+6],begin,{purpose:"snowman"});}
+ return true;}
+function finishSnowmanBuild(){
+ const b=snowBuilding;snowBuilding=null;
+ ensureSnowmen().built[b.who]={room:b.room,x:b.x,y:b.y,design:b.design,
+   builtAt:now(),comments:{}};
+ const d=SNOWMAN_DESIGNS[b.design];
+ charSay(b.who,"Ta-da! My "+d.name+" snowman! ☃️✨",4);
+ log(CHAR_NAMES[b.who]+" built a "+d.name+" snowman ☃️");
+ if(b.who==="chu"){chu.pose=null;gainHappy(8);hearts(chu.x,chu.y-130,8,"☃️");}
+ else{const st=npcState[b.who];st.snowUntil=0;npcAnim(st,"cheer",2);}
+ save();
+ // someone nearby comments right away when possible
+ setTimeout(()=>snowmanCommentCheck(true),2600);}
+const SNOWMAN_COMMENTS=[
+ "Your {design} snowman is adorable! ☃️","Love the scarf on your snowman! 🧣",
+ "That snowman has style! ✨☃️","Best snowman on the street! 💙",
+ "Your snowman made me smile! ☃️💗","The carrot nose is perfect! 🥕"];
+function snowmanCommentCheck(force){
+ if(season()!=="winter"||exchangeBusy||isBedtime())return;
+ for(const[builder,sm]of Object.entries(ensureSnowmen().built)){
+   const commenters=["chu",...NPCS.map(n=>n.id)].filter(id=>id!==builder&&!sm.comments[id]);
+   for(const who of commenters){
+     const room=who==="chu"?chu.room:npcState[who].room;
+     const x=who==="chu"?chu.x:npcState[who].x,y=who==="chu"?chu.y:npcState[who].y;
+     if(room!==sm.room)continue;
+     if(!force&&Math.hypot(x-sm.x,y-sm.y)>240)continue;
+     if(who==="chu"&&S.sleeping)continue;
+     sm.comments[who]=true;save();
+     const line=pick(SNOWMAN_COMMENTS).replace("{design}",SNOWMAN_DESIGNS[sm.design].name);
+     charSay(who,line,3.6);
+     const reply=pick(["Thank you! ☃️💙","Hehe, I worked hard on it! ✨","Snow buddies forever! ☃️"]);
+     setTimeout(()=>charSay(builder,reply,3.2),2800);
+     logConversation([{who,text:line},{who:builder,text:reply}],
+       ROOMNAMES[sm.room],false,"snowmen");
+     if(builder==="chu")gainHappy(4);
+     return;}}}
+/* snowball fights at the park: grab -> pack -> windup -> throw ->
+   splat + laugh, fresh sprite sheets, real arc physics */
+let snowFight=null,snowFightPending=null,snowFightCd=0,snowBalls=[];
+const SNOW_LAUGH=["Hehehe! ❄️😆","Gotcha! *giggle* ☃️","Snowball fight!! ❄️💙",
+ "Take that! Hee hee! 😄","*laughing* Too slow! ❄️"];
+function actorPos(id){return id==="chu"?{room:chu.room,x:chu.x,y:chu.y}
+ :{room:npcState[id].room,x:npcState[id].x,y:npcState[id].y};}
+function setSnowFrame(id,frame,secs){
+ if(id==="chu"){setPose("snow"+frame,secs);busy(secs);}
+ else{const st=npcState[id];st.snowUntil=now()+secs*1000;
+   npcAnim(st,"snow-"+frame,secs);}}
+function startSnowballFight(a,b){
+ if(season()!=="winter"||snowFight)return false;
+ snowFight={a,b,turn:a,throws:0,maxThrows:6,stage:"grab",stageUntil:now()+800,
+   spots:{[a]:[130,520],[b]:[290,520]}};
+ for(const id of[a,b]){
+   const[tx,ty]=snowFight.spots[id];
+   if(id==="chu"){chu.x=tx;chu.y=ty;chu.face="front";}
+   else{const st=npcState[id];st.x=tx;st.y=ty;st.face="front";st.path=[];}
+   setSnowFrame(id,0,0.8);}
+ charSay(a,"Snowball fight!! ❄️☃️",3);
+ log(CHAR_NAMES[a]+" and "+CHAR_NAMES[b]+" started a snowball fight ❄️");
+ return true;}
+function maybeSnowballFight(){
+ if(season()!=="winter"||snowFight||snowFightPending||isBedtime()||isWindDown())return;
+ if(now()<snowFightCd||isStorm())return;
+ const awakeChu=!S.sleeping&&!isNapTime()&&!chu.travel&&!chu.pose;
+ const freeNpc=NPCS.filter(n=>{const st=npcState[n.id];
+   return!st.travel&&st.cookUntil<=now()&&st.eatUntil<=now()&&now()>st.visitUntil;});
+ let pair=null;
+ if(awakeChu&&freeNpc.length&&Math.random()<0.75)pair=["chu",pick(freeNpc).id];
+ else if(freeNpc.length>=2){const s=[...freeNpc].sort(()=>Math.random()-.5);
+   pair=[s[0].id,s[1].id];}
+ if(!pair)return;
+ snowFightPending={pair,until:now()+90000};
+ snowFightCd=now()+rnd(6,12)*60*1000;
+ const spots=[[130,520],[290,520]];
+ pair.forEach((id,i)=>{
+   if(id==="chu"){say("Snowball fight at the park! ❄️",3.4);
+     chuGo("park",spots[i],null,{purpose:"snowball fight"});}
+   else{const npc=NPCS.find(n=>n.id===id),st=npcState[id];
+     st.visitUntil=now()+150000;
+     npcSay(id,"Snowball fight at the park! ❄️",3.2);
+     npcGo(npc,"park",spots[i],null,{purpose:"snowball fight"});}});}
+function snowFightTick(dt){
+ // pending: both walk to the park themselves, fight starts on arrival
+ if(snowFightPending){
+   const[pa,pb]=snowFightPending.pair;
+   const A=actorPos(pa),B=actorPos(pb);
+   if(A.room==="park"&&B.room==="park"&&
+      !(pa==="chu"?chu.travel:npcState[pa].travel)&&
+      !(pb==="chu"?chu.travel:npcState[pb].travel)){
+     snowFightPending=null;startSnowballFight(pa,pb);}
+   else if(now()>snowFightPending.until)snowFightPending=null;}
+ // balls in flight: parabolic arc, splat on the target
+ for(const ball of snowBalls){
+   ball.t+=dt/ball.dur;
+   ball.x=ball.x0+(ball.x1-ball.x0)*ball.t;
+   ball.y=ball.y0+(ball.y1-ball.y0)*ball.t-Math.sin(Math.PI*Math.min(1,ball.t))*86;
+   if(ball.t>=1&&!ball.done){ball.done=true;
+     setSnowFrame(ball.target,5,1.1); // hit reaction / splat
+     charSay(ball.target,pick(["Eep! Cold! 😆❄️","*splat* Hehehe! ☃️","You got me! 😄"]),2.6);
+     hearts(ball.x1,ball.y1-90,6,"❄️");
+     if(ball.target==="chu"||ball.from==="chu")gainHappy(3);}}
+ snowBalls=snowBalls.filter(b=>!b.done);
+ if(!snowFight)return;
+ const f=snowFight;
+ if(now()<f.stageUntil)return;
+ const thrower=f.turn,target=f.turn===f.a?f.b:f.a;
+ if(f.stage==="grab"){setSnowFrame(thrower,1,0.75);
+   f.stage="pack";f.stageUntil=now()+750;}
+ else if(f.stage==="pack"){setSnowFrame(thrower,2,0.55);
+   f.stage="windup";f.stageUntil=now()+550;}
+ else if(f.stage==="windup"){
+   setSnowFrame(thrower,3,0.7);
+   const from=actorPos(thrower),to=actorPos(target);
+   snowBalls.push({from:thrower,target,x0:from.x+(to.x>from.x?34:-34),y0:from.y-108,
+     x1:to.x,y1:to.y-96,x:from.x,y:from.y-108,t:0,dur:0.72,done:false});
+   f.throws++;f.stage="laugh";f.stageUntil=now()+1250;}
+ else if(f.stage==="laugh"){
+   setSnowFrame(thrower,4,1.0);
+   charSay(thrower,pick(SNOW_LAUGH),2.8);
+   if(f.throws>=f.maxThrows){
+     const[a,b]=[f.a,f.b];snowFight=null;
+     for(const id of[a,b])setSnowFrame(id,4,1.4);
+     if(a==="chu"||b==="chu"){
+       const other=a==="chu"?b:a;
+       S.friends[other]=clamp((S.friends[other]||0)+0.2,0,10);gainHappy(8);}
+     else S.bonds[bondKey(a,b)]=clamp(bondOf(a,b)+0.2,0,10);
+     logConversation([{who:a,text:"That was the best snowball fight! ❄️😆"},
+       {who:b,text:"Rematch tomorrow! Hehe! ☃️"}],"Park",false,"snowball fight");
+     save();return;}
+   f.turn=target;f.stage="grab";f.stageUntil=now()+800;
+   setSnowFrame(target,0,0.8);}}
+let snowPlayT=rnd(20,45),snowCommentT=30;
+function snowPlayTick(dt){
+ ensureSnowmen();
+ if(snowBuilding){
+   const b=snowBuilding;
+   b.stage=clamp(Math.floor((1-(b.until-now())/9000)*3),0,2);
+   // alternate scoop/pack frames while building
+   const frame=Math.floor(now()/650)%2;
+   if(b.who==="chu"&&chu.pose!=="snow"+frame)setPose("snow"+frame,2);
+   else if(b.who!=="chu")npcAnim(npcState[b.who],"snow-"+frame,2);
+   if(now()>=b.until)finishSnowmanBuild();}
+ snowFightTick(dt);
+ snowCommentT-=dt;
+ if(snowCommentT<=0){snowCommentT=rnd(35,70);snowmanCommentCheck(false);}
+ if(season()!=="winter"||isBedtime()||isWindDown()||isStorm())return;
+ snowPlayT-=dt;if(snowPlayT>0)return;
+ snowPlayT=rnd(55,110);
+ // decide: build a snowman (once per winter) or snowball fight
+ const builders=["chu",...NPCS.map(n=>n.id)].filter(id=>!snowmanOf(id));
+ if(builders.length&&Math.random()<0.55){
+   const who=pick(builders);
+   if(who!=="chu"||(!S.sleeping&&!isNapTime()))
+     if(startSnowmanBuild(who))return;}
+ if(Math.random()<0.6)maybeSnowballFight();}
+function drawSnowballs(){
+ if(viewRoom!=="park")return;
+ for(const b of snowBalls){
+   ctx.beginPath();ctx.ellipse(b.x,b.y+104,10,3.4,0,0,7);
+   ctx.fillStyle="#00000026";ctx.fill();
+   ctx.beginPath();ctx.arc(b.x,b.y,10,0,7);ctx.fillStyle="#ffffff";ctx.fill();
+   ctx.strokeStyle="#bcd9ea";ctx.lineWidth=2;ctx.stroke();
+   ctx.fillStyle="#e8f4fb";ctx.beginPath();ctx.arc(b.x-3,b.y-3,4,0,7);ctx.fill();}}
+function drawSnowman(sm,progress=1){
+ const d=SNOWMAN_DESIGNS[sm.design],s=(d.scale||1)*progress;
+ const x=sm.x,y=sm.y;
+ ctx.fillStyle="#00000022";ctx.beginPath();
+ ctx.ellipse(x,y+8,40*s,9*s,0,0,7);ctx.fill();
+ const tiers=d.tiers===3?[[34,0],[26,-42],[18,-74]]:[[36,0],[22,-46]];
+ // stick arms behind body
+ ctx.strokeStyle="#7a4a2b";ctx.lineWidth=4*s;ctx.lineCap="round";
+ const ay=y+(d.tiers===3?-52:-56)*s;
+ const armL=d.arms==="up"?[-52,-86]:d.arms==="wave"?[-54,-70]:[-50,-30];
+ const armR=d.arms==="up"?[52,-86]:d.arms==="wave"?[54,-96]:[50,-30];
+ for(const[ax,ay2]of[armL,armR]){
+   ctx.beginPath();ctx.moveTo(x,y+(d.tiers===3?-52:-56)*s);
+   ctx.lineTo(x+ax*s,y+ay2*s);ctx.stroke();
+   ctx.beginPath();ctx.moveTo(x+ax*s,y+ay2*s);
+   ctx.lineTo(x+(ax+(ax<0?-9:9))*s,y+(ay2-10)*s);ctx.stroke();}
+ for(const[r,dy]of tiers){
+   const g=ctx.createRadialGradient(x-r*.35*s,y+dy*s-r*.4*s,4,x,y+dy*s,r*s);
+   g.addColorStop(0,"#ffffff");g.addColorStop(1,"#cfe2f2");
+   ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y+dy*s,r*s,0,7);ctx.fill();
+   ctx.strokeStyle="#a9c6de";ctx.lineWidth=1.6;ctx.stroke();}
+ const headY=y+tiers[tiers.length-1][1]*s,headR=tiers[tiers.length-1][0]*s;
+ // face: coal eyes, carrot nose, smile
+ ctx.fillStyle="#26303a";
+ for(const ex of[-6,6]){ctx.beginPath();ctx.arc(x+ex*s,headY-4*s,2.4*s,0,7);ctx.fill();}
+ ctx.fillStyle="#e07840";ctx.beginPath();
+ ctx.moveTo(x,headY+1*s);ctx.lineTo(x+22*s,headY+5*s);ctx.lineTo(x,headY+8*s);ctx.fill();
+ ctx.strokeStyle="#26303a";ctx.lineWidth=1.8*s;ctx.beginPath();
+ ctx.arc(x,headY+6*s,8*s,0.25,Math.PI-0.9);ctx.stroke();
+ // scarf
+ ctx.fillStyle=d.scarf;
+ rr(x-headR*.92,headY+headR*.72,headR*1.84,9*s,5*s,d.scarf);
+ rr(x+headR*.35,headY+headR*.72,10*s,26*s,4*s,d.scarf);
+ // buttons / extras
+ ctx.fillStyle="#26303a";
+ if(d.extra==="buttons"||d.extra==="cane")
+   for(let i=0;i<3;i++){ctx.beginPath();
+     ctx.arc(x,y-(d.tiers===3?44:38)*s+i*13*s,2.6*s,0,7);ctx.fill();}
+ ctx.font=Math.round(17*s)+"px serif";ctx.textAlign="center";
+ if(d.extra==="heart")ctx.fillText("💗",x,y-40*s);
+ if(d.extra==="star")ctx.fillText("⭐",x,y-40*s);
+ if(d.extra==="flower")ctx.fillText("🌸",x,y-40*s);
+ if(d.extra==="bell")ctx.fillText("🔔",x,y-40*s);
+ if(d.extra==="bowtie")ctx.fillText("🎀",x,headY+headR*.95);
+ if(d.extra==="broom"){ctx.strokeStyle="#8a5a33";ctx.lineWidth=4*s;
+   ctx.beginPath();ctx.moveTo(x+44*s,y-88*s);ctx.lineTo(x+52*s,y+4*s);ctx.stroke();
+   ctx.fillStyle="#e8c96a";ctx.beginPath();
+   ctx.moveTo(x+40*s,y-2*s);ctx.lineTo(x+64*s,y-2*s);ctx.lineTo(x+52*s,y-26*s);ctx.fill();}
+ if(d.extra==="cane"){ctx.strokeStyle="#8a5a33";ctx.lineWidth=4*s;
+   ctx.beginPath();ctx.moveTo(x+46*s,y-70*s);ctx.lineTo(x+46*s,y+4*s);ctx.stroke();}
+ // hats
+ const hy=headY-headR*.82;
+ if(d.hat==="top"){rr(x-15*s,hy-30*s,30*s,30*s,4*s,"#26303a");
+   rr(x-23*s,hy-4*s,46*s,7*s,3*s,"#26303a");rr(x-15*s,hy-11*s,30*s,7*s,2*s,d.scarf);}
+ else if(d.hat==="bowler"){ctx.fillStyle="#4a3220";ctx.beginPath();
+   ctx.ellipse(x,hy,24*s,7*s,0,0,7);ctx.fill();
+   ctx.beginPath();ctx.arc(x,hy,15*s,Math.PI,0);ctx.fill();}
+ else if(d.hat==="earmuffs"){ctx.strokeStyle=d.scarf;ctx.lineWidth=4*s;
+   ctx.beginPath();ctx.arc(x,headY-2*s,headR*.96,Math.PI*1.05,Math.PI*1.95);ctx.stroke();
+   ctx.fillStyle=d.scarf;
+   for(const ex of[-1,1]){ctx.beginPath();
+     ctx.arc(x+ex*headR*.96,headY-2*s,7*s,0,7);ctx.fill();}}
+ else if(d.hat==="bucket"){ctx.fillStyle="#7d97a8";ctx.beginPath();
+   ctx.moveTo(x-16*s,hy+4*s);ctx.lineTo(x-12*s,hy-24*s);
+   ctx.lineTo(x+12*s,hy-24*s);ctx.lineTo(x+16*s,hy+4*s);ctx.fill();}
+ else if(d.hat==="santa"){ctx.fillStyle="#d93a3a";ctx.beginPath();
+   ctx.moveTo(x-17*s,hy+3*s);ctx.quadraticCurveTo(x,hy-34*s,x+24*s,hy-16*s);
+   ctx.quadraticCurveTo(x+8*s,hy-8*s,x+17*s,hy+3*s);ctx.fill();
+   rr(x-18*s,hy,36*s,8*s,4*s,"#ffffff");
+   ctx.fillStyle="#fff";ctx.beginPath();ctx.arc(x+24*s,hy-14*s,6*s,0,7);ctx.fill();}
+ else if(d.hat==="flowers"){ctx.font=Math.round(14*s)+"px serif";
+   ctx.fillText("🌸🌼🌸",x,hy+2*s);}
+ else if(d.hat==="carrots"){ctx.font=Math.round(15*s)+"px serif";
+   ctx.fillText("🥕🥕🥕",x,hy+2*s);}
+ // builder name tag
+ ctx.font="bold 11px sans-serif";ctx.fillStyle="#17365e";
+ ctx.strokeStyle="#ffffffcc";ctx.lineWidth=3;
+ const label=CHAR_NAMES[sm.who||""]||"";
+ if(label){ctx.strokeText("☃️ "+label,x,y+22);ctx.fillText("☃️ "+label,x,y+22);}}
 /* ---------- drawing ---------- */
 const cv=$("game"),ctx=cv.getContext("2d");
 function rr(x,y,w,h,r,fill){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fillStyle=fill;ctx.fill();}
-function skyColors(){const p=phase();
- return{ morning:["#ffd9a0","#a8d4f0"],day:["#7ec3f5","#cfeaff"],dusk:["#ff9e6b","#7a5aa8"],night:["#16264d","#2c4470"]}[p];}
-function drawSky(){const[a,b]=skyColors();const g=ctx.createLinearGradient(0,0,0,H);
+function skyColors(){const p=phase(),w=weatherSkyState();
+ if(w==="storm")return p==="night"?["#131c2e","#2a3648"]:["#3d4a5c","#6b7a8c"];
+ if(w==="rain")return p==="night"?["#1a2a44","#3a4c66"]:["#6f87a3","#a9bccf"];
+ if(w==="snow")return p==="night"?["#24344e","#4a5f7d"]:["#93aec9","#dfeaf4"];
+ if(w==="cloudy")return p==="night"?["#1c2c48","#3c5172"]:["#7fa8cc","#c3d6e8"];
+ return{ morning:["#ffd9a0","#a8d4f0"],day:["#5fb2f2","#cfeaff"],dusk:["#ff9e6b","#7a5aa8"],night:["#16264d","#2c4470"]}[p];}
+/* Detailed layered cloud: shaded belly, puffy tops, soft highlights.
+   Palette by weather: white clear/partly, gray rain, dark storm,
+   puffy grayish-white snow. */
+function drawCloud(x,y,s,pal,seed=0){
+ const puffs=[[-52,6,30],[-28,-8,38],[0,-16,46],[30,-9,40],[54,5,30],[8,8,42],[-16,10,34]];
+ ctx.fillStyle=pal[1]; // shaded underside
+ for(const[dx,dy,r]of puffs){ctx.beginPath();
+   ctx.ellipse(x+dx*s,y+(dy+9)*s,r*s,r*.52*s,0,0,7);ctx.fill();}
+ ctx.fillStyle=pal[0]; // main body
+ for(const[dx,dy,r]of puffs){ctx.beginPath();
+   ctx.ellipse(x+dx*s,y+dy*s,r*s,r*.58*s,0,0,7);ctx.fill();}
+ ctx.fillStyle=pal[2]; // sunlit tops
+ for(let i=0;i<puffs.length;i++){const[dx,dy,r]=puffs[i];
+   ctx.globalAlpha=.55+.3*srand(seed+i*7);
+   ctx.beginPath();ctx.ellipse(x+(dx-6)*s,y+(dy-r*.34)*s,r*.55*s,r*.3*s,0,0,7);ctx.fill();}
+ ctx.globalAlpha=1;}
+function cloudPalette(w){
+ return{clear:["#ffffff","#d7e9f7","#ffffff"],
+  partly:["#ffffff","#cfdff0","#ffffff"],
+  cloudy:["#eef2f6","#b9c6d4","#ffffff"],
+  rain:["#aebccb","#7e8fa3","#c8d4e0"],
+  storm:["#5d6a7a","#39434f","#7d8a99"],
+  snow:["#f4f7fa","#c3d0dd","#ffffff"]}[w]||["#fff","#d7e9f7","#fff"];}
+/* Parallax depth: far snow-capped mountains, mid hills, near tree line.
+   Layers shift by room so town/garden/park feel like one world. */
+function drawBackdrop(room){
+ const sea=season(),w=weatherSkyState(),p=phase();
+ const off={town:0,garden:-34,park:36}[room]||0;
+ const dim=w==="storm"?.55:w==="rain"?.72:p==="night"?.45:p==="dusk"?.8:1;
+ const shade=(hex,f)=>{const n=parseInt(hex.slice(1),16);
+   const r=Math.round(((n>>16)&255)*f),g=Math.round(((n>>8)&255)*f),b=Math.round((n&255)*f);
+   return`rgb(${r},${g},${b})`;};
+ // far mountain range with detailed facets + snow caps
+ const peaks=[[-40,300],[30,196],[86,252],[140,168],[198,238],[258,182],[318,246],[374,204],[460,300]];
+ ctx.beginPath();ctx.moveTo(-40,312);
+ for(const[px,py]of peaks)ctx.lineTo(px+off*.35,py);
+ ctx.lineTo(460,312);ctx.closePath();
+ ctx.fillStyle=shade(sea==="winter"?"#8fa9c4":"#7d9bbd",dim);ctx.fill();
+ for(let i=1;i<peaks.length-1;i++){const[px,py]=peaks[i];
+   if(py>230)continue;
+   // shaded facet
+   ctx.beginPath();ctx.moveTo(px+off*.35,py);
+   ctx.lineTo(px+34+off*.35,py+58);ctx.lineTo(px+off*.35,py+58);ctx.closePath();
+   ctx.fillStyle=shade("#5f7fa3",dim);ctx.fill();
+   // snow cap with jagged edge
+   ctx.beginPath();ctx.moveTo(px-17+off*.35,py+24);
+   ctx.lineTo(px+off*.35,py);ctx.lineTo(px+17+off*.35,py+24);
+   ctx.lineTo(px+8+off*.35,py+17);ctx.lineTo(px+off*.35,py+26);
+   ctx.lineTo(px-9+off*.35,py+16);ctx.closePath();
+   ctx.fillStyle=shade(sea==="summer"?"#eaf4fb":"#ffffff",Math.min(1,dim+.25));ctx.fill();}
+ // mid rolling hills
+ ctx.beginPath();ctx.moveTo(-20,318);
+ for(let x=-20;x<=440;x+=20){
+   const y=282+Math.sin((x+off*.6)*.021)*17+Math.sin((x+off)*.008)*10;
+   ctx.lineTo(x,y);}
+ ctx.lineTo(440,318);ctx.closePath();
+ ctx.fillStyle=shade(sea==="winter"?"#c9dcee":sea==="fall"?"#b98a4e":"#5da873",dim);ctx.fill();
+ // near tree line silhouettes (pines + round trees)
+ const treeCol=shade(sea==="winter"?"#5d7d94":sea==="fall"?"#8a5a33":"#2f7a48",dim);
+ for(let i=0;i<15;i++){
+   const tx=((i*47+off*1.4)%470+470)%470-25;
+   const base=322,th=30+srand(i*3+off)*30;
+   ctx.fillStyle=treeCol;
+   if(i%3===0){ // pine
+     for(let k=0;k<3;k++){const ww=17-k*4,yy=base-th+k*th*.3;
+       ctx.beginPath();ctx.moveTo(tx-ww,yy+th*.36);ctx.lineTo(tx,yy);
+       ctx.lineTo(tx+ww,yy+th*.36);ctx.fill();}
+     if(sea==="winter"){ctx.fillStyle=shade("#ffffff",dim);
+       ctx.beginPath();ctx.moveTo(tx-7,base-th+13);ctx.lineTo(tx,base-th);
+       ctx.lineTo(tx+7,base-th+13);ctx.fill();}}
+   else{ctx.fillRect(tx-2.4,base-13,4.8,13);
+     ctx.beginPath();ctx.arc(tx,base-th*.62,th*.4,0,7);ctx.fill();
+     ctx.beginPath();ctx.arc(tx-th*.3,base-th*.42,th*.28,0,7);ctx.fill();
+     ctx.beginPath();ctx.arc(tx+th*.3,base-th*.42,th*.28,0,7);ctx.fill();
+     if(sea==="winter"){ctx.fillStyle=shade("#ffffff",dim);
+       ctx.beginPath();ctx.ellipse(tx,base-th*.62-th*.34,th*.3,5,0,0,7);ctx.fill();}}}}
+function drawSky(room){
+ const[a,b]=skyColors(),w=weatherSkyState(),p=phase();
+ const g=ctx.createLinearGradient(0,0,0,H);
  g.addColorStop(0,a);g.addColorStop(1,b);ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
- const p=phase();
- if(p==="night"||p==="dusk"){ctx.fillStyle="#fff";
-   for(let i=0;i<50;i++){const x=(i*73)%W,y=(i*41)%260;ctx.globalAlpha=.5+((i*7)%5)/10;ctx.fillRect(x,y,2,2);}
-   ctx.globalAlpha=1;ctx.beginPath();ctx.arc(356,74,24,0,7);ctx.fillStyle="#f6efce";ctx.fill();
+ const t=performance.now()/1000;
+ if((p==="night"||p==="dusk")&&w!=="storm"&&w!=="rain"){
+   ctx.fillStyle="#fff";
+   for(let i=0;i<50;i++){const x=(i*73)%W,y=(i*41)%240;
+     ctx.globalAlpha=(.5+((i*7)%5)/10)*(w==="cloudy"||w==="snow"?.3:1);
+     ctx.fillRect(x,y,2,2);}
+   ctx.globalAlpha=1;ctx.beginPath();ctx.arc(356,74,24,0,7);
+   ctx.fillStyle="#f6efce";ctx.fill();
    ctx.beginPath();ctx.arc(346,66,20,0,7);ctx.fillStyle=a;ctx.fill();}
- else{ctx.beginPath();ctx.arc(356,74,30,0,7);ctx.fillStyle="#ffe27a";ctx.fill();
-   ctx.fillStyle="#ffffffcc";
-   for(const[cx,cy]of[[80,80],[210,52],[300,120]]){ctx.beginPath();
-     ctx.ellipse(cx,cy,38,15,0,0,7);ctx.ellipse(cx+24,cy+4,28,12,0,0,7);ctx.fill();}}}
+ else if(w==="clear"||w==="partly"){
+   // sun with soft glow (dimmed behind partly clouds)
+   const sg=ctx.createRadialGradient(356,74,8,356,74,86);
+   sg.addColorStop(0,"rgba(255,226,122,.85)");sg.addColorStop(1,"rgba(255,226,122,0)");
+   ctx.fillStyle=sg;ctx.beginPath();ctx.arc(356,74,86,0,7);ctx.fill();
+   ctx.beginPath();ctx.arc(356,74,29,0,7);ctx.fillStyle="#ffe27a";ctx.fill();
+   ctx.beginPath();ctx.arc(356,74,23,0,7);ctx.fillStyle="#fff3b0";ctx.fill();}
+ drawBackdrop(room||viewRoom);
+ // clouds by weather, drifting slowly (parallax speed by layer)
+ const pal=cloudPalette(w);
+ const drift=(t*(w==="storm"?14:w==="rain"?9:5))%560;
+ const cloudSets={
+  clear:[[90,66,.62],[300,44,.5]],
+  partly:[[70,74,.8],[220,50,.66],[352,104,.72]],
+  cloudy:[[40,70,1.05],[180,52,1.2],[330,78,1.05],[120,128,.9],[300,140,.85]],
+  rain:[[30,64,1.15],[170,48,1.3],[320,70,1.15],[110,126,1],[300,134,.95]],
+  storm:[[20,58,1.3],[160,42,1.45],[315,62,1.3],[90,122,1.1],[290,128,1.05]],
+  snow:[[40,68,1.05],[185,50,1.2],[335,76,1.05],[125,130,.9],[305,138,.88]]};
+ for(let i=0;i<(cloudSets[w]||cloudSets.clear).length;i++){
+   const[cx,cy,cs]=cloudSets[w][i];
+   const x=((cx+drift*(0.5+i*0.16))%560)-70;
+   drawCloud(x,cy,cs,pal,i*13+3);}
+ // lightning: periodic flash + jagged strike during storms
+ if(w==="storm"){
+   const cyc=Math.floor(t/4.7),frac=(t%4.7);
+   if(frac<0.1||(frac>0.16&&frac<0.22)){
+     ctx.fillStyle="rgba(240,246,255,.5)";ctx.fillRect(0,0,W,H);}
+   if(frac<0.24){
+     const lx=60+srand(cyc*7+1)*300;
+     ctx.strokeStyle="#fff7c0";ctx.lineWidth=3.4;ctx.lineJoin="round";
+     ctx.shadowColor="#ffe98a";ctx.shadowBlur=16;
+     ctx.beginPath();let px=lx,py=86;ctx.moveTo(px,py);
+     for(let k=0;k<6;k++){px+=(srand(cyc*31+k*7)-.5)*44;py+=34;ctx.lineTo(px,py);}
+     ctx.stroke();ctx.shadowBlur=0;}}}
 // deterministic decor: same seeded positions/types every frame — static
 // decoration must never re-randomize per draw (park flower flicker bug)
 const srand=n=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v);};
@@ -957,6 +1425,12 @@ function foregroundDecor(room){
  if(room==="garden"){
    for(const nd of FORAGE_NODES.filter(n=>n.room==="garden"&&n.kind==="wildberry"))
      add(nd.y+16,()=>berryBush(nd.x,nd.y,nd));}
+ if(["park","garden","town"].includes(room)){
+   for(const[who,sm]of Object.entries(ensureSnowmen().built))
+     if(sm.room===room)add(sm.y+10,()=>drawSnowman({...sm,who}));
+   if(snowBuilding&&snowBuilding.room===room){
+     const b=snowBuilding,prog=0.35+b.stage*0.3;
+     add(b.y+10,()=>drawSnowman({who:b.who,room:b.room,x:b.x,y:b.y,design:b.design},prog));}}
  return items;}
 function ground(){const sea=season();
  ctx.fillStyle=sea==="winter"?"#e8f2fa":sea==="fall"?"#c9a35a":"#69b96a";
@@ -1054,7 +1528,7 @@ function drawRoom(){
    ctx.font="24px serif";ctx.fillText("⭐ 🌙",175,252);
    rr(320,280,70,90,8,"#8a5a33");ctx.font="28px serif";ctx.fillText("🧸",355,325);
    rr(344,540,10,44,4,"#666");ctx.beginPath();ctx.moveTo(326,540);ctx.lineTo(372,540);ctx.lineTo(360,508);ctx.lineTo(338,508);ctx.fillStyle="#ffd98a";ctx.fill();}
- else if(r==="garden"){drawSky();ground();
+ else if(r==="garden"){drawSky(r);ground();
    fenceRun(4,412,318);
    pathStones(210,716,210,640);pathStones(210,640,120,600);pathStones(210,640,300,600);
    tree(376,250,.9);tree(44,252,.7);
@@ -1088,7 +1562,7 @@ function drawRoom(){
          ctx.globalAlpha=1;}
        if(canWater(p)&&p.moisture<35&&st<3){ctx.font="14px serif";ctx.fillText("💧?",x-26,y-34);}}}
    ctx.font="26px serif";ctx.fillText("🪣",368,712);}
- else if(r==="town"){drawSky();ground();
+ else if(r==="town"){drawSky(r);ground();
    const sea=season();
    // lots: mowed stripes behind each row of houses
    ctx.fillStyle="#00000010";
@@ -1176,7 +1650,7 @@ function drawRoom(){
    ctx.font="26px serif";ctx.fillText("🌱🧁",70,225);ctx.fillText("🎾🧼",350,225);
    rr(40,300,340,60,10,"#8a5a33");rr(40,288,340,20,8,"#c99a68");
    ctx.fillStyle="#17365e";ctx.font="bold 20px sans-serif";ctx.fillText("🐾 Paw Shop",210,140);}
- else if(r==="park"){drawSky();ground();tree(70,330,1.1);tree(350,330,1.1);
+ else if(r==="park"){drawSky(r);ground();tree(70,330,1.1);tree(350,330,1.1);
    tree(210,300,.8);
    beehive(98,296,FORAGE_NODES.find(n=>n.id==="park-hive1"));
    beehive(322,296,FORAGE_NODES.find(n=>n.id==="park-hive2"));
@@ -1289,13 +1763,26 @@ function drawRoom(){
    if(st.room===r&&st.cookUntil>now())drawSteam(st.x,st.y-112*(NPC_SCALE[npc.id]||.85));}
  // weather overlay outdoors / window light indoors
  const outdoor=["garden","town","park"].includes(r);
- if(outdoor&&(isRaining()||WX.code>=95)){ctx.strokeStyle="#cfe9ffcc";ctx.lineWidth=2;
-   for(let i=0;i<70;i++){const x=(i*47)%W,y=((i*83)+performance.now()/4)%H;
-     ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-4,y+16);ctx.stroke();}
-   if(WX.code>=95&&Math.random()<0.006){ctx.fillStyle="#ffffff55";ctx.fillRect(0,0,W,H);}}
- if(outdoor&&isSnowing()){ctx.fillStyle="#fff";
-   for(let i=0;i<80;i++){const x=((i*53)+Math.sin(performance.now()/900+i)*14)%W,y=((i*71)+performance.now()/22)%H;
-     ctx.beginPath();ctx.arc(x,y,2.6,0,7);ctx.fill();}}
+ if(outdoor&&(isRaining()||isStorm())){ // rain streaks, heavier in storms
+   const n=isStorm()?130:85;
+   ctx.strokeStyle=isStorm()?"#d8ecffdd":"#cfe9ffcc";ctx.lineWidth=2;ctx.lineCap="round";
+   for(let i=0;i<n;i++){const x=((i*47)+performance.now()/(isStorm()?9:14))%(W+60)-30,
+     y=((i*83)+performance.now()/3.2)%(H+40)-20;
+     ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-5,y+18);ctx.stroke();}
+   // splash rings where rain lands
+   ctx.strokeStyle="#ffffff88";ctx.lineWidth=1.4;
+   for(let i=0;i<22;i++){const x=(i*67)%W,y=430+(i*53)%290,
+     rr2=2+((performance.now()/6+i*37)%9);
+     ctx.beginPath();ctx.ellipse(x,y,rr2,rr2*.36,0,0,7);ctx.stroke();}}
+ if(outdoor&&isSnowing()){ // puffy-sky snowfall: varied flakes, gentle sway
+   for(let i=0;i<110;i++){
+     const sp=14+(i%5)*5;
+     const x=(((i*53)+Math.sin(performance.now()/900+i*1.7)*18)%(W+20)+W+20)%(W+20)-10,
+       y=((i*71)+performance.now()/sp)%(H+20)-10;
+     ctx.globalAlpha=.55+.45*srand(i*3);
+     ctx.fillStyle="#fff";ctx.beginPath();
+     ctx.arc(x,y,1.6+(i%4)*.8,0,7);ctx.fill();}
+   ctx.globalAlpha=1;}
  if(outdoor&&season()==="fall"){ctx.font="16px serif";
    for(let i=0;i<14;i++){const x=((i*67)+performance.now()/30)%W,y=((i*91)+performance.now()/16)%H;
      ctx.fillText("🍂",x,y);}}
@@ -1351,6 +1838,7 @@ function currentSprite(){
    return{name:"chu-eat-"+[0,1,2,1,3,2][Math.floor(e*1.4)%6]};}
  if(chu.pose){const map={sit:"pose-0",dangle:"pose-1",lay:"pose-2",sleep:"pose-3",stretch:"pose-4",
    grab:"action-0",carry:"action-1",eat:"action-2",read:"action-3",water:"action-4",wave:"action-5",
+   snow0:"chu-snow-0",snow1:"chu-snow-1",snow2:"chu-snow-2",snow3:"chu-snow-3",snow4:"chu-snow-4",snow5:"chu-snow-5",
    bath:"pose-0",toilet:"pose-1"};return map[chu.pose]||"dir-front";}
  if(chu.path.length){
    const[tx,ty]=chu.path[0];const dx=tx-chu.x,dy=ty-chu.y;
@@ -1394,7 +1882,7 @@ function drawSprite(name,x,y,h=FIGH,flip=false,sx=1,sy=1,rot=0){
  return cw;}
 // figure height as a fraction of standing height, per sprite (for head/bubble/tap math)
 const SPR_FRAC={"pose-0":.69,"pose-1":.88,"pose-2":.31,"pose-3":.30,"pose-4":.98,
- "action-0":.71,"chu-eat-0":.82,"chu-eat-1":.82,"chu-eat-2":.82,"chu-eat-3":.82,"action-3":.73,"action-4":.95,"hop-1":.79,"hop-3":.77,"hop-5":.73};
+ "action-0":.71,"chu-snow-0":.72,"chu-snow-1":.96,"chu-snow-2":.98,"chu-snow-3":.97,"chu-snow-4":.95,"chu-snow-5":.93,"chu-eat-0":.82,"chu-eat-1":.82,"chu-eat-2":.82,"chu-eat-3":.82,"action-3":.73,"action-4":.95,"hop-1":.79,"hop-3":.77,"hop-5":.73};
 const sprH=name=>FIGH*(SPR_FRAC[name]||1);
 function drawChu(){
  const t=performance.now()/1000;
@@ -2791,7 +3279,7 @@ function npcLife(dt){
    if(now()>=st.blinkNext){st.blinkUntil=now()+150;st.blinkNext=now()+rnd(2200,5200);}
    st.t-=dt;
    if(st.travel){/* walking somewhere on purpose: no random detours */}
-   else if(st.cookUntil>now()||st.eatUntil>now()){st.path=[];}
+   else if(st.cookUntil>now()||st.eatUntil>now()||st.snowUntil>now()){st.path=[];}
    else if(isBedtime()&&st.room===npc.home){st.path=[];npcAnim(st,"sit",30);}
    else if(st.t<=0){st.t=rnd(5,11);const roll=Math.random();
      if(roll<0.62)st.path=findPath(st.room,st.x,st.y,rnd(60,W-60),rnd(400,H-90));
@@ -3025,7 +3513,7 @@ function loop(t){
  if(chu.blink>0)chu.blink-=dt;
  stepPhysics(dt);stepBall(dt);
  travelTick(chu,dt,true);
- autonomy(dt);npcLife(dt);arDesireTick(dt);
+ autonomy(dt);npcLife(dt);arDesireTick(dt);snowPlayTick(dt);
  decayT+=dt;if(decayT>20){decayT=0;applyDecay();stormRoll();}
  hudT+=dt;if(hudT>2){hudT=0;updateHUD();checkMatureCrops();}
  // draw
@@ -3048,6 +3536,7 @@ function loop(t){
  if(chuHere)drawables.push({y:chu.y,fn:drawChu});
  for(const d of foregroundDecor(viewRoom))drawables.push(d);
  drawables.sort((a,b)=>a.y-b.y).forEach(d=>d.fn());
+ drawSnowballs();
  drawParticles(dt);
  requestAnimationFrame(loop);}
 function drawNPCsOne(npc){const saveRoom=chu.room;
