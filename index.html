@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.25.1";
+const W=420,H=760,VERSION="1.25.2";
 /* AI chat endpoint (Cloudflare Workers AI worker). Empty =
    scripted dialogue only. Set after the chuchee-chat worker is deployed and
    the worker in worker/chat-worker.js is deployed. */
@@ -315,13 +315,13 @@ const FORAGE_NODES=[
  {id:"park-bush1",kind:"wildberry",room:"park",x:36,y:462,max:3},
  {id:"park-bush2",kind:"wildberry",room:"park",x:384,y:462,max:3},
  {id:"park-bush3",kind:"wildberry",room:"park",x:210,y:692,max:3,spot:[262,700]},
- {id:"garden-bush1",kind:"wildberry",room:"garden",x:30,y:300,max:2,spot:[34,374]},
- {id:"garden-bush2",kind:"wildberry",room:"garden",x:390,y:300,max:2,spot:[386,374]},
+ {id:"garden-bush1",kind:"wildberry",room:"garden",x:36,y:688,max:2,spot:[76,688]},
+ {id:"garden-bush2",kind:"wildberry",room:"garden",x:384,y:688,max:2,spot:[344,688]},
  {id:"town-bush1",kind:"wildberry",room:"town",x:145,y:380,max:2},
  {id:"town-bush2",kind:"wildberry",room:"town",x:275,y:380,max:2},
- {id:"park-hive1",kind:"honey",room:"park",x:98,y:296,max:2,spot:[98,404]},
- {id:"park-hive2",kind:"honey",room:"park",x:322,y:296,max:2,spot:[322,404]},
- {id:"garden-hive",kind:"honey",room:"garden",x:348,y:224,max:2,spot:[348,374]}];
+ {id:"park-hive1",kind:"honey",room:"park",x:98,y:338,max:2,spot:[98,404]},
+ {id:"park-hive2",kind:"honey",room:"park",x:322,y:338,max:2,spot:[322,404]},
+ {id:"garden-hive",kind:"honey",room:"garden",x:348,y:262,max:2,spot:[348,374]}];
 const forageInSeason=node=>plantById(node.kind).seasons.includes(season());
 function forageState(node){
  S.forage=S.forage||{};
@@ -565,10 +565,10 @@ const ROOMS={
    spots:{tub:[115,395],toilet:[345,375],sink:[345,565]}},
  bedroom:{indoor:true,colliders:[[40,300,190,110,"bed"],[320,280,70,90,"dresser"],[330,520,60,60,"lamp"]],
    spots:{bed:[135,440],lamp:[300,600]}},
- garden:{indoor:false,colliders:[[8,286,44,30,"bush"],[368,286,44,30,"bush"]],spots:{gate:[210,700]}},
+ garden:{indoor:false,colliders:[[8,672,56,32,"bush"],[356,672,56,32,"bush"]],spots:{gate:[210,700]}},
  town:{indoor:false,colliders:[[14,225,104,150,"shop"],[158,225,104,150,"mochi house"],[302,225,104,150,"clover house"],[58,520,104,150,"pip house"],[258,520,104,150,"bramble house"],
    [26,392,10,34,"lamp"],[384,392,10,34,"lamp"],[26,486,10,34,"lamp"],[384,486,10,34,"lamp"],
-   [128,368,34,26,"bush"],[258,368,34,26,"bush"],[176,492,68,16,"bench"]],
+   [128,368,34,26,"bush"],[258,368,34,26,"bush"],[164,544,92,20,"bench"],[140,528,24,24,"mailbox"]],
    spots:{shop:[66,392],street:[210,490]}},
  shop:{indoor:true,colliders:[[40,300,340,60,"counter"],[30,180,80,90,"shelf"],[310,180,80,90,"shelf"]],
    spots:{counter:[210,410]}},
@@ -591,7 +591,7 @@ function collidersFor(room){
  try{if(xmasTreeUp()&&XMAS_TREE_SPOT[room]){const[tx,ty]=XMAS_TREE_SPOT[room];
    c.push([tx-34,ty-30,68,42,"christmas tree"]);}}catch(e){}
  try{for(const sm of Object.values(ensureSnowmen().built))
-   if(sm.room===room)c.push([sm.x-27,sm.y-20,54,34,"snowman"]);}catch(e){}
+   if(sm.room===room)c.push([sm.x-10,sm.y-8,20,14,"snowman"]);}catch(e){}
  return c;}
 function blocked(room,x,y){
  if(x<26||x>W-26||y<190||y>H-30)return true;
@@ -886,6 +886,16 @@ function ensureSnowmen(){
    return S.snowmen;}
  if(S.snowmen.seasonKey!==winterKey())
    S.snowmen={seasonKey:winterKey(),built:{}};
+ // migrate any snowman overlapping the Paw Park sign to open ground
+ if(!ensureSnowmen._migrating){ensureSnowmen._migrating=true;
+ for(const[who,sm]of Object.entries(S.snowmen.built)){
+   if(sm.room==="park"&&sm.x>116&&sm.x<304&&sm.y>366&&sm.y<484){
+     delete S.snowmen.built[who];
+     const spot=[[210,500],[90,520],[330,520],[210,660],[70,660]]
+       .find(([x,y])=>snowmanSpotFree("park",x,y));
+     if(spot){sm.x=spot[0];sm.y=spot[1];}
+     S.snowmen.built[who]=sm;save();}}
+ ensureSnowmen._migrating=false;}
  return S.snowmen;}
 const snowmanOf=id=>ensureSnowmen().built[id]||null;
 function usedSnowmanDesigns(){return Object.values(ensureSnowmen().built).map(s=>s.design);}
@@ -918,11 +928,11 @@ function snowmanSpotFree(room,x,y){
  if(room==="park"){
    for(const seg of[[64,716,150,620],[150,620,210,560],[210,560,300,600],[356,716,300,620]])
      if(distToSeg(x,y,...seg)<40)return false;
-   if(rectHit(x,y,[114,398,192,28],16)||rectHit(x,y,[46,618,104,70],16))return false;}
+   if(rectHit(x,y,[114,398,192,28],16)||rectHit(x,y,[140,390,140,70],24)||rectHit(x,y,[46,618,104,70],16))return false;} // incl. Paw Park sign + post
  if(room==="garden"){
    if(distToSeg(x,y,210,716,210,620)<42)return false;
    if(rectHit(x,y,[114,694,192,28],14))return false;
-   if(Math.hypot(x-210,y-340)<56)return false;} // scarecrow
+   if(Math.hypot(x-210,y-290)<56)return false;} // scarecrow
  return true;}
 function findSnowmanSpot(who){
  const rooms=who==="chu"?["garden","park","town"]:["park","town","garden"];
@@ -1122,7 +1132,7 @@ function drawSnowballs(){
    ctx.strokeStyle="#bcd9ea";ctx.lineWidth=2;ctx.stroke();
    ctx.fillStyle="#e8f4fb";ctx.beginPath();ctx.arc(b.x-3,b.y-3,4,0,7);ctx.fill();}}
 function drawSnowman(sm,progress=1){
- const d=SNOWMAN_DESIGNS[sm.design],s=(d.scale||1)*progress;
+ const d=SNOWMAN_DESIGNS[sm.design],s=(d.scale||1)*progress*0.3; // 70% smaller (nick)
  const x=sm.x,y=sm.y;
  ctx.fillStyle="#00000022";ctx.beginPath();
  ctx.ellipse(x,y+8,40*s,9*s,0,0,7);ctx.fill();
@@ -1425,7 +1435,7 @@ function foregroundDecor(room){
    for(const[x,y]of[[31,426],[389,426],[31,520],[389,520]])add(y,()=>lampPost(x,y));
    for(const nd of FORAGE_NODES.filter(n=>n.room==="town"))
      add(nd.y+16,()=>berryBush(nd.x,nd.y,nd));
-   add(508,()=>benchDraw(210,492));}
+   add(576,()=>benchDraw(210,560));} // bench on grass lot, not street/crosswalk
  if(room==="park"){
    for(const[x,y]of[[31,574],[389,574]])add(y,()=>lampPost(x,y));
    for(const nd of FORAGE_NODES.filter(n=>n.room==="park"&&n.kind==="wildberry"))
@@ -1537,15 +1547,16 @@ function drawRoom(){
    rr(320,280,70,90,8,"#8a5a33");ctx.font="28px serif";ctx.fillText("🧸",355,325);
    rr(344,540,10,44,4,"#666");ctx.beginPath();ctx.moveTo(326,540);ctx.lineTo(372,540);ctx.lineTo(360,508);ctx.lineTo(338,508);ctx.fillStyle="#ffd98a";ctx.fill();}
  else if(r==="garden"){drawSky(r);ground();
-   fenceRun(4,412,318);
    pathStones(210,716,210,640);pathStones(210,640,120,600);pathStones(210,640,300,600);
    tree(376,250,.9);tree(44,252,.7);
-   beehive(348,224,FORAGE_NODES.find(n=>n.id==="garden-hive"));
+   // hive hangs from the underside of the canopy, behind the fence
+   beehive(348,262,FORAGE_NODES.find(n=>n.id==="garden-hive"));
+   fenceRun(4,412,318);
    flowerBed(120,700,180);
-   // scarecrow watching the plots
-   ctx.fillStyle="#8a5a33";ctx.fillRect(206,318,7,52);ctx.fillRect(182,332,56,6);
-   ctx.font="26px serif";ctx.fillText("🎃",210,316);
-   rr(190,330,40,34,8,"#5a7ac8");ctx.font="16px serif";ctx.fillText("🌾",184,340);ctx.fillText("🌾",236,340);
+   // scarecrow fully visible above the plots, watching over them
+   ctx.fillStyle="#8a5a33";ctx.fillRect(207,278,6,26);ctx.fillRect(188,286,44,5);
+   ctx.font="22px serif";ctx.fillText("🎃",210,272);
+   rr(194,282,32,22,7,"#5a7ac8");ctx.font="13px serif";ctx.fillText("🌾",190,292);ctx.fillText("🌾",230,292);
    for(let i=0;i<12;i++){const[x,y]=PLOTPOS[i];const p=S.plots[i];
      // tilled soil visibly darkens as moisture rises (watering or rain)
      const moist=p?clamp(p.moisture??70,0,100):35;
@@ -1647,9 +1658,9 @@ function drawRoom(){
        for(let i=0;i<6;i++){ctx.fillStyle=i%2?"#fff":"#c94f6d";
          ctx.beginPath();ctx.moveTo(dx-8+i*10,dy-8);ctx.lineTo(dx+2+i*10,dy-8);
          ctx.lineTo(dx+6+i*10,dy+8);ctx.lineTo(dx-4+i*10,dy+8);ctx.fill();}}}
-   // mailbox + signpost on the sidewalk
-   rr(196,462,10,26,3,"#5a4632");rr(186,448,30,18,7,"#3f8cff");
-   ctx.font="12px serif";ctx.fillText("✉️",201,458);
+   // mailbox on the grass lot beside the bench (not in the street)
+   rr(147,546,10,22,3,"#5a4632");rr(137,530,30,18,7,"#3f8cff");
+   ctx.font="12px serif";ctx.fillText("✉️",152,540);
    ctx.fillStyle="#17365e";ctx.font="bold 13px sans-serif";
    ctx.fillText("🏠 Chu's house ↓",210,742);
    ctx.fillText("🌻 Garden ↓",64,742);ctx.fillText("🌳 Park ↓",356,742);}
@@ -1660,8 +1671,8 @@ function drawRoom(){
    ctx.fillStyle="#17365e";ctx.font="bold 20px sans-serif";ctx.fillText("🐾 Paw Shop",210,140);}
  else if(r==="park"){drawSky(r);ground();tree(70,330,1.1);tree(350,330,1.1);
    tree(210,300,.8);
-   beehive(98,296,FORAGE_NODES.find(n=>n.id==="park-hive1"));
-   beehive(322,296,FORAGE_NODES.find(n=>n.id==="park-hive2"));
+   beehive(98,338,FORAGE_NODES.find(n=>n.id==="park-hive1")); // under canopy, behind fence
+   beehive(322,338,FORAGE_NODES.find(n=>n.id==="park-hive2"));
    pathStones(64,716,150,620);pathStones(150,620,210,560);
    pathStones(210,560,300,600);pathStones(356,716,300,620);
    fenceRun(8,120,392);fenceRun(300,406,392);
