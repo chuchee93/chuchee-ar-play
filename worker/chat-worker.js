@@ -1,11 +1,8 @@
-// Chuchee AR Play — AI chat worker (Cloudflare Workers)
+// Chuchee AR Play — AI chat worker (Cloudflare Workers AI)
 //
-// Holds the Google Gemini API key as a worker secret so the public GitHub Pages
-// game never exposes it. Deploy AFTER nick provides a free Gemini key (aistudio.google.com) via
-// secure storage:
-//   wrangler secret put GEMINI_API_KEY
-//   wrangler deploy
-// Then set CHAT_API_URL in index.html to the worker URL and publish.
+// No external API key: uses the Workers AI binding (env.AI) on nick's own
+// Cloudflare account, free tier. Groq signup errored and Gemini wanted
+// billing info, so this replaced both.
 //
 // Modes:
 //   {mode:"chat", character, message, personality, context, memories, history}
@@ -14,8 +11,7 @@
 //     -> {lines:[{who,text}, ...]}
 
 const ALLOWED_ORIGIN = "https://chuchee93.github.io";
-const MODEL = "gemini-2.0-flash"; // Gemini free-tier flash model
-const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/" + MODEL + ":generateContent";
+const MODEL = "@cf/meta/llama-3.1-8b-instruct";
 
 const PERSONALITY = {
   chu: "Chuchee (Chu), a sweet blue dog girl with floppy ears and a pink flower. Warm, playful, a little lazy, loves her garden, muffins, fetch, and nick. Short cute sentences, occasional emoji.",
@@ -47,23 +43,14 @@ function cors(origin) {
 const json = (obj, status, origin) =>
   new Response(JSON.stringify(obj), { status, headers: cors(origin) });
 
-async function gemini(env, system, turns, maxTokens) {
-  // turns: [{role:"user"|"model", text}]
-  const r = await fetch(GEMINI_URL, {
-    method: "POST",
-    headers: {
-      "x-goog-api-key": env.GEMINI_API_KEY,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: system }] },
-      contents: turns.map((t) => ({ role: t.role, parts: [{ text: t.text }] })),
-      generationConfig: { maxOutputTokens: maxTokens, temperature: 0.85 },
-    }),
+async function ai(env, system, turns, maxTokens) {
+  // turns: [{role:"user"|"assistant", content}]
+  const out = await env.AI.run(MODEL, {
+    messages: [{ role: "system", content: system }, ...turns],
+    max_tokens: maxTokens,
+    temperature: 0.85,
   });
-  if (!r.ok) throw new Error("gemini " + r.status);
-  const j = await r.json();
-  return (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("").trim();
+  return String(out?.response || "").trim();
 }
 
 export default {
@@ -72,7 +59,7 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { headers: cors(origin) });
     if (req.method !== "POST") return json({ error: "POST only" }, 405, origin);
     if (origin && origin !== ALLOWED_ORIGIN) return json({ error: "origin not allowed" }, 403, origin);
-    if (!env.GEMINI_API_KEY) return json({ error: "AI not configured yet" }, 503, origin);
+    if (!env.AI) return json({ error: "AI binding not configured" }, 503, origin);
     const ip = req.headers.get("CF-Connecting-IP") || "unknown";
     if (rateLimited(ip)) return json({ error: "slow down a little" }, 429, origin);
 
@@ -93,11 +80,12 @@ export default {
           "Current town state: " + JSON.stringify(ctx).slice(0, 600) +
           ". Memories: " + (body.memories || []).slice(0, 6).join(" | ").slice(0, 600);
         const history = (body.history || []).slice(-8).map((m) => ({
-          role: m.who === "you" ? "user" : "model",
-          text: String(m.text || "").slice(0, 300),
+          role: m.who === "you" ? "user" : "assistant",
+          content: String(m.text || "").slice(0, 300),
         }));
-        const reply = await gemini(env, system,
-          [...history, { role: "user", text: message }], 90);
+        const reply = await ai(env, system,
+          [...history, { role: "user", content: message }], 90);
+        if (!reply) return json({ error: "empty reply" }, 502, origin);
         return json({ reply: reply.slice(0, 300) }, 200, origin);
       }
 
@@ -113,7 +101,7 @@ export default {
           ". Output ONLY 4 lines, alternating speakers, format exactly:\n" +
           a + ": <line>\n" + b + ": <line>\n" + a + ": <line>\n" + b + ": <line>\n" +
           "Each line max 14 words, warm, in character, occasional emoji.";
-        const text = await gemini(env, system, [{ role: "user", text: "Write the conversation now." }], 160);
+        const text = await ai(env, system, [{ role: "user", content: "Write the conversation now." }], 160);
         const lines = text.split("\n").map((l) => {
           const m = l.match(/^\s*(chu|mochi|clover|pip|bramble)\s*:\s*(.+)$/i);
           return m ? { who: m[1].toLowerCase(), text: m[2].trim().slice(0, 160) } : null;

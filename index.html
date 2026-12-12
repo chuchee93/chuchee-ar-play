@@ -84,9 +84,9 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.9.1";
-/* AI chat endpoint (Cloudflare Worker holding the Gemini key). Empty =
-   scripted dialogue only. Set after nick provides a free Gemini key and
+const W=420,H=760,VERSION="1.9.2";
+/* AI chat endpoint (Cloudflare Workers AI worker). Empty =
+   scripted dialogue only. Set after the chuchee-chat worker is deployed and
    the worker in worker/chat-worker.js is deployed. */
 const CHAT_API_URL="";
 const $=id=>document.getElementById(id);
@@ -1198,7 +1198,7 @@ function renderPanel(){
        :"<p class='small'>Say hi to "+CHARNAME[id]+"! They remember your chats. 💙</p>")+
      "</div><div class='chatrow'><input id='chatInput' maxlength='200' placeholder='Type a message…' autocomplete='off'>"+
      "<button class='act pink' id='chatSend'>Send</button></div>"+
-     (CHAT_API_URL?"":"<p class='small'>AI chat activates once the free Gemini key is connected — until then "+CHARNAME[id]+" replies from their scripted lines.</p>");
+     (CHAT_API_URL?"":"<p class='small'>AI chat activates once the town AI worker is connected — until then "+CHARNAME[id]+" replies from their scripted lines.</p>");
    const send=()=>sendChat(id);
    $("chatSend").onclick=send;
    $("chatInput").addEventListener("keydown",e=>{if(e.key==="Enter")send();});
@@ -1349,7 +1349,7 @@ function villagerRoutine(){
    if(h>=22||h<6)npcAnim(st,"sit",6);}}
 /* ---------- dialogue: scripted lines + AI-ready conversations ----------
    Script handles everyday talk instantly and free. When CHAT_API_URL is
-   set (Cloudflare Worker holding the Gemini key), real AI replies layer on
+   set (Cloudflare Workers AI worker), real AI replies layer on
    top; any failure falls back to scripted lines, so chat never breaks. */
 const PERSONALITY={
  chu:"Chuchee (Chu), a sweet blue dog girl with floppy ears and a pink flower. Warm, playful, a little lazy, loves her garden, muffins, fetch, and nick. Talks in short cute sentences.",
