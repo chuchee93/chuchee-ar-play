@@ -84,7 +84,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.9.4";
+const W=420,H=760,VERSION="1.10.0";
 /* AI chat endpoint (Cloudflare Workers AI worker). Empty =
    scripted dialogue only. Set after the chuchee-chat worker is deployed and
    the worker in worker/chat-worker.js is deployed. */
@@ -158,8 +158,8 @@ const NPCS=[
 {id:"bramble",name:"Bramble",kind:"shopkeeper",emoji:"🦊",color:"#d97b4f",home:"friend-bramble",lines:["Welcome to the Paw Shop!","Fresh seeds today, Chuchee.","You grow it, I'll buy it!"]}];
 const ROOMNAMES={living:"Living Room",kitchen:"Kitchen",bathroom:"Bathroom",bedroom:"Bedroom",garden:"Garden",town:"Town",shop:"Paw Shop",park:"Park","friend-mochi":"Mochi's House","friend-clover":"Clover's House","friend-pip":"Pip's House","friend-bramble":"Bramble's House",ar:"Your Room"};
 const ACH=[
-{id:"first-feed",name:"First Meal",desc:"Feed Chuchee once"},
-{id:"first-bath",name:"Squeaky Clean",desc:"Give her a bath"},
+{id:"first-feed",name:"First Meal",desc:"Chuchee eats a meal"},
+{id:"first-bath",name:"Squeaky Clean",desc:"Chuchee takes a bath"},
 {id:"first-harvest",name:"Green Paws",desc:"Harvest a crop or flower"},
 {id:"first-sale",name:"Shopkeeper's Friend",desc:"Sell something at the Paw Shop"},
 {id:"first-gift",name:"Flower Power",desc:"Gift a flower to a friend"},
@@ -185,6 +185,17 @@ if(!S.needs)S=freshState();
 S.inv.products=S.inv.products||{};S.counts.bake=S.counts.bake||0;
 if(!S.winterGift){S.inv.seeds.kale=(S.inv.seeds.kale||0)+2;S.winterGift=true;}
 S.inv.toys=S.inv.toys||{};
+/* Happiness model: 50% from villagers/activities (autonomous), 50% from
+   nick's daily attention (pats/rubs/boop/fetch/chat). Without daily
+   attention her happiness caps/drifts to ~half and she misses him;
+   survival needs stay fully autonomous either way. */
+S.attention=S.attention||{day:etDay(),points:0};
+const ATTENTION_GOAL=6;
+function attentionToday(){if(S.attention.day!==etDay())S.attention={day:etDay(),points:0};
+ return S.attention.points;}
+function happyCap(){return 50+50*Math.min(1,attentionToday()/ATTENTION_GOAL);}
+function gainHappy(x){S.needs.happiness=clamp(S.needs.happiness+x,0,happyCap());}
+function addAttention(p){attentionToday();S.attention.points+=p;save();}
 /* Active villagers: own coins, garden plots, produce; bonds between them.
    They tend their gardens twice a day themselves (morning + later), so
    their crops grow without player interaction. */
@@ -261,32 +272,117 @@ function isSnowing(){const h=wxNow();
  if(h)return h.precip>0.02&&snowCode(h.code);
  return (WX.precip||0)>0.02&&snowCode(WX.code);}
 /* ---------- needs decay (real time, offline, sleep-slowed) ---------- */
+function etHourAt(ts){return +new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",hour:"numeric",hour12:false}).format(new Date(ts))%24;}
+const scheduledSleep=h=>h>=22||h<6||(h>=12&&h<14); // night + noon-2 nap
+/* Scripted economy helpers (zero AI tokens): she earns by selling
+   harvest/bakes, buys food when stock is low, buys seasonal seeds for
+   empty plots. Player buying/gifting stays optional, never required. */
+const foodStock=()=>Object.values(S.inv.food).reduce((a,b)=>a+b,0)+
+  Object.values(S.inv.products).reduce((a,b)=>a+b,0);
+function sellSurplus(targetCoins){ // sell produce/products until target reached
+ let guard=0;
+ while(S.coins<targetCoins&&guard++<60){
+   const pid=Object.keys(S.inv.products).find(k=>S.inv.products[k]>1)||
+     Object.keys(S.inv.products).find(k=>S.inv.products[k]>0);
+   const gid=Object.keys(S.inv.produce).find(k=>S.inv.produce[k]>0);
+   if(pid){S.inv.products[pid]--;S.coins+=recipeById(pid).sell;S.counts.sell++;}
+   else if(gid){S.inv.produce[gid]--;S.coins+=plantById(gid).sell;S.counts.sell++;}
+   else break;}
+ return S.coins;}
+function scriptedEat(){ // abstract eat for offline sim; returns true if fed
+ const n=S.needs;
+ const prod=RECIPES.filter(r=>(S.inv.products[r.id]||0)>0).sort((a,b)=>b.hunger-a.hunger)[0];
+ const food=FOODS.filter(f=>(S.inv.food[f.id]||0)>0).sort((a,b)=>b.hunger-a.hunger)[0];
+ if(prod&&( !food||prod.hunger>=food.hunger)){S.inv.products[prod.id]--;
+   n.hunger=clamp(n.hunger+prod.hunger,0,100);n.happiness=clamp(n.happiness+prod.happy,0,100);}
+ else if(food){S.inv.food[food.id]--;
+   n.hunger=clamp(n.hunger+food.hunger,0,100);n.happiness=clamp(n.happiness+food.happy,0,100);
+   if(food.bladder)n.bathroom=clamp(n.bathroom+food.bladder,0,100);}
+ else{ // low stock: sell harvest, buy food herself
+   sellSurplus(20);
+   if(n.hunger>35&&S.coins>=12){S.coins-=12;n.hunger=clamp(n.hunger+35,0,100);} // Muffin top-up
+   else if(S.coins>=20){S.coins-=20;n.hunger=clamp(n.hunger+60,0,100);}       // Cozy Meal
+   else if(S.coins>=12){S.coins-=12;n.hunger=clamp(n.hunger+35,0,100);}  // Muffin
+   else if(S.coins>=7){S.coins-=7;n.hunger=clamp(n.hunger+18,0,100);}    // Berry Snack
+   else{const gid=Object.keys(S.inv.produce).find(k=>S.inv.produce[k]>0);
+     if(gid){S.inv.produce[gid]--;n.hunger=clamp(n.hunger+25,0,100);}
+     else return false;}}
+ S.counts.feed++;return true;}
+function scriptedGarden(days,at=now()){ // offline: water x2/day, harvest, retill, plant, buy seeds, bake
+ const stats={harvested:0,planted:0,baked:0};
+ for(let i=0;i<S.plots.length;i++){let p=S.plots[i];
+   if(p&&p.withered){S.plots[i]=null;p=null;stats.planted++;}
+   if(p&&growth(p,at)>=1){S.inv.produce[p.id]=(S.inv.produce[p.id]||0)+1;
+     S.grown[p.id]=(S.grown[p.id]||0)+1;S.counts.harvest++;stats.harvested++;
+     S.plots[i]=null;p=null;}
+   if(p){p.waterDay=new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York"}).format(new Date(at));
+     p.waterCount=2;p.moisture=100;}} // both waterings done
+ // bake what she can (sellable + edible), up to one per day away
+ for(let d=0;d<Math.min(3,Math.ceil(days));d++){
+   const r=RECIPES.find(r=>Object.entries(r.ing).every(([id,n])=>(S.inv.produce[id]||0)>=n));
+   if(!r)break;
+   for(const[id,n]of Object.entries(r.ing))S.inv.produce[id]-=n;
+   S.inv.products[r.id]=(S.inv.products[r.id]||0)+1;S.counts.bake++;stats.baked++;}
+ sellSurplus(160); // convert harvest to cash, keep a food-buying float from harvest sales
+ for(let i=0;i<S.plots.length;i++){if(S.plots[i])continue;
+   let seedId=ALLPLANTS.find(pl=>pl.seasons.includes(season())&&(S.inv.seeds[pl.id]||0)>0)?.id;
+   if(!seedId){ // empty plot + coins -> buy season-appropriate seeds herself
+     // best profit-per-day crop she can afford (keeps a food float)
+     const pool=seasonalPlants().filter(pl=>pl.kind==="crop")
+       .sort((a,b)=>(b.sell-b.seed)/b.days-(a.sell-a.seed)/a.days);
+     const pl=pool.find(pl=>S.coins>=pl.seed+100)||pool[pool.length-1];
+     if(pl&&S.coins>=pl.seed+100){S.coins-=pl.seed;seedId=pl.id;}
+     else break;}
+   else S.inv.seeds[seedId]--;
+   S.plots[i]={id:seedId,plantedAt:at,moisture:100,notified:false,
+     waterDay:new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York"}).format(new Date(at)),
+     waterCount:2,dryPenalty:0};stats.planted++;}
+ return stats;}
 function applyDecay(){
  const t=now();let mins=(t-S.last)/60000;if(mins<=0)return;
- // split elapsed into asleep vs awake using nap window + night sleep flag approximation
- let asleepMins=0;
- if(S.sleeping)asleepMins=mins*0.85;
- else if(mins<600){ // check overlap with noon-2 ET roughly via local offset sampling
-   let steps=Math.min(48,Math.ceil(mins/30));
-   for(let i=0;i<steps;i++){const d=new Date(S.last+(t-S.last)*i/steps);
-     const h=+new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",hour:"numeric",hour12:false}).format(d);
-     if(h>=12&&h<14)asleepMins+=mins/steps;}}
- const awake=mins-asleepMins, slow=asleepMins*0.08; // sleep: decay dramatically slower
- const eff=awake+slow, n=S.needs;
- n.hunger=clamp(n.hunger-eff*0.14,5,100);            // hungry again in ~8h awake
- n.happiness=clamp(n.happiness-eff*0.07,5,100);
- n.cleanliness=clamp(n.cleanliness-eff*0.06,5,100);
- n.bathroom=clamp(n.bathroom+eff*0.16,0,100);
- n.energy=clamp(n.energy-awake*0.09+asleepMins*0.35,5,100);
- const avg=(n.hunger+n.happiness+n.cleanliness+n.energy)/4;
- n.health=clamp(n.health+(avg>55?eff*0.02:-eff*0.03),10,100);
- // garden moisture / rain watering
- for(const p of[...S.plots,...NPCS.flatMap(n=>S.villagers[n.id].plots)]){
+ const offline=mins>30; // app closed/background: scripted self-care sim
+ const n=S.needs,away={eat:0,bath:0,toilet:0,rest:0,play:0};
+ const gTotal={harvested:0,planted:0,baked:0};
+ let cursor=S.last,lastGarden=cursor;
+ if(offline){const g=scriptedGarden(1,cursor); // harvest/sell/plant first
+   gTotal.harvested+=g.harvested;gTotal.planted+=g.planted;gTotal.baked+=g.baked;}
+ while(cursor<t){
+   const step=Math.min(30,(t-cursor)/60000);cursor+=step*60000;
+   const h=etHourAt(cursor);
+   const asleep=offline?scheduledSleep(h):(S.sleeping||scheduledSleep(h));
+   const awakeM=asleep?0:step, asleepM=asleep?step:0;
+   const eff=awakeM+asleepM*0.08; // sleep: decay dramatically slower
+   n.hunger=clamp(n.hunger-eff*0.14,5,100);
+   {const cap=offline?50:happyCap(); // villagers/activities fill their half;
+     // nick's attention unlocks the rest — no attention, drifts to ~50
+     if(n.happiness>cap)n.happiness=Math.max(cap,n.happiness-eff*0.05);
+     else n.happiness=Math.min(cap,n.happiness+awakeM*0.02);}
+   n.cleanliness=clamp(n.cleanliness-eff*0.06,5,100);
+   n.bathroom=clamp(n.bathroom+eff*0.16,0,100);
+   n.energy=clamp(n.energy-awakeM*0.09+asleepM*0.35,5,100);
+   if(offline&&!asleep){ // ~50% thresholds fire their scripts, zero AI tokens
+     if(n.bathroom>=50){n.bathroom=0;n.happiness=clamp(n.happiness+4,0,50);away.toilet++;}
+     if(n.hunger<=50&&scriptedEat())away.eat++;
+     if(n.cleanliness<=50){n.cleanliness=100;n.happiness=clamp(n.happiness+10,0,50);
+       S.counts.bath++;away.bath++;}
+     if(n.energy<=50){n.energy=85;away.rest++;} // nap/rest script
+     if(n.happiness<40){n.happiness=clamp(n.happiness+20,0,50);away.play++;}}
+   if(offline&&cursor-lastGarden>=864e5){lastGarden=cursor; // daily garden round
+     const g=scriptedGarden(1,cursor);
+     gTotal.harvested+=g.harvested;gTotal.planted+=g.planted;gTotal.baked+=g.baked;}
+   const avg=(n.hunger+n.happiness+n.cleanliness+n.energy)/4;
+   n.health=clamp(n.health+(avg>55?step*0.02:-step*0.03),10,100);}
+ if(offline){
+   const g=scriptedGarden(1,t);
+   gTotal.harvested+=g.harvested;gTotal.planted+=g.planted;gTotal.baked+=g.baked;
+   if(mins>360)log("While you were away Chu ate ×"+away.eat+", bathed ×"+away.bath+
+     ", harvested ×"+gTotal.harvested+", planted ×"+gTotal.planted+" 🌻");
+   if(mins>120)S.sleeping=scheduledSleep(etHourAt(t));}
+ // garden moisture / rain watering (villager plots; Chu's tended above offline)
+ for(const p of[...(offline?[]:S.plots),...NPCS.flatMap(n=>S.villagers[n.id].plots)]){
    if(!p)continue;ensureWaterDay(p);
-   // soil dries out over ~half a day: watered dark -> dry, needs 2nd watering
    if(isRaining()){p.moisture=100;if((p.waterCount||0)<1)p.waterCount=1;}
    else p.moisture=clamp((p.moisture??70)-mins*0.14,0,100);}
- // streak
  const today=etDay();
  if(S.lastDay!==today){const y=new Date(Date.now()-864e5);
    const yStr=new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York"}).format(y);
@@ -434,6 +530,7 @@ function emotion(){
  if(n.hunger<25)return"hungry";
  if(n.energy<22)return"sleepy";
  if(n.cleanliness<25||n.happiness<25)return"sad";
+ if(attentionToday()===0&&etParts().hour>=10&&n.happiness<=56)return"sad"; // misses nick
  if(chu.grumpyUntil>now())return"angry";
  if(n.happiness>70&&n.hunger>50)return"happy";
  return"content";}
@@ -794,12 +891,9 @@ function drawParticles(dt){particles=particles.filter(p=>p.life>0);
  ctx.globalAlpha=1;}
 /* ---------- care actions & 50/50 laziness ---------- */
 function convince(actionName,doIt){
- // She is ~50% efficient: first ask often gets laziness; player persistence wins.
- if(chu.lazyTarget!==actionName){chu.lazyTarget=actionName;chu.lazyTries=0;}
- chu.lazyTries++;
- if(chu.lazyTries===1&&Math.random()<0.55&&!S.sleeping){
-   say(pick(["Later… I'm comfy. 😴","Five more minutes…","Do I haaave to? 🥺","*flops* …maybe in a bit."]));
-   setPose("lay",2.2);busy(2.2);return false;}
+ // Autonomy is fully scripted (zero AI tokens): when a need crosses its
+ // ~50% threshold the script just runs. Laziness lives in her dialogue
+ // flavor only, never as a blocker on care.
  chu.lazyTarget=null;chu.lazyTries=0;doIt();return true;}
 function afterCare(){save();updateHUD();}
 function actEat(foodId){
@@ -810,7 +904,7 @@ function actEat(foodId){
    const[bx,by]=ROOMS.kitchen.spots.bowl;goTo(bx,by);busy(1);
    setTimeout(()=>{setPose("eat",2.6);say("Nom nom nom! "+food.icon);
      S.inv.food[food.id]--;S.needs.hunger=clamp(S.needs.hunger+food.hunger,0,100);
-     S.needs.happiness=clamp(S.needs.happiness+food.happy,0,100);
+     gainHappy(food.happy);
      if(food.bladder)S.needs.bathroom=clamp(S.needs.bathroom+food.bladder,0,100);
      S.counts.feed++;award("first-feed");hearts(chu.x,chu.y-120,5,"💙");afterCare();},1100);});}
 function canBake(r){return Object.entries(r.ing).every(([id,n])=>(S.inv.produce[id]||0)>=n);}
@@ -841,7 +935,7 @@ function actEatProduct(id){const r=recipeById(id);if(!r||(S.inv.products[id]||0)
    const[bx,by]=ROOMS.kitchen.spots.bowl;goTo(bx,by);busy(1);
    setTimeout(()=>{setPose("eat",2.6);say("Mmm! "+r.icon+" "+r.name+"!");
      S.inv.products[id]--;S.needs.hunger=clamp(S.needs.hunger+r.hunger,0,100);
-     S.needs.happiness=clamp(S.needs.happiness+r.happy,0,100);
+     gainHappy(r.happy);
      S.counts.feed++;award("first-feed");hearts(chu.x,chu.y-120,7,"💙");afterCare();},1100);});}
 function sellProduct(id){if((S.inv.products[id]||0)<=0)return;const r=recipeById(id);
  S.inv.products[id]--;S.coins+=r.sell;S.counts.sell++;award("first-sale");
@@ -858,14 +952,14 @@ function actBath(){convince("bath",()=>{
   if(chu.room!=="bathroom")goRoom("bathroom",210,560);
   const[tx,ty]=ROOMS.bathroom.spots.tub;goTo(tx,ty);busy(1);
   setTimeout(()=>{chu.x=115;chu.y=352;setPose("bath",4);say("Splash splash! 🫧");
-    S.needs.cleanliness=100;S.needs.happiness=clamp(S.needs.happiness+10,0,100);
+    S.needs.cleanliness=100;gainHappy(10);
     S.counts.bath++;award("first-bath");hearts(chu.x,chu.y-130,7,"🫧");afterCare();},1100);});}
 function actToilet(){convince("toilet",()=>{
   if(chu.room!=="bathroom")goRoom("bathroom",210,560);
   const[tx,ty]=ROOMS.bathroom.spots.toilet;goTo(tx,ty);busy(1);
   setTimeout(()=>{chu.x=345;chu.y=402;setPose("toilet",2.6);say("Privacy please! 🚪");
     setTimeout(()=>{S.needs.bathroom=0;say("Ahh, much better! 💙");toast("🚽 Flush!");
-      S.needs.happiness=clamp(S.needs.happiness+4,0,100);afterCare();},2400);},1100);});}
+      gainHappy(4);afterCare();},2400);},1100);});}
 function actSleep(where){convince("sleep",()=>{
   if(where==="bed"&&chu.room!=="bedroom")goRoom("bedroom",210,560);
   if(where==="couch"&&chu.room!=="living")goRoom("living",210,560);
@@ -877,7 +971,7 @@ function wake(grumpy=true){if(!S.sleeping&&chu.pose!=="sleep")return false;
  S.sleeping=false;chu.pose=null;setPose("stretch",1.8);
  if(grumpy){chu.grumpyUntil=now()+6000;say("Mmm… five more minutes… 😖");}
  else say("I'm up, I'm up! ☀️");afterCare();return true;}
-function actFetch(){
+function actFetch(player=true){
  if(S.sleeping){wake();return;}
  if((S.inv.ball||0)<=0){toast("No tennis ball — the Paw Shop sells them!");return;}
  const bx=clamp(chu.x+rnd(-170,170),50,W-50),by=clamp(chu.y+rnd(-40,150),300,H-70);
@@ -889,22 +983,23 @@ function actFetch(){
      setTimeout(()=>{ball=null;chu.carryBall=true;goTo(210,600,185);
        const back=setInterval(()=>{if(chu.path.length===0){clearInterval(back);
          chu.carryBall=false;startHop(46);say("Again again! 🎾");
-         S.needs.happiness=clamp(S.needs.happiness+9,0,100);
+         gainHappy(9);
          S.needs.cleanliness=clamp(S.needs.cleanliness-7,0,100); // playing gets her dirty
          S.needs.energy=clamp(S.needs.energy-4,0,100);
+         if(player)addAttention(2);
          S.counts.fetch++;if(S.counts.fetch>=10)award("fetch10");
          S.stars+=1;hearts(chu.x,chu.y-130,6);afterCare();}},180);},950);}},180);}
 function actRead(){if(chu.room!=="living")goRoom("living",210,560);
  const[sx,sy]=ROOMS.living.spots.couch;goTo(sx,sy);
  setTimeout(()=>{chu.x=120;chu.y=356;setPose("read",6);say("Once upon a time… 📖");
-   S.needs.happiness=clamp(S.needs.happiness+7,0,100);afterCare();},1000);}
+   gainHappy(7);afterCare();},1000);}
 function actSitLay(pose){
  // on the couch she sits/lays ON the cushion; elsewhere she settles where she is
  if(chu.room==="living"){const[sx,sy]=ROOMS.living.spots.couch;goTo(sx,sy);
    setTimeout(()=>{chu.x=120;chu.y=pose==="lay"?362:pose==="dangle"?394:356;
      setPose(pose,8);say(pose==="lay"?"Comfy… 💙":"Sitting pretty!");},900);}
  else{setPose(pose,8);say(pose==="lay"?"Comfy… 💙":"Sitting pretty!");}
- S.needs.happiness=clamp(S.needs.happiness+3,0,100);afterCare();}
+ gainHappy(3);afterCare();}
 function actWater(plotIdx){
  if(chu.room!=="garden")goRoom("garden",210,680);
  // exactly two waterings a day: never bother with a third
@@ -989,26 +1084,20 @@ function roomActions(){
  const B=(label,fn,cls="")=>a.push({label,fn,cls});
  if(S.sleeping){B("☀️ Wake her",()=>wake());return a;}
  if(r==="living"){B("🛋️ Sit on couch",()=>actSitLay("dangle"));B("🛋️ Lay on couch",()=>actSitLay("lay"));
-   B("💤 Sleep on couch",()=>actSleep("couch"));B("📖 Read",actRead);B("🎾 Fetch",actFetch);}
- if(r==="kitchen"){B("🧑‍🍳 Bake (oven)",()=>openPanel("recipes"),"gold");
-   for(const f of FOODS)B(f.icon+" Eat "+f.name+" ("+(S.inv.food[f.id]||0)+")",()=>actEat(f.id));
-   for(const rc of RECIPES)if(S.inv.products[rc.id]>0)B(rc.icon+" Eat "+rc.name+" ("+S.inv.products[rc.id]+")",()=>actEatProduct(rc.id));}
- if(r==="bathroom"){B("🛁 Bath",actBath);B("🚽 Use toilet",actToilet);}
- if(r==="bedroom"){B("🛏️ Sleep in bed",()=>actSleep("bed"));B("🛏️ Lay down",()=>actSitLay("lay"));}
- if(r==="garden"){const need=plotsNeedingWater(S.plots).length;B("💧 Water ("+need+" need it)",()=>actWater());B("🌱 Plant (tap a plot)",()=>toast("Tap an empty plot to plant"));
-   B("🎾 Fetch",actFetch);}
+   B("📖 Read together",actRead);}
+ if(r==="kitchen"){B("🧑‍🍳 Recipe Book",()=>openPanel("recipes"),"gold");}
+ if(r==="bedroom"){B("🛏️ Lay down",()=>actSitLay("lay"));}
  if(r==="town"){B("🐾 Enter Paw Shop",()=>{goRoom("shop",210,560);say("Hi Bramble! 🦊");});
    for(const n of NPCS)B("🏠 Visit "+n.name,()=>visitFriend(n.id));}
  if(r==="shop"){B("🛒 Shop",()=>openPanel("shop"));}
- if(r==="park"){B("🎾 Fetch",actFetch);
-   if(season()==="winter")B("❄️ Play in snow",()=>{startHop(44);say("Snow day! ❄️💙");S.needs.happiness=clamp(S.needs.happiness+4,0,100);afterCare();});
-   else if(season()==="fall")B("🍂 Leaf pile",()=>{startHop(40);say("Crunch crunch! 🍂");S.needs.happiness=clamp(S.needs.happiness+4,0,100);afterCare();});
-   else B("🌼 Sniff flowers",()=>{say("Mmm, pretty! 🌼");S.needs.happiness=clamp(S.needs.happiness+4,0,100);afterCare();});}
+ if(r==="park"){
+   if(season()==="winter")B("❄️ Play in snow",()=>{startHop(44);say("Snow day! ❄️💙");gainHappy(4);afterCare();});
+   else if(season()==="fall")B("🍂 Leaf pile",()=>{startHop(40);say("Crunch crunch! 🍂");gainHappy(4);afterCare();});
+   else B("🌼 Sniff flowers",()=>{say("Mmm, pretty! 🌼");gainHappy(4);afterCare();});}
  if(isFriendRoom(r)){const id=friendIdOf(r);
    B("💬 Chat",()=>chatNPC(id));B("🎾 Play together",()=>playNPC(id));
    B("🛒 "+SHOPS[id].title,()=>openPanel("vshop-"+id),"gold");}
- if(r==="ar"){B("🎾 Fetch",actFetch);B("📷 Photo",photoAR);}
- B("🤚 Pet",()=>petHer());B("👃 Boop nose",()=>boop());
+ if(r==="ar"){B("📷 Photo",photoAR);}
  return a;}
 function visitFriend(id){const npc=NPCS.find(n=>n.id===id);
  goRoom(npc.home,150,470);
@@ -1024,38 +1113,47 @@ function playNPC(id){const npc=NPCS.find(n=>n.id===id);const st=npcState[id];
  st.path=findPath(st.room,st.x,st.y,rnd(60,W-60),rnd(400,H-90));
  say("Tag! You're it, "+npc.name+"! 🏃");
  S.friends[id]=clamp((S.friends[id]||0)+0.5,0,10);
- S.needs.happiness=clamp(S.needs.happiness+8,0,100);
+ gainHappy(8);
  S.needs.cleanliness=clamp(S.needs.cleanliness-5,0,100);
  if(S.friends[id]>=5)award("besties");
  hearts(chu.x,chu.y-130,8);log("Played with "+npc.name);afterCare();}
-function petHer(){if(S.sleeping){wake();return;}
+function petHer(){if(S.sleeping){wake();return;}addAttention(1);
  chu.wagUntil=now()+2400; // happy moment: tail wags after the hop lands
  startHop(30);say(pick(["Hehe! 💙","That tickles!","More pets please!"]));
- S.needs.happiness=clamp(S.needs.happiness+3,0,100);hearts(chu.x,chu.y-140,6);afterCare();}
-function boop(){if(S.sleeping){wake();return;}
+ gainHappy(3);hearts(chu.x,chu.y-140,6);afterCare();}
+function bellyRub(){if(S.sleeping){wake();return;}addAttention(1);
+ if(chu.pose==="lay"||chu.pose==="dangle"){say("Hehehe! Belly rubs! 💙");startHop(26);}
+ else say("Hehe! 💙");
+ chu.wagUntil=now()+2200;hearts(chu.x,chu.y-90,7,"💗");
+ gainHappy(3);afterCare();}
+function boop(){if(S.sleeping){wake();return;}addAttention(1);
  say("Boop! 👃💙");hearts(chu.x,chu.y-150,5,"💗");
- S.needs.happiness=clamp(S.needs.happiness+2,0,100);afterCare();}
+ gainHappy(2);afterCare();}
 function buildDrawer(){
  const d=$("drawer");
  const rooms=["living","kitchen","bathroom","bedroom","garden","town","park","ar"];
- d.innerHTML=`<h3>${ROOMNAMES[chu.room]} actions</h3><div class="btnrow" id="dActions"></div>
+ d.innerHTML=`<h3>💙 Love & chat</h3><div class="btnrow" id="dLove"></div>
+  <h3>${ROOMNAMES[chu.room]}</h3><div class="btnrow" id="dActions"></div>
   <h3>Go to</h3><div class="btnrow" id="dRooms"></div>
-  <h3>Care & stuff</h3><div class="btnrow" id="dCare"></div>
-  <p class="small">Chuchee is in the ${ROOMNAMES[chu.room]} · Day ${ageDays()} · ${S.streak}-day streak · ${season()} in Clinton, NC. She does half her life herself — the lazy half needs your touch. 💙</p>`;
+  <h3>Town & stuff</h3><div class="btnrow" id="dTown"></div>
+  <p class="small">Chuchee is in the ${ROOMNAMES[chu.room]} · Day ${ageDays()} · ${S.streak}-day streak · ${season()} in Clinton, NC. She looks after herself and her garden — you just bring the love, fetch, and conversation. 💙</p>`;
  const add=(parent,label,fn,cls="")=>{const b=document.createElement("button");
    b.className="act "+cls;b.textContent=label;b.onclick=()=>{fn();buildDrawer();};$(parent).appendChild(b);};
+ add("dLove","🤚 Head pats",()=>petHer(),"pink");
+ add("dLove","💗 Belly rubs",()=>bellyRub(),"pink");
+ add("dLove","👃 Boop nose",()=>boop(),"pink");
+ add("dLove","🎾 Play Fetch",()=>{actFetch();closeDrawer();},"green");
+ add("dLove","💬 Talk to Chu",()=>openChat("chu"),"pink");
+ for(const n of NPCS)add("dLove","💬 "+n.name,()=>openChat(n.id),"ghost");
  for(const a of roomActions())add("dActions",a.label,a.fn,a.cls);
  for(const r of rooms)add("dRooms",(r==="ar"?"📷 ":r==="garden"?"🌻 ":r==="town"?"🏘️ ":r==="park"?"🌳 ":"🏠 ")+ROOMNAMES[r]+(r==="garden"&&maturePlots().length?" 🌟"+maturePlots().length+" ready":""),
    ()=>{if(r==="ar")enterAR();else{exitAR();goRoom(r,210,560);}closeDrawer();},r===chu.room?"pink":"ghost");
- add("dCare","🍽️ Feed",()=>actEat(Object.keys(S.inv.food).find(k=>S.inv.food[k]>0)||"muffin"));
- add("dCare","🛁 Bath",actBath);add("dCare","🚽 Toilet",actToilet);
- add("dCare","🧑‍🍳 Bake",()=>openPanel("recipes"),"gold");
- add("dCare","🛒 Paw Shop",()=>openPanel("shop"),"gold");
- add("dCare","🎒 Inventory",()=>openPanel("inv"));
- add("dCare","📖 Care Book",()=>openPanel("care"));
- add("dCare","🌿 Almanac",()=>openPanel("almanac"));
- add("dCare","💗 Friends",()=>openPanel("friends"),"pink");
- add("dCare","💬 Talk to Chu",()=>openChat("chu"),"pink");}
+ add("dTown","🛒 Paw Shop",()=>openPanel("shop"),"gold");
+ add("dTown","🎒 Inventory",()=>openPanel("inv"));
+ add("dTown","💗 Friends & gifts",()=>openPanel("friends"),"pink");
+ add("dTown","🧑‍🍳 Recipe Book",()=>openPanel("recipes"),"gold");
+ add("dTown","📖 Care Book",()=>openPanel("care"));
+ add("dTown","🌿 Almanac",()=>openPanel("almanac"));}
 function closeDrawer(){$("drawer").classList.remove("open");}
 $("pawBtn").onclick=()=>{buildDrawer();$("drawer").classList.toggle("open");};
 /* ---------- panels ---------- */
@@ -1128,7 +1226,7 @@ function renderPanel(){
      const[kind,id]=b.dataset.vbuy.split(":");buyFromVillager(shopId,kind,id);});
    body.querySelectorAll("[data-vsell]").forEach(b=>b.onclick=()=>sellToVillager(shopId,b.dataset.vsell));}
  else if(panelKind==="recipes"){$("panelTitle").textContent="🧑‍🍳 Recipe Book";tabs([]);
-   body.innerHTML="<p class='small'>Bake garden crops in the kitchen oven — baked goods sell for more than the raw ingredients, fill her up more, and make great gifts. Recipes unlock as she grows their ingredients.</p>"+
+   body.innerHTML="<p class='small'>Chuchee bakes garden crops in the kitchen oven herself — baked goods sell for more than the raw ingredients, fill her up more, and make great gifts. Recipes unlock as she grows their ingredients.</p>"+
    RECIPES.map(r=>{const known=recipeKnown(r);
      const ing=Object.entries(r.ing).map(([id,n])=>{const p=plantById(id);
        const have=S.inv.produce[id]||0;
@@ -1137,8 +1235,7 @@ function renderPanel(){
        <div class="nm">${known?r.name:"??? Recipe"}</div>
        <div class="ds">${known?r.desc+"<br>"+ing+"<br>Sells 🪙"+r.sell+" (raw 🪙"+recipeRawValue(r)+") · +"+r.hunger+" hunger · owned "+(S.inv.products[r.id]||0)
          :"Grow "+Object.keys(r.ing).map(id=>plantById(id).seasons.join("/")+" crops").join(" / ")+" to discover this one."}</div></div>
-       ${known?`<button class="act gold" data-bake="${r.id}" ${canBake(r)?"":"disabled"}>Bake</button>`:""}</div>`;}).join("");
-   body.querySelectorAll("[data-bake]").forEach(b=>b.onclick=()=>actBake(b.dataset.bake));}
+       ${known&&canBake(r)?`<span class="ds">♨️ She can bake this herself!</span>`:""}</div>`;}).join("");}
  else if(panelKind==="inv"){$("panelTitle").textContent="🎒 Inventory";tabs([]);
    let h="<div class='grid2'>";
    const card=(ic,nm,ct)=>`<div class="card">${ic} <b>${nm}</b><br>× ${ct}</div>`;
@@ -1148,7 +1245,7 @@ function renderPanel(){
    for(const r of RECIPES)if(S.inv.products[r.id])h+=card(r.icon,r.name+" 🧑‍🍳",S.inv.products[r.id]);
    for(const t of TOYS)if(S.inv.toys[t.id])h+=`<div class="card">${t.icon} <b>${t.name}</b><br>× ${S.inv.toys[t.id]}<br><button class="act pink" data-toy="${t.id}">Play</button></div>`;
    h+=card("🎾","Tennis Ball",S.inv.ball||0)+card("🧼","Soap",S.inv.soap||0)+card("📖","Book",S.inv.book||0);
-   body.innerHTML=h+"</div><p class='small'>Tap an empty garden plot to plant seeds. Bake crops in the kitchen oven, sell or gift the results. Gift flowers and baked goods from the Friends page. 💗</p>";
+   body.innerHTML=h+"</div><p class='small'>Chuchee plants, waters, harvests, and bakes on her own. Sell or gift the results. Gift flowers and baked goods from the Friends page. 💗</p>";
    body.querySelectorAll("[data-toy]").forEach(b=>b.onclick=()=>useToy(b.dataset.toy));}
  else if(panelKind==="care"){$("panelTitle").textContent="📖 Care Book";tabs([]);
    const n=S.needs;
@@ -1158,6 +1255,7 @@ function renderPanel(){
      <div class="card">🍽️ Hunger ${Math.round(n.hunger)}%<br>💙 Happiness ${Math.round(n.happiness)}%</div>
      <div class="card">⚡ Energy ${Math.round(n.energy)}%<br>🫧 Clean ${Math.round(n.cleanliness)}%</div>
      <div class="card">🚽 Bathroom ${Math.round(n.bathroom)}%<br>❤️ Health ${Math.round(n.health)}%</div>
+     <div class="card">💙 Nick attention today<br>${attentionToday()}/${ATTENTION_GOAL} ${attentionToday()>=ATTENTION_GOAL?"· full heart! 💗":attentionToday()===0?"· she misses you 🥺":""}</div>
      <div class="card">🎾 Fetch ×${S.counts.fetch}<br>🌱 Harvests ×${S.counts.harvest}<br>🧑‍🍳 Baked ×${S.counts.bake||0}</div></div>`+
      (maturePlots().length?`<h3 style="color:#ffe9a8">🌟 Ready to harvest</h3>`+
        maturePlots().map(i=>`<div class="card" style="margin-bottom:6px">🌟 ${plantById(S.plots[i].id).icon} <b>${plantById(S.plots[i].id).name}</b> is ready in the garden!</div>`).join(""):"")+
@@ -1176,6 +1274,7 @@ function renderPanel(){
      const baked=RECIPES.filter(rc=>(S.inv.products[rc.id]||0)>0);
      return `<div class="shopitem"><div class="ic"><img src="assets/npc-${npc.id}.png" alt="${npc.name}" style="width:44px;height:58px;object-fit:contain"></div><div class="inf">
        <div class="nm">${npc.name}</div><div class="ds">${"💗".repeat(Math.min(5,Math.round(f)))}${"🤍".repeat(Math.max(0,5-Math.round(f)))} · in the ${ROOMNAMES[npcState[npc.id].room]||"town"}<br>🪙 ${S.villagers[npc.id].coins} · 🌻 garden ${S.villagers[npc.id].plots.filter(pl=>pl&&growthStage(pl)>=3).length} ready · ${SHOPS[npc.id].title}</div></div>
+       <button class="act pink" data-chat="${npc.id}">💬 Chat</button>
        <button class="act" data-visit="${npc.id}">Visit</button>
        <button class="act gold" data-vshop="${npc.id}">Shop</button>
        ${flowers.length?`<button class="act pink" data-gift="${npc.id}:${flowers[0].id}">Gift ${flowers[0].icon}</button>`:""}
@@ -1188,6 +1287,7 @@ function renderPanel(){
      const[n,f]=b.dataset.gift.split(":");giftFlower(n,f);});
    body.querySelectorAll("[data-giftprod]").forEach(b=>b.onclick=()=>{
      const[n,f]=b.dataset.giftprod.split(":");giftProduct(n,f);});
+   body.querySelectorAll("[data-chat]").forEach(b=>b.onclick=()=>openChat(b.dataset.chat));
    body.querySelectorAll("[data-visit]").forEach(b=>b.onclick=()=>{closePanel();visitFriend(b.dataset.visit);});
    body.querySelectorAll("[data-vshop]").forEach(b=>b.onclick=()=>openPanel("vshop-"+b.dataset.vshop));}
  else if(panelKind&&panelKind.startsWith("chat-")){
@@ -1204,16 +1304,7 @@ function renderPanel(){
    $("chatInput").addEventListener("keydown",e=>{if(e.key==="Enter")send();});
    setTimeout(()=>{const i=$("chatInput");if(i)i.focus();
      const sc=$("panelBody");if(sc)sc.scrollTop=sc.scrollHeight;},60);}
- else if(panelKind==="plant"){$("panelTitle").textContent="🌱 Plant a seed";tabs([]);
-   const idx=panelTab;
-   const seeds=ALLPLANTS.filter(p=>(S.inv.seeds[p.id]||0)>0);
-   body.innerHTML=seeds.length?seeds.map(p=>{const ok=p.seasons.includes(season());
-     return `<div class="shopitem"><div class="ic">${p.icon}</div><div class="inf">
-       <div class="nm">${p.name} ×${S.inv.seeds[p.id]}</div>
-       <div class="ds">${p.days} days · ${p.seasons.join("/")}${ok?"":" · ❌ out of season"}</div></div>
-       <button class="act green" data-plant="${p.id}" ${ok?"":"disabled"}>Plant</button></div>`;}).join("")
-     :"<p class='small'>No seeds! Buy some at the Paw Shop in town. 🐾</p>";
-   body.querySelectorAll("[data-plant]").forEach(b=>b.onclick=()=>actPlant(idx,b.dataset.plant));}}
+}
 function buy(what){const[kind,id]=what.split(":");
  if(kind==="seed"){const p=plantById(id);if(S.coins<p.seed)return;S.coins-=p.seed;
    S.inv.seeds[id]=(S.inv.seeds[id]||0)+1;say(p.icon+" seeds!");}
@@ -1287,14 +1378,14 @@ function buyFromVillager(shopId,kind,id){
    if(S.coins<price)return;S.inv.food[id]=(S.inv.food[id]||0)+1;say(f.icon+" yummy!");}
  else if(kind==="toy"){const t=TOYS.find(x=>x.id===id);price=t.price;
    if(S.coins<price)return;S.inv.toys[id]=(S.inv.toys[id]||0)+1;
-   S.needs.happiness=clamp(S.needs.happiness+6,0,100);say(t.icon+" "+t.name+"!");}
+   gainHappy(6);say(t.icon+" "+t.name+"!");}
  else if(kind==="seed"){const pl=plantById(id);
    price=Math.round(pl.seed*(shopId==="clover"&&!pl.seasons.includes(season())?2.2:1)); // rare seasonal premium
    if(S.coins<price)return;S.inv.seeds[id]=(S.inv.seeds[id]||0)+1;say(pl.icon+" seeds!");}
  else return;
  S.coins-=price;v.coins+=price;afterCare();renderPanel();}
 function useToy(id){if((S.inv.toys[id]||0)<=0)return;const t=TOYS.find(x=>x.id===id);
- S.needs.happiness=clamp(S.needs.happiness+t.happy,0,100);
+ gainHappy(t.happy);
  say(t.icon+" "+t.name+" time!");startHop(38);hearts(chu.x,chu.y-130,7,"✨");afterCare();closePanel();}
 function giftToy(npcId,id){if((S.inv.toys[id]||0)<=0)return;
  S.inv.toys[id]--;S.friends[npcId]=clamp((S.friends[npcId]||0)+2,0,10);
@@ -1345,7 +1436,10 @@ function villagerRoutine(){
    else if(h<17)room=npc.id==="bramble"?"shop":npc.home; // shop hours
    else if(h<20)room=pick(["town","park",npc.home]);  // afternoon/evening wander
    else room=npc.home;
-   if(st.room!==room){st.room=room;st.x=rnd(90,330);st.y=rnd(440,560);st.path=[];}
+   if(st.room!==room){st.room=room;st.x=rnd(90,330);st.y=rnd(440,560);st.path=[];
+     if(room===chu.room)npcSay(npc.id,
+       h>=22||h<6?"I have to sleep… 💤":h<9?"I have to tend my garden! 🌻":
+       h<17?"I have to open my shop! 🛒":"Time to wander! 💙");}
    if(h>=22||h<6)npcAnim(st,"sit",6);}}
 /* ---------- dialogue: scripted lines + AI-ready conversations ----------
    Script handles everyday talk instantly and free. When CHAT_API_URL is
@@ -1534,7 +1628,7 @@ async function sendChat(id){
  if(!reply)reply=scriptedReply(id,msg); // graceful scripted fallback
  c.log.push({who:id,text:reply});c.log=c.log.slice(-40);
  remember(id,CHARNAME[id]+" replied: "+reply);
- if(id==="chu"){say(reply,4);S.needs.happiness=clamp(S.needs.happiness+2,0,100);}
+ if(id==="chu"){addAttention(2);say(reply,4);gainHappy(2);}
  else{npcSay(id,reply,4);
    S.friends[id]=clamp((S.friends[id]||0)+0.1,0,10);
    if(S.friends[id]>=5)award("besties");}
@@ -1543,11 +1637,112 @@ async function sendChat(id){
  return reply;}
 function openChat(id){panelTab="chat";openPanel("chat-"+id);}
 
-/* ---------- autonomy: her own life (not care) ---------- */
+/* ---------- scripted self-care: 50% thresholds, zero AI tokens ----------
+   Each status is checked; at ~half a script activates with a spoken
+   line ("I have to…"). AI tokens are only ever spent on conversation.
+   Same scripted logic for villagers (routines + gardens + shops). */
+const careCd={};
+const careReady=(k,secs)=>{if(now()<(careCd[k]||0))return false;
+  careCd[k]=now()+secs*1000;return true;};
+function shopTrip(line,buyFn,after){ // she goes and buys it herself
+ say(line,3.6);goRoom("shop",210,470);busy(3.2);
+ setTimeout(()=>{buyFn();save();updateHUD();
+   if(after)setTimeout(after,900);},1600);}
+function eatAuto(){
+ const prod=RECIPES.filter(r=>(S.inv.products[r.id]||0)>0).sort((a,b)=>b.hunger-a.hunger)[0];
+ const food=FOODS.filter(f=>(S.inv.food[f.id]||0)>0).sort((a,b)=>b.hunger-a.hunger)[0];
+ say(pick(["I have to eat! 🍽️","Tummy's rumbling… food time!","I'm hungry — snack o'clock! 🧁"]),3.2);
+ if(prod&&(!food||prod.hunger>=food.hunger))return actEatProduct(prod.id);
+ if(food)return actEat(food.id);
+ // low stock: sell harvest if needed, buy food at the shop herself
+ shopTrip("No food left — I have to go shopping! 🛒",()=>{
+   sellSurplus(20);
+   if(S.coins>=20){S.coins-=20;S.inv.food.meal=(S.inv.food.meal||0)+1;
+     say("Bramble: One Cozy Meal! 🍲");}
+   else if(S.coins>=12){S.coins-=12;S.inv.food.muffin=(S.inv.food.muffin||0)+1;
+     say("Bramble: Blueberry Muffin! 🧁");}
+   else if(S.coins>=7){S.coins-=7;S.inv.food.snack=(S.inv.food.snack||0)+1;
+     say("Bramble: Berry Snack! 🍓");}
+   log("Chu bought her own food 🛒");
+ },()=>{if(foodStock()>0)eatAuto();});}
+function gardenAuto(){
+ const mature=maturePlots();
+ if(mature.length){say("I have to harvest! 🌟🌻",3.2);
+   if(chu.room!=="garden")goRoom("garden",210,680);
+   busy(2);actHarvest(mature[0]);return true;}
+ const withered=S.plots.findIndex(p=>p&&p.withered);
+ if(withered>=0){say("I have to retill that plot! 🥀",3.2);
+   if(chu.room!=="garden")goRoom("garden",210,680);
+   const[x,y]=PLOTPOS[withered];goTo(x,y+52);busy(2);
+   setTimeout(()=>{setPose("grab",1);S.plots[withered]=null;
+     log("Chu retiled a lightning-struck plot");afterCare();},900);
+   return true;}
+ if(plotsNeedingWater(S.plots).length){say("I have to water the garden! 💧🌱",3.2);
+   busy(4);actWater();return true;}
+ const empty=S.plots.findIndex(p=>!p);
+ if(empty>=0){
+   const seedId=ALLPLANTS.find(pl=>pl.seasons.includes(season())&&(S.inv.seeds[pl.id]||0)>0)?.id;
+   if(seedId){say("I have to plant some "+plantById(seedId).name+"! 🌱",3.2);
+     if(chu.room!=="garden")goRoom("garden",210,680);
+     busy(2);actPlant(empty,seedId);return true;}
+   // empty plots + coins -> buy season-appropriate seeds herself
+   const pool=seasonalPlants().filter(pl=>pl.kind==="crop")
+     .sort((a,b)=>(b.sell-b.seed)/b.days-(a.sell-a.seed)/a.days);
+   const pl=pool.find(pl=>S.coins>=pl.seed+100)||pool[pool.length-1];
+   if(pl&&careReady("seedshop",3600)){
+     shopTrip("Empty plots — I have to buy seeds! 🌱🛒",()=>{
+       sellSurplus(pl.seed+100);
+       let bought=0;
+       while(S.coins>=pl.seed+100&&bought<4){S.coins-=pl.seed;
+         S.inv.seeds[pl.id]=(S.inv.seeds[pl.id]||0)+1;bought++;}
+       if(bought){say("Bramble: "+pl.icon+" "+pl.name+" seeds ×"+bought+"! 🌱");
+         log("Chu bought "+pl.name+" seeds ×"+bought);}
+     },()=>{if(chu.room!=="garden")goRoom("garden",210,680);});
+     return true;}}
+ // bake when she can and stock is low (earns coins / feeds her)
+ const r=RECIPES.find(r=>canBake(r));
+ if(r&&Object.values(S.inv.products).reduce((a,b)=>a+b,0)<2&&careReady("bake",3*3600)){
+   say("I have to bake "+r.name+"! 🧑‍🍳",3.2);busy(5);actBake(r.id);return true;}
+ return false;}
+function selfCare(){
+ const n=S.needs;
+ if(S.sleeping){ // wake herself: rested, morning, or nap over
+   const h=etParts().hour;
+   if(!isNapTime()&&phase()!=="night"&&(n.energy>=92||h>=7)){
+     S.sleeping=false;chu.pose=null;setPose("stretch",1.8);
+     say("All rested! ☀️💙");afterCare();}
+   return true;}
+ if(chu.pose||now()<chu.busyUntil||chu.bakingUntil>now())return false;
+ if(chu.path.length&&n.bathroom<85&&n.hunger>25)return false;
+ if(n.bathroom>=50&&careReady("toilet",600)){
+   say(pick(["I have to gooo! 🚽","Bathroom break! 🚪"]),3);busy(5);actToilet();return true;}
+ if(n.hunger<=50&&careReady("eat",600)){busy(4);eatAuto();return true;}
+ if(n.cleanliness<=50&&careReady("bath",1800)){
+   say(pick(["I have to take a bath! 🫧","I'm grubby — bubble time! 🛁"]),3.2);
+   busy(6);actBath();return true;}
+ if((n.energy<=50||(phase()==="night"&&n.energy<75))&&careReady("sleep",1800)){
+   say(pick(["I have to rest… 💤","So sleepy… nap time. 😴"]),3.2);
+   busy(3);actSleep(phase()==="night"?"bed":"couch");return true;}
+ if(careReady("garden",45)&&gardenAuto())return true;
+ if(foodStock()===0&&S.coins>=27&&careReady("stockup",7200)){
+   shopTrip("Food stock is low — I have to stock up! 🛒",()=>{
+     S.coins-=20;S.inv.food.meal=(S.inv.food.meal||0)+1;
+     S.coins-=7;S.inv.food.snack=(S.inv.food.snack||0)+1;
+     say("Bramble: Meal + snack, stocked! 🍲🍓");log("Chu stocked up on food 🛒");});
+   return true;}
+ if(n.happiness<happyCap()-15&&careReady("play",1800)){
+   say("I have to play something fun! 🎾",3);
+   const toy=TOYS.find(t=>(S.inv.toys[t.id]||0)>0);
+   if(toy)useToy(toy.id);else if((S.inv.ball||0)>0)actFetch(false);else actRead();
+   return true;}
+ return false;}
+
+/* ---------- autonomy: her own life ---------- */
 let autoT=rnd(4,8),wanderT=rnd(35,70);
 const IDLE_LINES=["La la la~ 🎵","What a nice day!","*sniff sniff* 🌼","I love my flower. 🌸",
  "Wonder what Mochi's doing…","*happy tail wag*","Cloud watching is the best.","Maybe a snack later…"];
 function autonomy(dt){
+ if(selfCare())return; // scripted needs first, always
  if(S.sleeping||chu.pose||chu.path.length||now()<chu.busyUntil)return;
  // nap window
  if(isNapTime()&&!S.sleeping){say("Nap time… noon already? 💤");
@@ -1570,19 +1765,17 @@ function autonomy(dt){
  autoT=rnd(6,13);
  const r=chu.room,roll=Math.random();
  if(roll<0.34){goTo(rnd(60,W-60),rnd(380,H-80),95);} // wander in room
- else if(roll<0.46){say(lineCtx("chu","idle"));}
+ else if(roll<0.46){say(attentionToday()===0&&etParts().hour>=10
+   ?pick(["I miss nick… 💙","Where's nick? 🥺","Hope nick visits today…","*sigh* …nick? 💙"])
+   :lineCtx("chu","idle"));}
  else if(roll<0.54){startHop(44);say("Whee! 💙");}
- else if(roll<0.62&&r==="garden"&&plotsNeedingWater(S.plots).length){actWater();}
+ else if(roll<0.62&&r==="garden"){goTo(rnd(60,W-60),rnd(560,H-80),95);}
  else if(roll<0.70&&r==="living"){const pose=pick(["read","dangle","lay"]);
    const[sx,sy]=ROOMS.living.spots.couch;goTo(sx,sy);
    setTimeout(()=>{if(chu.room==="living"){chu.x=120;
      chu.y=pose==="lay"?362:pose==="dangle"?394:356;setPose(pose,6);}},900);}
- else if(roll<0.78){ // lazy care attempt: she thinks about it, doesn't do it
-   const n=S.needs;
-   if(n.hunger<35)say("I'm hungry… but the couch is so comfy. 🥺");
-   else if(n.cleanliness<35)say("I feel grubby… bath later. 🫧");
-   else if(n.bathroom>75){say("Gotta gooo… 🚽");startHop(24);}
-   else say(pick(IDLE_LINES));}
+ else if(roll<0.78){ // laziness is dialogue flavor only now
+   say(pick(["Later… I'm comfy. 😴","Five more minutes…","*flops* …okay, up I get. 💙",...IDLE_LINES]));}
  else{ // greet an NPC here
    const here=NPCS.filter(n=>npcState[n.id].room===r);
    if(here.length){const npc=pick(here);const st=npcState[npc.id];
@@ -1716,10 +1909,10 @@ const TAPZONES={
          {r:[300,250,90,120],fn:actRead},
          {r:[330,520,60,64],fn:()=>{say("My flower! 🌸");hearts(360,540,5,"🌸");}}],
  kitchen:[{r:[150,288,140,72],fn:()=>openPanel("recipes")},
-          {r:[20,240,90,150],fn:()=>actEat(Object.keys(S.inv.food).find(k=>S.inv.food[k]>0)||"muffin")},
-          {r:[38,564,84,36],fn:()=>actEat(Object.keys(S.inv.food).find(k=>S.inv.food[k]>0)||"muffin")}],
- bathroom:[{r:[30,282,170,88],fn:actBath},{r:[310,270,70,114],fn:actToilet}],
- bedroom:[{r:[40,300,190,110],fn:()=>actSleep("bed")}],
+          {r:[20,240,90,150],fn:()=>say("Snacks live here! I'll eat when I'm hungry 🍽️")},
+          {r:[38,564,84,36],fn:()=>say("My bowl! 🥣")}],
+ bathroom:[{r:[30,282,170,88],fn:()=>say("Bubble bath later! 🫧")},{r:[310,270,70,114],fn:()=>say("Privacy please! 🚪")}],
+ bedroom:[{r:[40,300,190,110],fn:()=>actSitLay("lay")}],
  town:[{r:[8,200,174,200],fn:()=>{goRoom("shop",210,560);say("Hi Bramble! 🦊");}},
        {r:[238,200,174,200],fn:()=>visitFriend(pick(["mochi","clover"]))}],
  shop:[{r:[40,288,340,72],fn:()=>openPanel("shop")}],
@@ -1734,12 +1927,10 @@ cv.addEventListener("pointerdown",e=>{
  // tap garden plot (drawn 68x52 at PLOTPOS)
  if(chu.room==="garden"){for(let i=0;i<12;i++){const[px,py]=PLOTPOS[i];
    if(Math.abs(p.x-px)<=34&&Math.abs(p.y-py)<=26){
-     if(S.plots[i]&&S.plots[i].withered){ // retill, then replant
-       goTo(px,py+52);setTimeout(()=>{setPose("grab",1);S.plots[i]=null;
-         say("Retilled! Fresh soil 🌱");log("Retilled a lightning-struck plot");
-         afterCare();panelTab=i;openPanel("plant");},800);return;}
-     if(S.plots[i]){if(growth(S.plots[i])>=1)actHarvest(i);else actWater(i);}
-     else{panelTab=i;openPanel("plant");}
+     const pl=S.plots[i];
+     if(pl&&pl.withered)toast("🥀 Withered — Chu will retill and replant it herself");
+     else if(pl)toast(plantById(pl.id).icon+" "+plantById(pl.id).name+" · stage "+(growthStage(pl)+1)+"/4 · watered "+(pl.waterCount||0)+"/2 today"+(growth(pl)>=1?" · 🌟 Chu will harvest it!":""));
+     else toast("🌱 Empty plot — Chu plants her own garden (buy her seeds at the Paw Shop!)");
      return;}}}
  // tap a villager's garden plot: info (they tend it themselves)
  if(isFriendRoom(chu.room)){const fid=friendIdOf(chu.room),v=S.villagers[fid];
@@ -1773,10 +1964,7 @@ cv.addEventListener("pointerup",e=>{if(!drag)return;const p=stagePos(e);const wa
  const rc=chuRect();const fromTop=(p.y-rc.top)/rc.fh;
  if(fromTop<0.30&&Math.abs(p.x-chu.x)<16&&fromTop>0.10)boop();
  else if(fromTop<0.32)petHer();
- else if(fromTop>=0.40&&fromTop<0.62){ // belly rubs
-   if(chu.pose==="lay"||chu.pose==="dangle"){say("Hehehe! Belly rubs! 💙");startHop(26);}
-   else{say("Hehe! 💙");}
-   chu.wagUntil=now()+2200;hearts(chu.x,chu.y-rc.fh*0.5,7,"💗");S.needs.happiness=clamp(S.needs.happiness+3,0,100);afterCare();}
+ else if(fromTop>=0.40&&fromTop<0.62)bellyRub();
  else{say(pick(["Hm? 💙","Hi nick!","*ears perk*","Whatcha doing?"]));
    hearts(chu.x,chu.y-rc.fh*0.85,4);}});
 /* ---------- main loop ---------- */
@@ -1831,7 +2019,8 @@ async function checkUpdate(){try{
  await Promise.all(SPRITES.map(loadImg));
  if(chu.room==="ar")chu.room="living";
  updateHUD();buildDrawer();checkMatureCrops();
- if(isNapTime()){S.sleeping=true;setPose("sleep",9999);say("Nap time… 💤",4);}
+ if(isNapTime()||S.sleeping){S.sleeping=true;setPose("sleep",9999);
+   say(isNapTime()?"Nap time… 💤":"Shh… she's sleeping 💤",4);}
  else say(pick(["Hi nick! 💙","You're here! 💙","I missed you!"]),3.4);
  checkUpdate();
  requestAnimationFrame(loop);
