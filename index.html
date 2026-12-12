@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.14.1";
+const W=420,H=760,VERSION="1.14.2";
 /* AI chat endpoint (Cloudflare Workers AI worker). Empty =
    scripted dialogue only. Set after the chuchee-chat worker is deployed and
    the worker in worker/chat-worker.js is deployed. */
@@ -1854,14 +1854,18 @@ async function playExchange(aId,bId,ctx="greeting"){
  if(exchangeBusy||S.sleeping)return null;
  exchangeBusy=true;
  let lines=null;
- // budget guard: scripted first for routine talk; AI exchanges are a
- // regular treat — up to 12/day, at least 45 min apart. Real usage is
- // ~1/3 of the worker's estimates, so this stays far inside each
- // character's 2,000-neuron/day cap (worker enforces caps + 9,000 stop).
+ // budget guard: scripted dialogue carries everything routine; AI
+ // villager exchanges are VERY occasional so the daily budget is never
+ // burned in a few hours — max 4/day, at least 3 hours apart, spread
+ // across the day. Player-initiated chat is always allowed (nick's
+ // choice, see sendChat); worker still enforces each character's
+ // 2,000-neuron/day cap + 9,000 global stop, scripted fallback beyond.
+ const AI_EXCHANGE_MAX_PER_DAY=4,AI_EXCHANGE_MIN_GAP_MS=3*60*60*1000;
  S.aiBudget=S.aiBudget||{day:"",count:0,last:0};
  const _today=new Date().toDateString();
  if(S.aiBudget.day!==_today){S.aiBudget.day=_today;S.aiBudget.count=0;}
- const aiExchangeOk=CHAT_API_URL&&S.aiBudget.count<12&&now()-S.aiBudget.last>45*60*1000;
+ const aiExchangeOk=CHAT_API_URL&&S.aiBudget.count<AI_EXCHANGE_MAX_PER_DAY
+   &&now()-S.aiBudget.last>=AI_EXCHANGE_MIN_GAP_MS;
  if(aiExchangeOk){ // AI exchange when enabled + within budget, scripted otherwise
    S.aiBudget.count++;S.aiBudget.last=now();save();
    try{const r=await aiFetch({mode:"exchange",a:aId,b:bId,context:ctx,
