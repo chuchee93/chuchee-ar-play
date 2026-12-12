@@ -84,7 +84,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.9.3";
+const W=420,H=760,VERSION="1.9.4";
 /* AI chat endpoint (Cloudflare Workers AI worker). Empty =
    scripted dialogue only. Set after the chuchee-chat worker is deployed and
    the worker in worker/chat-worker.js is deployed. */
@@ -1445,11 +1445,14 @@ async function playExchange(aId,bId,ctx="greeting"){
  if(exchangeBusy||S.sleeping)return null;
  exchangeBusy=true;
  let lines=null;
- // budget guard: scripted first for routine talk; AI exchanges are occasional
+ // budget guard: scripted first for routine talk; AI exchanges are a
+ // regular treat — up to 12/day, at least 45 min apart. Real usage is
+ // ~1/3 of the worker's estimates, so this stays far inside each
+ // character's 2,000-neuron/day cap (worker enforces caps + 9,000 stop).
  S.aiBudget=S.aiBudget||{day:"",count:0,last:0};
  const _today=new Date().toDateString();
  if(S.aiBudget.day!==_today){S.aiBudget.day=_today;S.aiBudget.count=0;}
- const aiExchangeOk=CHAT_API_URL&&S.aiBudget.count<4&&now()-S.aiBudget.last>2*3600*1000;
+ const aiExchangeOk=CHAT_API_URL&&S.aiBudget.count<12&&now()-S.aiBudget.last>45*60*1000;
  if(aiExchangeOk){ // AI exchange when enabled + within budget, scripted otherwise
    S.aiBudget.count++;S.aiBudget.last=now();save();
    try{const r=await aiFetch({mode:"exchange",a:aId,b:bId,context:ctx,
@@ -1586,7 +1589,22 @@ function autonomy(dt){
      goTo(st.x-56,st.y,110);setTimeout(()=>{if(chu.room===r)playExchange("chu",npc.id,contextNow(npc.id));},1300);}
    else goTo(rnd(60,W-60),rnd(380,H-80),95);}}
 /* NPC life + hangouts */
-let npcT=5;
+let npcT=5,meetT=15;const meetCooldown={};
+// villagers who bump into each other (town, park, shops, visits) stop
+// and chat — AI when the exchange budget allows, scripted otherwise
+function meetCheck(){
+ if(S.sleeping||isStorm()||exchangeBusy)return;
+ for(let i=0;i<NPCS.length;i++)for(let j=i+1;j<NPCS.length;j++){
+  const a=NPCS[i],b=NPCS[j],sa=npcState[a.id],sb=npcState[b.id];
+  if(sa.room!==sb.room)continue;
+  if(Math.hypot(sa.x-sb.x,sa.y-sb.y)>150)continue;
+  const key=bondKey(a.id,b.id);
+  if(now()-(meetCooldown[key]||0)<15*60*1000)continue;
+  meetCooldown[key]=now();
+  const ctx=sa.room==="park"?"play":sa.room==="town"?"greeting":
+    sa.room==="shop"?"shop":contextNow(a.id);
+  playExchange(a.id,b.id,ctx);
+  return;}}
 function npcLife(dt){
  for(const npc of NPCS){const st=npcState[npc.id];
    if(st.hopping){st.vy-=GRAV*dt;st.airY+=st.vy*dt;
@@ -1602,6 +1620,7 @@ function npcLife(dt){
      else if(roll<0.9)npcAnim(st,pick(["flavor","wave","cheer"]),1.8);
      else npcAnim(st,"sit",4);}}
  routineT-=dt;if(routineT<=0){routineT=25;villagerRoutine();}
+ meetT-=dt;if(meetT<=0){meetT=20;meetCheck();}
  friendEventT-=dt;
  if(friendEventT<=0){friendEventT=rnd(70,130);friendshipEvent();}
  npcT-=dt;
@@ -1613,9 +1632,12 @@ function npcLife(dt){
      if(kind==="visit"&&["living","kitchen","garden"].includes(chu.room)){
        st.room=chu.room;st.x=50;st.y=560;st.path=findPath(st.room,50,560,300,540);
        npcAnim(st,"wave",1.6);say(npc.name+" came to hang out! 💗");log(npc.name+" visited");
+       setTimeout(()=>{if(st.room===chu.room)playExchange("chu",npc.id,"friendship");},2500);
        setTimeout(()=>{st.room=npc.home;},90000);}
      else if(kind==="park"){st.room="park";st.x=300;st.y=520;npcAnim(st,"sit",6);
-       if(chu.room!=="park")say("Meet "+npc.name+" at the park? 🌳");}
+       if(chu.room!=="park")say("Meet "+npc.name+" at the park? 🌳");
+       else setTimeout(()=>{if(chu.room==="park"&&st.room==="park")
+         playExchange("chu",npc.id,"play");},2000);}
      else{st.room="town";st.x=120;st.y=560;
        if(chu.room!=="town")say(npc.name+" is walking around town! 🏘️");}}}}
 /* ---------- AR mode (screen-anchored, manual room context) ---------- */
