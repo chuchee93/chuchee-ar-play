@@ -73,7 +73,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.1.0";
+const W=420,H=760,VERSION="1.2.0";
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -90,7 +90,11 @@ const CROPS=[
 {id:"potato",name:"Potato",icon:"🥔",seed:7,sell:19,days:3,seasons:["spring","fall"]},
 {id:"wheat",name:"Wheat",icon:"🌾",seed:6,sell:17,days:3,seasons:["spring","summer","fall"]},
 {id:"melon",name:"Melon",icon:"🍈",seed:15,sell:52,days:6,seasons:["summer"]},
-{id:"pepper",name:"Pepper",icon:"🫑",seed:9,sell:27,days:3,seasons:["summer","fall"]}];
+{id:"pepper",name:"Pepper",icon:"🫑",seed:9,sell:27,days:3,seasons:["summer","fall"]},
+{id:"frostberry",name:"Frost Berry",icon:"❄️",seed:14,sell:46,days:4,seasons:["winter"]},
+{id:"kale",name:"Kale",icon:"🥬",seed:7,sell:22,days:3,seasons:["fall","winter"]},
+{id:"winterwheat",name:"Winter Wheat",icon:"🌾",seed:6,sell:20,days:4,seasons:["fall","winter"]},
+{id:"snowpea",name:"Snow Pea",icon:"🫛",seed:8,sell:26,days:3,seasons:["winter","spring"]}];
 const FLOWERS=[
 {id:"daisy",name:"Daisy",icon:"🌼",seed:5,sell:15,days:2,seasons:["spring","summer","fall"]},
 {id:"tulip",name:"Tulip",icon:"🌷",seed:8,sell:24,days:3,seasons:["spring"]},
@@ -98,7 +102,8 @@ const FLOWERS=[
 {id:"rose",name:"Rose",icon:"🌹",seed:12,sell:38,days:4,seasons:["spring","summer"]},
 {id:"lavender",name:"Lavender",icon:"🪻",seed:10,sell:32,days:4,seasons:["summer"]},
 {id:"bluebell",name:"Bluebell",icon:"🔔",seed:8,sell:25,days:3,seasons:["spring"]},
-{id:"blossom",name:"Cherry Blossom",icon:"🌸",seed:13,sell:42,days:5,seasons:["spring"]}];
+{id:"blossom",name:"Cherry Blossom",icon:"🌸",seed:13,sell:42,days:5,seasons:["spring"]},
+{id:"snowdrop",name:"Snowdrop",icon:"🪷",seed:9,sell:30,days:3,seasons:["winter","spring"]}];
 const ALLPLANTS=[...CROPS.map(c=>({...c,kind:"crop"})),...FLOWERS.map(c=>({...c,kind:"flower"}))];
 const plantById=id=>ALLPLANTS.find(p=>p.id===id);
 const FOODS=[
@@ -106,6 +111,18 @@ const FOODS=[
 {id:"meal",name:"Cozy Meal",icon:"🍲",price:20,hunger:60,happy:5},
 {id:"snack",name:"Berry Snack",icon:"🍓",price:7,hunger:18,happy:6},
 {id:"milk",name:"Warm Milk",icon:"🥛",price:8,hunger:15,happy:4,bladder:18}];
+const RECIPES=[
+{id:"strawberry-muffin",name:"Strawberry Muffin",icon:"🧁",ing:{strawberry:2,wheat:1},sell:68,hunger:55,happy:14,desc:"Warm, jammy, her favourite."},
+{id:"pumpkin-pie",name:"Pumpkin Pie",icon:"🥧",ing:{pumpkin:1,wheat:1},sell:82,hunger:65,happy:16,desc:"Fall in a slice."},
+{id:"cornbread",name:"Cornbread",icon:"🍞",ing:{corn:2,wheat:1},sell:92,hunger:60,happy:10,desc:"Golden and crumbly."},
+{id:"berry-jam",name:"Berry Jam",icon:"🍯",ing:{blueberry:2,strawberry:1},sell:112,hunger:40,happy:18,desc:"Bramble pays top coin for jars."},
+{id:"tomato-soup",name:"Tomato Soup",icon:"🍲",ing:{tomato:2,carrot:1},sell:78,hunger:58,happy:10,desc:"Cozy bowl weather."},
+{id:"carrot-cake",name:"Carrot Cake",icon:"🍰",ing:{carrot:2,wheat:1},sell:62,hunger:55,happy:16,desc:"Clover's weakness."},
+{id:"frost-tart",name:"Frost Berry Tart",icon:"❄️",ing:{frostberry:2,winterwheat:1},sell:128,hunger:58,happy:20,desc:"Winter's prize bake."},
+{id:"winter-stew",name:"Winter Stew",icon:"🍲",ing:{kale:2,potato:1},sell:72,hunger:66,happy:12,desc:"Hearty cold-day stew."},
+{id:"snowpea-stirfry",name:"Snow Pea Stir-Fry",icon:"🥘",ing:{snowpea:2,carrot:1},sell:70,hunger:52,happy:12,desc:"Crisp and bright."}];
+const recipeById=id=>RECIPES.find(r=>r.id===id);
+const recipeRawValue=r=>Object.entries(r.ing).reduce((t,[id,n])=>t+(plantById(id)?.sell||0)*n,0);
 const NPCS=[
 {id:"mochi",name:"Mochi",kind:"cat",emoji:"🐱",color:"#f2a65a",home:"friend-mochi",lines:["Mrrp! Hi Chuchee!","I chased a leaf today. It won.","Your garden smells nice."]},
 {id:"clover",name:"Clover",kind:"bunny",emoji:"🐰",color:"#e8e3f5",home:"friend-clover",lines:["Hop hop! Race you!","I found the crunchiest carrot.","Your flower is so pretty!"]},
@@ -120,21 +137,25 @@ const ACH=[
 {id:"first-gift",name:"Flower Power",desc:"Gift a flower to a friend"},
 {id:"besties",name:"Besties",desc:"Reach 5 friendship hearts with a friend"},
 {id:"fetch10",name:"Fetch Pro",desc:"Play fetch 10 times"},
-{id:"week",name:"One Week Together",desc:"7-day care streak"}];
+{id:"week",name:"One Week Together",desc:"7-day care streak"},
+{id:"first-bake",name:"Little Baker",desc:"Bake a product in the kitchen oven"}];
 /* ---------- state ---------- */
 const SAVEKEY="chuchee-ar-play-v1";
 function freshState(){return{
  born:now(),last:now(),coins:60,stars:0,
  needs:{hunger:75,happiness:75,energy:80,cleanliness:80,bathroom:20,health:90},
  room:"living",x:210,y:520,
- inv:{seeds:{strawberry:2,daisy:2},produce:{},food:{muffin:1},ball:1,soap:1,book:1},
+ inv:{seeds:{strawberry:2,daisy:2,kale:2},produce:{},products:{},food:{muffin:1},ball:1,soap:1,book:1},
  plots:Array.from({length:12},()=>null),
  friends:{mochi:1,clover:1,pip:1,bramble:1},
- grown:{},ach:{},counts:{fetch:0,feed:0,bath:0,harvest:0,sell:0,gift:0},
+ grown:{},ach:{},counts:{fetch:0,feed:0,bath:0,harvest:0,sell:0,gift:0,bake:0},
  streak:1,lastDay:etDay(),log:["Chuchee moved in! 💙"],sleeping:false};}
 let S;
 try{S=JSON.parse(localStorage.getItem(SAVEKEY))||freshState();}catch(e){S=freshState();}
 if(!S.needs)S=freshState();
+// migrations for older saves
+S.inv.products=S.inv.products||{};S.counts.bake=S.counts.bake||0;
+if(!S.winterGift){S.inv.seeds.kale=(S.inv.seeds.kale||0)+2;S.winterGift=true;}
 function save(){S.last=now();try{localStorage.setItem(SAVEKEY,JSON.stringify(S));}catch(e){}}
 function log(msg){S.log.unshift(msg);S.log=S.log.slice(0,30);}
 function award(id){if(S.ach[id])return;S.ach[id]=now();const a=ACH.find(x=>x.id===id);if(a){toast("🏆 "+a.name+"!");log("Achievement: "+a.name);S.stars+=5;}}
@@ -206,7 +227,7 @@ const ROOMS={
  living:{indoor:true,colliders:[[30,300,180,70,"couch"],[300,250,90,120,"bookshelf"],[330,520,60,60,"flower"],[20,520,70,50,"table"]],
    spots:{couch:[120,385],read:[345,400],flower:[320,600],window:[210,300]}},
  kitchen:{indoor:true,colliders:[[20,240,90,150,"fridge"],[150,300,140,60,"counter"],[300,480,90,70,"table"],[40,560,80,50,"bowl"]],
-   spots:{fridge:[150,330],table:[345,580],bowl:[128,592]}},
+   spots:{fridge:[150,330],table:[345,580],bowl:[128,592],oven:[220,398]}},
  bathroom:{indoor:true,colliders:[[30,280,170,90,"tub"],[310,270,70,80,"toilet"],[300,480,90,60,"sink"]],
    spots:{tub:[115,395],toilet:[345,375],sink:[345,565]}},
  bedroom:{indoor:true,colliders:[[40,300,190,110,"bed"],[320,280,70,90,"dresser"],[330,520,60,60,"lamp"]],
@@ -261,7 +282,19 @@ function findPath(room,sx,sy,tx,ty){
 /* ---------- actor ---------- */
 const chu={x:S.x||210,y:S.y||520,room:S.room in ROOMS?S.room:"living",path:[],speed:120,
  anim:"idle",animT:0,face:"front",busyUntil:0,pose:null,poseUntil:0,sayUntil:0,
- emotion:"happy",blinkT:rnd(2,5),blink:0,talkUntil:0,lazyTarget:null,lazyTries:0,carryBall:false};
+ emotion:"happy",blinkT:rnd(2,5),blink:0,talkUntil:0,lazyTarget:null,lazyTries:0,carryBall:false,
+ airY:0,vy:0,hopping:false,squashUntil:0,bakingUntil:0};
+/* ---------- gravity: firmly planted, real hop arcs ---------- */
+const GRAV=1500; // px/s^2
+function startHop(height=40){
+ if(S.sleeping||chu.hopping||chu.airY>0)return;
+ chu.vy=Math.sqrt(2*GRAV*height);chu.airY=0.01;chu.hopping=true;}
+function stepPhysics(dt){
+ if(!chu.hopping)return;
+ chu.vy-=GRAV*dt;chu.airY+=chu.vy*dt;
+ if(chu.airY<=0){chu.airY=0;chu.vy=0;chu.hopping=false;
+   chu.squashUntil=now()+140; // landing squash: weight hitting the ground
+ }}
 let ball=null,particles=[],npcState={};
 for(const n of NPCS)npcState[n.id]={room:n.home,x:rnd(90,330),y:rnd(420,600),path:[],t:rnd(2,8),visitUntil:0};
 function say(text,secs=3){const b=$("bubble");b.textContent=text;b.style.display="block";
@@ -344,7 +377,13 @@ function drawRoom(){
    rr(20,240,90,150,12,"#dfe9f2");ctx.strokeStyle="#9db8cc";ctx.strokeRect(20,240,90,150);
    ctx.font="30px serif";ctx.fillText("🧲",65,315);
    rr(150,300,140,60,8,"#a9744f");rr(150,288,140,20,8,"#e8dcc8");
-   ctx.font="28px serif";ctx.fillText("🍞 🍎",220,318);
+   // oven built into the counter: tap it to bake
+   const baking=chu.bakingUntil>now();
+   rr(172,306,96,48,8,"#3a3f4a");
+   rr(184,314,72,26,6,baking?"#ff9e3d":"#20242c");
+   if(baking){ctx.font="20px serif";ctx.fillText("♨️",220,302);}
+   ctx.fillStyle="#dfe9f2";for(let i=0;i<3;i++){ctx.beginPath();ctx.arc(192+i*28,308,3.4,0,7);ctx.fill();}
+   ctx.font="24px serif";ctx.fillText("🍞",162,318);ctx.fillText("🍎",278,318);
    rr(300,480,90,70,12,"#a9744f");ctx.font="30px serif";ctx.fillText("🍲",345,515);
    ctx.beginPath();ctx.ellipse(80,585,42,16,0,0,7);ctx.fillStyle="#3f8cff";ctx.fill();
    ctx.beginPath();ctx.ellipse(80,580,34,11,0,0,7);ctx.fillStyle="#8a5a33";ctx.fill();}
@@ -428,8 +467,10 @@ function currentSprite(){
    if(Math.abs(dx)>Math.abs(dy)*1.4)return{name:"walk-side-"+(f%6),flip:dx<0};
    if(dy>0)return{name:"walk-front-"+(f%4)};
    return{name:"walk-back-"+(f%4)};}
- if(chu.hopUntil>now()){const f=Math.floor(t*7)%6;
-   return{name:"hop-"+f,lift:[0,0,26,34,22,0][f]};}
+ if(chu.hopping||chu.airY>0){
+   const f=chu.vy>200?2:chu.vy>40?3:chu.vy>-160?3:4; // launch / apex / fall frames
+   return{name:"hop-"+f,lift:chu.airY};}
+ if(now()<chu.squashUntil)return{name:"hop-5"}; // landing crouch
  if(chu.face==="front"){
    // Her ACTUAL eyes blink and her ACTUAL mouth opens: whole-model sprites,
    // same canvas/anchor as dir-front, so the swap has zero shift.
@@ -443,10 +484,10 @@ function currentSprite(){
    if(em==="sleepy")return{name:"face-sleepy"};}
  return{name:"dir-"+chu.face};}
 const FIGH=168; // standing figure height on screen; all frames share this scale
-function drawSprite(name,x,y,h=FIGH,flip=false){
+function drawSprite(name,x,y,h=FIGH,flip=false,sx=1,sy=1){
  const im=IMG[name];if(!im)return 0;
  const k=h/420, cw=480*k; // canvas px -> screen px
- ctx.save();ctx.translate(x,y);if(flip)ctx.scale(-1,1);
+ ctx.save();ctx.translate(x,y);ctx.scale((flip?-1:1)*sx,sy);
  ctx.drawImage(im,-240*k,-465*k,cw,cw);ctx.restore();
  return cw;}
 // figure height as a fraction of standing height, per sprite (for head/bubble/tap math)
@@ -459,14 +500,19 @@ function drawChu(){
  const spr=currentSprite();
  const name=typeof spr==="string"?spr:spr.name,flip=typeof spr==="object"&&spr.flip;
  const lift=(typeof spr==="object"&&spr.lift)||0;
- let bob=0;
- if(!moving&&!chu.pose&&!lift)bob=Math.sin(t*2.2)*2; // breathing, whole body
+ // NO floaty idle: feet stay locked to the ground anchor. Standing still
+ // means still — only blinking/ear/tail life. Sleep gets a barely-there
+ // scale breath with feet planted, nothing drifts up and down.
+ let sx=1,sy=1;
+ if(now()<chu.squashUntil){sx=1.07;sy=0.90;}
+ else if(chu.hopping&&chu.vy>120){sx=0.97;sy=1.04;} // stretch on launch
+ else if(chu.pose==="sleep")sy=1+Math.sin(t*1.6)*0.006;
  const fh=sprH(name);
  // shadow anchored under her feet; shrinks when airborne, widens when laying
  const shW=chu.pose==="lay"||chu.pose==="sleep"?64:42-lift*0.45;
  ctx.beginPath();ctx.ellipse(chu.x,chu.y+6,Math.max(18,shW),10,0,0,7);
  ctx.fillStyle="#00000038";ctx.fill();
- drawSprite(name,chu.x,chu.y+bob-lift,FIGH,flip);
+ drawSprite(name,chu.x,chu.y-lift,FIGH,flip,sx,sy);
  if(chu.pose==="bath"){ // tub front occludes her lower body: she sits IN the tub
    rr(30,322,170,48,20,"#ffffff");rr(30,322,170,16,8,"#eaf6ff");
    ctx.fillStyle="#ffffffdd";
@@ -474,14 +520,14 @@ function drawChu(){
    ctx.font="22px serif";ctx.fillText("🫧",chu.x+52,chu.y-fh-4);}
  if(chu.carryBall){ctx.font="26px serif";ctx.fillText("🎾",chu.x+34,chu.y-92);}
  if(chu.pose==="sleep"){ctx.font="bold 24px sans-serif";ctx.fillStyle="#cfe6ff";
-   const zz=Math.floor(t*1.2)%3;ctx.fillText("z".repeat(zz+1),chu.x+58,chu.y-fh-2-Math.sin(t*2)*4);}
+   const zz=Math.floor(t*1.2)%3;ctx.fillText("z".repeat(zz+1),chu.x+58,chu.y-fh-2);}
  if(chu.pose==="water"){ctx.strokeStyle="#7ec3f5";ctx.lineWidth=2.5;
    for(let i=0;i<8;i++){const px=chu.x+58+rnd(-4,14);ctx.beginPath();ctx.moveTo(px,chu.y-58);ctx.lineTo(px+rnd(-3,3),chu.y-16);ctx.stroke();}}
  // need icon anchored above her actual head
  const n=S.needs;let icon=null;
  if(!S.sleeping){if(n.bathroom>85)icon="🚽";else if(n.hunger<25)icon="🍽️";
    else if(n.cleanliness<25)icon="🛁";else if(n.energy<22)icon="💤";else if(n.happiness<25)icon="💙";}
- if(icon){ctx.font="24px serif";ctx.fillText(icon,chu.x,chu.y-fh-18+Math.sin(t*3)*3);}
+ if(icon){ctx.font="24px serif";ctx.fillText(icon,chu.x,chu.y-fh-18);}
  // speech bubble anchored above her head, clamped inside the stage
  const b=$("bubble");
  if(chu.sayUntil>now()){const st=$("stage").getBoundingClientRect();
@@ -536,6 +582,47 @@ function actEat(foodId){
      S.needs.happiness=clamp(S.needs.happiness+food.happy,0,100);
      if(food.bladder)S.needs.bathroom=clamp(S.needs.bathroom+food.bladder,0,100);
      S.counts.feed++;award("first-feed");hearts(chu.x,chu.y-120,5,"💙");afterCare();},1100);});}
+function canBake(r){return Object.entries(r.ing).every(([id,n])=>(S.inv.produce[id]||0)>=n);}
+function recipeKnown(r){return (S.counts.bake>0&&S.inv.products[r.id]!=null)||
+ Object.keys(r.ing).some(id=>(S.grown[id]||0)>0||(S.inv.produce[id]||0)>0);}
+function actBake(recipeId){
+ const r=recipeById(recipeId);if(!r)return;
+ if(chu.bakingUntil>now()){toast("Already baking! ♨️");return;}
+ if(!canBake(r)){toast("Missing ingredients for "+r.name);say("Need more from the garden! 🌱");return;}
+ closePanel();
+ convince("bake",()=>{
+   if(chu.room!=="kitchen")goRoom("kitchen",210,560);
+   const[ox,oy]=ROOMS.kitchen.spots.oven;goTo(ox,oy);busy(1);
+   setTimeout(()=>{if(!canBake(r))return;
+     for(const[id,n]of Object.entries(r.ing))S.inv.produce[id]-=n;
+     chu.face="back";chu.bakingUntil=now()+3400;say("Baking "+r.name+"… ♨️",3.4);
+     hearts(chu.x,chu.y-130,5,"♨️");afterCare();
+     setTimeout(()=>{chu.bakingUntil=0;chu.face="front";
+       S.inv.products[r.id]=(S.inv.products[r.id]||0)+1;
+       S.counts.bake++;award("first-bake");startHop(34);
+       say("Ding! "+r.icon+" "+r.name+" ready!");toast("♨️ Baked "+r.icon+" "+r.name);
+       log("Baked "+r.name);hearts(chu.x,chu.y-140,8,"✨");afterCare();},3500);
+   },1000);});}
+function actEatProduct(id){const r=recipeById(id);if(!r||(S.inv.products[id]||0)<=0)return;
+ closePanel();
+ convince("eat",()=>{
+   if(chu.room!=="kitchen")goRoom("kitchen",210,560);
+   const[bx,by]=ROOMS.kitchen.spots.bowl;goTo(bx,by);busy(1);
+   setTimeout(()=>{setPose("eat",2.6);say("Mmm! "+r.icon+" "+r.name+"!");
+     S.inv.products[id]--;S.needs.hunger=clamp(S.needs.hunger+r.hunger,0,100);
+     S.needs.happiness=clamp(S.needs.happiness+r.happy,0,100);
+     S.counts.feed++;award("first-feed");hearts(chu.x,chu.y-120,7,"💙");afterCare();},1100);});}
+function sellProduct(id){if((S.inv.products[id]||0)<=0)return;const r=recipeById(id);
+ S.inv.products[id]--;S.coins+=r.sell;S.counts.sell++;award("first-sale");
+ say("Bramble: Homemade! 🪙"+r.sell+"!");log("Sold "+r.name+" for "+r.sell+" coins");
+ afterCare();renderPanel();}
+function giftProduct(npcId,id){if((S.inv.products[id]||0)<=0)return;const r=recipeById(id);
+ S.inv.products[id]--;S.friends[npcId]=clamp((S.friends[npcId]||0)+1.5,0,10);
+ S.counts.gift++;award("first-gift");if(S.friends[npcId]>=5)award("besties");
+ const npc=NPCS.find(n=>n.id===npcId);
+ say("I baked this for you, "+npc.name+"! "+r.icon);
+ hearts(chu.x,chu.y-130,10,"💗");log("Gifted "+r.name+" to "+npc.name);
+ afterCare();closePanel();}
 function actBath(){convince("bath",()=>{
   if(chu.room!=="bathroom")goRoom("bathroom",210,560);
   const[tx,ty]=ROOMS.bathroom.spots.tub;goTo(tx,ty);busy(1);
@@ -570,7 +657,7 @@ function actFetch(){
      setPose("grab",0.9);
      setTimeout(()=>{ball=null;chu.carryBall=true;goTo(210,600,185);
        const back=setInterval(()=>{if(chu.path.length===0){clearInterval(back);
-         chu.carryBall=false;chu.hopUntil=now()+1600;say("Again again! 🎾");
+         chu.carryBall=false;startHop(46);say("Again again! 🎾");
          S.needs.happiness=clamp(S.needs.happiness+9,0,100);
          S.needs.cleanliness=clamp(S.needs.cleanliness-7,0,100); // playing gets her dirty
          S.needs.energy=clamp(S.needs.energy-4,0,100);
@@ -638,7 +725,9 @@ function roomActions(){
  if(S.sleeping){B("☀️ Wake her",()=>wake());return a;}
  if(r==="living"){B("🛋️ Sit on couch",()=>actSitLay("dangle"));B("🛋️ Lay on couch",()=>actSitLay("lay"));
    B("💤 Sleep on couch",()=>actSleep("couch"));B("📖 Read",actRead);B("🎾 Fetch",actFetch);}
- if(r==="kitchen"){for(const f of FOODS)B(f.icon+" Eat "+f.name+" ("+(S.inv.food[f.id]||0)+")",()=>actEat(f.id));}
+ if(r==="kitchen"){B("🧑‍🍳 Bake (oven)",()=>openPanel("recipes"),"gold");
+   for(const f of FOODS)B(f.icon+" Eat "+f.name+" ("+(S.inv.food[f.id]||0)+")",()=>actEat(f.id));
+   for(const rc of RECIPES)if(S.inv.products[rc.id]>0)B(rc.icon+" Eat "+rc.name+" ("+S.inv.products[rc.id]+")",()=>actEatProduct(rc.id));}
  if(r==="bathroom"){B("🛁 Bath",actBath);B("🚽 Use toilet",actToilet);}
  if(r==="bedroom"){B("🛏️ Sleep in bed",()=>actSleep("bed"));B("🛏️ Lay down",()=>actSitLay("lay"));}
  if(r==="garden"){B("💧 Water all",()=>actWater());B("🌱 Plant (tap a plot)",()=>toast("Tap an empty plot to plant"));
@@ -658,14 +747,14 @@ function chatNPC(id){const npc=NPCS.find(n=>n.id===id);
  say(npc.name+": "+pick(npc.lines),3.6);
  S.friends[id]=clamp((S.friends[id]||0)+0.2,0,10);afterCare();}
 function playNPC(id){const npc=NPCS.find(n=>n.id===id);
- chu.hopUntil=now()+2200;say("Tag! You're it, "+npc.name+"! 🏃");
+ startHop(48);say("Tag! You're it, "+npc.name+"! 🏃");
  S.friends[id]=clamp((S.friends[id]||0)+0.5,0,10);
  S.needs.happiness=clamp(S.needs.happiness+8,0,100);
  S.needs.cleanliness=clamp(S.needs.cleanliness-5,0,100);
  if(S.friends[id]>=5)award("besties");
  hearts(chu.x,chu.y-130,8);log("Played with "+npc.name);afterCare();}
 function petHer(){if(S.sleeping){wake();return;}
- chu.hopUntil=now()+900;say(pick(["Hehe! 💙","That tickles!","More pets please!"]));
+ startHop(30);say(pick(["Hehe! 💙","That tickles!","More pets please!"]));
  S.needs.happiness=clamp(S.needs.happiness+3,0,100);hearts(chu.x,chu.y-140,6);afterCare();}
 function boop(){if(S.sleeping){wake();return;}
  say("Boop! 👃💙");hearts(chu.x,chu.y-150,5,"💗");
@@ -684,6 +773,7 @@ function buildDrawer(){
    ()=>{if(r==="ar")enterAR();else{exitAR();goRoom(r,210,560);}closeDrawer();},r===chu.room?"pink":"ghost");
  add("dCare","🍽️ Feed",()=>actEat(Object.keys(S.inv.food).find(k=>S.inv.food[k]>0)||"muffin"));
  add("dCare","🛁 Bath",actBath);add("dCare","🚽 Toilet",actToilet);
+ add("dCare","🧑‍🍳 Bake",()=>openPanel("recipes"),"gold");
  add("dCare","🛒 Paw Shop",()=>openPanel("shop"),"gold");
  add("dCare","🎒 Inventory",()=>openPanel("inv"));
  add("dCare","📖 Care Book",()=>openPanel("care"));
@@ -717,22 +807,41 @@ function renderPanel(){
      h+=item("🧼","Soap","Bath bubbles. Owned "+(S.inv.soap||0),6,"soap",S.coins<6);
      body.innerHTML=h;}
    else{let h="";const ids=Object.keys(S.inv.produce).filter(k=>S.inv.produce[k]>0);
-     if(!ids.length)h="<p class='small'>Nothing to sell yet — grow something in the garden! 🌱</p>";
+     const pids=Object.keys(S.inv.products).filter(k=>S.inv.products[k]>0);
+     if(!ids.length&&!pids.length)h="<p class='small'>Nothing to sell yet — grow something in the garden! 🌱</p>";
+     for(const id of pids){const r=recipeById(id);
+       h+=`<div class="shopitem"><div class="ic">${r.icon}</div><div class="inf">
+         <div class="nm">${r.name} ×${S.inv.products[id]} 🧑‍🍳</div><div class="ds">Homemade! Bramble pays 🪙${r.sell} each</div></div>
+         <button class="act green" data-sellprod="${id}">Sell 1</button></div>`;}
      for(const id of ids){const p=plantById(id);
        h+=`<div class="shopitem"><div class="ic">${p.icon}</div><div class="inf">
          <div class="nm">${p.name} ×${S.inv.produce[id]}</div><div class="ds">Bramble pays 🪙${p.sell} each</div></div>
          <button class="act green" data-sell="${id}">Sell 1</button></div>`;}
      body.innerHTML=h;}
    body.querySelectorAll("[data-buy]").forEach(b=>b.onclick=()=>buy(b.dataset.buy));
-   body.querySelectorAll("[data-sell]").forEach(b=>b.onclick=()=>sell(b.dataset.sell));}
+   body.querySelectorAll("[data-sell]").forEach(b=>b.onclick=()=>sell(b.dataset.sell));
+   body.querySelectorAll("[data-sellprod]").forEach(b=>b.onclick=()=>sellProduct(b.dataset.sellprod));}
+ else if(panelKind==="recipes"){$("panelTitle").textContent="🧑‍🍳 Recipe Book";tabs([]);
+   body.innerHTML="<p class='small'>Bake garden crops in the kitchen oven — baked goods sell for more than the raw ingredients, fill her up more, and make great gifts. Recipes unlock as she grows their ingredients.</p>"+
+   RECIPES.map(r=>{const known=recipeKnown(r);
+     const ing=Object.entries(r.ing).map(([id,n])=>{const p=plantById(id);
+       const have=S.inv.produce[id]||0;
+       return `<span style="color:${have>=n?"#7ee08a":"#ffb347"}">${p.icon} ${p.name} ${have}/${n}</span>`;}).join(" · ");
+     return `<div class="shopitem"><div class="ic">${known?r.icon:"❔"}</div><div class="inf">
+       <div class="nm">${known?r.name:"??? Recipe"}</div>
+       <div class="ds">${known?r.desc+"<br>"+ing+"<br>Sells 🪙"+r.sell+" (raw 🪙"+recipeRawValue(r)+") · +"+r.hunger+" hunger · owned "+(S.inv.products[r.id]||0)
+         :"Grow "+Object.keys(r.ing).map(id=>plantById(id).seasons.join("/")+" crops").join(" / ")+" to discover this one."}</div></div>
+       ${known?`<button class="act gold" data-bake="${r.id}" ${canBake(r)?"":"disabled"}>Bake</button>`:""}</div>`;}).join("");
+   body.querySelectorAll("[data-bake]").forEach(b=>b.onclick=()=>actBake(b.dataset.bake));}
  else if(panelKind==="inv"){$("panelTitle").textContent="🎒 Inventory";tabs([]);
    let h="<div class='grid2'>";
    const card=(ic,nm,ct)=>`<div class="card">${ic} <b>${nm}</b><br>× ${ct}</div>`;
    for(const p of ALLPLANTS){if(S.inv.seeds[p.id])h+=card(p.icon,p.name+" seeds",S.inv.seeds[p.id]);
      if(S.inv.produce[p.id])h+=card(p.icon,p.name,S.inv.produce[p.id]);}
    for(const f of FOODS)if(S.inv.food[f.id])h+=card(f.icon,f.name,S.inv.food[f.id]);
+   for(const r of RECIPES)if(S.inv.products[r.id])h+=card(r.icon,r.name+" 🧑‍🍳",S.inv.products[r.id]);
    h+=card("🎾","Tennis Ball",S.inv.ball||0)+card("🧼","Soap",S.inv.soap||0)+card("📖","Book",S.inv.book||0);
-   body.innerHTML=h+"</div><p class='small'>Tap an empty garden plot to plant seeds. Gift flowers from the Friends page. 💗</p>";}
+   body.innerHTML=h+"</div><p class='small'>Tap an empty garden plot to plant seeds. Bake crops in the kitchen oven, sell or gift the results. Gift flowers and baked goods from the Friends page. 💗</p>";}
  else if(panelKind==="care"){$("panelTitle").textContent="📖 Care Book";tabs([]);
    const n=S.needs;
    body.innerHTML=`<div class="grid2">
@@ -741,7 +850,7 @@ function renderPanel(){
      <div class="card">🍽️ Hunger ${Math.round(n.hunger)}%<br>💙 Happiness ${Math.round(n.happiness)}%</div>
      <div class="card">⚡ Energy ${Math.round(n.energy)}%<br>🫧 Clean ${Math.round(n.cleanliness)}%</div>
      <div class="card">🚽 Bathroom ${Math.round(n.bathroom)}%<br>❤️ Health ${Math.round(n.health)}%</div>
-     <div class="card">🎾 Fetch ×${S.counts.fetch}<br>🌱 Harvests ×${S.counts.harvest}</div></div>
+     <div class="card">🎾 Fetch ×${S.counts.fetch}<br>🌱 Harvests ×${S.counts.harvest}<br>🧑‍🍳 Baked ×${S.counts.bake||0}</div></div>
      <h3 style="color:#9fd0ff">🏆 Achievements</h3>`+
      ACH.map(a=>`<div class="shopitem"><div class="ic">${S.ach[a.id]?"🏆":"🔒"}</div>
        <div class="inf"><div class="nm">${a.name}</div><div class="ds">${a.desc}</div></div></div>`).join("")+
@@ -754,12 +863,16 @@ function renderPanel(){
  else if(panelKind==="friends"){$("panelTitle").textContent="💗 Friends";tabs([]);
    body.innerHTML=NPCS.map(npc=>{const f=S.friends[npc.id]||0;
      const flowers=FLOWERS.filter(fl=>(S.inv.produce[fl.id]||0)>0);
+     const baked=RECIPES.filter(rc=>(S.inv.products[rc.id]||0)>0);
      return `<div class="shopitem"><div class="ic">${npc.emoji}</div><div class="inf">
        <div class="nm">${npc.name}</div><div class="ds">${"💗".repeat(Math.min(5,Math.round(f)))}${"🤍".repeat(Math.max(0,5-Math.round(f)))} · in the ${ROOMNAMES[npcState[npc.id].room]||"town"}</div></div>
-       ${flowers.length?`<button class="act pink" data-gift="${npc.id}:${flowers[0].id}">Gift ${flowers[0].icon}</button>`:""}</div>`;}).join("")+
+       ${flowers.length?`<button class="act pink" data-gift="${npc.id}:${flowers[0].id}">Gift ${flowers[0].icon}</button>`:""}
+       ${baked.length?`<button class="act gold" data-giftprod="${npc.id}:${baked[0].id}">Gift ${baked[0].icon}</button>`:""}</div>`;}).join("")+
      "<p class='small'>Gift grown flowers to build friendship faster. Friends visit, hang out at the park, and walk around town with her. 💙</p>";
    body.querySelectorAll("[data-gift]").forEach(b=>b.onclick=()=>{
-     const[n,f]=b.dataset.gift.split(":");giftFlower(n,f);});}
+     const[n,f]=b.dataset.gift.split(":");giftFlower(n,f);});
+   body.querySelectorAll("[data-giftprod]").forEach(b=>b.onclick=()=>{
+     const[n,f]=b.dataset.giftprod.split(":");giftProduct(n,f);});}
  else if(panelKind==="plant"){$("panelTitle").textContent="🌱 Plant a seed";tabs([]);
    const idx=panelTab;
    const seeds=ALLPLANTS.filter(p=>(S.inv.seeds[p.id]||0)>0);
@@ -808,7 +921,7 @@ function autonomy(dt){
  const r=chu.room,roll=Math.random();
  if(roll<0.34){goTo(rnd(60,W-60),rnd(380,H-80),95);} // wander in room
  else if(roll<0.46){say(pick(IDLE_LINES));}
- else if(roll<0.54){chu.hopUntil=now()+1800;say("Whee! 💙");}
+ else if(roll<0.54){startHop(44);say("Whee! 💙");}
  else if(roll<0.62&&r==="garden"){actWater();}
  else if(roll<0.70&&r==="living"){const pose=pick(["read","dangle","lay"]);
    const[sx,sy]=ROOMS.living.spots.couch;goTo(sx,sy);
@@ -818,7 +931,7 @@ function autonomy(dt){
    const n=S.needs;
    if(n.hunger<35)say("I'm hungry… but the couch is so comfy. 🥺");
    else if(n.cleanliness<35)say("I feel grubby… bath later. 🫧");
-   else if(n.bathroom>75){say("Gotta gooo… 🚽");chu.hopUntil=now()+1200;}
+   else if(n.bathroom>75){say("Gotta gooo… 🚽");startHop(24);}
    else say(pick(IDLE_LINES));}
  else{ // greet an NPC here
    const here=NPCS.filter(n=>npcState[n.id].room===r);
@@ -891,7 +1004,7 @@ window.addEventListener("devicemotion",e=>{
  const a=e.accelerationIncludingGravity;if(!a)return;
  const mag=Math.hypot(a.x||0,a.y||0,a.z||0);
  if(mag>13&&now()-lastStep>380){lastStep=now();stepCount++;
-   chu.hopUntil=now()+500; // trot bounce with his steps
+   startHop(16); // grounded trot hop with his steps
    chu.x=clamp(chu.x+rnd(-14,14),70,W-70);}});
 function photoAR(){
  try{const out=document.createElement("canvas");out.width=W;out.height=H;
@@ -923,7 +1036,8 @@ const TAPZONES={
  living:[{r:[30,282,180,88],fn:()=>actSitLay("dangle")},
          {r:[300,250,90,120],fn:actRead},
          {r:[330,520,60,64],fn:()=>{say("My flower! 🌸");hearts(360,540,5,"🌸");}}],
- kitchen:[{r:[20,240,90,150],fn:()=>actEat(Object.keys(S.inv.food).find(k=>S.inv.food[k]>0)||"muffin")},
+ kitchen:[{r:[150,288,140,72],fn:()=>openPanel("recipes")},
+          {r:[20,240,90,150],fn:()=>actEat(Object.keys(S.inv.food).find(k=>S.inv.food[k]>0)||"muffin")},
           {r:[38,564,84,36],fn:()=>actEat(Object.keys(S.inv.food).find(k=>S.inv.food[k]>0)||"muffin")}],
  bathroom:[{r:[30,282,170,88],fn:actBath},{r:[310,270,70,114],fn:actToilet}],
  bedroom:[{r:[40,300,190,110],fn:()=>actSleep("bed")}],
@@ -969,7 +1083,7 @@ cv.addEventListener("pointerup",e=>{if(!drag)return;const p=stagePos(e);const wa
  if(fromTop<0.30&&Math.abs(p.x-chu.x)<16&&fromTop>0.10)boop();
  else if(fromTop<0.32)petHer();
  else if(fromTop>=0.40&&fromTop<0.62){ // belly rubs
-   if(chu.pose==="lay"||chu.pose==="dangle"){say("Hehehe! Belly rubs! 💙");chu.hopUntil=now()+800;}
+   if(chu.pose==="lay"||chu.pose==="dangle"){say("Hehehe! Belly rubs! 💙");startHop(26);}
    else{say("Hehe! 💙");}
    hearts(chu.x,chu.y-rc.fh*0.5,7,"💗");S.needs.happiness=clamp(S.needs.happiness+3,0,100);afterCare();}
  else{say(pick(["Hm? 💙","Hi nick!","*ears perk*","Whatcha doing?"]));
@@ -990,6 +1104,7 @@ function loop(t){
  // blink
  chu.blinkT-=dt;if(chu.blinkT<=0){chu.blink=0.14;chu.blinkT=rnd(1.8,4.6);}
  if(chu.blink>0)chu.blink-=dt;
+ stepPhysics(dt);
  autonomy(dt);npcLife(dt);
  decayT+=dt;if(decayT>20){decayT=0;applyDecay();}
  hudT+=dt;if(hudT>2){hudT=0;updateHUD();}
