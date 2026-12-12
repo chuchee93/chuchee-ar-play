@@ -26,6 +26,14 @@ video#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;disp
 .meter .fill{height:100%;border-radius:99px;background:#7ee08a;transition:width .4s}
 .meter.low .fill{background:#ffb347}.meter.crit .fill{background:#ff6b6b}
 #bubble{position:absolute;z-index:6;max-width:62%;background:#fff;color:#17365e;border-radius:16px;padding:7px 11px;font-size:15px;font-weight:700;line-height:1.25;box-shadow:0 4px 14px #0005;transform:translate(-50%,-100%);display:none;pointer-events:none}
+#npcBubble{position:absolute;z-index:6;max-width:62%;background:#fff8e6;color:#4a3205;border-radius:16px;padding:7px 11px;font-size:15px;font-weight:700;line-height:1.25;box-shadow:0 4px 14px #0005;transform:translate(-50%,-100%);display:none;pointer-events:none}
+#npcBubble:after{content:"";position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);border:9px solid transparent;border-top-color:#fff8e6;border-bottom:0}
+.chatlog{display:flex;flex-direction:column;gap:8px;padding:4px 2px}
+.chatmsg{max-width:82%;padding:8px 12px;border-radius:16px;font-weight:600;line-height:1.35}
+.chatmsg.you{align-self:flex-end;background:#2563eb;color:#fff;border-bottom-right-radius:4px}
+.chatmsg.them{align-self:flex-start;background:#fff;color:#17365e;border-bottom-left-radius:4px}
+.chatrow{display:flex;gap:8px;margin-top:10px}
+.chatrow input{flex:1;border-radius:14px;border:2px solid #3f8cff;padding:11px 13px;font-size:16px;background:#0a1a33;color:#fff}
 #bubble:after{content:"";position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);border:9px solid transparent;border-top-color:#fff;border-bottom:0}
 #pawBtn{position:absolute;right:14px;bottom:calc(6px + env(safe-area-inset-bottom));width:66px;height:66px;border-radius:50%;border:3px solid #fff;background:linear-gradient(145deg,#3f8cff,#1b4f9e);color:#fff;font-size:32px;z-index:9;box-shadow:0 6px 18px #0007;cursor:pointer}
 #pawBtn:active{transform:scale(.94)}
@@ -66,6 +74,7 @@ button.act.ghost{background:#ffffff1c}
 <canvas id="game" width="420" height="760"></canvas>
 <div id="hud"></div>
 <div id="bubble"></div>
+<div id="npcBubble"></div>
 <div id="arbar"></div>
 <div id="cropBanner"></div>
 <div id="toast"></div>
@@ -75,7 +84,11 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.8.0";
+const W=420,H=760,VERSION="1.9.0";
+/* AI chat endpoint (Cloudflare Worker holding the Groq key). Empty =
+   scripted dialogue only. Set after nick provides a free Groq key and
+   the worker in worker/chat-worker.js is deployed. */
+const CHAT_API_URL="";
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -761,7 +774,15 @@ function drawNPCs(){
    else if(IMG["npc-"+npc.id])drawSprite("npc-"+npc.id,st.x,st.y-lift,FIGH*ns,false,sx,sy,rot);
    else{ctx.font="64px serif";ctx.fillText(npc.emoji,st.x,st.y-70);}
    ctx.font="bold 13px sans-serif";ctx.fillStyle="#fff";
-   ctx.strokeStyle="#00000066";ctx.lineWidth=3;ctx.strokeText(npc.name,st.x,st.y+20);ctx.fillText(npc.name,st.x,st.y+20);}}
+   ctx.strokeStyle="#00000066";ctx.lineWidth=3;ctx.strokeText(npc.name,st.x,st.y+20);ctx.fillText(npc.name,st.x,st.y+20);
+   // villager speech bubble anchored above their head
+   const nb=$("npcBubble");
+   if(st.bubbleUntil>now()&&st.bubble){const stage=$("stage").getBoundingClientRect();
+     nb.textContent=npc.name+": "+st.bubble;nb.style.display="block";
+     const bx=clamp(st.x,86,W-86),by=Math.max(96,st.y-FIGH*ns-24);
+     nb.style.left=(bx/W*stage.width)+"px";nb.style.top=(by/H*stage.height)+"px";}
+   else if(nb.dataset.who===npc.id)nb.style.display="none";
+   if(st.bubbleUntil>now())nb.dataset.who=npc.id;}}
 function drawBall(){if(!ball||ball.room!==chu.room)return;
  ctx.beginPath();ctx.ellipse(ball.x,ball.y+4,13,4,0,0,7);ctx.fillStyle="#00000033";ctx.fill();
  ctx.font="30px serif";ctx.textAlign="center";ctx.textBaseline="middle";
@@ -994,9 +1015,10 @@ function visitFriend(id){const npc=NPCS.find(n=>n.id===id);
  if(phase()!=="night"){npcState[id].room=npc.home;npcState[id].x=300;npcState[id].y=450;}
  say("Hi "+npc.name+"! 💙");}
 function chatNPC(id){const npc=NPCS.find(n=>n.id===id);const st=npcState[id];
- st.face=dir8(chu.x-st.x,chu.y-st.y);npcAnim(st,"wave",1.3);st.talkUntil=now()+3600;npcHop(st,26); // turn, wave, talk frames
- say(npc.name+": "+pick(npc.lines),3.6);
- S.friends[id]=clamp((S.friends[id]||0)+0.2,0,10);afterCare();}
+ st.face=dir8(chu.x-st.x,chu.y-st.y);npcAnim(st,"wave",1.3);npcHop(st,26);
+ npcSay(id,lineCtx(id,contextNow(id)),3.6);
+ S.friends[id]=clamp((S.friends[id]||0)+0.2,0,10);afterCare();
+ openChat(id);}
 function playNPC(id){const npc=NPCS.find(n=>n.id===id);const st=npcState[id];
  startHop(48);npcHop(st,48);npcAnim(st,"cheer",1.8); // tag: cheer, hop, dash off
  st.path=findPath(st.room,st.x,st.y,rnd(60,W-60),rnd(400,H-90));
@@ -1032,7 +1054,8 @@ function buildDrawer(){
  add("dCare","🎒 Inventory",()=>openPanel("inv"));
  add("dCare","📖 Care Book",()=>openPanel("care"));
  add("dCare","🌿 Almanac",()=>openPanel("almanac"));
- add("dCare","💗 Friends",()=>openPanel("friends"),"pink");}
+ add("dCare","💗 Friends",()=>openPanel("friends"),"pink");
+ add("dCare","💬 Talk to Chu",()=>openChat("chu"),"pink");}
 function closeDrawer(){$("drawer").classList.remove("open");}
 $("pawBtn").onclick=()=>{buildDrawer();$("drawer").classList.toggle("open");};
 /* ---------- panels ---------- */
@@ -1167,6 +1190,20 @@ function renderPanel(){
      const[n,f]=b.dataset.giftprod.split(":");giftProduct(n,f);});
    body.querySelectorAll("[data-visit]").forEach(b=>b.onclick=()=>{closePanel();visitFriend(b.dataset.visit);});
    body.querySelectorAll("[data-vshop]").forEach(b=>b.onclick=()=>openPanel("vshop-"+b.dataset.vshop));}
+ else if(panelKind&&panelKind.startsWith("chat-")){
+   const id=panelKind.slice(5),c=S.chat[id];tabs([]);
+   $("panelTitle").textContent="💬 Talk with "+CHARNAME[id]+(CHAT_API_URL?"":" · scripted");
+   body.innerHTML="<div class='chatlog'>"+
+     (c.log.length?c.log.map(m=>`<div class="chatmsg ${m.who==="you"?"you":"them"}">${m.text.replace(/</g,"&lt;")}</div>`).join("")
+       :"<p class='small'>Say hi to "+CHARNAME[id]+"! They remember your chats. 💙</p>")+
+     "</div><div class='chatrow'><input id='chatInput' maxlength='200' placeholder='Type a message…' autocomplete='off'>"+
+     "<button class='act pink' id='chatSend'>Send</button></div>"+
+     (CHAT_API_URL?"":"<p class='small'>AI chat activates once the free Groq key is connected — until then "+CHARNAME[id]+" replies from their scripted lines.</p>");
+   const send=()=>sendChat(id);
+   $("chatSend").onclick=send;
+   $("chatInput").addEventListener("keydown",e=>{if(e.key==="Enter")send();});
+   setTimeout(()=>{const i=$("chatInput");if(i)i.focus();
+     const sc=$("panelBody");if(sc)sc.scrollTop=sc.scrollHeight;},60);}
  else if(panelKind==="plant"){$("panelTitle").textContent="🌱 Plant a seed";tabs([]);
    const idx=panelTab;
    const seeds=ALLPLANTS.filter(p=>(S.inv.seeds[p.id]||0)>0);
@@ -1289,6 +1326,7 @@ function friendshipEvent(){
  S.bonds[bondKey(a.id,b.id)]=clamp(bondOf(a.id,b.id)+0.3,0,10);
  log(visitor.name+" visited "+host.name+" 💗");
  if(chu.room===host.home)say(visitor.name+" came to help "+host.name+"! 💗",3.6);
+ setTimeout(()=>playExchange(visitor.id,host.id,need.length?"garden":"play"),3000);
  save();return{visitor:visitor.id,host:host.id,helped:need.length>0};}
 // daily routines: sleep night at home, morning garden, shop hours,
 // afternoon town/park wander, evening visit/home
@@ -1309,6 +1347,193 @@ function villagerRoutine(){
    else room=npc.home;
    if(st.room!==room){st.room=room;st.x=rnd(90,330);st.y=rnd(440,560);st.path=[];}
    if(h>=22||h<6)npcAnim(st,"sit",6);}}
+/* ---------- dialogue: scripted lines + AI-ready conversations ----------
+   Script handles everyday talk instantly and free. When CHAT_API_URL is
+   set (Cloudflare Worker holding the Groq key), real AI replies layer on
+   top; any failure falls back to scripted lines, so chat never breaks. */
+const PERSONALITY={
+ chu:"Chuchee (Chu), a sweet blue dog girl with floppy ears and a pink flower. Warm, playful, a little lazy, loves her garden, muffins, fetch, and nick. Talks in short cute sentences.",
+ mochi:"Mochi, a cozy orange tabby cat baker. Gentle, sleepy-sweet, food-obsessed, runs the bakery, naps in sunbeams. Soft 'mrrp' sounds.",
+ clover:"Clover, an energetic white bunny gardener. Bouncy, cheerful, flower-obsessed, runs the flower stand, always mid-hop.",
+ pip:"Pip, a dreamy sky-blue bird girl. Gentle, musical, loves the sky, songs, kites and stories, runs the toy and gift stand.",
+ bramble:"Bramble, a warm orange fox shopkeeper. Friendly merchant of the Paw Shop, fair prices, proud of the town, tail always wagging."};
+const CHARNAME={chu:"Chuchee",mochi:"Mochi",clover:"Clover",pip:"Pip",bramble:"Bramble"};
+const DIALOGUE={
+chu:{
+ greeting:["Hi hi! 💙","You're here! *happy tail wag*","Hellooo! 💙","Hey! I was just thinking about snacks.","Hi! Wanna see my garden?"],
+ shop:["Ooh, shopping! 🛒","Bramble always has the good seeds.","Do we need soap? I used the last bubbles…","Coins coins coins 🪙","Mochi's tarts smell amazing today."],
+ garden:["My plants are growing! 🌱","Water twice a day, that's the rule! 💧","Look, a sprout!","The soil looks thirsty…","Harvest soon, I can feel it! 🌟"],
+ weather:["{weather} in Clinton today!","{season} smells nice.","The sky is doing sky things.","Perfect day for a nap later.","I like watching the clouds."],
+ friendship:["Friends make everything better 💙","I love our little town.","Mochi, Clover, Pip, Bramble — best neighbors!","A gift always makes tails wag.","Hangouts are my favorite."],
+ time:["{phase} already?","Time flies when you're cute.","Nap o'clock is coming… 💤","The light looks pretty right now.","Another cozy {phase}."],
+ storm:["Thunder is loud… 🌩️","Inside is best today 🏠","Hope my crops are okay…","Storm snuggles, please.","No garden in a storm, nope."],
+ harvest:["Harvest time! 🌟🌻","Look what I grew!","Fresh from my garden!","Baking time soon! 🧑‍🍳","The stars mean it's ready!"],
+ gift:["For me?! 💙","Aww, thank you!","*happy tail wag*","I love it!","You're the sweetest."],
+ play:["Fetch fetch fetch! 🎾","Tag! You're it!","Whee! 💙","Again again!","*happy tail wag*"],
+ idle:["La la la~ 🎵","What a nice day!","*sniff sniff* 🌼","I love my flower. 🌸","Cloud watching is the best.","Maybe a snack later…","Wonder what everyone's doing…","*ears perk*"]},
+mochi:{
+ greeting:["Mrrp! Hi Chuchee! 🐱","Ohh, a visitor… come in, come in.","Hi hi. Smell that? Fresh tarts.","*slow blink* Hello, friend.","Mrrp! Just woke from a sunbeam nap."],
+ shop:["Bakery's open! Croissants are warm 🥐","Try the berry tart, trust me.","I buy wheat and berries, good prices!","Hot cocoa weather, don't you think? ☕","Fresh out of the oven, careful, hot!"],
+ garden:["My wheat's coming along nicely 🌾","Watered twice today, like clockwork.","Berries make the best tarts.","A garden nap spot is essential.","Harvest means baking day!"],
+ weather:["{weather}… good baking weather.","{season} makes me sleepy-cozy.","Sunbeam naps hit different in {season}.","Rain means cocoa sales go up.","The bakery smells extra good today."],
+ friendship:["Friends get the first tart, always.","Clover brings me flowers, I bring cake.","Pip sings while I knead. Perfect.","Bramble trades fair, good fox.","You're family here, Chuchee."],
+ time:["{phase} snack time, surely.","Oven's warm this {phase}.","A little nap, then more baking.","Evenings are for cocoa.","Mornings smell like bread."],
+ storm:["Storm day… bakery stays cozy inside 🌩️","No deliveries in thunder, nope.","Cocoa and blankets until it passes.","Hope the wheat's alright…","Come in out of the rain!"],
+ harvest:["Harvest! Baking marathon tomorrow!","Fresh berries, ohh yes 🫐","Wheat's in, flour time.","Look at that yield!","Tarts for everyone!"],
+ gift:["For me? Mrrp! 💗","You remembered my favorite!","I'll bake you something back.","So thoughtful… *purr*","Best day ever."],
+ play:["Pounce! …did I get the leaf?","Chase me, chase me!","*tail swish* Ready… go!","Hehe, cat reflexes!","Again! I almost had it."],
+ idle:["*purr purr*","Sunbeam… perfect spot.","Flour on my paws again.","Maybe a tiny nap.","Thinking about tarts…"]},
+clover:{
+ greeting:["Hop hop! Hi Chuchee! 🐰","Hiii! Race you to the garden!","Oh! A friend! Best day!","Bounce bounce, hello!","Hi hi hi! Smell my flowers?"],
+ shop:["Flower stand's open! 🌸","Rare seeds today, even out of season!","I pay top coin for pretty flowers!","Daisies! Tulips! Snowdrops!","A bouquet fixes any day."],
+ garden:["Watered twice, plants are HAPPY! 💧","My carrots are crunching along 🥕","Look look, a sprout!","Gardening is just playing in dirt.","Harvest race, me vs you!"],
+ weather:["{weather}! Perfect hopping weather!","{season} flowers are my favorite!","Rain waters my garden for me!","Sunshine makes petals glow.","Wind tickles my ears!"],
+ friendship:["Friends are like flowers, water them!","Mochi's cake + my flowers = perfect.","Pip and I watch clouds together.","Bramble always saves me seeds.","You're my favorite visitor!"],
+ time:["{phase} hop time!","Morning dew on the petals!","Evening flowers smell sweetest.","Nap? Never heard of it. …maybe.","Another bouncy {phase}!"],
+ storm:["Storm! Inside with my flowers 🌩️","My poor petals… stay strong!","No hopping in thunder, nope.","Blanket fort until it passes!","Hope the garden's okay…"],
+ harvest:["HARVEST! Look at them all! 🌟","Biggest carrot ever, probably!","Flowers for the stand!","I grew that! Me!","Bouquet time! 💐"],
+ gift:["FOR ME?! Hop hop hop! 💗","I love it I love it!","Best gift ever, tell everyone!","*ear flop of joy*","Thank you thank you!"],
+ play:["Tag! Can't catch a bunny!","Race you race you!","Hop hop hop!","Bet you can't jump this high!","Wheee! Again!"],
+ idle:["*nose wiggle*","Counting petals…","Hop. Hop. Hop.","Carrot thoughts…","Ears up, world is interesting!"]},
+pip:{
+ greeting:["Tweet! Hi Chuchee! 🐦","Hellooo, I saw you coming from above!","Hi! The sky says hello too.","*happy chirp* A friend!","Morning, noon, whenever — hi!"],
+ shop:["Toy stand's open! Kites today 🪁","Storybooks for cozy nights 📚","A plush makes a perfect gift 🧸","Puzzles! Brain ticklers!","Fly a kite with me later?"],
+ garden:["I sing to my plants, they grow taller.","Watered twice, tweet tweet 💧","Seeds are tiny promises.","The garden hums in the morning.","Harvest songs are the best songs."],
+ weather:["{weather} — good flying skies!","{season} clouds are my favorite.","I can see the whole town from up there!","Rain makes puddle mirrors.","Wind means kite time! 🪁"],
+ friendship:["Friends are a flock 💙","Clover and I cloud-watch.","Mochi's cocoa, my songs. Perfect.","Bramble keeps the town kind.","You make my heart sing, Chuchee."],
+ time:["{phase} song, coming up 🎵","Dawn chorus is my favorite.","Evening sky, best colors.","Stars are just faraway songs.","Another lovely {phase}."],
+ storm:["Storm wings folded, staying in 🌩️","No flying in thunder, ever.","Singing inside until it passes.","Hope everyone's garden is safe.","Cozy nest day."],
+ harvest:["Harvest! A song for the crops! 🌟","Look what grew!","Seeds kept their promise.","Garden gold!","Tweet tweet, well done me!"],
+ gift:["For me? Ohh, thank you! 💗","*joyful wing flap*","I'll treasure it!","You remembered!","Best flock ever."],
+ play:["Catch me if you can!","Wing flap race!","Tag from the sky!","Wheee, loop-de-loop!","Again again, tweet!"],
+ idle:["*soft humming* 🎵","Cloud shapes… that one's a muffin.","Feathers preened, day is good.","Listening to the wind.","A song for later…"]},
+bramble:{
+ greeting:["Welcome, welcome! 🦊","Chuchee! Good to see you.","Come in, come in!","Ah, my favorite customer!","Hello hello! Tail's wagging already."],
+ shop:["Paw Shop's stocked today! 🐾","Fresh seeds, fair prices.","You grow it, I'll buy it!","Soap, balls, books — all here.","Best prices in town, that's a promise."],
+ garden:["A shopkeeper gardens too, you know.","Watered twice, business as usual.","Good soil, good sales.","Harvest season is busy season!","My plots earn their keep."],
+ weather:["{weather} — good trading weather.","{season} stock is in!","Rainy days, folks buy soup things.","Sunshine brings shoppers.","Town looks fine today."],
+ friendship:["This town runs on friendship.","Mochi's tarts sell out by noon.","Clover's flowers brighten my counter.","Pip's songs bring customers in.","You're good people, Chuchee."],
+ time:["{phase} at the shop, all's well.","Opening time is happy time.","Evening count-up soon.","Morning coffee, then customers.","Another fine {phase} in town."],
+ storm:["Storm day — shop's cozy, come in 🌩️","No deliveries in thunder.","Hope the crops weather it.","Tea while we wait it out?","Lightning's no joke for gardens."],
+ harvest:["Harvest! Bring it by, I'll buy! 🌟","Fine yield this season!","Coins for crops, that's the deal.","The town eats well tonight.","Well grown, well grown!"],
+ gift:["For me? Well now… thank you! 💗","*tail wag intensifies*","I'll put it right on the counter.","Kindness is good business.","You shouldn't have — but I'm glad you did."],
+ play:["Tag? A shopkeeper can run!","Ha! Fox speed!","Catch me between the shelves!","Whee! Break time!","Again! Business can wait a minute."],
+ idle:["*tail sway*","Counting coins, humming.","Shop's tidy, day is good.","Wonder who's visiting today.","A fine town, this."]}};
+function lineCtx(charId,ctx){
+ const pool=(DIALOGUE[charId]&&DIALOGUE[charId][ctx])||DIALOGUE[charId].idle;
+ S.recentLines=S.recentLines||[];
+ const fresh=pool.filter(l=>!S.recentLines.includes(charId+":"+l));
+ const line=pick(fresh.length?fresh:pool);
+ S.recentLines.push(charId+":"+line);
+ if(S.recentLines.length>40)S.recentLines=S.recentLines.slice(-40);
+ return line.replace("{season}",season()).replace("{phase}",phase())
+   .replace("{weather}",WX.label);}
+function contextNow(charId){
+ if(isStorm())return"storm";
+ const h=etParts().hour;
+ if(h<9||h>=20)return"time";
+ return pick(["greeting","garden","weather","friendship","idle"]);}
+function npcSay(id,text,secs=3.4){
+ const st=npcState[id];if(!st)return;
+ st.bubble=text;st.bubbleUntil=now()+secs*1000;st.talkUntil=now()+secs*1000;
+ if(st.room===chu.room)st.face=dir8(chu.x-st.x,chu.y-st.y);}
+function charSay(id,text,secs=3.4){
+ if(id==="chu")say(text,secs);else npcSay(id,text,secs);}
+/* villager-villager (and Chu) exchanges: alternating bubbles, talk frames */
+let exchangeBusy=false;
+async function playExchange(aId,bId,ctx="greeting"){
+ if(exchangeBusy||S.sleeping)return null;
+ exchangeBusy=true;
+ let lines=null;
+ if(CHAT_API_URL){ // AI exchange when enabled, scripted otherwise
+   try{const r=await aiFetch({mode:"exchange",a:aId,b:bId,context:ctx,
+     state:townContext(aId),bond:aId==="chu"||bId==="chu"?null:bondOf(aId,bId)});
+     if(r&&Array.isArray(r.lines)&&r.lines.length>=2)lines=r.lines.slice(0,4);
+   }catch(e){}}
+ if(!lines){
+   const c2=ctx==="greeting"?contextNow(aId):ctx;
+   lines=[{who:aId,text:lineCtx(aId,c2)},{who:bId,text:lineCtx(bId,c2)},
+          {who:aId,text:lineCtx(aId,pick(["friendship","play","idle"]))},
+          {who:bId,text:lineCtx(bId,pick(["friendship","idle","greeting"]))}];
+   if(chu.room===(npcState[aId]||{}).room&&aId!=="chu"&&bId!=="chu")
+     lines.splice(2,0,{who:"chu",text:lineCtx("chu","friendship")});}
+ lines.forEach((l,i)=>setTimeout(()=>{
+   charSay(l.who,l.text,3.2);
+   const st=npcState[l.who];
+   if(st&&Math.random()<0.5)npcAnim(st,pick(["flavor","wave","cheer"]),1.6);
+   if(l.who==="chu"&&/tail wag/i.test(l.text))chu.wagUntil=now()+3200;
+   if(i===lines.length-1)setTimeout(()=>exchangeBusy=false,3400);
+ },i*3400));
+ remember(aId,"Chatted with "+CHARNAME[bId]+": "+lines[0].text);
+ remember(bId,"Chatted with "+CHARNAME[aId]);
+ return lines;}
+/* ---------- chat with Chu & villagers (AI-ready) ---------- */
+S.chat=S.chat||{};
+for(const id of["chu","mochi","clover","pip","bramble"])
+  S.chat[id]=S.chat[id]||{log:[],mem:[]};
+S.recentLines=S.recentLines||[];
+function remember(id,text){
+ const c=S.chat[id];if(!c)return;
+ c.mem.unshift(text.slice(0,140));c.mem=c.mem.slice(0,12);}
+function townContext(id){
+ const v=S.villagers[id];
+ return{season:season(),phase:phase(),weather:WX.label,temp:WX.temp,
+  room:ROOMNAMES[chu.room],friendship:id==="chu"?null:(S.friends[id]||0),
+  coins:id==="chu"?S.coins:(v?v.coins:null),
+  gardenReady:id==="chu"?maturePlots().length:(v?v.plots.filter(pl=>pl&&growthStage(pl)>=3).length:0),
+  needs:id==="chu"?S.needs:null,
+  bonds:id==="chu"?null:NPCS.filter(n=>n.id!==id).map(n=>n.name+":"+Math.round(bondOf(id,n.id)*10)/10).join(", ")};}
+async function aiFetch(payload){
+ const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),9000);
+ try{const r=await fetch(CHAT_API_URL,{method:"POST",
+   headers:{"Content-Type":"application/json"},signal:ctl.signal,
+   body:JSON.stringify(payload)});
+  if(!r.ok)throw new Error("ai "+r.status);
+  return await r.json();}
+ finally{clearTimeout(to);}}
+function scriptedReply(id,msg){
+ const m=msg.toLowerCase();
+ const has=(...ws)=>ws.some(w=>m.includes(w));
+ if(has("storm","thunder","lightning"))return lineCtx(id,"storm");
+ if(has("garden","crop","plant","water","harvest","seed"))return lineCtx(id,has("harvest")?"harvest":"garden");
+ if(has("shop","buy","sell","coin","price"))return lineCtx(id,"shop");
+ if(has("weather","rain","snow","sunny","cold","hot"))return lineCtx(id,"weather");
+ if(has("play","fetch","tag","game","kite"))return lineCtx(id,"play");
+ if(has("gift","flower","present","for you"))return lineCtx(id,"gift");
+ if(has("friend","love","like you","best"))return lineCtx(id,"friendship");
+ if(has("hi","hello","hey","morning","afternoon","evening"))return lineCtx(id,"greeting");
+ if(has("bye","goodnight","see you"))return pick(["Bye for now! 💙","See you soon!","Come back anytime!"]);
+ if(has("sad","tired","hungry","sick","bad day"))
+   return id==="chu"?"Aww… hug? It will get better 💙":lineCtx(id,"friendship");
+ if(has("who are you","your name"))return"I'm "+CHARNAME[id]+"! "+PERSONALITY[id].split(". ")[1]+".";
+ return lineCtx(id,contextNow(id));}
+async function sendChat(id){
+ const inp=$("chatInput");if(!inp)return;
+ const msg=inp.value.trim();if(!msg)return;
+ inp.value="";
+ const c=S.chat[id];
+ c.log.push({who:"you",text:msg});c.log=c.log.slice(-40);
+ remember(id,"nick said: "+msg);
+ renderPanel();
+ let reply=null;
+ if(CHAT_API_URL){
+   try{const r=await aiFetch({mode:"chat",character:id,message:msg,
+     personality:PERSONALITY[id],context:townContext(id),
+     memories:c.mem,history:c.log.slice(-8)});
+     if(r&&r.reply)reply=String(r.reply).slice(0,300);
+   }catch(e){}}
+ if(!reply)reply=scriptedReply(id,msg); // graceful scripted fallback
+ c.log.push({who:id,text:reply});c.log=c.log.slice(-40);
+ remember(id,CHARNAME[id]+" replied: "+reply);
+ if(id==="chu"){say(reply,4);S.needs.happiness=clamp(S.needs.happiness+2,0,100);}
+ else{npcSay(id,reply,4);
+   S.friends[id]=clamp((S.friends[id]||0)+0.1,0,10);
+   if(S.friends[id]>=5)award("besties");}
+ save();renderPanel();
+ const sc=$("panelBody");if(sc)sc.scrollTop=sc.scrollHeight;
+ return reply;}
+function openChat(id){panelTab="chat";openPanel("chat-"+id);}
+
 /* ---------- autonomy: her own life (not care) ---------- */
 let autoT=rnd(4,8),wanderT=rnd(35,70);
 const IDLE_LINES=["La la la~ 🎵","What a nice day!","*sniff sniff* 🌼","I love my flower. 🌸",
@@ -1336,7 +1561,7 @@ function autonomy(dt){
  autoT=rnd(6,13);
  const r=chu.room,roll=Math.random();
  if(roll<0.34){goTo(rnd(60,W-60),rnd(380,H-80),95);} // wander in room
- else if(roll<0.46){say(pick(IDLE_LINES));}
+ else if(roll<0.46){say(lineCtx("chu","idle"));}
  else if(roll<0.54){startHop(44);say("Whee! 💙");}
  else if(roll<0.62&&r==="garden"&&plotsNeedingWater(S.plots).length){actWater();}
  else if(roll<0.70&&r==="living"){const pose=pick(["read","dangle","lay"]);
@@ -1352,7 +1577,7 @@ function autonomy(dt){
  else{ // greet an NPC here
    const here=NPCS.filter(n=>npcState[n.id].room===r);
    if(here.length){const npc=pick(here);const st=npcState[npc.id];
-     goTo(st.x-56,st.y,110);setTimeout(()=>{if(chu.room===r)say(npc.name+": "+pick(npc.lines),3.4);},1300);}
+     goTo(st.x-56,st.y,110);setTimeout(()=>{if(chu.room===r)playExchange("chu",npc.id,contextNow(npc.id));},1300);}
    else goTo(rnd(60,W-60),rnd(380,H-80),95);}}
 /* NPC life + hangouts */
 let npcT=5;
