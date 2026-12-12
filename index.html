@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.23.0";
+const W=420,H=760,VERSION="1.24.0";
 /* AI chat endpoint (Cloudflare Workers AI worker). Empty =
    scripted dialogue only. Set after the chuchee-chat worker is deployed and
    the worker in worker/chat-worker.js is deployed. */
@@ -143,7 +143,8 @@ const TOYS=[
 {id:"kite",name:"Rainbow Kite",icon:"🪁",price:35,happy:18,desc:"Fly it at the park!"},
 {id:"storybook",name:"Storybook",icon:"📚",price:28,happy:14,desc:"A cozy read together."},
 {id:"plush",name:"Plush Pal",icon:"🧸",price:40,happy:12,desc:"Gift it for big friendship."},
-{id:"puzzle",name:"Puzzle Box",icon:"🧩",price:24,happy:10,desc:"Brain-tickling fun."}];
+{id:"puzzle",name:"Puzzle Box",icon:"🧩",price:24,happy:10,desc:"Brain-tickling fun."},
+{id:"starball",name:"Starlight Tennis Ball",icon:"🌟",price:0,happy:22,giftOnly:true,desc:"Santa's gift — it glows for evening fetch!"}];
 const SHOPS={mochi:{title:"🥐 Mochi's Bakery",buy:"Fresh-baked treats & drinks",sellMult:id=>["wheat","winterwheat","strawberry","blueberry","frostberry","wildberry","honey"].includes(id)?1.35:1.05},
  clover:{title:"🌸 Clover's Flower Stand",buy:"Flowers & flower seeds, incl. rare seasonal",sellMult:id=>FLOWERS.some(f=>f.id===id)?1.5:0.9},
  pip:{title:"🪁 Pip's Toy & Gift Stand",buy:"Toys, books, kites & gifts",sellMult:()=>0.9},
@@ -548,7 +549,8 @@ const SPRITES=["dir-front","dir-back","dir-left","dir-right","dir-se","dir-sw","
  ...["cook","eat"].flatMap(k=>[0,1,2,3].map(i=>"chu-"+k+"-"+i)),
  ...Array.from({length:6},(_,i)=>"chu-snow-"+i),
  ...NPCS.flatMap(n=>Array.from({length:6},(_,i)=>"npc-"+n.id+"-snow-"+i)),
- ...["pot","pan","pie","bowl","meal","soup","cake","cocoa"].map(k=>"prop-"+k)];
+ ...["pot","pan","pie","bowl","meal","soup","cake","cocoa"].map(k=>"prop-"+k),
+ "santa-walk-0","santa-walk-1","santa-stand","santa-place","santa-wave","santa-back","santa-sleigh","santa-reindeer"];
 /* ---------- rooms & colliders ---------- */
 // collider: [x,y,w,h,label]
 const ROOMS={
@@ -583,6 +585,8 @@ function collidersFor(room){
  const c=[...(ROOMS[room]?.colliders||[])];
  if(room==="garden")for(const[x,y]of PLOTPOS)c.push([x-34,y-26,68,52,"plot"]);
  if(isFriendRoom(room))for(const[x,y]of VPLOTPOS)c.push([x-36,y-26,72,52,"vplot"]);
+ try{if(xmasTreeUp()&&XMAS_TREE_SPOT[room]){const[tx,ty]=XMAS_TREE_SPOT[room];
+   c.push([tx-34,ty-30,68,42,"christmas tree"]);}}catch(e){}
  try{for(const sm of Object.values(ensureSnowmen().built))
    if(sm.room===room)c.push([sm.x-27,sm.y-20,54,34,"snowman"]);}catch(e){}
  return c;}
@@ -1470,7 +1474,7 @@ function drawRoom(){
    if(r==="living"){rr(300,250,90,120,8,"#8a5a33"); // bookshelf
      const cols=["#e74c3c","#f39c12","#2ecc71","#3498db","#9b59b6","#e91e63"];
      for(let s=0;s<3;s++)for(let i=0;i<6;i++)rr(308+i*13,262+s*38,10,30,2,cols[(i+s)%6]);
-     rr(338,540,44,44,8,"#c96f4a");ctx.font="34px serif";ctx.fillText("🌸",360,560);
+     if(!xmasTreeUp()){rr(338,540,44,44,8,"#c96f4a");ctx.font="34px serif";ctx.fillText("🌸",360,560);}
      rr(20,520,70,50,10,"#8a5a33");ctx.font="26px serif";ctx.fillText("☕",55,545);}
    else{const npc=NPCS.find(n=>n.id===fid),v=S.villagers[fid];
      rr(35,452,170,45,14,"#5a7ac8");rr(35,435,170,30,14,"#7a9ae0"); // their bed
@@ -1693,6 +1697,7 @@ function drawRoom(){
      for(let i=0;i<26;i++){const gx=14+srand(i*5+40)*392,gy=408+srand(i*5+41)*320;
        ctx.globalAlpha=.5+.5*srand(i*7+3);ctx.beginPath();ctx.arc(gx,gy,2,0,7);ctx.fill();}
      ctx.globalAlpha=1;}}
+ if(r==="living"||isFriendRoom(r))drawXmasTree(r); // Dec 1-26, every living room
  // interior detail pass: trim, pictures, curtains, themed touches
  if(ROOMS[r]?.indoor){
    ctx.fillStyle="#00000020";ctx.fillRect(0,322,W,8); // skirting board
@@ -2415,7 +2420,7 @@ function renderPanel(){
      if(shopId==="clover")for(const f of FLOWERS){const ok=f.seasons.includes(season());
        const price=Math.round(f.seed*(ok?1:2.2));
        h+=item(f.icon,f.name+" seeds",(ok?"In season":"⭐ Rare out-of-season")+" · "+f.days+" days · sells 🪙"+f.sell+" · owned "+(S.inv.seeds[f.id]||0),price,"seed:"+f.id,S.coins<price);}
-     if(shopId==="pip")for(const t of TOYS)
+     if(shopId==="pip")for(const t of TOYS.filter(t=>!t.giftOnly))
        h+=item(t.icon,t.name,t.desc+" · owned "+(S.inv.toys[t.id]||0),t.price,"toy:"+t.id,S.coins<t.price);
      if(shopId==="bramble")h+="<p class='small'>Bramble's full stock is at the Paw Shop in town 🐾</p>";
    }else{
@@ -2451,6 +2456,8 @@ function renderPanel(){
    for(const f of FOODS)if(S.inv.food[f.id])h+=card(f.icon,f.name,S.inv.food[f.id]);
    for(const r of RECIPES)if(S.inv.products[r.id])h+=card(r.icon,r.name+" 🧑‍🍳",S.inv.products[r.id]);
    for(const t of TOYS)if(S.inv.toys[t.id])h+=`<div class="card">${t.icon} <b>${t.name}</b><br>× ${S.inv.toys[t.id]}<br><button class="act pink" data-toy="${t.id}">Play</button></div>`;
+   {const gx=xmasState().gifts.chu;
+    if(gx&&gx.placed)h+=`<div class="card">🎄 <b>Santa's gift</b><br>${gx.opened?XMAS_GIFTS[gx.gift].icon+" "+XMAS_GIFTS[gx.gift].name+"<br><span class='ds'>"+XMAS_GIFTS[gx.gift].card+"</span>":"🎁 Wrapped, under the tree… open Christmas morning!"}</div>`;}
    h+=card("🎾","Tennis Ball",S.inv.ball||0)+card("🧼","Soap",S.inv.soap||0)+card("📖","Book",S.inv.book||0);
    body.innerHTML=h+"</div><p class='small'>Chuchee plants, waters, harvests, and bakes on her own. Sell or gift the results. Gift flowers and baked goods from the Friends page. 💗</p>";
    body.querySelectorAll("[data-toy]").forEach(b=>b.onclick=()=>useToy(b.dataset.toy));}
@@ -2481,7 +2488,7 @@ function renderPanel(){
      const flowers=FLOWERS.filter(fl=>(S.inv.produce[fl.id]||0)>0);
      const baked=RECIPES.filter(rc=>(S.inv.products[rc.id]||0)>0);
      return `<div class="shopitem"><div class="ic"><img src="assets/npc-${npc.id}.png" alt="${npc.name}" style="width:44px;height:58px;object-fit:contain"></div><div class="inf">
-       <div class="nm">${npc.name}</div><div class="ds">${"💗".repeat(Math.min(5,Math.round(f)))}${"🤍".repeat(Math.max(0,5-Math.round(f)))} · in the ${ROOMNAMES[npcState[npc.id].room]||"town"}<br>🪙 ${S.villagers[npc.id].coins} · 🌻 garden ${S.villagers[npc.id].plots.filter(pl=>pl&&growthStage(pl)>=3).length} ready · ${SHOPS[npc.id].title}</div></div>
+       <div class="nm">${npc.name}</div><div class="ds">${"💗".repeat(Math.min(5,Math.round(f)))}${"🤍".repeat(Math.max(0,5-Math.round(f)))} · in the ${ROOMNAMES[npcState[npc.id].room]||"town"}<br>🪙 ${S.villagers[npc.id].coins}${xmasState().gifts[npc.id]&&xmasState().gifts[npc.id].opened?" · 🎄 Santa gave: "+XMAS_GIFTS[xmasState().gifts[npc.id].gift].icon+" "+XMAS_GIFTS[xmasState().gifts[npc.id].gift].name:""} · 🌻 garden ${S.villagers[npc.id].plots.filter(pl=>pl&&growthStage(pl)>=3).length} ready · ${SHOPS[npc.id].title}</div></div>
        <button class="act" data-visit="${npc.id}">Look inside</button>
        <button class="act gold" data-vshop="${npc.id}">Shop</button>
        ${flowers.length?`<button class="act pink" data-gift="${npc.id}:${flowers[0].id}">Gift ${flowers[0].icon}</button>`:""}
@@ -2970,7 +2977,7 @@ function linesRepeat(lines){
  for(const l of lines){const n=normLine(l.text);
    if(!n||seen.has(n))return true;seen.add(n);}
  return false;}
-async function playExchange(aId,bId,ctx="greeting"){
+async function playExchange(aId,bId,ctx="greeting",opts={}){
  if(exchangeBusy||S.sleeping||isBedtime())return null; // asleep: no exchanges
  exchangeBusy=true;
  let lines=null,usedAI=false,aiTopic=null,aiWish=false;
@@ -2993,7 +3000,7 @@ async function playExchange(aId,bId,ctx="greeting"){
  if(aiExchangeOk){
    S.aiBudget.count++;S.aiBudget.last=now();save();
    const mem=recentExchangeMemory();
-   aiTopic=pickAiTopic(mem.topics);
+   aiTopic=opts.topic||pickAiTopic(mem.topics);
    // ~1 in 10 AI exchanges: someone wishes the town had something
    // (a bench, a festival, a library corner...) — ideas for nick,
    // marked 💡 in the Chat Log. Never the same wish topic twice in
@@ -3012,6 +3019,7 @@ async function playExchange(aId,bId,ctx="greeting"){
          if(!linesRepeat(cand)){lines=cand;usedAI=true;}
          else mem.lines.push(...cand.map(l=>l.text.slice(0,50)));}
      }catch(e){break;}}}
+ if(!lines&&opts.scripted){lines=opts.scripted;aiWish=false;}
  if(!lines){
    aiTopic=null;aiWish=false;
    const c2=ctx==="greeting"?contextNow(aId):ctx;
@@ -3056,6 +3064,295 @@ async function aiFetch(payload){
   return await r.json();}
  finally{clearTimeout(to);}}
 
+/* ---------- Christmas (nick, Dec 12): trees, Santa, gifts ----------
+   Trees go up Dec 1 in every living room (Chu's + each villager's),
+   decorated with twinkling lights, and come down after Christmas
+   (kept through Dec 26, gone Dec 27). Christmas Eve at exactly
+   11 PM Eastern, Santa — an anthropomorphic polar bear — lands his
+   sleigh on the town street, walks into each villager's house and
+   leaves a gift under their tree while they sleep, then takes off,
+   lands at Chu's house LAST, walks inside and leaves her gift.
+   Christmas morning everyone opens their gift and talks about it.
+   Scripted decisions only, zero AI tokens (AI only joins the gift
+   conversations as an exchange topic, inside existing caps).
+   If the app is closed at 11 PM, gifts are simply there Christmas
+   morning with a log entry — catch-up on open. */
+const XMAS_GIFTS={
+ "starlight-ball":{icon:"🌟",name:"Starlight Tennis Ball",
+  card:"For the best fetch partner in town. It glows! — Santa 🎅",
+  want:"a ball that glows for evening fetch"},
+ "tennis-balls":{icon:"🎾",name:"Two Tennis Balls",
+  card:"Heard one went missing. Here are two! — Santa 🎅",
+  want:"a new tennis ball for fetch"},
+ "golden-whisk":{icon:"🥄",name:"Golden Whisk + Honey",
+  card:"For the coziest baker in town. — Santa 🎅",
+  want:"a golden whisk for her bakery"},
+ "rare-seeds":{icon:"🪷",name:"Rare Snowdrop Seeds",
+  card:"For the bunny who makes winter bloom. — Santa 🎅",
+  want:"rare seeds for her garden"},
+ "deluxe-kite":{icon:"🪁",name:"Deluxe Rainbow Kite",
+  card:"For the bird who sings to the sky. — Santa 🎅",
+  want:"a kite that dances with the clouds"},
+ "shop-bell":{icon:"🔔",name:"Brass Shop Bell",
+  card:"For the fox who keeps this town running. — Santa 🎅",
+  want:"a proper bell for the Paw Shop door"}};
+function xmasState(){const p=etParts();
+ if(!S.xmas||S.xmas.year!==p.year)
+   S.xmas={year:p.year,gifts:{},santaDone:false,morningDone:false};
+ return S.xmas;}
+function xmasTreeUp(p){p=p||etParts();
+ return p.month===12&&p.day>=1&&p.day<=26;} // up Dec 1, down Dec 27
+const XMAS_TREE_SPOT={living:[362,514],
+ "friend-mochi":[374,530],"friend-clover":[374,530],
+ "friend-pip":[374,530],"friend-bramble":[374,530]};
+function xmasGiftFor(id){
+ if(id==="chu")return (S.inv.ball||0)<=0?"tennis-balls":"starlight-ball";
+ return{mochi:"golden-whisk",clover:"rare-seeds",
+   pip:"deluxe-kite",bramble:"shop-bell"}[id];}
+function xmasPlaceGift(id){
+ const x=xmasState();
+ if(x.gifts[id]&&x.gifts[id].placed)return false;
+ x.gifts[id]={gift:xmasGiftFor(id),placed:true,opened:false,at:now()};
+ save();return true;}
+function xmasGrant(id,giftId){
+ if(id==="chu"){
+   if(giftId==="tennis-balls")S.inv.ball=(S.inv.ball||0)+2;
+   else S.inv.toys.starball=(S.inv.toys.starball||0)+1;
+   gainHappy(15);S.stars+=3;}
+ else{const v=S.villagers[id];
+   if(giftId==="golden-whisk"){v.produce.honey=(v.produce.honey||0)+3;v.coins+=40;}
+   if(giftId==="rare-seeds"){v.produce.snowdrop=(v.produce.snowdrop||0)+3;v.coins+=30;}
+   if(giftId==="deluxe-kite")v.coins+=35;
+   if(giftId==="shop-bell")v.coins+=75;
+   S.friends[id]=Math.min(5,(S.friends[id]||0)+0.3);}}
+const XMAS_OPEN_LINES={
+ chu:"Santa came!! Look what he left me! 🎁💙",
+ mochi:"Mrrp!! A golden whisk! Santa remembered! 🥄🎄",
+ clover:"Rare snowdrop seeds!! Santa, you shouldn't have! 🪷🎁",
+ pip:"A deluxe kite!! It'll dance with the clouds! 🪁🎄",
+ bramble:"A brass shop bell! Ha! Santa knows a shopkeeper! 🔔🎁"};
+function xmasOpenGift(id){
+ const x=xmasState(),g=x.gifts[id];
+ if(!g||!g.placed||g.opened)return null;
+ g.opened=true;xmasGrant(id,g.gift);
+ const def=XMAS_GIFTS[g.gift];
+ log("🎄 "+CHARNAME[id]+" opened Santa's gift: "+def.icon+" "+def.name);
+ remember(id,"Santa left me "+def.name+" for Christmas! "+def.card);
+ save();updateHUD();
+ return def;}
+/* Santa actor: his own little state machine, walking through doors
+   like everyone else. Sleigh + reindeer park on the street. */
+const santa={active:false,visible:false,room:"town",x:210,y:470,
+ frame:"santa-stand",flip:false,queue:[],wait:0,move:null,
+ sleigh:{visible:false,room:"town",x:-160,y:472,air:150,move:null}};
+function santaStep(step){santa.queue.push(step);}
+function santaWalk(room,x,y,speed){santaStep({move:{room,x,y,speed:speed||95}});}
+function santaDo(fn){santaStep({do:fn});}
+function santaWait(secs,frame){santaStep({wait:secs,frame});}
+function startSantaVisit(){
+ const x=xmasState();if(x.santaDone||santa.active)return false;
+ santa.active=true;santa.queue=[];santa.wait=0;santa.move=null;
+ const sl=santa.sleigh;
+ toast("🎅🔔 Bells in the night sky… Santa's sleigh is landing in town!");
+ log("🎅 Christmas Eve, 11 PM — Santa's sleigh landed on the town street!");
+ // land on the street
+ santaDo(()=>{sl.visible=true;sl.room="town";sl.x=-170;sl.y=472;sl.air=150;
+   sl.move={x:150,y:472,air:0,speed:120};});
+ santaStep({sleighWait:true});
+ santaWait(0.6,"santa-wave");
+ santaDo(()=>{santa.visible=true;santa.room="town";
+   santa.x=196;santa.y=486;santa.frame="santa-wave";});
+ santaWait(1.2,"santa-wave");
+ // each villager house, in turn, while they sleep
+ for(const npc of NPCS){
+   const door=TOWN_BUILDINGS[npc.home].door;
+   santaWalk("town",door[0],door[1]+16);
+   santaDo(()=>{santa.room=npc.home;santa.x=210;santa.y=690;});
+   santaWalk(npc.home,330,556);
+   santaWait(2.2,"santa-place");
+   santaDo(()=>{xmasPlaceGift(npc.id);
+     log("🎁 Santa left a gift under "+npc.name+"'s tree");});
+   santaWalk(npc.home,210,694);
+   santaDo(()=>{santa.room="town";santa.x=door[0];santa.y=door[1]+16;});}
+ // back to the sleigh, take off…
+ santaWalk("town",196,486);
+ santaWait(1.2,"santa-wave");
+ santaDo(()=>{santa.visible=false;
+   sl.move={x:580,y:430,air:180,speed:170};});
+ santaStep({sleighWait:true});
+ // …and land at Chu's house LAST
+ santaDo(()=>{sl.room="garden";sl.x=-170;sl.y=664;sl.air=150;
+   sl.move={x:196,y:664,air:0,speed:120};});
+ santaStep({sleighWait:true});
+ santaDo(()=>{santa.visible=true;santa.room="garden";
+   santa.x=240;santa.y=676;santa.frame="santa-wave";
+   toast("🎅 Santa's last stop: Chu's house 💙");});
+ santaWait(1.0,"santa-wave");
+ santaWalk("garden",64,700);
+ santaDo(()=>{santa.room="living";santa.x=64;santa.y=690;});
+ santaWalk("living",314,552);
+ santaWait(2.4,"santa-place");
+ santaDo(()=>{xmasPlaceGift("chu");
+   log("🎁 Santa left a gift under Chu's tree — last stop, as always 💙");});
+ santaWalk("living",64,694);
+ santaDo(()=>{santa.room="garden";santa.x=64;santa.y=700;});
+ santaWalk("garden",240,676);
+ santaWait(1.4,"santa-wave");
+ santaDo(()=>{santa.visible=false;
+   sl.move={x:580,y:620,air:190,speed:170};});
+ santaStep({sleighWait:true});
+ santaDo(()=>{sl.visible=false;santa.active=false;
+   xmasState().santaDone=true;save();
+   toast("🎅 Merry Christmas, town! Santa's on his way ✨");
+   log("🎅 Santa departed — every tree has a gift under it 🎄");});
+ return true;}
+function santaTick(dt){
+ const sl=santa.sleigh;
+ if(sl.move){const m=sl.move,dx=m.x-sl.x,dy=m.y-sl.y,d=Math.hypot(dx,dy);
+   const step=m.speed*dt;
+   if(d<=step){sl.x=m.x;sl.y=m.y;sl.air=m.air;sl.move=null;}
+   else{sl.x+=dx/d*step;sl.y+=dy/d*step;
+     sl.air+=(m.air-sl.air)*Math.min(1,dt*1.6);}}
+ if(!santa.active)return;
+ if(santa.wait>0){santa.wait-=dt;return;}
+ if(santa.move){const m=santa.move;
+   if(santa.room!==m.room){santa.room=m.room;}
+   const dx=m.x-santa.x,dy=m.y-santa.y,d=Math.hypot(dx,dy);
+   const step=(m.speed||95)*dt;
+   santa.flip=dx<-4;
+   santa.frame=Math.floor(performance.now()/280)%2?"santa-walk-0":"santa-walk-1";
+   if(d<=step){santa.x=m.x;santa.y=m.y;santa.move=null;
+     santa.frame="santa-stand";}
+   else{santa.x+=dx/d*step;santa.y+=dy/d*step;}
+   return;}
+ const step=santa.queue.shift();
+ if(!step){santa.active=false;return;}
+ if(step.sleighWait){if(sl.move)santa.queue.unshift(step);return;}
+ if(step.do){step.do();return;}
+ if(step.wait){santa.wait=step.wait;
+   if(step.frame)santa.frame=step.frame;return;}
+ if(step.move)santa.move=step.move;}
+function drawSanta(){
+ const sl=santa.sleigh;
+ if(sl.visible&&sl.room===viewRoom){
+   ctx.beginPath();ctx.ellipse(sl.x+40,sl.y+8,86,11,0,0,7);
+   ctx.fillStyle="#00000030";ctx.fill();
+   drawSprite("santa-sleigh",sl.x,sl.y-sl.air,150);
+   drawSprite("santa-reindeer",sl.x+128,sl.y-sl.air,132);
+   if(sl.air>8){ctx.font="18px serif";
+     ctx.fillText("✨",sl.x-70,sl.y-sl.air-40);
+     ctx.fillText("✨",sl.x+60,sl.y-sl.air-96);}}
+ if(santa.visible&&santa.room===viewRoom){
+   ctx.beginPath();ctx.ellipse(santa.x,santa.y+6,40,10,0,0,7);
+   ctx.fillStyle="#00000038";ctx.fill();
+   drawSprite(santa.frame,santa.x,santa.y,FIGH*1.02,santa.flip);
+   ctx.font="bold 13px sans-serif";ctx.fillStyle="#fff";
+   ctx.strokeStyle="#00000066";ctx.lineWidth=3;
+   ctx.strokeText("🎅 Santa",santa.x,santa.y+20);
+   ctx.fillText("🎅 Santa",santa.x,santa.y+20);}}
+/* decorated tree with twinkling lights; gift box under it once placed */
+function drawXmasTree(room){
+ if(!xmasTreeUp())return;
+ const spot=XMAS_TREE_SPOT[room];if(!spot)return;
+ const[x,base]=spot,t=performance.now()/1000;
+ const seedBase=room.length*7+room.charCodeAt(0);
+ ctx.beginPath();ctx.ellipse(x,base+6,44,10,0,0,7);
+ ctx.fillStyle="#00000030";ctx.fill();
+ rr(x-30,base-8,60,12,6,"#c94f6d"); // tree skirt
+ rr(x-7,base-26,14,22,4,"#7a4a28"); // trunk
+ const tiers=[[64,base-24],[52,base-74],[38,base-118]];
+ tiers.forEach(([half,yBot],i)=>{
+   ctx.beginPath();ctx.moveTo(x-half,yBot);
+   ctx.quadraticCurveTo(x-half*.4,yBot-34,x,yBot-58);
+   ctx.quadraticCurveTo(x+half*.4,yBot-34,x+half,yBot);
+   ctx.quadraticCurveTo(x,yBot+12,x-half,yBot);
+   ctx.fillStyle=["#1e6b3a","#237a42","#2a8a4a"][i];ctx.fill();
+   ctx.fillStyle="#ffffff55"; // snowy tips
+   ctx.beginPath();ctx.ellipse(x,yBot-50,16,6,0,0,7);ctx.fill();});
+ // garland swags
+ ctx.strokeStyle="#ffd94d";ctx.lineWidth=2.4;
+ for(let i=0;i<3;i++){const y=base-44-i*40;
+   ctx.beginPath();ctx.moveTo(x-46+i*8,y);
+   ctx.quadraticCurveTo(x,y+16,x+46-i*8,y);ctx.stroke();}
+ // ornaments + twinkling lights (seeded, fixed spots)
+ const cols=["#ff5a6e","#ffd94d","#6fc3ff","#ff9ec6","#7ee08a","#c39bff"];
+ for(let i=0;i<22;i++){
+   const a=srand(seedBase+i*3)*Math.PI*2,
+     rr2=8+srand(seedBase+i*3+1)*40,
+     ox=x+Math.cos(a)*rr2,oy=base-36-srand(seedBase+i*3+2)*118;
+   const tw=.45+.55*Math.abs(Math.sin(t*2.6+i*1.7));
+   ctx.globalAlpha=tw;ctx.fillStyle=cols[i%6];
+   ctx.beginPath();ctx.arc(ox,oy,3.4,0,7);ctx.fill();
+   ctx.globalAlpha=tw*.35;ctx.beginPath();ctx.arc(ox,oy,7,0,7);ctx.fill();}
+ ctx.globalAlpha=1;
+ ctx.font="26px serif";ctx.fillText("⭐",x,base-182); // star topper
+ // Santa's gift under the tree
+ const id=room==="living"?"chu":friendIdOf(room);
+ const g=xmasState().gifts[id];
+ if(g&&g.placed){
+   const gx=x-40,gy=base+2;
+   rr(gx-16,gy-24,32,24,4,g.opened?"#8a8f98":"#c94f6d");
+   rr(gx-18,gy-30,36,9,4,g.opened?"#6e737c":"#a83a56");
+   if(!g.opened){ctx.fillStyle="#ffd94d";
+     ctx.fillRect(gx-2.5,gy-30,5,30);ctx.font="14px serif";
+     ctx.fillText("🎀",gx,gy-34);}
+   else{ctx.font="15px serif";ctx.fillText("🎁",gx,gy-36);}}}
+/* Christmas morning: everyone opens their gift and talks about it */
+function xmasMorning(){
+ const x=xmasState();
+ if(x.morningDone)return false;
+ const ids=["chu","mochi","clover","pip","bramble"]
+   .filter(id=>x.gifts[id]&&x.gifts[id].placed&&!x.gifts[id].opened);
+ if(!ids.length)return false;
+ x.morningDone=true;save();
+ toast("🎄 Merry Christmas! Santa came in the night! 🎁");
+ log("🎄 Christmas morning — gifts under every tree!");
+ ids.forEach((id,i)=>setTimeout(()=>{
+   const def=xmasOpenGift(id);if(!def)return;
+   if(id==="chu"){say(XMAS_OPEN_LINES.chu,4.4);
+     hearts(chu.x,chu.y-140,10,"🎄");startHop(46);}
+   else{const st=npcState[id];
+     npcSay(id,XMAS_OPEN_LINES[id],4.4);
+     npcAnim(st,"cheer",2.2);npcHop(st,40);}
+ },i*2600));
+ // conversations about Santa's gifts (AI topic when budget allows,
+ // scripted gift lines otherwise — either way, into the Chat Log)
+ const giftLines=(a,b)=>[
+   {who:a,text:XMAS_OPEN_LINES[a]},
+   {who:b,text:XMAS_OPEN_LINES[b]},
+   {who:a,text:"Santa knew exactly what I wanted! 🎅💗"},
+   {who:b,text:"Best Christmas ever. Merry Christmas! 🎄✨"}];
+ setTimeout(()=>playExchange("chu","mochi","gift",
+   {topic:"the gifts Santa left them for Christmas",
+    scripted:giftLines("chu","mochi")}),ids.length*2600+4000);
+ setTimeout(()=>playExchange("clover","pip","gift",
+   {topic:"the gifts Santa left them for Christmas",
+    scripted:giftLines("clover","pip")}),ids.length*2600+26000);
+ setTimeout(()=>playExchange("bramble","chu","gift",
+   {topic:"the gifts Santa left them for Christmas",
+    scripted:giftLines("bramble","chu")}),ids.length*2600+47000);
+ return true;}
+/* date/time gates + catch-up. Live sequence only if the app is open
+   right at 11 PM Christmas Eve; otherwise gifts appear silently. */
+let xmasChecked=false;
+function xmasTick(dt){
+ santaTick(dt);
+ const p=etParts(),x=xmasState();
+ const eve=p.month===12&&p.day===24;
+ const due=eve&&p.hour>=23||p.month===12&&p.day>=25&&p.day<=26;
+ if(due&&!x.santaDone&&!santa.active){
+   const liveNow=eve&&p.hour===23&&p.minute<=2&&xmasChecked;
+   if(liveNow)startSantaVisit();
+   else{ // app was closed at 11 PM: gifts are simply there
+     for(const id of["mochi","clover","pip","bramble","chu"])
+       xmasPlaceGift(id);
+     x.santaDone=true;save();
+     log("🎅 Santa visited in the night — gifts under every tree 🎄");
+     if(p.day===25)toast("🎄 Santa came in the night! Gifts under the trees! 🎁");}}
+ if(p.month===12&&p.day===25&&p.hour>=6&&x.santaDone&&!x.morningDone
+    &&!S.sleeping&&!isBedtime())
+   xmasMorning();
+ xmasChecked=true;}
 /* ---------- scripted self-care: 50% thresholds, zero AI tokens ----------
    Each status is checked; at ~half a script activates with a spoken
    line ("I have to…"). AI tokens are only ever spent on conversation.
@@ -3513,7 +3810,7 @@ function loop(t){
  if(chu.blink>0)chu.blink-=dt;
  stepPhysics(dt);stepBall(dt);
  travelTick(chu,dt,true);
- autonomy(dt);npcLife(dt);arDesireTick(dt);snowPlayTick(dt);
+ autonomy(dt);npcLife(dt);arDesireTick(dt);snowPlayTick(dt);xmasTick(dt);
  decayT+=dt;if(decayT>20){decayT=0;applyDecay();stormRoll();}
  hudT+=dt;if(hudT>2){hudT=0;updateHUD();checkMatureCrops();}
  // draw
@@ -3536,6 +3833,7 @@ function loop(t){
  if(chuHere)drawables.push({y:chu.y,fn:drawChu});
  for(const d of foregroundDecor(viewRoom))drawables.push(d);
  drawables.sort((a,b)=>a.y-b.y).forEach(d=>d.fn());
+ drawSanta();
  drawSnowballs();
  drawParticles(dt);
  requestAnimationFrame(loop);}
