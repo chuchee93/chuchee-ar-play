@@ -75,7 +75,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.6.1";
+const W=420,H=760,VERSION="1.7.0";
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -225,7 +225,9 @@ const SPRITES=["dir-front","dir-back","dir-left","dir-right","dir-se","dir-sw","
  ...Array.from({length:4},(_,i)=>"walk-back-"+i),...Array.from({length:6},(_,i)=>"hop-"+i),
  ...Array.from({length:6},(_,i)=>"pose-"+i),...Array.from({length:6},(_,i)=>"action-"+i),...Array.from({length:4},(_,i)=>"tailwag-"+i),
  ...ALLPLANTS.flatMap(pl=>[0,1,2,3].map(st=>"crop-"+pl.id+"-"+st)),
- ...NPCS.flatMap(n=>["npc-"+n.id,...["front","back","left","right","sw","se","nw","ne"].map(d=>"npc-"+n.id+"-"+d)])];
+ ...NPCS.flatMap(n=>["npc-"+n.id,...["front","back","left","right","sw","se","nw","ne"].map(d=>"npc-"+n.id+"-"+d),
+ ...["side","front","back"].flatMap(k=>[0,1,2,3].map(i=>"npc-"+n.id+"-walk-"+k+"-"+i)),
+ ...["hop-crouch","hop-air","wave","cheer","sit","blink","talk","flavor"].map(a=>"npc-"+n.id+"-"+a)])];
 /* ---------- rooms & colliders ---------- */
 // collider: [x,y,w,h,label]
 const ROOMS={
@@ -301,7 +303,7 @@ function stepPhysics(dt){
    chu.squashUntil=now()+140; // landing squash: weight hitting the ground
  }}
 let ball=null,particles=[],npcState={};
-for(const n of NPCS)npcState[n.id]={room:n.home,x:rnd(90,330),y:rnd(420,600),path:[],t:rnd(2,8),visitUntil:0,face:"front",step:0,airY:0,vy:0,hopping:false,squashUntil:0};
+for(const n of NPCS)npcState[n.id]={room:n.home,x:rnd(90,330),y:rnd(420,600),path:[],t:rnd(2,8),visitUntil:0,face:"front",step:0,airY:0,vy:0,hopping:false,squashUntil:0,anim:null,animUntil:0,talkUntil:0,blinkNext:Date.now()+rnd(1500,4500),blinkUntil:0};
 // 8-direction facing from a movement vector (screen coords: +y = toward viewer)
 function dir8(dx,dy){const a=Math.atan2(dy,dx)*180/Math.PI;
  if(a>=-22.5&&a<22.5)return"right";if(a>=22.5&&a<67.5)return"se";
@@ -309,6 +311,23 @@ function dir8(dx,dy){const a=Math.atan2(dy,dx)*180/Math.PI;
  if(a>=157.5||a<-157.5)return"left";if(a>=-157.5&&a<-112.5)return"nw";
  if(a>=-112.5&&a<-67.5)return"back";return"ne";}
 function npcHop(st,height=36){if(st.hopping||st.airY>0)return;st.vy=Math.sqrt(2*GRAV*height);st.airY=0.01;st.hopping=true;}
+function npcAnim(st,name,secs=1.6){st.anim=name;st.animUntil=now()+secs*1000;}
+// villager sprite: play anim > hop frames > talk cycle > blink > real walk
+// cycle matched to facing sector > 8-direction idle. All frames share Chu's
+// 420px figure height / feet anchor, so villagers match her size and mass.
+function npcSprite(npc,st){
+ const id=npc.id,frontish=["front","se","sw"].includes(st.face);
+ if(st.anim&&now()<st.animUntil)return{name:"npc-"+id+"-"+st.anim};
+ if(st.hopping||st.airY>0)return{name:"npc-"+id+((st.airY||0)>7?"-hop-air":"-hop-crouch")};
+ if(st.path.length){const i=Math.floor(st.step*0.85)%4;
+   if(st.face==="right")return{name:`npc-${id}-walk-side-${i}`};
+   if(st.face==="left")return{name:`npc-${id}-walk-side-${i}`,flip:true};
+   if(["back","ne","nw"].includes(st.face))return{name:`npc-${id}-walk-back-${i}`};
+   return{name:`npc-${id}-walk-front-${i}`};}
+ if(now()<st.talkUntil&&frontish)
+   return{name:"npc-"+id+(Math.floor(now()/170)%2?"-talk":"-front")};
+ if(frontish&&now()<st.blinkUntil)return{name:"npc-"+id+"-blink"};
+ return{name:"npc-"+id+"-"+(st.face||"front")};}
 function say(text,secs=3){const b=$("bubble");b.textContent=text;b.style.display="block";
  chu.sayUntil=now()+secs*1000;chu.talkUntil=now()+secs*1000;
  // "*happy tail wag*" (and any tail-wag line) plays the tail-wag animation
@@ -631,10 +650,8 @@ function drawNPCs(){
    let sx=1,sy=1,rot=0;
    if(now()<st.squashUntil){sx=1.07;sy=0.90;}
    else if(st.hopping&&st.vy>120){sx=0.97;sy=1.04;}
-   else if(walking){const ph=Math.sin(st.step);
-     sy=1-Math.abs(ph)*0.035;sx=1+Math.abs(ph)*0.018;rot=ph*0.028;}
-   const spr="npc-"+npc.id+"-"+(st.face||"front");
-   if(IMG[spr])drawSprite(spr,st.x,st.y-lift,FIGH,false,sx,sy,rot);
+   const sel=npcSprite(npc,st),spr=sel.name;
+   if(IMG[spr])drawSprite(spr,st.x,st.y-lift,FIGH,!!sel.flip,sx,sy,rot);
    else if(IMG["npc-"+npc.id])drawSprite("npc-"+npc.id,st.x,st.y-lift,FIGH,false,sx,sy,rot);
    else{ctx.font="64px serif";ctx.fillText(npc.emoji,st.x,st.y-70);}
    ctx.font="bold 13px sans-serif";ctx.fillStyle="#fff";
@@ -707,7 +724,7 @@ function giftProduct(npcId,id){if((S.inv.products[id]||0)<=0)return;const r=reci
  S.inv.products[id]--;S.friends[npcId]=clamp((S.friends[npcId]||0)+1.5,0,10);
  S.counts.gift++;award("first-gift");if(S.friends[npcId]>=5)award("besties");
  const npc=NPCS.find(n=>n.id===npcId);
- say("I baked this for you, "+npc.name+"! "+r.icon);
+ npcAnim(npcState[npcId],"cheer",1.8);npcHop(npcState[npcId],40);say("I baked this for you, "+npc.name+"! "+r.icon);
  hearts(chu.x,chu.y-130,10,"💗");log("Gifted "+r.name+" to "+npc.name);
  afterCare();closePanel();}
 function actBath(){convince("bath",()=>{
@@ -798,7 +815,7 @@ function giftFlower(npcId,flowerId){
  S.counts.gift++;award("first-gift");
  if(S.friends[npcId]>=5)award("besties");
  const npc=NPCS.find(n=>n.id===npcId);
- say("For you, "+npc.name+"! "+plantById(flowerId).icon);
+ npcAnim(npcState[npcId],"cheer",1.8);npcHop(npcState[npcId],40);say("For you, "+npc.name+"! "+plantById(flowerId).icon);
  hearts(chu.x,chu.y-130,9,"💗");log("Gifted "+plantById(flowerId).name+" to "+npc.name);
  afterCare();closePanel();}
 /* ---------- mature-crop notifications ---------- */
@@ -864,11 +881,11 @@ function visitFriend(id){const npc=NPCS.find(n=>n.id===id);
  goRoom(npc.home,150,560);npcState[id].room=npc.home;npcState[id].x=280;npcState[id].y=520;
  say("Hi "+npc.name+"! 💙");}
 function chatNPC(id){const npc=NPCS.find(n=>n.id===id);const st=npcState[id];
- st.face=dir8(chu.x-st.x,chu.y-st.y);npcHop(st,26); // turn to Chu, happy hop
+ st.face=dir8(chu.x-st.x,chu.y-st.y);npcAnim(st,"wave",1.3);st.talkUntil=now()+3600;npcHop(st,26); // turn, wave, talk frames
  say(npc.name+": "+pick(npc.lines),3.6);
  S.friends[id]=clamp((S.friends[id]||0)+0.2,0,10);afterCare();}
 function playNPC(id){const npc=NPCS.find(n=>n.id===id);const st=npcState[id];
- startHop(48);npcHop(st,48); // tag: villager hops and dashes off
+ startHop(48);npcHop(st,48);npcAnim(st,"cheer",1.8); // tag: cheer, hop, dash off
  st.path=findPath(st.room,st.x,st.y,rnd(60,W-60),rnd(400,H-90));
  say("Tag! You're it, "+npc.name+"! 🏃");
  S.friends[id]=clamp((S.friends[id]||0)+0.5,0,10);
@@ -1073,10 +1090,13 @@ function npcLife(dt){
    if(st.path.length){const[tx,ty]=st.path[0];const dx=tx-st.x,dy=ty-st.y,d=Math.hypot(dx,dy);
      if(d<5)st.path.shift();else{st.x+=dx/d*70*dt;st.y+=dy/d*70*dt;
        st.face=dir8(dx,dy);st.step+=dt*9;}} // face travel dir, advance walk cycle
+   if(now()>=st.blinkNext){st.blinkUntil=now()+150;st.blinkNext=now()+rnd(2200,5200);}
    st.t-=dt;
-   if(st.t<=0){st.t=rnd(5,11);
-     if(Math.random()<0.7)st.path=findPath(st.room,st.x,st.y,rnd(60,W-60),rnd(400,H-90));
-     else if(Math.random()<0.25)npcHop(st,rnd(22,40));}}
+   if(st.t<=0){st.t=rnd(5,11);const roll=Math.random();
+     if(roll<0.62)st.path=findPath(st.room,st.x,st.y,rnd(60,W-60),rnd(400,H-90));
+     else if(roll<0.78)npcHop(st,rnd(22,40));
+     else if(roll<0.9)npcAnim(st,pick(["flavor","wave","cheer"]),1.8);
+     else npcAnim(st,"sit",4);}}
  npcT-=dt;
  if(npcT<=0){npcT=rnd(50,100);
    const friends=NPCS.filter(n=>n.id!=="bramble"&&(S.friends[n.id]||0)>=2);
@@ -1085,9 +1105,9 @@ function npcLife(dt){
      const kind=pick(["visit","park","walk"]);
      if(kind==="visit"&&["living","kitchen","garden"].includes(chu.room)){
        st.room=chu.room;st.x=50;st.y=560;st.path=findPath(st.room,50,560,300,540);
-       say(npc.name+" came to hang out! 💗");log(npc.name+" visited");
+       npcAnim(st,"wave",1.6);say(npc.name+" came to hang out! 💗");log(npc.name+" visited");
        setTimeout(()=>{st.room=npc.home;},90000);}
-     else if(kind==="park"){st.room="park";st.x=300;st.y=520;
+     else if(kind==="park"){st.room="park";st.x=300;st.y=520;npcAnim(st,"sit",6);
        if(chu.room!=="park")say("Meet "+npc.name+" at the park? 🌳");}
      else{st.room="town";st.x=120;st.y=560;
        if(chu.room!=="town")say(npc.name+" is walking around town! 🏘️");}}}}
