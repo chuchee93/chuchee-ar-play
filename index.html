@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.18.0";
+const W=420,H=760,VERSION="1.19.0";
 /* AI chat endpoint (Cloudflare Workers AI worker). Empty =
    scripted dialogue only. Set after the chuchee-chat worker is deployed and
    the worker in worker/chat-worker.js is deployed. */
@@ -306,6 +306,19 @@ function season(){const m=etParts().month;return m>=3&&m<=5?"spring":m>=6&&m<=8?
 function phase(){const h=etParts().hour+etParts().minute/60;
  if(h>=5&&h<8)return"morning";if(h>=8&&h<17)return"day";if(h>=17&&h<20)return"dusk";return"night";}
 function isNapTime(){const h=etParts().hour;return h>=12&&h<14;}
+/* Official bedtime (nick, Dec 12): 10 PM-6 AM Eastern for Chu + every
+   villager. Wind-down from 9:30 PM: lines, walk home, into bed.
+   Wake 6 AM into morning routines. Chu noon-2 nap unchanged.
+   Player can still tap-wake Chu groggy (10-min grace before she
+   heads back to bed). No AI/scripted exchanges while asleep. */
+function isBedtime(){const h=etParts().hour;return h>=22||h<6;}
+function isWindDown(){const q=etParts();return q.hour===21&&q.minute>=30;}
+const WIND_LINES={chu:["Getting sleepy… almost bedtime. 🌙","*yawn* Time to wind down… 💙","Bedtime soon — cozy time. 🌙"],
+ mochi:["Mrrp… winding down for bed. 🌙","Oven off, paws up, bedtime soon…"],
+ clover:["*yawn* Even bunnies wind down… 🌙","One last hop, then bed!"],
+ pip:["The stars are calling me to bed… 🌙","Singing a sleepy song… 🎵"],
+ bramble:["Closing up shop — bedtime soon. 🌙","Time to wind down, friends."]};
+let windDownDay="";
 /* ---------- watering: twice a day, no more, no less ----------
    Soil dries out on a roughly half-day cycle, so crops MUST be watered
    twice daily (morning + later) to grow properly. Exactly two effective
@@ -507,10 +520,10 @@ const ROOMS={
    spots:{counter:[210,410]}},
  park:{indoor:false,colliders:[[30,300,80,80,"tree"],[310,300,80,80,"tree"],[150,560,120,40,"bench"],[280,600,110,70,"pond"]],
    spots:{bench:[210,530],pond:[250,620],grass:[210,470]}},
- "friend-mochi":{indoor:true,colliders:[[40,320,160,70,"couch"],[300,300,80,80,"cat tree"]],spots:{couch:[120,420]}},
- "friend-clover":{indoor:true,colliders:[[40,320,160,70,"couch"],[300,300,80,80,"plant"]],spots:{couch:[120,420]}},
- "friend-pip":{indoor:true,colliders:[[40,320,160,70,"couch"],[300,300,80,80,"kite shelf"]],spots:{couch:[120,420]}},
- "friend-bramble":{indoor:true,colliders:[[40,320,160,70,"couch"],[300,300,80,80,"shelf"]],spots:{couch:[120,420]}},
+ "friend-mochi":{indoor:true,colliders:[[40,320,160,70,"couch"],[35,435,170,62,"bed"],[35,435,170,62,"bed"],[35,435,170,62,"bed"],[35,435,170,62,"bed"],[300,300,80,80,"cat tree"]],spots:{couch:[120,420],bed:[120,475]}},
+ "friend-clover":{indoor:true,colliders:[[40,320,160,70,"couch"],[35,435,170,62,"bed"],[35,435,170,62,"bed"],[35,435,170,62,"bed"],[35,435,170,62,"bed"],[300,300,80,80,"plant"]],spots:{couch:[120,420],bed:[120,475]}},
+ "friend-pip":{indoor:true,colliders:[[40,320,160,70,"couch"],[35,435,170,62,"bed"],[35,435,170,62,"bed"],[35,435,170,62,"bed"],[35,435,170,62,"bed"],[300,300,80,80,"kite shelf"]],spots:{couch:[120,420],bed:[120,475]}},
+ "friend-bramble":{indoor:true,colliders:[[40,320,160,70,"couch"],[35,435,170,62,"bed"],[35,435,170,62,"bed"],[35,435,170,62,"bed"],[35,435,170,62,"bed"],[300,300,80,80,"shelf"]],spots:{couch:[120,420],bed:[120,475]}},
  ar:{indoor:false,colliders:[],spots:{}}};
 const PLOTPOS=Array.from({length:12},(_,i)=>[55+(i%4)*85,330+Math.floor(i/4)*105]);
 const VPLOTPOS=Array.from({length:6},(_,i)=>[62+(i%3)*105,565+Math.floor(i/3)*92]); // villager garden corner
@@ -819,6 +832,9 @@ function drawRoom(){
      rr(338,540,44,44,8,"#c96f4a");ctx.font="34px serif";ctx.fillText("🌸",360,560);
      rr(20,520,70,50,10,"#8a5a33");ctx.font="26px serif";ctx.fillText("☕",55,545);}
    else{const npc=NPCS.find(n=>n.id===fid),v=S.villagers[fid];
+     rr(35,452,170,45,14,"#5a7ac8");rr(35,435,170,30,14,"#7a9ae0"); // their bed
+     rr(45,440,52,24,10,"#fff");rr(35,468,170,29,12,"#ff9ec6");
+     ctx.font="18px serif";ctx.fillText("🌙",182,448);
      // their shop stand / counter
      rr(252,300,140,54,10,"#8a5a33");rr(252,288,140,18,8,"#c99a68");
      ctx.font="30px serif";
@@ -1128,6 +1144,9 @@ function drawNPCs(){
  for(const npc of NPCS){const st=npcState[npc.id];
    if(st.room!==chu.room)continue;
    const walking=st.path.length>0;
+   if(isBedtime()&&st.room===npc.home&&!walking){ctx.font="bold 20px sans-serif";
+     ctx.fillStyle="#cfe6ff";const zz=Math.floor(performance.now()/900)%3;
+     ctx.fillText("z".repeat(zz+1),st.x+44,st.y-118);}
    const lift=st.airY||0;
    const ns=NPC_SCALE[npc.id]||0.85;
    ctx.globalAlpha=st.doorFade??1; // stepping through a door
@@ -1251,6 +1270,7 @@ function actSleep(where){convince("sleep",()=>{
     S.sleeping=true;setPose("sleep",9999);say("Night night… 💤");afterCare();});});}
 function wake(grumpy=true){if(!S.sleeping&&chu.pose!=="sleep")return false;
  S.sleeping=false;chu.pose=null;setPose("stretch",1.8);
+ chu.awakeGraceUntil=now()+10*60*1000; // tap-woken: groggy grace, no instant re-sleep
  if(grumpy){chu.grumpyUntil=now()+6000;say("Mmm… five more minutes… 😖");}
  else say("I'm up, I'm up! ☀️");afterCare();return true;}
 /* ---------- fetch: real ball physics, nick throws, Chu retrieves ----------
@@ -1967,7 +1987,7 @@ function villagerRoutine(){
    if(st.travel)continue; // already walking somewhere
    if(now()<st.visitUntil)continue; // mid-visit/hangout
    let room;
-   if(h>=22||h<6)room=npc.home;                       // sleep at home
+   if(isBedtime()||isWindDown())room=npc.home;        // wind down + sleep at home
    else if(h<9)room=npc.home;                         // morning garden tending
    else if(h<17)room=npc.id==="bramble"?"shop":npc.home; // shop hours
    else if(h<20)room=pick(["town","park",npc.home]);  // afternoon/evening wander
@@ -1975,14 +1995,24 @@ function villagerRoutine(){
    if(st.room!==room){
      // physically walk there: out their door, through town, in the door
      if(st.room===chu.room)npcSay(npc.id,
-       h>=22||h<6?"I have to sleep… 💤":h<9?"I have to tend my garden! 🌻":
+       isBedtime()?"I have to sleep… 💤":isWindDown()?pick(WIND_LINES[npc.id]):
+       h<9?"Morning! I have to tend my garden! 🌻":
        h<17?"I have to open my shop! 🛒":"Time to wander! 💙");
-     const target=room==="shop"?[300,410]:room===npc.home?[210,470]
+     const target=room==="shop"?[300,410]
+       :room===npc.home?(isBedtime()?[120,475]:[210,470])
        :room==="park"?[210,470]:[rnd(90,330),650];
      npcGo(npc,room,target,()=>{
-       if((h>=22||h<6)&&st.room===npc.home)npcAnim(st,"sit",6);},
-       {purpose:"routine"});}
-   else if(h>=22||h<6)npcAnim(st,"sit",6);}}
+       if(isBedtime()&&st.room===npc.home){st.x=120;st.y=468;
+         st.face="front";npcAnim(st,"sit",30);}},
+       {purpose:isBedtime()?"bedtime":isWindDown()?"wind down":"routine"});}
+   else if(isBedtime()){ // home already: get into bed and sleep
+     if(Math.hypot(st.x-120,st.y-468)>24&&!st.path.length)
+       st.path=findPath(st.room,st.x,st.y,120,492);
+     else{st.x=120;st.y=468;st.face="front";npcAnim(st,"sit",30);}}
+   else if(isWindDown()&&st.windDay!==etDay()){st.windDay=etDay();
+     if(st.room===chu.room)npcSay(npc.id,pick(WIND_LINES[npc.id]));}
+   else if(h>=6&&h<9&&st.mornDay!==etDay()){st.mornDay=etDay();
+     if(st.room===chu.room)npcSay(npc.id,"Morning! Garden time! 🌻☀️");}}}
 /* ---------- dialogue: scripted lines + AI-ready conversations ----------
    Script handles everyday talk instantly and free. When CHAT_API_URL is
    set (Cloudflare Workers AI worker), real AI replies layer on
@@ -2138,7 +2168,7 @@ function linesRepeat(lines){
    if(!n||seen.has(n))return true;seen.add(n);}
  return false;}
 async function playExchange(aId,bId,ctx="greeting"){
- if(exchangeBusy||S.sleeping)return null;
+ if(exchangeBusy||S.sleeping||isBedtime())return null; // asleep: no exchanges
  exchangeBusy=true;
  let lines=null,usedAI=false,aiTopic=null,aiWish=false;
  // Cadence (nick): they can afford ~117 AI conversations/day, so
@@ -2298,12 +2328,22 @@ function gardenAuto(){
 function selfCare(){
  if(chu.travel)return true; // mid-journey: finish the trip first
  const n=S.needs;
- if(S.sleeping){ // wake herself: rested, morning, or nap over
+ if(S.sleeping){ // wake herself: 6 AM morning, nap over at 2, or rested
    const h=etParts().hour;
-   if(!isNapTime()&&phase()!=="night"&&(n.energy>=92||h>=7)){
+   if(isBedtime()&&!isNapTime())return true; // 10 PM-6 AM: stay asleep
+   if(!isNapTime()&&(h>=6&&h<12||phase()!=="night"&&(n.energy>=92||h>=7))){
      S.sleeping=false;chu.pose=null;setPose("stretch",1.8);
-     say("All rested! ☀️💙");afterCare();}
+     say(h<9?"Morning! ☀️ Garden time! 🌻":"All rested! ☀️💙");afterCare();
+     if(h>=6&&h<9)setTimeout(()=>{if(!S.sleeping)gardenAuto();},2500);}
    return true;}
+ if(isWindDown()&&windDownDay!==etDay()&&chu.room!=="ar"){
+   windDownDay=etDay();say(pick(WIND_LINES.chu),4);
+   if(!chu.pose&&!chu.path.length)chuGo("bedroom",[210,560],null,{purpose:"wind down"});
+   return true;}
+ if(isBedtime()&&chu.room!=="ar"&&now()>(chu.awakeGraceUntil||0)
+    &&careReady("bedtime",600)){
+   say(pick(["Bedtime… night night, town. 🌙💤","10 o'clock — I have to sleep. 💤"]),3.4);
+   chu.pose=null;busy(3);actSleep("bed");return true;}
  if(chu.pose||now()<chu.busyUntil||chu.bakingUntil>now())return false;
  if(chu.path.length&&n.bathroom<85&&n.hunger>25)return false;
  if(n.bathroom>=50&&careReady("toilet",600)){
@@ -2392,7 +2432,7 @@ let npcT=5,meetT=15;const meetCooldown={};
 // villagers who bump into each other (town, park, shops, visits) stop
 // and chat — AI when the exchange budget allows, scripted otherwise
 function meetCheck(){
- if(S.sleeping||isStorm()||exchangeBusy)return;
+ if(S.sleeping||isStorm()||exchangeBusy||isBedtime())return;
  for(let i=0;i<NPCS.length;i++)for(let j=i+1;j<NPCS.length;j++){
   const a=NPCS[i],b=NPCS[j],sa=npcState[a.id],sb=npcState[b.id];
   if(sa.travel||sb.travel)continue;
@@ -2418,6 +2458,7 @@ function npcLife(dt){
    st.t-=dt;
    if(st.travel){/* walking somewhere on purpose: no random detours */}
    else if(st.cookUntil>now()||st.eatUntil>now()){st.path=[];}
+   else if(isBedtime()&&st.room===npc.home){st.path=[];npcAnim(st,"sit",30);}
    else if(st.t<=0){st.t=rnd(5,11);const roll=Math.random();
      if(roll<0.62)st.path=findPath(st.room,st.x,st.y,rnd(60,W-60),rnd(400,H-90));
      else if(roll<0.78)npcHop(st,rnd(22,40));
@@ -2432,7 +2473,7 @@ function npcLife(dt){
  if(npcT<=0){npcT=rnd(50,100);
    const friends=NPCS.filter(n=>n.id!=="bramble"&&(S.friends[n.id]||0)>=2
      &&!npcState[n.id].travel);
-   if(friends.length&&Math.random()<0.6&&!S.sleeping){
+   if(friends.length&&Math.random()<0.6&&!S.sleeping&&!isBedtime()&&!isWindDown()){
      const npc=pick(friends),st=npcState[npc.id];
      const kind=pick(["visit","park","walk"]);
      if(kind==="visit"&&["living","kitchen","garden"].includes(chu.room)){
