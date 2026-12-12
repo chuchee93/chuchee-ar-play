@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.14.2";
+const W=420,H=760,VERSION="1.15.0";
 /* AI chat endpoint (Cloudflare Workers AI worker). Empty =
    scripted dialogue only. Set after the chuchee-chat worker is deployed and
    the worker in worker/chat-worker.js is deployed. */
@@ -501,8 +501,8 @@ const ROOMS={
  bedroom:{indoor:true,colliders:[[40,300,190,110,"bed"],[320,280,70,90,"dresser"],[330,520,60,60,"lamp"]],
    spots:{bed:[135,440],lamp:[300,600]}},
  garden:{indoor:false,colliders:[],spots:{gate:[210,700]}},
- town:{indoor:false,colliders:[[20,240,150,140,"shop"],[250,240,150,140,"house"],[180,520,60,60,"lamp"]],
-   spots:{shop:[95,420],house:[325,420],street:[210,560]}},
+ town:{indoor:false,colliders:[[14,236,104,150,"shop"],[158,236,104,150,"mochi house"],[302,236,104,150,"clover house"],[58,452,104,140,"pip house"],[258,452,104,140,"bramble house"]],
+   spots:{shop:[66,422],street:[210,650]}},
  shop:{indoor:true,colliders:[[40,300,340,60,"counter"],[30,180,80,90,"shelf"],[310,180,80,90,"shelf"]],
    spots:{counter:[210,410]}},
  park:{indoor:false,colliders:[[30,300,80,80,"tree"],[310,300,80,80,"tree"],[150,560,120,40,"bench"],[280,600,110,70,"pond"]],
@@ -570,7 +570,7 @@ function stepPhysics(dt){
    chu.squashUntil=now()+140; // landing squash: weight hitting the ground
  }}
 let ball=null,particles=[],npcState={};
-for(const n of NPCS)npcState[n.id]={room:n.home,x:rnd(90,330),y:rnd(420,600),path:[],t:rnd(2,8),visitUntil:0,face:"front",step:0,airY:0,vy:0,hopping:false,squashUntil:0,anim:null,animUntil:0,talkUntil:0,blinkNext:Date.now()+rnd(1500,4500),blinkUntil:0};
+for(const n of NPCS)npcState[n.id]={room:n.home,x:rnd(90,330),y:rnd(420,600),path:[],t:rnd(2,8),visitUntil:0,face:"front",step:0,airY:0,vy:0,hopping:false,squashUntil:0,anim:null,animUntil:0,talkUntil:0,blinkNext:Date.now()+rnd(1500,4500),blinkUntil:0,speed:70,travel:null,doorFade:1};
 // 8-direction facing from a movement vector (screen coords: +y = toward viewer)
 function dir8(dx,dy){const a=Math.atan2(dy,dx)*180/Math.PI;
  if(a>=-22.5&&a<22.5)return"right";if(a>=22.5&&a<67.5)return"se";
@@ -584,6 +584,11 @@ function npcAnim(st,name,secs=1.6){st.anim=name;st.animUntil=now()+secs*1000;}
 // 420px figure height / feet anchor, so villagers match her size and mass.
 function npcSprite(npc,st){
  const id=npc.id,frontish=["front","se","sw"].includes(st.face);
+ if(st.path.length){const i=Math.floor(st.step*0.85)%4;
+   if(st.face==="right")return{name:`npc-${id}-walk-side-${i}`};
+   if(st.face==="left")return{name:`npc-${id}-walk-side-${i}`,flip:true};
+   if(["back","ne","nw"].includes(st.face))return{name:`npc-${id}-walk-back-${i}`};
+   return{name:`npc-${id}-walk-front-${i}`};}
  if(st.cookUntil>now()){const e=(now()-st.cookStart)/1000;
    return{name:"npc-"+id+"-cook-"+(e>st.cookSecs-1.2?3:e>st.cookSecs-2.4?2:Math.floor(e*2.2)%2)};}
  if(st.eatUntil>now()){const e=(now()-st.eatStart)/1000+(st.eatOff||0);
@@ -609,10 +614,127 @@ function toast(t){const el=$("toast");el.textContent=t;el.style.display="block";
  clearTimeout(toastT);toastT=setTimeout(()=>el.style.display="none",2600);}
 function hearts(x,y,n=6,emoji="💙"){for(let i=0;i<n;i++)particles.push({x:x+rnd(-24,24),y:y+rnd(-10,10),vy:rnd(-46,-26),vx:rnd(-12,12),life:1.4,emoji});}
 function goTo(x,y,speed=120){chu.path=findPath(chu.room,chu.x,chu.y,x,y);chu.speed=speed;chu.pose=null;}
-function goRoom(room,x=210,y=560){chu.room=room;S.room=room;chu.x=x;chu.y=y;chu.path=[];chu.pose=null;ball=null;
+function goRoom(room,x=210,y=560){cancelTravel(chu);chu.room=room;S.room=room;chu.x=x;chu.y=y;chu.path=[];chu.pose=null;ball=null;
  updateARBar();save();}
 function busy(secs){chu.busyUntil=now()+secs*1000;}
 function setPose(pose,secs){chu.pose=pose;chu.poseStart=now();chu.poseSecs=secs;chu.poseUntil=now()+secs*1000;chu.path=[];}
+
+/* ---------- physical travel: NO teleporting on autonomy trips ----------
+   Everyone walks: room -> door (door opens, step through) -> next room
+   -> ... -> destination building door -> inside. Shopping means walking
+   to town and visibly entering the Paw Shop; visiting a friend means
+   walking to town and entering their house — or, if they are not home,
+   walking to wherever they actually are. Same for every villager:
+   routines, visits, shop hours and hangouts all travel on foot through
+   doors, pathfinding around colliders. The view/room indicator follows
+   Chu room by room so nick can watch her journey. */
+const TOWN_BUILDINGS={
+ shop:{x:14,y:236,w:104,h:150,door:[66,422],label:"🐾 Paw Shop",roof:"#c94f6d",wall:"#f2c48d"},
+ "friend-mochi":{x:158,y:236,w:104,h:150,door:[210,422],label:"🐱 Mochi",roof:"#e07b39",wall:"#f7e3c8"},
+ "friend-clover":{x:302,y:236,w:104,h:150,door:[354,422],label:"🐰 Clover",roof:"#5aa469",wall:"#dff3e2"},
+ "friend-pip":{x:58,y:452,w:104,h:140,door:[110,628],label:"🐦 Pip",roof:"#5a7ac8",wall:"#d9ecf7"},
+ "friend-bramble":{x:258,y:452,w:104,h:140,door:[310,628],label:"🦊 Bramble",roof:"#b85c38",wall:"#f3ddc8"}};
+const WORLD_GRAPH={
+ living:["kitchen","bedroom","bathroom","garden","town"],
+ kitchen:["living","garden"],bedroom:["living"],bathroom:["living"],
+ garden:["living","kitchen","town","park"],
+ town:["living","garden","park","shop","friend-mochi","friend-clover","friend-pip","friend-bramble"],
+ park:["town","garden"],shop:["town"],
+ "friend-mochi":["town"],"friend-clover":["town"],
+ "friend-pip":["town"],"friend-bramble":["town"]};
+const DOOR_POINTS={
+ living:{town:[210,716],garden:[64,716],kitchen:[356,716],bedroom:[392,470],bathroom:[28,470]},
+ kitchen:{living:[64,716],garden:[356,716]},
+ bedroom:{living:[210,716]},bathroom:{living:[210,716]},
+ garden:{living:[64,716],kitchen:[140,716],town:[250,716],park:[356,716]},
+ park:{town:[64,716],garden:[356,716]},
+ town:{living:[210,716],garden:[64,716],park:[356,716],
+   shop:TOWN_BUILDINGS.shop.door,"friend-mochi":TOWN_BUILDINGS["friend-mochi"].door,
+   "friend-clover":TOWN_BUILDINGS["friend-clover"].door,
+   "friend-pip":TOWN_BUILDINGS["friend-pip"].door,
+   "friend-bramble":TOWN_BUILDINGS["friend-bramble"].door},
+ shop:{town:[210,716]}};
+for(const n of NPCS)DOOR_POINTS[n.home]={town:[210,716]};
+const DOOR_LABELS={living:"🏠 Home",kitchen:"🍳 Kitchen",bedroom:"🛏️ Bedroom",
+ bathroom:"🛁 Bathroom",garden:"🌻 Garden",town:"🏘️ Town",park:"🌳 Park",shop:"🐾 Paw Shop"};
+function doorPoint(room,next){return DOOR_POINTS[room]?.[next]||[210,716];}
+function routeRooms(from,to){
+ if(from===to)return[from];
+ const prev={[from]:null},q=[from];
+ while(q.length){const r=q.shift();
+   for(const n of WORLD_GRAPH[r]||[]){if(n in prev)continue;
+     prev[n]=r;if(n===to){const route=[to];let c=to;
+       while(prev[c]){c=prev[c];route.unshift(c);}return route;}
+     q.push(n);}}
+ return[from,to];}
+function roomHomeSpot(room){
+ return{garden:[210,680],park:[210,470],town:[210,650],shop:[210,410],
+  "friend-mochi":[180,470],"friend-clover":[180,470],
+  "friend-pip":[180,470],"friend-bramble":[180,470]}[room]||[210,560];}
+function actorWalk(actor,x,y,speed){
+ actor.path=findPath(actor.room,actor.x,actor.y,x,y);
+ if(speed)actor.speed=speed;}
+function startTravel(actor,dest,target,onArrive,opts={}){
+ if(actor===chu&&chu.room==="ar"){exitAR();chu.room="living";S.room="living";chu.x=210;chu.y=560;}
+ const from=actor.room,route=routeRooms(from,dest);
+ actor.pose=null;if(actor.anim!==undefined)actor.anim=null;
+ actor.doorFade=1;
+ const t={dest,target:target||roomHomeSpot(dest),onArrive,route,leg:0,
+   stage:route.length>1?"walk-door":"walk-target",wait:0,
+   purpose:opts.purpose||"",visited:[from],doorFrom:null,doorTo:null};
+ actor.travel=t;
+ const speed=opts.speed||(actor===chu?152:96);
+ if(t.stage==="walk-door"){const[dx,dy]=doorPoint(from,route[1]);
+   actorWalk(actor,dx,dy,speed);}
+ else actorWalk(actor,t.target[0],t.target[1],speed);
+ return t;}
+function cancelTravel(actor){if(actor){actor.travel=null;actor.doorFade=1;}}
+function doorIsOpen(room,next){
+ const actors=[chu,...NPCS.map(n=>npcState[n.id])];
+ return actors.some(a=>a.travel&&a.travel.doorFrom===room&&
+   a.travel.doorTo===next&&
+   (a.travel.stage==="door-out"||a.travel.stage==="door-in"));}
+function travelTick(actor,dt,isChu){
+ const t=actor.travel;if(!t)return;
+ if(t.stage==="walk-door"||t.stage==="walk-target"){
+   if(actor.path.length)return;
+   if(t.stage==="walk-target"){actor.travel=null;actor.doorFade=1;
+     if(t.onArrive)t.onArrive();return;}
+   // reached the door: it opens, she steps through
+   t.stage="door-out";t.wait=0.55;
+   t.doorFrom=actor.room;t.doorTo=t.route[t.leg+1];
+   const[dx,dy]=doorPoint(actor.room,t.doorTo);
+   actor.face=dir8(dx-actor.x,dy-actor.y)||"front";
+   if(Math.abs(dy-actor.y)<8&&Math.abs(dx-actor.x)<8)actor.face="front";
+   return;}
+ if(t.stage==="door-out"){
+   t.wait-=dt;actor.doorFade=clamp(t.wait/0.55,0,1);
+   if(t.wait>0)return;
+   const prev=actor.room;actor.room=t.doorTo;t.leg++;
+   t.visited.push(actor.room);
+   const[dx,dy]=doorPoint(actor.room,prev);
+   actor.x=dx;actor.y=dy>=700?694:dy; // just inside the door she entered
+   actor.face="front";actor.path=[];
+   t.stage="door-in";t.wait=0.45;actor.doorFade=0;
+   if(isChu){S.room=actor.room;ball=null;updateHUD();save();
+     toast("📍 Chuchee is in the "+ROOMNAMES[actor.room]);}
+   return;}
+ if(t.stage==="door-in"){
+   t.wait-=dt;actor.doorFade=clamp(1-t.wait/0.45,0,1);
+   if(t.wait>0)return;
+   actor.doorFade=1;t.doorFrom=null;t.doorTo=null;
+   if(t.leg<t.route.length-1){t.stage="walk-door";
+     const[dx,dy]=doorPoint(actor.room,t.route[t.leg+1]);
+     actorWalk(actor,dx,dy);}
+   else{t.stage="walk-target";
+     actorWalk(actor,t.target[0],t.target[1]);}
+   return;}}
+function chuGo(room,target,cb,opts){return startTravel(chu,room,target,cb,opts);}
+function npcGo(npc,dest,target,cb,opts){
+ const st=npcState[npc.id];
+ st.visitUntil=Math.max(st.visitUntil||0,now()+45000);
+ return startTravel(st,dest,target,cb,opts);}
+
 function emotion(){
  const n=S.needs;
  if(S.sleeping||chu.pose==="sleep")return"sleepy";
@@ -777,14 +899,28 @@ function drawRoom(){
        if(canWater(p)&&p.moisture<35&&st<3){ctx.font="14px serif";ctx.fillText("💧?",x-26,y-34);}}}
    ctx.font="26px serif";ctx.fillText("🪣",368,712);}
  else if(r==="town"){drawSky();ground();
-   ctx.fillStyle="#b8b0a4";ctx.fillRect(0,430,W,H-430);
-   ctx.fillStyle="#fff8";for(let y=470;y<H;y+=64)ctx.fillRect(196,y,28,34);
-   rr(20,260,150,140,10,"#f2c48d");ctx.beginPath();ctx.moveTo(8,262);ctx.lineTo(95,200);ctx.lineTo(182,262);ctx.fillStyle="#c94f6d";ctx.fill();
-   rr(66,320,58,80,8,"#8a5a33");rr(34,282,44,40,6,"#bfe9ff");
-   ctx.fillStyle="#17365e";ctx.font="bold 19px sans-serif";ctx.fillText("🐾 PAW SHOP",95,246);
-   rr(250,260,150,140,10,"#a8d4f0");ctx.beginPath();ctx.moveTo(238,262);ctx.lineTo(325,200);ctx.lineTo(412,262);ctx.fillStyle="#5a7ac8";ctx.fill();
-   rr(300,320,52,80,8,"#5a4a7a");ctx.fillStyle="#17365e";ctx.font="bold 16px sans-serif";ctx.fillText("🏠 Friends",325,246);
-   tree(210,470,.7);}
+   ctx.fillStyle="#b8b0a4";ctx.fillRect(0,398,W,H-398); // street
+   ctx.fillStyle="#fff8";for(let x=18;x<W;x+=56)ctx.fillRect(x,424,30,7);
+   for(let x=18;x<W;x+=56)ctx.fillRect(x,648,30,7);
+   // every building is real: the Paw Shop + each friend's own house,
+   // each with its own door she visibly walks through
+   for(const[room,b]of Object.entries(TOWN_BUILDINGS)){
+     rr(b.x,b.y+24,b.w,b.h-24,10,b.wall);
+     ctx.beginPath();ctx.moveTo(b.x-8,b.y+28);ctx.lineTo(b.x+b.w/2,b.y-16);
+     ctx.lineTo(b.x+b.w+8,b.y+28);ctx.fillStyle=b.roof;ctx.fill();
+     rr(b.x+10,b.y+44,30,32,6,"#bfe9ff");rr(b.x+b.w-40,b.y+44,30,32,6,"#bfe9ff");
+     const open=doorIsOpen("town",room)||doorIsOpen(room,"town");
+     const dx=b.door[0]-21,dy=b.y+b.h-72;
+     rr(dx,dy,42,72,7,open?"#241a12":"#8a5a33"); // doorway / closed door
+     if(open){rr(dx+34,dy+4,16,68,5,"#a9744f"); // door swung open
+       ctx.font="16px serif";ctx.fillText("✨",b.door[0],dy-12);}
+     else{ctx.fillStyle="#ffd98a";ctx.beginPath();
+       ctx.arc(dx+34,dy+38,3.4,0,7);ctx.fill();}
+     ctx.fillStyle="#17365e";ctx.font="bold 14px sans-serif";
+     ctx.fillText(b.label,b.x+b.w/2,b.y+36);}
+   ctx.fillStyle="#17365e";ctx.font="bold 13px sans-serif";
+   ctx.fillText("🏠 Chu's house ↓",210,742);
+   ctx.fillText("🌻 Garden ↓",64,742);ctx.fillText("🌳 Park ↓",356,742);}
  else if(r==="shop"){wallRoom("#f7e3c8","#b98a5e");
    rr(30,180,80,90,8,"#a9744f");rr(310,180,80,90,8,"#a9744f");
    ctx.font="26px serif";ctx.fillText("🌱🧁",70,225);ctx.fillText("🎾🧼",350,225);
@@ -840,6 +976,20 @@ function drawRoom(){
    for(let i=0;i<16;i++){const x=(i*83+Math.sin(performance.now()/700+i*2)*22)%W,y=380+(i*43)%300;
      ctx.globalAlpha=.4+.6*Math.abs(Math.sin(performance.now()/500+i));ctx.beginPath();ctx.arc(x,y,2.4,0,7);ctx.fill();}
    ctx.globalAlpha=1;}
+ // doors to neighbouring rooms, labelled; the one in use swings open
+ if(r!=="town"&&DOOR_POINTS[r])for(const[next,[dx,dy]]of Object.entries(DOOR_POINTS[r])){
+   const open=doorIsOpen(r,next)||doorIsOpen(next,r);
+   const label=DOOR_LABELS[next]||ROOMNAMES[next]||next;
+   if(dy>=700){rr(dx-23,668,46,92,8,open?"#241a12":"#8a5a33");
+     if(open)rr(dx+16,672,15,88,5,"#a9744f");
+     else{ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(dx+15,716,3.2,0,7);ctx.fill();}
+     ctx.fillStyle="#17365e";ctx.font="bold 11px sans-serif";
+     ctx.fillText(label,dx,656);}
+   else{const sideX=dx<100?0:W-34;
+     rr(sideX,dy-52,34,104,8,open?"#241a12":"#8a5a33");
+     if(open)rr(sideX+(dx<100?26:-8),dy-48,14,96,5,"#a9744f");
+     ctx.fillStyle="#17365e";ctx.font="bold 11px sans-serif";
+     ctx.fillText(label,clamp(dx,62,W-62),dy-64);}}
  // day/night tint
  const p=phase();
  if(p==="night"){ctx.fillStyle="#101e42" + (ROOMS[r]?.indoor?"33":"55");ctx.fillRect(0,0,W,H);}
@@ -861,6 +1011,12 @@ function soilColor(moist){ // dry tilled brown -> dark wet brown
 const maturePlots=()=>S.plots.map((p,i)=>p&&growthStage(p)>=3?i:-1).filter(i=>i>=0);
 function currentSprite(){
  const t=performance.now()/1000;
+ if(chu.path.length&&(chu.pose==="cook"||chu.pose==="eatmeal")){
+   const[tx,ty]=chu.path[0];const dx=tx-chu.x,dy=ty-chu.y;
+   const f=Math.floor(t*8);
+   if(Math.abs(dx)>Math.abs(dy)*1.4)return{name:"walk-side-"+(f%6),flip:dx<0};
+   if(dy>0)return{name:"walk-front-"+(f%4)};
+   return{name:"walk-back-"+(f%4)};}
  if(chu.pose==="cook"){const e=(now()-(chu.poseStart||now()))/1000,total=chu.poseSecs||9;
    return{name:"chu-cook-"+(e>total-1.1?3:e>total-2.2?2:Math.floor(e*2.2)%2)};}
  if(chu.pose==="eatmeal"){const e=(now()-(chu.poseStart||now()))/1000;
@@ -926,6 +1082,7 @@ function drawChu(){
  else if(chu.hopping&&chu.vy>120){sx=0.97;sy=1.04;} // stretch on launch
  else if(chu.pose==="sleep")sy=1+Math.sin(t*1.6)*0.006;
  const fh=sprH(name);
+ ctx.globalAlpha=chu.doorFade??1; // stepping through a door
  // shadow anchored under her feet; shrinks when airborne, widens when laying
  const shW=chu.pose==="lay"||chu.pose==="sleep"?64:42-lift*0.45;
  ctx.beginPath();ctx.ellipse(chu.x,chu.y+6,Math.max(18,shW),10,0,0,7);
@@ -965,13 +1122,15 @@ function drawChu(){
  if(chu.sayUntil>now()){const st=$("stage").getBoundingClientRect();
    const bx=clamp(chu.x,86,W-86),by=Math.max(96,chu.y-fh-24);
    b.style.left=(bx/W*st.width)+"px";b.style.top=(by/H*st.height)+"px";}
- else b.style.display="none";}
+ else b.style.display="none";
+ ctx.globalAlpha=1;}
 function drawNPCs(){
  for(const npc of NPCS){const st=npcState[npc.id];
    if(st.room!==chu.room)continue;
    const walking=st.path.length>0;
    const lift=st.airY||0;
    const ns=NPC_SCALE[npc.id]||0.85;
+   ctx.globalAlpha=st.doorFade??1; // stepping through a door
    ctx.beginPath();ctx.ellipse(st.x,st.y+5,Math.max(14,(34-lift*0.4)*ns),9*ns,0,0,7);ctx.fillStyle="#00000033";ctx.fill();
    // villager 8-direction sprite, same canvas/feet anchor/scale as Chuchee.
    // Walking: grounded step cycle - alternating squash + slight tilt around
@@ -993,7 +1152,8 @@ function drawNPCs(){
      const bx=clamp(st.x,86,W-86),by=Math.max(96,st.y-FIGH*ns-24);
      nb.style.left=(bx/W*stage.width)+"px";nb.style.top=(by/H*stage.height)+"px";}
    else if(nb.dataset.who===npc.id)nb.style.display="none";
-   if(st.bubbleUntil>now())nb.dataset.who=npc.id;}}
+   if(st.bubbleUntil>now())nb.dataset.who=npc.id;
+   ctx.globalAlpha=1;}}
 function drawBall(){if(!ball||ball.room!==chu.room||ball.state==="carried")return;
  const z=ball.z||0,sh=clamp(1-z/320,0.35,1);
  ctx.beginPath();ctx.ellipse(ball.x,ball.y+4,13*sh,4*sh,0,0,7);ctx.fillStyle="#00000033";ctx.fill();
@@ -1019,15 +1179,14 @@ function actEat(foodId){
  const food=FOODS.find(f=>f.id===foodId)||FOODS[0];
  if((S.inv.food[food.id]||0)<=0){toast("No "+food.name+" — buy some at the Paw Shop!");say("We're out… shop time? 🛒");return;}
  convince("eat",()=>{
-   if(chu.room!=="kitchen")goRoom("kitchen",210,560);
-   goTo(300,605);busy(1);
-   setTimeout(()=>{chu.x=300;chu.y=605;setPose("eatmeal",4.2);
+   busy(1);
+   chuGo("kitchen",[300,605],()=>{chu.x=300;chu.y=605;setPose("eatmeal",4.2);
      mealState={room:"kitchen",table:[345,500],until:now()+4200};
      say("Nom nom nom! "+food.icon);
      S.inv.food[food.id]--;S.needs.hunger=clamp(S.needs.hunger+food.hunger,0,100);
      gainHappy(food.happy);
      if(food.bladder)S.needs.bathroom=clamp(S.needs.bathroom+food.bladder,0,100);
-     S.counts.feed++;award("first-feed");hearts(chu.x,chu.y-120,5,"💙");afterCare();},1100);});}
+     S.counts.feed++;award("first-feed");hearts(chu.x,chu.y-120,5,"💙");afterCare();});});}
 function canBake(r){return Object.entries(r.ing).every(([id,n])=>(S.inv.produce[id]||0)>=n);}
 function recipeKnown(r){return (S.counts.bake>0&&S.inv.products[r.id]!=null)||
  Object.keys(r.ing).some(id=>(S.grown[id]||0)>0||(S.inv.produce[id]||0)>0);}
@@ -1037,9 +1196,8 @@ function actBake(recipeId){
  if(!canBake(r)){toast("Missing ingredients for "+r.name);say("Need more from the garden! 🌱");return;}
  closePanel();
  convince("bake",()=>{
-   if(chu.room!=="kitchen")goRoom("kitchen",210,560);
-   const[ox,oy]=ROOMS.kitchen.spots.oven;goTo(ox,oy);busy(1);
-   setTimeout(()=>{if(!canBake(r))return;
+   const[ox,oy]=ROOMS.kitchen.spots.oven;busy(1);
+   chuGo("kitchen",[ox,oy],()=>{if(!canBake(r))return;
      for(const[id,n]of Object.entries(r.ing))S.inv.produce[id]-=n;
      chu.face="front";chu.bakingUntil=now()+5200;setPose("cook",5.2);
      say("Cooking "+r.name+"… stir stir! ♨️",3.6);
@@ -1053,18 +1211,17 @@ function actBake(recipeId){
        say("Ding! "+r.icon+" "+r.name+" ready!");toast("♨️ Baked "+r.icon+" "+r.name);
        log("Baked "+r.name);hearts(chu.x,chu.y-140,8,"✨");afterCare();
        maybeCookTogether(r);},5300);
-   },1000);});}
+   });});}
 function actEatProduct(id){const r=recipeById(id);if(!r||(S.inv.products[id]||0)<=0)return;
  closePanel();
  convince("eat",()=>{
-   if(chu.room!=="kitchen")goRoom("kitchen",210,560);
-   goTo(300,605);busy(1);
-   setTimeout(()=>{chu.x=300;chu.y=605;setPose("eatmeal",4.2);
+   busy(1);
+   chuGo("kitchen",[300,605],()=>{chu.x=300;chu.y=605;setPose("eatmeal",4.2);
      mealState={room:"kitchen",table:[345,500],until:now()+4200};
      say("Mmm! "+r.icon+" "+r.name+"!");
      S.inv.products[id]--;S.needs.hunger=clamp(S.needs.hunger+r.hunger,0,100);
      gainHappy(r.happy);
-     S.counts.feed++;award("first-feed");hearts(chu.x,chu.y-120,7,"💙");afterCare();},1100);});}
+     S.counts.feed++;award("first-feed");hearts(chu.x,chu.y-120,7,"💙");afterCare();});});}
 function sellProduct(id){if((S.inv.products[id]||0)<=0)return;const r=recipeById(id);
  S.inv.products[id]--;S.coins+=r.sell;S.counts.sell++;award("first-sale");
  say("Bramble: Homemade! 🪙"+r.sell+"!");log("Sold "+r.name+" for "+r.sell+" coins");
@@ -1077,24 +1234,21 @@ function giftProduct(npcId,id){if((S.inv.products[id]||0)<=0)return;const r=reci
  hearts(chu.x,chu.y-130,10,"💗");log("Gifted "+r.name+" to "+npc.name);
  afterCare();closePanel();}
 function actBath(){convince("bath",()=>{
-  if(chu.room!=="bathroom")goRoom("bathroom",210,560);
-  const[tx,ty]=ROOMS.bathroom.spots.tub;goTo(tx,ty);busy(1);
-  setTimeout(()=>{chu.x=115;chu.y=352;setPose("bath",4);say("Splash splash! 🫧");
+  const[tx,ty]=ROOMS.bathroom.spots.tub;busy(1);
+  chuGo("bathroom",[tx,ty],()=>{chu.x=115;chu.y=352;setPose("bath",4);say("Splash splash! 🫧");
     S.needs.cleanliness=100;gainHappy(10);
-    S.counts.bath++;award("first-bath");hearts(chu.x,chu.y-130,7,"🫧");afterCare();},1100);});}
+    S.counts.bath++;award("first-bath");hearts(chu.x,chu.y-130,7,"🫧");afterCare();});});}
 function actToilet(){convince("toilet",()=>{
-  if(chu.room!=="bathroom")goRoom("bathroom",210,560);
-  const[tx,ty]=ROOMS.bathroom.spots.toilet;goTo(tx,ty);busy(1);
-  setTimeout(()=>{chu.x=345;chu.y=402;setPose("toilet",2.6);say("Privacy please! 🚪");
+  const[tx,ty]=ROOMS.bathroom.spots.toilet;busy(1);
+  chuGo("bathroom",[tx,ty],()=>{chu.x=345;chu.y=402;setPose("toilet",2.6);say("Privacy please! 🚪");
     setTimeout(()=>{S.needs.bathroom=0;say("Ahh, much better! 💙");toast("🚽 Flush!");
-      gainHappy(4);afterCare();},2400);},1100);});}
+      gainHappy(4);afterCare();},2400);});});}
 function actSleep(where){convince("sleep",()=>{
-  if(where==="bed"&&chu.room!=="bedroom")goRoom("bedroom",210,560);
-  if(where==="couch"&&chu.room!=="living")goRoom("living",210,560);
+  const room=where==="bed"?"bedroom":"living";
   const spot=where==="bed"?ROOMS.bedroom.spots.bed:ROOMS.living.spots.couch;
-  goTo(spot[0],spot[1]);
-  setTimeout(()=>{if(where==="bed"){chu.x=135;chu.y=368;}else{chu.x=120;chu.y=362;}
-    S.sleeping=true;setPose("sleep",9999);say("Night night… 💤");afterCare();},1000);});}
+  chuGo(room,spot,()=>{
+    if(where==="bed"){chu.x=135;chu.y=368;}else{chu.x=120;chu.y=362;}
+    S.sleeping=true;setPose("sleep",9999);say("Night night… 💤");afterCare();});});}
 function wake(grumpy=true){if(!S.sleeping&&chu.pose!=="sleep")return false;
  S.sleeping=false;chu.pose=null;setPose("stretch",1.8);
  if(grumpy){chu.grumpyUntil=now()+6000;say("Mmm… five more minutes… 😖");}
@@ -1111,7 +1265,7 @@ const LOST_SPEED=3200; // px/s in game coords: crossing the whole screen in ~0.1
 let ballDrag=null;
 function actFetch(player=true){
  if(S.sleeping){wake();return;}
- if(player)closeDrawer();
+ if(player){closeDrawer();cancelTravel(chu);}
  if((S.inv.ball||0)<=0){say(pick(["My ball is gone… 🥺","No ball… I miss fetch. 🎾💔"]),3.6);
    toast("No tennis ball — Chu will buy one herself, or gift her one at the Paw Shop 🎾");return;}
  if(ball&&ball.room===chu.room&&["idle","drop","held"].includes(ball.state)){
@@ -1182,19 +1336,20 @@ function stepBall(dt){
      if(ball.player)addAttention(2);
      S.counts.fetch++;if(S.counts.fetch>=10)award("fetch10");
      S.stars+=1;afterCare();}}}
-function actRead(){if(chu.room!=="living")goRoom("living",210,560);
- const[sx,sy]=ROOMS.living.spots.couch;goTo(sx,sy);
- setTimeout(()=>{chu.x=120;chu.y=356;setPose("read",6);say("Once upon a time… 📖");
-   gainHappy(7);afterCare();},1000);}
+function actRead(){
+ const[sx,sy]=ROOMS.living.spots.couch;
+ chuGo("living",[sx,sy],()=>{chu.x=120;chu.y=356;setPose("read",6);
+   say("Once upon a time… 📖");gainHappy(7);afterCare();});}
 function actSitLay(pose){
  // on the couch she sits/lays ON the cushion; elsewhere she settles where she is
- if(chu.room==="living"){const[sx,sy]=ROOMS.living.spots.couch;goTo(sx,sy);
-   setTimeout(()=>{chu.x=120;chu.y=pose==="lay"?362:pose==="dangle"?394:356;
-     setPose(pose,8);say(pose==="lay"?"Comfy… 💙":"Sitting pretty!");},900);}
+ if(chu.room==="living"){const[sx,sy]=ROOMS.living.spots.couch;
+   chuGo("living",[sx,sy],()=>{chu.x=120;
+     chu.y=pose==="lay"?362:pose==="dangle"?394:356;
+     setPose(pose,8);say(pose==="lay"?"Comfy… 💙":"Sitting pretty!");});}
  else{setPose(pose,8);say(pose==="lay"?"Comfy… 💙":"Sitting pretty!");}
  gainHappy(3);afterCare();}
 function actWater(plotIdx){
- if(chu.room!=="garden")goRoom("garden",210,680);
+ if(chu.room!=="garden"){chuGo("garden",[210,680],()=>actWater(plotIdx));return;}
  // exactly two waterings a day: never bother with a third
  let targets=plotIdx!=null?[plotIdx]:plotsNeedingWater(S.plots);
  targets=targets.filter(i=>S.plots[i]&&canWater(S.plots[i]));
@@ -1216,6 +1371,8 @@ function actWater(plotIdx){
    next();});}
 function actPlant(plotIdx,seedId){
  const pl=plantById(seedId);if(!pl)return;
+ if(chu.room!=="garden"){const[x,y]=PLOTPOS[plotIdx];
+   chuGo("garden",[x,y+52],()=>actPlant(plotIdx,seedId));return;}
  if(!pl.seasons.includes(season())){toast(pl.name+" can't grow in "+season()+"!");return;}
  if((S.inv.seeds[seedId]||0)<=0){toast("No "+pl.name+" seeds!");return;}
  S.inv.seeds[seedId]--;S.plots[plotIdx]={id:seedId,plantedAt:now(),moisture:80,notified:false,waterDay:etDay(),waterCount:0,dryPenalty:0};
@@ -1223,11 +1380,11 @@ function actPlant(plotIdx,seedId){
 function actHarvest(plotIdx){const p=S.plots[plotIdx];if(!p)return;
  const pl=plantById(p.id);
  if(growth(p)<1){toast(pl.name+" needs "+Math.ceil(pl.days-(now()-p.plantedAt)/864e5)+" more day(s)");return;}
- const[x,y]=PLOTPOS[plotIdx];goTo(x,y+52);
- setTimeout(()=>{setPose("grab",1);S.plots[plotIdx]=null;
+ const[x,y]=PLOTPOS[plotIdx];
+ chuGo("garden",[x,y+52],()=>{setPose("grab",1);S.plots[plotIdx]=null;
    S.inv.produce[p.id]=(S.inv.produce[p.id]||0)+1;
    S.grown[p.id]=(S.grown[p.id]||0)+1;S.counts.harvest++;award("first-harvest");
-   say("Harvested "+pl.icon+" "+pl.name+"!");log("Harvested "+pl.name);hearts(x,y-40,6,"✨");afterCare();},900);}
+   say("Harvested "+pl.icon+" "+pl.name+"!");log("Harvested "+pl.name);hearts(x,y-40,6,"✨");afterCare();});}
 function giftFlower(npcId,flowerId){
  if((S.inv.produce[flowerId]||0)<=0)return;
  S.inv.produce[flowerId]--;S.friends[npcId]=clamp((S.friends[npcId]||0)+1,0,10);
@@ -1247,7 +1404,7 @@ function showCropBanner(text){
  clearTimeout(cropBannerT);
  cropBannerT=setTimeout(()=>b.style.display="none",9000);}
 $("cropBanner").onclick=()=>{$("cropBanner").style.display="none";
- if(chu.room!=="garden")goRoom("garden",210,680);};
+ if(chu.room!=="garden")chuGo("garden",[210,680],null,{purpose:"garden"});};
 function checkMatureCrops(){
  const fresh=[];
  S.plots.forEach((p,i)=>{if(p&&growthStage(p)>=3&&!p.notified){
@@ -1281,7 +1438,8 @@ function roomActions(){
    B("📖 Read together",actRead);}
  if(r==="kitchen"){B("🧑‍🍳 Recipe Book",()=>openPanel("recipes"),"gold");}
  if(r==="bedroom"){B("🛏️ Lay down",()=>actSitLay("lay"));}
- if(r==="town"){B("🐾 Enter Paw Shop",()=>{goRoom("shop",210,560);say("Hi Bramble! 🦊");});
+ if(r==="town"){B("🐾 Enter Paw Shop",()=>{closeDrawer();
+     chuGo("shop",[210,410],()=>say("Hi Bramble! 🦊"),{purpose:"shopping"});});
    for(const n of NPCS)B("🏠 Visit "+n.name,()=>visitFriend(n.id));}
  if(r==="shop"){B("🛒 Shop",()=>openPanel("shop"));}
  if(r==="park"){
@@ -1298,10 +1456,42 @@ function roomActions(){
    B("🎾 Fetch in AR",()=>actFetch(),"green");
    B("📷 Photo together",()=>{say("Cheese! 📷💙",3);photoAR();},"pink");}
  return a;}
-function visitFriend(id){const npc=NPCS.find(n=>n.id===id);
- goRoom(npc.home,150,470);
- if(phase()!=="night"){npcState[id].room=npc.home;npcState[id].x=300;npcState[id].y=450;}
- say("Hi "+npc.name+"! 💙");}
+function chuVisitFriend(id,opts={}){
+ // Hang out with a friend the physical way: walk to town and enter
+ // their house if they are home; if they are out, walk to wherever
+ // they actually are (park / town / shop / another house) and meet.
+ const npc=NPCS.find(n=>n.id===id),st=npcState[id];
+ if(chu.travel||S.sleeping)return false;
+ const greet=()=>{
+   if(st.room!==chu.room&&(opts.retries||0)<2){
+     chuVisitFriend(id,{...opts,retries:(opts.retries||0)+1});return;}
+   st.face=dir8(chu.x-st.x,chu.y-st.y);npcAnim(st,"wave",1.6);npcHop(st,34);
+   say("Hi "+npc.name+"! 💙",3.2);
+   S.friends[id]=clamp((S.friends[id]||0)+0.3,0,10);
+   if(S.friends[id]>=5)award("besties");
+   log("Chu hung out with "+npc.name+" 💗");afterCare();
+   setTimeout(()=>{if(st.room===chu.room&&!st.travel)
+     playExchange("chu",id,"friendship");},1600);
+   if(opts.returnHome)setTimeout(()=>{
+     if(!chu.travel&&!chu.pose&&!S.sleeping&&chu.room!=="living"){
+       say("Bye "+npc.name+"! Heading home 💙",3);
+       chuGo("living",roomHomeSpot("living"),null,{purpose:"home from visit"});}
+   },45000);};
+ if(st.room===chu.room){
+   chuGo(chu.room,[clamp(st.x-58,40,W-40),st.y],greet,{purpose:"visit"});
+   say("Hi "+npc.name+"! 💙",2.6);return true;}
+ if(st.room===npc.home)
+   say("Going to visit "+npc.name+"! 🏠💙",3.4);
+ else
+   say(npc.name+" is at the "+(ROOMNAMES[st.room]||"town")+
+     " — I'll go meet them! 💙",3.6);
+ const dest=st.room;
+ const target=dest===npc.home?[180,470]
+   :[clamp(st.x-58,40,W-40),clamp(st.y,360,H-60)];
+ chuGo(dest,target,greet,{purpose:"visit "+npc.name});
+ toast("📍 Chuchee is heading to "+npc.name);
+ return true;}
+function visitFriend(id){chuVisitFriend(id);}
 function chatNPC(id){const npc=NPCS.find(n=>n.id===id);const st=npcState[id];
  st.face=dir8(chu.x-st.x,chu.y-st.y);npcAnim(st,"wave",1.3);npcHop(st,26);
  npcSay(id,lineCtx(id,contextNow(id)),3.6);
@@ -1615,6 +1805,7 @@ const MEAL_LINES={
  bramble:["Now THAT is a fine meal. 🦊","Worth every coin — and it's free!","Good food, good company.","Bramble approved. Five stars."]};
 function npcCook(npc,secs=8,line){
  const st=npcState[npc.id],v=S.villagers[npc.id];
+ if(st.travel)return null; // still walking there: cook on arrival
  st.cookStart=now();st.cookSecs=secs;st.cookUntil=now()+secs*1000;
  st.visitUntil=Math.max(st.visitUntil||0,now()+(secs+14)*1000);st.path=[];
  st.face="front";
@@ -1642,18 +1833,21 @@ function sharedMeal(aId,bId,room,dish){
  const A=seatFor(room,0),B=seatFor(room,1);
  mealState={room,table:A.table,until};
  const place=(id,seat,off)=>{
-   if(id==="chu"){chu.room=room;S.room=room;chu.x=seat[0];chu.y=seat[1];
-     setPose("eatmeal",secs);busy(secs);}
-   else{const st=npcState[id];st.room=room;st.x=seat[0];st.y=seat[1];st.path=[];
-     st.eatStart=now();st.eatOff=off;st.eatUntil=until;
-     st.visitUntil=Math.max(st.visitUntil||0,until+8000);}};
+   if(id==="chu"){busy(secs+8);
+     chuGo(room,seat,()=>{chu.x=seat[0];chu.y=seat[1];
+       setPose("eatmeal",secs);});}
+   else{const st=npcState[id];
+     st.visitUntil=Math.max(st.visitUntil||0,until+20000);
+     npcGo(NPCS.find(n=>n.id===id),room,seat,()=>{
+       st.x=seat[0];st.y=seat[1];
+       st.eatStart=now();st.eatOff=off;st.eatUntil=now()+secs*1000;});}};
  place(aId,A.seat,0);place(bId,B.seat,0.55);
  const talk=(id,delay)=>setTimeout(()=>{
    if(chu.room!==room)return;
    const line=pick(MEAL_LINES[id]);
    if(id==="chu")say(line,3.4);else npcSay(id,line,3.4);
    hearts(210,400,4,"💗");},delay);
- talk(aId,1200);talk(bId,4600);talk(aId,8000);talk(bId,11200);
+ talk(aId,3200);talk(bId,6600);talk(aId,10000);talk(bId,13200);
  if(aId==="chu"||bId==="chu"){const other=aId==="chu"?bId:aId;
    S.friends[other]=clamp((S.friends[other]||0)+0.5,0,10);
    S.needs.hunger=clamp(S.needs.hunger+35,0,100);gainHappy(10);
@@ -1663,11 +1857,25 @@ function sharedMeal(aId,bId,room,dish){
    log(CHARNAME[aId]+" & "+CHARNAME[bId]+" shared a meal 🍽️💗");}
  afterCare();return{room,secs,dish:dish?.name||null};}
 function cookTogether(aId,bId,room){
- // side by side at the counter: alternating stir/taste, chat, then eat
+ // side by side at the counter: alternating stir/taste, chat, then eat.
+ // Nobody teleports: both walk there (through town + doors if needed)
+ // and cooking starts only once both have actually arrived.
  const spots=room==="kitchen"?[[185,430],[262,430]]:[[150,440],[272,440]];
+ const actors=[aId,bId].map(id=>id==="chu"?chu:npcState[id]);
+ if(actors.some(a=>a.travel))return{room,pending:true};
+ let arrived=0;
+ const start=()=>{if(++arrived<2)return;startCookTogether(aId,bId,room,spots);};
+ const go=(id,spot)=>{
+   if(id==="chu"){busy(30);chuGo(room,spot,start,{purpose:"cook together"});}
+   else{const st=npcState[id];
+     st.visitUntil=Math.max(st.visitUntil||0,now()+60000);
+     npcGo(NPCS.find(n=>n.id===id),room,spot,start,{purpose:"cook together"});}};
+ go(aId,spots[0]);go(bId,spots[1]);
+ return{room,pending:true};}
+function startCookTogether(aId,bId,room,spots){
  const set=(id,[x,y])=>{
-   if(id==="chu"){chu.room=room;S.room=room;chu.x=x;chu.y=y;setPose("cook",9);busy(9);}
-   else{const st=npcState[id];st.room=room;st.x=x;st.y=y;st.path=[];
+   if(id==="chu"){chu.x=x;chu.y=y;setPose("cook",9);busy(9);}
+   else{const st=npcState[id];st.x=x;st.y=y;st.path=[];
      st.visitUntil=Math.max(st.visitUntil||0,now()+30000);}};
  set(aId,spots[0]);set(bId,spots[1]);
  let dish=null;
@@ -1697,18 +1905,21 @@ function villagerMealTick(dt){
  // a villager cooks at home from their garden (visible if you visit),
  // sometimes inviting their best friend to cook + share the meal
  const cook=pick(NPCS),st=npcState[cook.id];
- if(st.cookUntil>now()||st.eatUntil>now())return;
+ if(st.travel||st.cookUntil>now()||st.eatUntil>now())return;
  if(Math.random()<0.45&&!isStorm()){
    const others=NPCS.filter(n=>n.id!==cook.id)
      .sort((x,y)=>bondOf(cook.id,y.id)-bondOf(cook.id,x.id));
    const friend=others[0],fs=npcState[friend.id];
-   if(fs.cookUntil<=now()&&fs.eatUntil<=now()){
+   if(!fs.travel&&fs.cookUntil<=now()&&fs.eatUntil<=now()){
      cookTogether(cook.id,friend.id,cook.home);return;}}
- st.room=cook.home;st.x=322;st.y=432;st.path=[];
- npcCook(cook,9);
- // Chu is visiting their house: she gets invited to the table
- if(chu.room===cook.home&&(S.friends[cook.id]||0)>=1)
-   setTimeout(()=>{if(chu.room===cook.home)sharedMeal("chu",cook.id,cook.home,st.cookDish);},9800);}
+ // walk home through town + their own front door, then cook
+ npcGo(cook,cook.home,[322,432],()=>{
+   st.x=322;st.y=432;npcCook(cook,9);
+   // Chu is visiting their house: she gets invited to the table
+   if(chu.room===cook.home&&(S.friends[cook.id]||0)>=1)
+     setTimeout(()=>{if(chu.room===cook.home)
+       sharedMeal("chu",cook.id,cook.home,st.cookDish);},9800);},
+   {purpose:"home to cook"});}
 function friendshipEvent(){
  if(isStorm())return null; // no visiting during a thunderstorm
  const pairs=[];for(let i=0;i<NPCS.length;i++)for(let j=i+1;j<NPCS.length;j++)
@@ -1716,34 +1927,47 @@ function friendshipEvent(){
  pairs.sort((a,b)=>b[2]-a[2]);
  const[a,b]=pick(pairs.slice(0,3));const visitor=Math.random()<0.5?a:b,host=visitor===a?b:a;
  const vs=npcState[visitor.id],hs=npcState[host.id],hv=S.villagers[host.id];
- vs.room=host.home;vs.x=60;vs.y=470;hs.room=host.home;hs.x=300;hs.y=450;
- vs.visitUntil=now()+90000;hs.visitUntil=now()+90000;
- // help water host plots that still need one of today's two waterings
- const need=plotsNeedingWater(hv.plots);
- if(need.length){const[x,y]=VPLOTPOS[need[0]];
-   vs.path=findPath(vs.room,vs.x,vs.y,x+38,y+44);
-   setTimeout(()=>{if(waterPlot(hv.plots[need[0]])){
-     npcAnim(vs,"flavor",1.8);hearts(x,y-30,6,"💧");save();}},2600);}
- else vs.path=findPath(vs.room,vs.x,vs.y,240,470);
- setTimeout(()=>{npcAnim(vs,"cheer",1.8);npcAnim(hs,"cheer",1.8);
-   npcHop(vs,40);npcHop(hs,40);hearts(210,380,8,"💗");},5200);
- S.bonds[bondKey(a.id,b.id)]=clamp(bondOf(a.id,b.id)+0.3,0,10);
- log(visitor.name+" visited "+host.name+" 💗");
- if(chu.room===host.home)say(visitor.name+" came to help "+host.name+"! 💗",3.6);
- if(Math.random()<0.5&&!need.length){
-   setTimeout(()=>cookTogether(visitor.id,host.id,host.home),3500);}
- else setTimeout(()=>playExchange(visitor.id,host.id,need.length?"garden":"play"),3000);
- save();return{visitor:visitor.id,host:host.id,helped:need.length>0};}
+ if(vs.travel||hs.travel)return null; // already walking somewhere
+ vs.visitUntil=now()+150000;hs.visitUntil=now()+150000;
+ // the visitor physically walks over: town, host's front door, inside.
+ // the host walks home too if they were out.
+ if(hs.room!==host.home)npcGo(host,host.home,[300,450],null,
+   {purpose:"home for a visitor"});
+ const arrive=()=>{
+   if(hs.room!==host.home||hs.travel){ // host still on their way home
+     setTimeout(arrive,1500);return;}
+   // help water host plots that still need one of today's two waterings
+   const need=plotsNeedingWater(hv.plots);
+   if(need.length){const[x,y]=VPLOTPOS[need[0]];
+     vs.path=findPath(vs.room,vs.x,vs.y,x+38,y+44);
+     setTimeout(()=>{if(waterPlot(hv.plots[need[0]])){
+       npcAnim(vs,"flavor",1.8);hearts(x,y-30,6,"💧");save();}},2600);}
+   else vs.path=findPath(vs.room,vs.x,vs.y,240,470);
+   setTimeout(()=>{npcAnim(vs,"cheer",1.8);npcAnim(hs,"cheer",1.8);
+     npcHop(vs,40);npcHop(hs,40);hearts(210,380,8,"💗");},2400);
+   S.bonds[bondKey(a.id,b.id)]=clamp(bondOf(a.id,b.id)+0.3,0,10);
+   log(visitor.name+" visited "+host.name+" 💗");
+   if(chu.room===host.home)say(visitor.name+" came to help "+host.name+"! 💗",3.6);
+   if(Math.random()<0.5&&!need.length){
+     setTimeout(()=>cookTogether(visitor.id,host.id,host.home),3500);}
+   else setTimeout(()=>playExchange(visitor.id,host.id,
+     need.length?"garden":"play"),3000);
+   save();};
+ npcGo(visitor,host.home,[150,470],arrive,
+   {purpose:"visit "+host.name});
+ return{visitor:visitor.id,host:host.id,traveling:true};}
 // daily routines: sleep night at home, morning garden, shop hours,
 // afternoon town/park wander, evening visit/home
 let routineT=8;
 function villagerRoutine(){
  const h=etParts().hour;
- if(isStorm()){ // thunderstorm: everyone stays inside their own house
+ if(isStorm()){ // thunderstorm: everyone walks home and stays inside
    for(const npc of NPCS){const st=npcState[npc.id];
-     if(st.room!==npc.home){st.room=npc.home;st.x=rnd(120,300);st.y=460;st.path=[];}}
+     if(st.room!==npc.home&&!st.travel)
+       npcGo(npc,npc.home,[210,470],null,{purpose:"home from storm"});}
    return;}
  for(const npc of NPCS){const st=npcState[npc.id];
+   if(st.travel)continue; // already walking somewhere
    if(now()<st.visitUntil)continue; // mid-visit/hangout
    let room;
    if(h>=22||h<6)room=npc.home;                       // sleep at home
@@ -1751,11 +1975,17 @@ function villagerRoutine(){
    else if(h<17)room=npc.id==="bramble"?"shop":npc.home; // shop hours
    else if(h<20)room=pick(["town","park",npc.home]);  // afternoon/evening wander
    else room=npc.home;
-   if(st.room!==room){st.room=room;st.x=rnd(90,330);st.y=rnd(440,560);st.path=[];
-     if(room===chu.room)npcSay(npc.id,
+   if(st.room!==room){
+     // physically walk there: out their door, through town, in the door
+     if(st.room===chu.room)npcSay(npc.id,
        h>=22||h<6?"I have to sleep… 💤":h<9?"I have to tend my garden! 🌻":
-       h<17?"I have to open my shop! 🛒":"Time to wander! 💙");}
-   if(h>=22||h<6)npcAnim(st,"sit",6);}}
+       h<17?"I have to open my shop! 🛒":"Time to wander! 💙");
+     const target=room==="shop"?[300,410]:room===npc.home?[210,470]
+       :room==="park"?[210,470]:[rnd(90,330),650];
+     npcGo(npc,room,target,()=>{
+       if((h>=22||h<6)&&st.room===npc.home)npcAnim(st,"sit",6);},
+       {purpose:"routine"});}
+   else if(h>=22||h<6)npcAnim(st,"sit",6);}}
 /* ---------- dialogue: scripted lines + AI-ready conversations ----------
    Script handles everyday talk instantly and free. When CHAT_API_URL is
    set (Cloudflare Workers AI worker), real AI replies layer on
@@ -1963,10 +2193,18 @@ function openChat(id){panelTab="chat";openPanel("chat-"+id);}
 const careCd={};
 const careReady=(k,secs)=>{if(now()<(careCd[k]||0))return false;
   careCd[k]=now()+secs*1000;return true;};
-function shopTrip(line,buyFn,after){ // she goes and buys it herself
- say(line,3.6);goRoom("shop",210,470);busy(3.2);
- setTimeout(()=>{buyFn();save();updateHUD();
-   if(after)setTimeout(after,900);},1600);}
+function shopTrip(line,buyFn,after,returnRoom){
+ // she physically goes shopping: walks to town, enters the Paw Shop
+ // door, buys at the counter, walks out and back home. No teleporting.
+ const origin=returnRoom||(["shop","ar"].includes(chu.room)?"living":chu.room);
+ say(line,3.6);busy(3.2);
+ chuGo("shop",[210,410],()=>{
+   say("Hi Bramble! 🦊",2.6);busy(2.4);
+   setTimeout(()=>{buyFn();save();updateHUD();
+     setTimeout(()=>{say("Thanks, Bramble! 💙",2.4);
+       chuGo(origin,roomHomeSpot(origin),()=>{if(after)after();},
+         {purpose:"home from shopping"});
+     },1100);},900);},{purpose:"shopping"});}
 function eatAuto(){
  const prod=RECIPES.filter(r=>(S.inv.products[r.id]||0)>0).sort((a,b)=>b.hunger-a.hunger)[0];
  const food=FOODS.filter(f=>(S.inv.food[f.id]||0)>0).sort((a,b)=>b.hunger-a.hunger)[0];
@@ -1987,14 +2225,12 @@ function eatAuto(){
 function gardenAuto(){
  const mature=maturePlots();
  if(mature.length){say("I have to harvest! 🌟🌻",3.2);
-   if(chu.room!=="garden")goRoom("garden",210,680);
    busy(2);actHarvest(mature[0]);return true;}
  const withered=S.plots.findIndex(p=>p&&p.withered);
  if(withered>=0){say("I have to retill that plot! 🥀",3.2);
-   if(chu.room!=="garden")goRoom("garden",210,680);
-   const[x,y]=PLOTPOS[withered];goTo(x,y+52);busy(2);
-   setTimeout(()=>{setPose("grab",1);S.plots[withered]=null;
-     log("Chu retiled a lightning-struck plot");afterCare();},900);
+   const[x,y]=PLOTPOS[withered];busy(2);
+   chuGo("garden",[x,y+52],()=>{setPose("grab",1);S.plots[withered]=null;
+     log("Chu retiled a lightning-struck plot");afterCare();});
    return true;}
  if(plotsNeedingWater(S.plots).length){say("I have to water the garden! 💧🌱",3.2);
    busy(4);actWater();return true;}
@@ -2002,7 +2238,6 @@ function gardenAuto(){
  if(empty>=0){
    const seedId=ALLPLANTS.find(pl=>pl.seasons.includes(season())&&(S.inv.seeds[pl.id]||0)>0)?.id;
    if(seedId){say("I have to plant some "+plantById(seedId).name+"! 🌱",3.2);
-     if(chu.room!=="garden")goRoom("garden",210,680);
      busy(2);actPlant(empty,seedId);return true;}
    // empty plots + coins -> buy season-appropriate seeds herself
    const pool=seasonalPlants().filter(pl=>pl.kind==="crop")
@@ -2016,7 +2251,7 @@ function gardenAuto(){
          S.inv.seeds[pl.id]=(S.inv.seeds[pl.id]||0)+1;bought++;}
        if(bought){say("Bramble: "+pl.icon+" "+pl.name+" seeds ×"+bought+"! 🌱");
          log("Chu bought "+pl.name+" seeds ×"+bought);}
-     },()=>{if(chu.room!=="garden")goRoom("garden",210,680);});
+     },()=>gardenAuto(),"garden");
      return true;}}
  // bake when she can and stock is low (earns coins / feeds her)
  const r=RECIPES.find(r=>canBake(r));
@@ -2024,6 +2259,7 @@ function gardenAuto(){
    say("I have to bake "+r.name+"! 🧑‍🍳",3.2);busy(5);actBake(r.id);return true;}
  return false;}
 function selfCare(){
+ if(chu.travel)return true; // mid-journey: finish the trip first
  const n=S.needs;
  if(S.sleeping){ // wake herself: rested, morning, or nap over
    const h=etParts().hour;
@@ -2068,15 +2304,15 @@ let autoT=rnd(4,8),wanderT=rnd(35,70);
 const IDLE_LINES=["La la la~ 🎵","What a nice day!","*sniff sniff* 🌼","I love my flower. 🌸",
  "Wonder what Mochi's doing…","*happy tail wag*","Cloud watching is the best.","Maybe a snack later…"];
 function autonomy(dt){
+ if(chu.travel)return; // physically travelling: watch her go
  if(ball&&["thrown","return","held"].includes(ball.state))return;
  if(selfCare())return; // scripted needs first, always
  if(S.sleeping||chu.pose||chu.path.length||now()<chu.busyUntil)return;
  // nap window
  if(isNapTime()&&!S.sleeping){say("Nap time… noon already? 💤");
-   if(chu.room!=="living")goRoom("living",210,560);
-   const[sx,sy]=ROOMS.living.spots.couch;goTo(sx,sy);
-   setTimeout(()=>{if(isNapTime()){chu.x=120;chu.y=362;
-     S.sleeping=true;setPose("sleep",9999);save();}},1200);return;}
+   const[sx,sy]=ROOMS.living.spots.couch;
+   chuGo("living",[sx,sy],()=>{if(isNapTime()){chu.x=120;chu.y=362;
+     S.sleeping=true;setPose("sleep",9999);save();}});return;}
  autoT-=dt;wanderT-=dt;
  if(wanderT<=0){wanderT=rnd(45,90);
    // wander between areas on her own
@@ -2084,10 +2320,16 @@ function autonomy(dt){
      isRaining()?["living","kitchen","bedroom"]:["garden","park","town","living","kitchen"];
    if(isStorm()&&["garden","park","town"].includes(chu.room))
      say("Thunderstorm! Heading inside 🌩️🏠");
+   // sometimes she decides to hang out with a friend instead:
+   // she walks there herself, through town and their front door
+   if(phase()!=="night"&&!isStorm()&&Math.random()<0.35){
+     const npc=pick(NPCS);
+     if(chuVisitFriend(npc.id,{returnHome:true}))return;}
    const dest=pick(dests);
-   if(dest!==chu.room){goRoom(dest,210,560);
+   if(dest!==chu.room){
      say(pick(["Off to the "+ROOMNAMES[dest]+"!","Gonna check the "+ROOMNAMES[dest]+".","Adventure time! 💙"]));
-     toast("📍 Chuchee went to the "+ROOMNAMES[dest]);return;}}
+     chuGo(dest,roomHomeSpot(dest),null,{purpose:"wander"});
+     toast("📍 Chuchee is heading to the "+ROOMNAMES[dest]);return;}}
  if(autoT>0)return;
  autoT=rnd(6,13);
  const r=chu.room,roll=Math.random();
@@ -2116,6 +2358,7 @@ function meetCheck(){
  if(S.sleeping||isStorm()||exchangeBusy)return;
  for(let i=0;i<NPCS.length;i++)for(let j=i+1;j<NPCS.length;j++){
   const a=NPCS[i],b=NPCS[j],sa=npcState[a.id],sb=npcState[b.id];
+  if(sa.travel||sb.travel)continue;
   if(sa.room!==sb.room)continue;
   if(Math.hypot(sa.x-sb.x,sa.y-sb.y)>150)continue;
   const key=bondKey(a.id,b.id);
@@ -2130,11 +2373,14 @@ function npcLife(dt){
    if(st.hopping){st.vy-=GRAV*dt;st.airY+=st.vy*dt;
      if(st.airY<=0){st.airY=0;st.vy=0;st.hopping=false;st.squashUntil=now()+140;}}
    if(st.path.length){const[tx,ty]=st.path[0];const dx=tx-st.x,dy=ty-st.y,d=Math.hypot(dx,dy);
-     if(d<5)st.path.shift();else{st.x+=dx/d*70*dt;st.y+=dy/d*70*dt;
+     if(d<5)st.path.shift();else{const sp=st.travel?96:70;
+       st.x+=dx/d*sp*dt;st.y+=dy/d*sp*dt;
        st.face=dir8(dx,dy);st.step+=dt*9;}} // face travel dir, advance walk cycle
+   travelTick(st,dt,false);
    if(now()>=st.blinkNext){st.blinkUntil=now()+150;st.blinkNext=now()+rnd(2200,5200);}
    st.t-=dt;
-   if(st.cookUntil>now()||st.eatUntil>now()){st.path=[];}
+   if(st.travel){/* walking somewhere on purpose: no random detours */}
+   else if(st.cookUntil>now()||st.eatUntil>now()){st.path=[];}
    else if(st.t<=0){st.t=rnd(5,11);const roll=Math.random();
      if(roll<0.62)st.path=findPath(st.room,st.x,st.y,rnd(60,W-60),rnd(400,H-90));
      else if(roll<0.78)npcHop(st,rnd(22,40));
@@ -2147,23 +2393,32 @@ function npcLife(dt){
  if(friendEventT<=0){friendEventT=rnd(70,130);friendshipEvent();}
  npcT-=dt;
  if(npcT<=0){npcT=rnd(50,100);
-   const friends=NPCS.filter(n=>n.id!=="bramble"&&(S.friends[n.id]||0)>=2);
+   const friends=NPCS.filter(n=>n.id!=="bramble"&&(S.friends[n.id]||0)>=2
+     &&!npcState[n.id].travel);
    if(friends.length&&Math.random()<0.6&&!S.sleeping){
      const npc=pick(friends),st=npcState[npc.id];
      const kind=pick(["visit","park","walk"]);
      if(kind==="visit"&&["living","kitchen","garden"].includes(chu.room)){
-       st.room=chu.room;st.x=50;st.y=560;st.path=findPath(st.room,50,560,300,540);
-       npcAnim(st,"wave",1.6);say(npc.name+" came to hang out! 💗");log(npc.name+" visited");
-       if(chu.room==="kitchen"&&now()>=cookTogetherCd){
-         cookTogetherCd=now()+20*60*1000;
-         setTimeout(()=>{if(st.room==="kitchen")cookTogether("chu",npc.id,"kitchen");},2200);}
-       else setTimeout(()=>{if(st.room===chu.room)playExchange("chu",npc.id,"friendship");},2500);
-       setTimeout(()=>{st.room=npc.home;},90000);}
-     else if(kind==="park"){st.room="park";st.x=300;st.y=520;npcAnim(st,"sit",6);
-       if(chu.room!=="park")say("Meet "+npc.name+" at the park? 🌳");
-       else setTimeout(()=>{if(chu.room==="park"&&st.room==="park")
-         playExchange("chu",npc.id,"play");},2000);}
-     else{st.room="town";st.x=120;st.y=560;
+       // walks over to Chu's house and in through the door
+       const dest=chu.room;
+       npcGo(npc,dest,[300,540],()=>{
+         npcAnim(st,"wave",1.6);
+         say(npc.name+" came to hang out! 💗");log(npc.name+" visited");
+         if(chu.room==="kitchen"&&now()>=cookTogetherCd){
+           cookTogetherCd=now()+20*60*1000;
+           setTimeout(()=>{if(st.room==="kitchen"&&chu.room==="kitchen")
+             cookTogether("chu",npc.id,"kitchen");},2200);}
+         else setTimeout(()=>{if(st.room===chu.room)
+           playExchange("chu",npc.id,"friendship");},2500);
+         setTimeout(()=>{if(!st.travel&&st.cookUntil<=now())
+           npcGo(npc,npc.home,[210,470],null,{purpose:"home"});},90000);},
+         {purpose:"visit Chu"});}
+     else if(kind==="park"){
+       npcGo(npc,"park",[300,520],()=>{npcAnim(st,"sit",6);
+         if(chu.room==="park")playExchange("chu",npc.id,"play");},
+         {purpose:"park"});
+       if(chu.room!=="park")say("Meet "+npc.name+" at the park? 🌳");}
+     else{npcGo(npc,"town",[120,650],null,{purpose:"town walk"});
        if(chu.room!=="town")say(npc.name+" is walking around town! 🏘️");}}}}
 /* ---------- AR mode (screen-anchored, manual room context) ---------- */
 let arStream=null,arContext="living",followMode=false,stepCount=0,lastStep=0;
@@ -2251,8 +2506,10 @@ const TAPZONES={
           {r:[38,564,84,36],fn:()=>say("My bowl! 🥣")}],
  bathroom:[{r:[30,282,170,88],fn:()=>say("Bubble bath later! 🫧")},{r:[310,270,70,114],fn:()=>say("Privacy please! 🚪")}],
  bedroom:[{r:[40,300,190,110],fn:()=>actSitLay("lay")}],
- town:[{r:[8,200,174,200],fn:()=>{goRoom("shop",210,560);say("Hi Bramble! 🦊");}},
-       {r:[238,200,174,200],fn:()=>visitFriend(pick(["mochi","clover"]))}],
+ town:[...Object.entries(TOWN_BUILDINGS).map(([room,b])=>({r:[b.x,b.y-16,b.w,b.h+16],
+        fn:()=>{if(room==="shop")chuGo("shop",[210,410],
+          ()=>say("Hi Bramble! 🦊"),{purpose:"shopping"});
+          else visitFriend(room.slice(7));}}))],
  shop:[{r:[40,288,340,72],fn:()=>openPanel("shop")}],
  park:[{r:[150,556,120,42],fn:()=>{goTo(210,556);setTimeout(()=>{chu.x=210;chu.y=612;setPose("dangle",8);say("Park bench break! 🌳");},800);}},
        {r:[279,601,112,68],fn:()=>{if(season()==="winter"){say("The pond is frozen! ❄️");hearts(335,610,5,"❄️");}
@@ -2289,7 +2546,7 @@ cv.addEventListener("pointerdown",e=>{
  for(const z of TAPZONES[chu.room]||[]){const[x,y,w,h]=z.r;
    if(p.x>=x&&p.x<=x+w&&p.y>=y&&p.y<=y+h){if(!S.sleeping)z.fn();return;}}
  if(S.sleeping){toast("She's asleep… tap her to wake her 💤");return;}
- chu.pose=null;goTo(p.x,p.y,135);});
+ cancelTravel(chu);chu.pose=null;goTo(p.x,p.y,135);});
 cv.addEventListener("pointermove",e=>{const p=stagePos(e);
  if(ballDrag&&ball&&ball.state==="held"){
    ball.x=clamp(p.x,20,W-20);ball.y=clamp(p.y+12,300,H-36);ball.z=44;
@@ -2301,7 +2558,7 @@ cv.addEventListener("pointermove",e=>{const p=stagePos(e);
    // gentle drag (convincing): grab point stays under the finger, no jump,
    // colliders still respected, no resizing ever
    const nx=clamp(p.x-drag.gx,30,W-30),ny=clamp(p.y-drag.gy,210,H-36);
-   if(!blocked(chu.room,nx,ny)){chu.x=nx;chu.y=ny;chu.path=[];chu.pose=null;}}});
+   if(!blocked(chu.room,nx,ny)){cancelTravel(chu);chu.x=nx;chu.y=ny;chu.path=[];chu.pose=null;}}});
 cv.addEventListener("pointerup",e=>{const p=stagePos(e);
  if(ballDrag&&ball&&ball.state==="held"){
    const sm=ballDrag.samples;ballDrag=null;
@@ -2339,6 +2596,7 @@ function loop(t){
  chu.blinkT-=dt;if(chu.blinkT<=0){chu.blink=0.14;chu.blinkT=rnd(1.8,4.6);}
  if(chu.blink>0)chu.blink-=dt;
  stepPhysics(dt);stepBall(dt);
+ travelTick(chu,dt,true);
  autonomy(dt);npcLife(dt);arDesireTick(dt);
  decayT+=dt;if(decayT>20){decayT=0;applyDecay();stormRoll();}
  hudT+=dt;if(hudT>2){hudT=0;updateHUD();checkMatureCrops();}
