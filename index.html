@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.28.2";
+const W=420,H=760,VERSION="1.28.3";
 /* AI chat endpoint (Cloudflare Workers AI worker). Empty =
    scripted dialogue only. Set after the chuchee-chat worker is deployed and
    the worker in worker/chat-worker.js is deployed. */
@@ -128,7 +128,8 @@ const ALLPLANTS=[...CROPS.map(c=>({...c,kind:"crop"})),...FLOWERS.map(c=>({...c,
    world by Chu/villagers, sold like produce, baked into seasonal recipes. */
 const FORAGE=[
 {id:"wildberry",name:"Wild Berries",icon:"🫐",sell:18,seasons:["spring","summer","fall"],kind:"forage"},
-{id:"honey",name:"Honey",icon:"🍯",sell:30,seasons:["spring","summer"],kind:"forage"}];
+{id:"honey",name:"Honey",icon:"🍯",sell:30,seasons:["spring","summer"],kind:"forage"},
+{id:"coffeebeans",name:"Coffee Beans",icon:"🫘",sell:6,seasons:["spring","summer","fall","winter"],kind:"forage"}];
 const plantById=id=>ALLPLANTS.find(p=>p.id===id)||FORAGE.find(p=>p.id===id);
 const FOODS=[
 {id:"muffin",name:"Blueberry Muffin",icon:"🧁",price:12,hunger:35,happy:8},
@@ -137,7 +138,8 @@ const FOODS=[
 {id:"milk",name:"Warm Milk",icon:"🥛",price:8,hunger:15,happy:4,bladder:18},
 {id:"croissant",name:"Butter Croissant",icon:"🥐",price:14,hunger:38,happy:10,shop:"mochi"},
 {id:"berrytart",name:"Berry Tart",icon:"🍰",price:18,hunger:42,happy:16,shop:"mochi"},
-{id:"cocoa",name:"Hot Cocoa",icon:"☕",price:10,hunger:16,happy:12,bladder:14,shop:"mochi"},
+{id:"cocoa",name:"Hot Cocoa",icon:"🍫",price:10,hunger:16,happy:12,bladder:14,shop:"mochi"},
+{id:"coffee",name:"Coffee",icon:"☕",price:9,hunger:5,happy:8,energy:25,bladder:12,shop:"mochi"},
 {id:"strawmilk",name:"Strawberry Milk",icon:"🧋",price:12,hunger:22,happy:12,bladder:16,shop:"mochi"}];
 const TOYS=[
 {id:"kite",name:"Rainbow Kite",icon:"🪁",price:35,happy:18,desc:"Fly it at the park!"},
@@ -163,7 +165,8 @@ const RECIPES=[
 {id:"wild-berry-pie",name:"Wild Berry Pie",icon:"🥧",ing:{wildberry:2,wheat:1},sell:86,hunger:60,happy:18,seasons:["spring","summer","fall"],desc:"Bush berries under a golden crust."},
 {id:"berry-honey-jam",name:"Berry Honey Jam",icon:"🍯",ing:{wildberry:2,honey:1},sell:118,hunger:42,happy:20,seasons:["spring","summer"],desc:"Sweet as a summer afternoon."},
 {id:"honey-cake",name:"Honey Cake",icon:"🍰",ing:{honey:1,wheat:1},sell:84,hunger:56,happy:18,seasons:["spring","summer"],desc:"Mochi begs for the recipe."},
-{id:"honey-carrots",name:"Honey-Glazed Carrots",icon:"🥕",ing:{honey:1,carrot:2},sell:76,hunger:50,happy:14,seasons:["spring","summer"],desc:"Clover's garden, glazed golden."}];
+{id:"honey-carrots",name:"Honey-Glazed Carrots",icon:"🥕",ing:{honey:1,carrot:2},sell:76,hunger:50,happy:14,seasons:["spring","summer"],desc:"Clover's garden, glazed golden."},
+{id:"homebrew-coffee",name:"Home-Brew Coffee",icon:"☕",ing:{coffeebeans:2},sell:24,hunger:5,happy:8,energy:25,desc:"Brewed at home — +25% energy. Never after 8 PM!"}];
 const recipeInSeason=r=>!r.seasons||r.seasons.includes(season());
 const recipeById=id=>RECIPES.find(r=>r.id===id);
 const recipeRawValue=r=>Object.entries(r.ing).reduce((t,[id,n])=>t+(plantById(id)?.sell||0)*n,0);
@@ -3242,6 +3245,18 @@ function drawBasket(x,y,face,items,scale=1){
  ctx.font=Math.round(17*scale)+"px serif";
  ctx.fillText(items[0].icon,bx-8*scale,by-17*scale);
  if(items[1])ctx.fillText(items[1].icon,bx+9*scale,by-15*scale);}
+/* coffee mug fitted to the paw: rests at hand height, rises to the
+   mouth on a sip cycle, steam curls off the top (nick, Dec 12) */
+function drawCoffeeMug(x,y,scale=1){
+ const t=performance.now()/1000;
+ const sip=Math.max(0,Math.sin(t*2.6))**3; // periodic raise to mouth
+ const mx=x+(24-13*sip)*scale,my=y-(52+24*sip)*scale;
+ ctx.strokeStyle="#ffffffaa";ctx.lineWidth=2*scale;ctx.lineCap="round";
+ for(const off of[-5,3]){ctx.beginPath();
+   ctx.moveTo(mx+off*scale,my-12*scale);
+   ctx.quadraticCurveTo(mx+(off+Math.sin(t*3+off)*3)*scale,my-20*scale,
+     mx+off*scale,my-27*scale);ctx.stroke();}
+ ctx.font=Math.round(24*scale)+"px serif";ctx.fillText("☕",mx,my);}
 function drawChu(){
  const t=performance.now()/1000;
  const moving=chu.path.length>0;
@@ -3275,6 +3290,7 @@ function drawChu(){
    ctx.font="22px serif";ctx.fillText("🫧",chu.x+52,chu.y-fh-4);}
  if(chu.carryBall){ctx.font="16px serif";ctx.fillText("🎾",chu.x+18,chu.y-48);}
  drawBasket(chu.x,chu.y-lift,chu.face,chu.carryBasket,0.5);
+ if(chu.coffeeUntil>now())drawCoffeeMug(chu.x,chu.y-lift,FIGH/101);
  if(chu.pose==="sleep"){ctx.font="bold 24px sans-serif";ctx.fillStyle="#cfe6ff";
    const zz=Math.floor(t*1.2)%3;ctx.fillText("z".repeat(zz+1),chu.x+30,chu.y-fh-2);}
  if(chu.pose==="water"&&chu.waterTarget){
@@ -3329,6 +3345,7 @@ function drawNPCs(){
    else if(IMG["npc-"+npc.id])drawSprite("npc-"+npc.id,st.x,st.y-lift,FIGH*ns*sbScale,false,sx,sy,rot);
    else{ctx.font="64px serif";ctx.fillText(npc.emoji,st.x,st.y-70);}
    drawBasket(st.x,st.y-lift,st.face,st.carryBasket,ns*0.5);
+   if(st.coffeeUntil>now())drawCoffeeMug(st.x,st.y-lift,FIGH*ns/101);
    ctx.font="bold 11px sans-serif";ctx.fillStyle="#fff";
    ctx.strokeStyle="#00000066";ctx.lineWidth=3;ctx.strokeText(npc.name,st.x,st.y+14);ctx.fillText(npc.name,st.x,st.y+14);
    // villager speech bubble anchored above their head
@@ -3371,6 +3388,7 @@ function actEat(foodId){
      mealState={room:"kitchen",table:[345,500],until:now()+4200};
      sfx("eat");say("Nom nom nom! "+food.icon);
      S.inv.food[food.id]--;S.needs.hunger=clamp(S.needs.hunger+food.hunger,0,100);
+     if(food.energy)S.needs.energy=clamp(S.needs.energy+food.energy,0,100);
      gainHappy(food.happy);
      if(food.bladder)S.needs.bathroom=clamp(S.needs.bathroom+food.bladder,0,100);
      S.counts.feed++;award("first-feed");hearts(chu.x,chu.y-120,5,"💙");afterCare();});});}
@@ -3407,6 +3425,7 @@ function actEatProduct(id){const r=recipeById(id);if(!r||(S.inv.products[id]||0)
      mealState={room:"kitchen",table:[345,500],until:now()+4200};
      sfx("eat");say("Mmm! "+r.icon+" "+r.name+"!");
      S.inv.products[id]--;S.needs.hunger=clamp(S.needs.hunger+r.hunger,0,100);
+     if(r.energy)S.needs.energy=clamp(S.needs.energy+r.energy,0,100);
      gainHappy(r.happy);
      S.counts.feed++;award("first-feed");hearts(chu.x,chu.y-120,7,"💙");afterCare();});});}
 function actBath(){convince("bath",()=>{
@@ -5227,6 +5246,84 @@ function gardenAuto(){
  if(r&&Object.values(S.inv.products).reduce((a,b)=>a+b,0)<2&&careReady("bake",3*3600)){
    say("I have to bake "+r.name+"! 🧑‍🍳",3.2);busy(5);actBake(r.id);return true;}
  return false;}
+/* ---------- coffee (nick, Dec 12) ----------
+   Evening energy dip -> coffee, scripted decision, zero AI tokens.
+   +25% energy, mug in paw with steam + sip cycle. NEVER after 8 PM
+   (bedtime is sacred) and a long cooldown stops abuse. Mochi's
+   bakery sells it; home-brew recipe from coffee beans (Bramble
+   stocks beans at the Paw Shop). Villagers sip too. */
+const COFFEE_PRICE=9,COFFEE_ENERGY=25;
+const coffeeHourOK=()=>{const h=etParts().hour;return h>=14&&h<20;};
+function sipCoffeeChu(line){
+ chu.coffeeUntil=now()+6500;setPose("eatmeal",6.5);busy(7);
+ sfx("eat");say(line||pick(["Coffee time! ☕💙","Mmm, warm mug… ☕","Sip sip… energy coming back! ⚡☕"]),3.6);
+ S.needs.energy=clamp(S.needs.energy+COFFEE_ENERGY,0,100);
+ S.needs.bathroom=clamp(S.needs.bathroom+12,0,100);gainHappy(8);
+ S.counts.coffee=(S.counts.coffee||0)+1;
+ hearts(chu.x,chu.y-120,6,"☕");log("Chu had coffee ☕ +25% energy");afterCare();}
+function chuCoffee(){
+ if(!coffeeHourOK()||S.sleeping||chu.travel||chu.pose)return false;
+ if(S.needs.energy>55||!careReady("coffee",6*3600))return false;
+ const r=recipeById("homebrew-coffee");
+ if((S.inv.food.coffee||0)>0){ // already have a cup: kitchen table sip
+   say("Energy's dipping… coffee time! ☕",3.2);busy(3);
+   chuGo("kitchen",[300,605],()=>{S.inv.food.coffee--;sipCoffeeChu();},
+     {purpose:"coffee at home"});return true;}
+ if(canBake(r)){ // home-brew from beans
+   say("I'll brew coffee at home! ☕🫘",3.2);busy(6);actBake(r.id);
+   setTimeout(()=>{if((S.inv.products[r.id]||0)>0&&coffeeHourOK()){
+     S.inv.products[r.id]--;sipCoffeeChu("Home-brewed! ☕💙");}},9000);
+   return true;}
+ if(S.coins>=COFFEE_PRICE){ // Mochi's bakery sells it
+   say("Sleepy… Mochi's coffee will fix it! ☕🥐",3.4);busy(4);
+   chuGo("friend-mochi",[300,470],()=>{
+     if(S.coins<COFFEE_PRICE)return;
+     spendCoins("chu",COFFEE_PRICE,"Bought coffee at Mochi's Bakery");
+     npcSay("mochi","One coffee, coming up! ☕🐱",3);
+     setTimeout(()=>sipCoffeeChu("Thanks, Mochi! ☕💙"),1400);
+   },{purpose:"coffee at Mochi's"});return true;}
+ if(S.coins>=12){ // buy beans from Bramble, brew at home
+   shopTrip("Need coffee beans from Bramble! 🫘🛒",()=>{
+     spendCoins("chu",12,"Bought coffee beans ×2");
+     S.inv.produce.coffeebeans=(S.inv.produce.coffeebeans||0)+2;
+     say("Bramble: Fresh beans! 🫘🦊");log("Chu bought coffee beans 🫘");
+   },()=>{if(canBake(r)&&coffeeHourOK()){busy(6);actBake(r.id);
+     setTimeout(()=>{if((S.inv.products[r.id]||0)>0&&coffeeHourOK()){
+       S.inv.products[r.id]--;sipCoffeeChu("Home-brewed! ☕💙");}},9000);}});
+   return true;}
+ return false;}
+/* villagers: slow energy cycle; evening dip -> coffee (Mochi brews
+   for herself at home, others pop to her bakery or brew at home) */
+let coffeeT=20;
+function villagerCoffeeTick(dt){
+ for(const npc of NPCS){const v=S.villagers[npc.id];
+   if(v.energy===undefined)v.energy=75;
+   if(!isBedtime())v.energy=clamp(v.energy-dt*0.005,0,100);
+   else v.energy=clamp(v.energy+dt*0.02,0,100);}
+ coffeeT-=dt;if(coffeeT>0)return;coffeeT=45;
+ if(!coffeeHourOK()||isStorm())return;
+ for(const npc of NPCS){const v=S.villagers[npc.id],st=npcState[npc.id];
+   if(v.energy>55||st.travel||st.cookUntil>now()||st.eatUntil>now()
+      ||now()<st.visitUntil||now()<(v.coffeeCd||0))continue;
+   v.coffeeCd=now()+6*3600*1000;st.visitUntil=now()+120000;
+   const sip=()=>{st.coffeeUntil=now()+6500;npcAnim(st,"flavor",6.5);
+     v.energy=clamp(v.energy+COFFEE_ENERGY,0,100);
+     if(st.room===chu.room){npcSay(npc.id,pick(["Coffee! ☕⚡","Mmm, that's the stuff ☕","Sip… awake again! ☕💙"]),3.4);
+       hearts(st.x,st.y-110,5,"☕");}
+     log(npc.name+" had coffee ☕");save();};
+   if(npc.id==="mochi"){ // brews her own at the bakery/home
+     npcGo(npc,npc.home,[322,432],()=>{if(st.room===chu.room)
+       npcSay("mochi","Brewing myself a coffee ☕🐱",3);setTimeout(sip,1800);},
+       {purpose:"brew coffee"});}
+   else if(v.coins>=COFFEE_PRICE){ // buy at Mochi's bakery
+     if(st.room===chu.room)npcSay(npc.id,"Energy's dipping… Mochi's coffee! ☕",3.2);
+     npcGo(npc,"friend-mochi",[260,470],()=>{
+       if(v.coins>=COFFEE_PRICE)spendCoins(npc.id,COFFEE_PRICE,"Bought coffee at Mochi's Bakery");
+       setTimeout(sip,1200);},{purpose:"coffee at Mochi's"});}
+   else{ // home-brew at their own counter
+     npcGo(npc,npc.home,[322,432],()=>setTimeout(sip,1800),
+       {purpose:"home-brew coffee"});}
+   return;}}
 function selfCare(){
  if(chu.travel)return true; // mid-journey: finish the trip first
  const n=S.needs;
@@ -5256,6 +5353,7 @@ function selfCare(){
  if(n.cleanliness<=50&&careReady("bath",1800)){
    say(pick(["I have to take a bath! 🫧","I'm grubby — bubble time! 🛁"]),3.2);
    busy(6);actBath();return true;}
+ if(chuCoffee())return true; // evening dip + before 8 PM: coffee, not a nap
  if((n.energy<=50||(phase()==="night"&&n.energy<75))&&careReady("sleep",1800)){
    say(pick(["I have to rest… 💤","So sleepy… nap time. 😴"]),3.2);
    busy(3);actSleep(phase()==="night"?"bed":"couch");return true;}
@@ -5411,7 +5509,7 @@ function npcLife(dt){
  if(sellT<=0){sellT=rnd(55,110);
    if(!isStorm()&&!isBedtime()&&!isWindDown()&&phase()!=="night")
      npcSellTrip(pick(NPCS));}
- villagerMealTick(dt);villagerHungerTick(dt);
+ villagerMealTick(dt);villagerHungerTick(dt);villagerCoffeeTick(dt);
  meetT-=dt;if(meetT<=0){meetT=20;meetCheck();}
  friendEventT-=dt;
  if(friendEventT<=0){friendEventT=rnd(70,130);friendshipEvent();}
