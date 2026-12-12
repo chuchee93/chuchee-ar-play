@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.29.0";
+const W=420,H=760,VERSION="1.29.1";
 /* AI chat endpoint (Cloudflare Workers AI worker). Empty =
    scripted dialogue only. Set after the chuchee-chat worker is deployed and
    the worker in worker/chat-worker.js is deployed. */
@@ -2727,10 +2727,13 @@ function drawSellStall(){
    ctx.moveTo(x0,544);ctx.lineTo(x0+17.2,544);
    ctx.lineTo(x0+21,518);ctx.lineTo(x0-4,518);ctx.closePath();ctx.fill();}
  ctx.fillStyle="#2f7d4c";ctx.fillRect(cx-62,542,124,5);
- // sign + today's price board
- rr(cx-52,492,104,24,8,"#fff8ec");
- ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;ctx.strokeRect(cx-52,492,104,24);
- ctx.fillStyle="#17365e";ctx.font="bold 12.5px sans-serif";
+ // sign + today's price board (sign sized to its text so the basket
+ // and the final "L" sit inside with padding — nick, Dec 12)
+ ctx.font="bold 12.5px sans-serif";
+ const signW=Math.max(104,Math.ceil(ctx.measureText("🧺 Town Sell Stall").width)+18);
+ rr(cx-signW/2,492,signW,24,8,"#fff8ec");
+ ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;ctx.strokeRect(cx-signW/2,492,signW,24);
+ ctx.fillStyle="#17365e";
  ctx.fillText("🧺 Town Sell Stall",cx,505);
  ctx.fillStyle="#17365e";ctx.font="bold 10.5px sans-serif";
  const priceTxt=Object.entries(SELL_CATS).map(([c,ic])=>
