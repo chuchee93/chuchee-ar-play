@@ -75,7 +75,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.5.0";
+const W=420,H=760,VERSION="1.6.0";
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -225,7 +225,7 @@ const SPRITES=["dir-front","dir-back","dir-left","dir-right","dir-se","dir-sw","
  ...Array.from({length:4},(_,i)=>"walk-back-"+i),...Array.from({length:6},(_,i)=>"hop-"+i),
  ...Array.from({length:6},(_,i)=>"pose-"+i),...Array.from({length:6},(_,i)=>"action-"+i),...Array.from({length:4},(_,i)=>"tailwag-"+i),
  ...ALLPLANTS.flatMap(pl=>[0,1,2,3].map(st=>"crop-"+pl.id+"-"+st)),
- ...NPCS.map(n=>"npc-"+n.id)];
+ ...NPCS.flatMap(n=>["npc-"+n.id,...["front","back","left","right","sw","se","nw","ne"].map(d=>"npc-"+n.id+"-"+d)])];
 /* ---------- rooms & colliders ---------- */
 // collider: [x,y,w,h,label]
 const ROOMS={
@@ -301,7 +301,14 @@ function stepPhysics(dt){
    chu.squashUntil=now()+140; // landing squash: weight hitting the ground
  }}
 let ball=null,particles=[],npcState={};
-for(const n of NPCS)npcState[n.id]={room:n.home,x:rnd(90,330),y:rnd(420,600),path:[],t:rnd(2,8),visitUntil:0};
+for(const n of NPCS)npcState[n.id]={room:n.home,x:rnd(90,330),y:rnd(420,600),path:[],t:rnd(2,8),visitUntil:0,face:"front",step:0,airY:0,vy:0,hopping:false,squashUntil:0};
+// 8-direction facing from a movement vector (screen coords: +y = toward viewer)
+function dir8(dx,dy){const a=Math.atan2(dy,dx)*180/Math.PI;
+ if(a>=-22.5&&a<22.5)return"right";if(a>=22.5&&a<67.5)return"se";
+ if(a>=67.5&&a<112.5)return"front";if(a>=112.5&&a<157.5)return"sw";
+ if(a>=157.5||a<-157.5)return"left";if(a>=-157.5&&a<-112.5)return"nw";
+ if(a>=-112.5&&a<-67.5)return"back";return"ne";}
+function npcHop(st,height=36){if(st.hopping||st.airY>0)return;st.vy=Math.sqrt(2*GRAV*height);st.airY=0.01;st.hopping=true;}
 function say(text,secs=3){const b=$("bubble");b.textContent=text;b.style.display="block";
  chu.sayUntil=now()+secs*1000;chu.talkUntil=now()+secs*1000;
  // "*happy tail wag*" (and any tail-wag line) plays the tail-wag animation
@@ -458,12 +465,26 @@ function drawRoom(){
    ctx.fillStyle="#17365e";ctx.font="bold 20px sans-serif";ctx.fillText("🐾 Paw Shop",210,140);}
  else if(r==="park"){drawSky();ground();tree(70,330,1.1);tree(350,330,1.1);
    rr(150,560,120,18,8,"#8a5a33");rr(150,584,120,14,6,"#a9744f");
-   ctx.beginPath();ctx.ellipse(335,635,56,34,0,0,7);ctx.fillStyle="#7ec3f5";ctx.fill();
-   ctx.font="26px serif";ctx.fillText("🦆",335,632);
-   for(const f of PARKFLOWERS){ctx.font=f.s+"px serif";ctx.fillText(f.icon,f.x,f.y);}
-   ctx.strokeStyle="#00000018";ctx.lineWidth=2; // seeded grass tufts, fixed
-   for(let i=0;i<22;i++){const gx=14+srand(i*5+40)*392,gy=408+srand(i*5+41)*320;
-     ctx.beginPath();ctx.moveTo(gx,gy);ctx.lineTo(gx-3,gy-8);ctx.moveTo(gx+4,gy);ctx.lineTo(gx+7,gy-9);ctx.stroke();}}
+   const sea=season();
+   ctx.beginPath();ctx.ellipse(335,635,56,34,0,0,7);
+   ctx.fillStyle=sea==="winter"?"#cfe8f7":"#7ec3f5";ctx.fill(); // pond freezes in winter
+   if(sea==="winter"){ctx.strokeStyle="#ffffffcc";ctx.lineWidth=2; // ice cracks, no ducks
+     for(const[ax,ay,bx,by]of[[300,622,332,638],[332,638,362,626],[332,638,340,656],[312,648,332,638]]){
+       ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.stroke();}
+     ctx.fillStyle="#ffffff88";ctx.beginPath();ctx.ellipse(318,624,20,7,-.4,0,7);ctx.fill();}
+   else{ctx.font="26px serif";ctx.fillText("🦆",335,632);} // ducks only outside winter
+   // decorative flowers only in spring/summer; fall gets fallen leaves; winter: none
+   if(sea==="spring"||sea==="summer")
+     for(const f of PARKFLOWERS){ctx.font=f.s+"px serif";ctx.fillText(f.icon,f.x,f.y);}
+   else if(sea==="fall")
+     for(const f of PARKFLOWERS){ctx.font=f.s+"px serif";ctx.fillText("🍂",f.x,f.y);}
+   if(sea!=="winter"){ctx.strokeStyle="#00000018";ctx.lineWidth=2; // seeded grass tufts, fixed
+     for(let i=0;i<22;i++){const gx=14+srand(i*5+40)*392,gy=408+srand(i*5+41)*320;
+       ctx.beginPath();ctx.moveTo(gx,gy);ctx.lineTo(gx-3,gy-8);ctx.moveTo(gx+4,gy);ctx.lineTo(gx+7,gy-9);ctx.stroke();}}
+   else{ctx.fillStyle="#ffffff"; // snow sparkles instead of grass
+     for(let i=0;i<26;i++){const gx=14+srand(i*5+40)*392,gy=408+srand(i*5+41)*320;
+       ctx.globalAlpha=.5+.5*srand(i*7+3);ctx.beginPath();ctx.arc(gx,gy,2,0,7);ctx.fill();}
+     ctx.globalAlpha=1;}}
  // weather overlay outdoors / window light indoors
  const outdoor=["garden","town","park"].includes(r);
  if(outdoor&&(isRaining()||WX.code>=95)){ctx.strokeStyle="#cfe9ffcc";ctx.lineWidth=2;
@@ -533,10 +554,10 @@ function currentSprite(){
    if(em==="sleepy")return{name:"face-sleepy"};}
  return{name:"dir-"+chu.face};}
 const FIGH=168; // standing figure height on screen; all frames share this scale
-function drawSprite(name,x,y,h=FIGH,flip=false,sx=1,sy=1){
+function drawSprite(name,x,y,h=FIGH,flip=false,sx=1,sy=1,rot=0){
  const im=IMG[name];if(!im)return 0;
  const k=h/420, cw=480*k; // canvas px -> screen px
- ctx.save();ctx.translate(x,y);ctx.scale((flip?-1:1)*sx,sy);
+ ctx.save();ctx.translate(x,y);if(rot)ctx.rotate(rot);ctx.scale((flip?-1:1)*sx,sy);
  ctx.drawImage(im,-240*k,-465*k,cw,cw);ctx.restore();
  return cw;}
 // figure height as a fraction of standing height, per sprite (for head/bubble/tap math)
@@ -601,14 +622,20 @@ function drawNPCs(){
  for(const npc of NPCS){const st=npcState[npc.id];
    if(st.room!==chu.room)continue;
    const walking=st.path.length>0;
-   ctx.beginPath();ctx.ellipse(st.x,st.y+5,34,9,0,0,7);ctx.fillStyle="#00000033";ctx.fill();
-   // real villager sprite, same canvas/feet anchor/scale as Chuchee
-   // (Pip drawn slightly shorter in her canvas, Clover's ears taller).
-   // Walking = grounded squash bob around the feet anchor, never float;
-   // flip to face walk direction.
-   const t=performance.now()/1000;
-   const bob=walking?Math.abs(Math.sin(t*9+st.x))*0.025:0;
-   if(IMG["npc-"+npc.id])drawSprite("npc-"+npc.id,st.x,st.y,FIGH,!!st.flip,1+bob*0.5,1-bob);
+   const lift=st.airY||0;
+   ctx.beginPath();ctx.ellipse(st.x,st.y+5,Math.max(16,34-lift*0.4),9,0,0,7);ctx.fillStyle="#00000033";ctx.fill();
+   // villager 8-direction sprite, same canvas/feet anchor/scale as Chuchee.
+   // Walking: grounded step cycle - alternating squash + slight tilt around
+   // the feet anchor, feet never leave the ground. Idle: planted still.
+   // Hop: real gravity arc with landing squash, like Chu.
+   let sx=1,sy=1,rot=0;
+   if(now()<st.squashUntil){sx=1.07;sy=0.90;}
+   else if(st.hopping&&st.vy>120){sx=0.97;sy=1.04;}
+   else if(walking){const ph=Math.sin(st.step);
+     sy=1-Math.abs(ph)*0.035;sx=1+Math.abs(ph)*0.018;rot=ph*0.028;}
+   const spr="npc-"+npc.id+"-"+(st.face||"front");
+   if(IMG[spr])drawSprite(spr,st.x,st.y-lift,FIGH,false,sx,sy,rot);
+   else if(IMG["npc-"+npc.id])drawSprite("npc-"+npc.id,st.x,st.y-lift,FIGH,false,sx,sy,rot);
    else{ctx.font="64px serif";ctx.fillText(npc.emoji,st.x,st.y-70);}
    ctx.font="bold 13px sans-serif";ctx.fillStyle="#fff";
    ctx.strokeStyle="#00000066";ctx.lineWidth=3;ctx.strokeText(npc.name,st.x,st.y+20);ctx.fillText(npc.name,st.x,st.y+20);}}
@@ -825,7 +852,10 @@ function roomActions(){
  if(r==="town"){B("🐾 Enter Paw Shop",()=>{goRoom("shop",210,560);say("Hi Bramble! 🦊");});
    B("🏠 Visit Mochi",()=>visitFriend("mochi"));B("🏠 Visit Clover",()=>visitFriend("clover"));}
  if(r==="shop"){B("🛒 Shop",()=>openPanel("shop"));}
- if(r==="park"){B("🎾 Fetch",actFetch);B("🌼 Sniff flowers",()=>{say("Mmm, pretty! 🌼");S.needs.happiness=clamp(S.needs.happiness+4,0,100);afterCare();});}
+ if(r==="park"){B("🎾 Fetch",actFetch);
+   if(season()==="winter")B("❄️ Play in snow",()=>{startHop(44);say("Snow day! ❄️💙");S.needs.happiness=clamp(S.needs.happiness+4,0,100);afterCare();});
+   else if(season()==="fall")B("🍂 Leaf pile",()=>{startHop(40);say("Crunch crunch! 🍂");S.needs.happiness=clamp(S.needs.happiness+4,0,100);afterCare();});
+   else B("🌼 Sniff flowers",()=>{say("Mmm, pretty! 🌼");S.needs.happiness=clamp(S.needs.happiness+4,0,100);afterCare();});}
  if(r.startsWith("friend-")){const id=r.slice(7);B("💬 Chat",()=>chatNPC(id));B("🎾 Play together",()=>playNPC(id));}
  if(r==="ar"){B("🎾 Fetch",actFetch);B("📷 Photo",photoAR);}
  B("🤚 Pet",()=>petHer());B("👃 Boop nose",()=>boop());
@@ -833,11 +863,14 @@ function roomActions(){
 function visitFriend(id){const npc=NPCS.find(n=>n.id===id);
  goRoom(npc.home,150,560);npcState[id].room=npc.home;npcState[id].x=280;npcState[id].y=520;
  say("Hi "+npc.name+"! 💙");}
-function chatNPC(id){const npc=NPCS.find(n=>n.id===id);
+function chatNPC(id){const npc=NPCS.find(n=>n.id===id);const st=npcState[id];
+ st.face=dir8(chu.x-st.x,chu.y-st.y);npcHop(st,26); // turn to Chu, happy hop
  say(npc.name+": "+pick(npc.lines),3.6);
  S.friends[id]=clamp((S.friends[id]||0)+0.2,0,10);afterCare();}
-function playNPC(id){const npc=NPCS.find(n=>n.id===id);
- startHop(48);say("Tag! You're it, "+npc.name+"! 🏃");
+function playNPC(id){const npc=NPCS.find(n=>n.id===id);const st=npcState[id];
+ startHop(48);npcHop(st,48); // tag: villager hops and dashes off
+ st.path=findPath(st.room,st.x,st.y,rnd(60,W-60),rnd(400,H-90));
+ say("Tag! You're it, "+npc.name+"! 🏃");
  S.friends[id]=clamp((S.friends[id]||0)+0.5,0,10);
  S.needs.happiness=clamp(S.needs.happiness+8,0,100);
  S.needs.cleanliness=clamp(S.needs.cleanliness-5,0,100);
@@ -1035,12 +1068,15 @@ function autonomy(dt){
 let npcT=5;
 function npcLife(dt){
  for(const npc of NPCS){const st=npcState[npc.id];
+   if(st.hopping){st.vy-=GRAV*dt;st.airY+=st.vy*dt;
+     if(st.airY<=0){st.airY=0;st.vy=0;st.hopping=false;st.squashUntil=now()+140;}}
    if(st.path.length){const[tx,ty]=st.path[0];const dx=tx-st.x,dy=ty-st.y,d=Math.hypot(dx,dy);
      if(d<5)st.path.shift();else{st.x+=dx/d*70*dt;st.y+=dy/d*70*dt;
-       if(Math.abs(dx)>4)st.flip=dx<0;}}
+       st.face=dir8(dx,dy);st.step+=dt*9;}} // face travel dir, advance walk cycle
    st.t-=dt;
    if(st.t<=0){st.t=rnd(5,11);
-     if(Math.random()<0.7)st.path=findPath(st.room,st.x,st.y,rnd(60,W-60),rnd(400,H-90));}}
+     if(Math.random()<0.7)st.path=findPath(st.room,st.x,st.y,rnd(60,W-60),rnd(400,H-90));
+     else if(Math.random()<0.25)npcHop(st,rnd(22,40));}}
  npcT-=dt;
  if(npcT<=0){npcT=rnd(50,100);
    const friends=NPCS.filter(n=>n.id!=="bramble"&&(S.friends[n.id]||0)>=2);
@@ -1139,7 +1175,8 @@ const TAPZONES={
        {r:[238,200,174,200],fn:()=>visitFriend(pick(["mochi","clover"]))}],
  shop:[{r:[40,288,340,72],fn:()=>openPanel("shop")}],
  park:[{r:[150,556,120,42],fn:()=>{goTo(210,556);setTimeout(()=>{chu.x=210;chu.y=612;setPose("dangle",8);say("Park bench break! 🌳");},800);}},
-       {r:[279,601,112,68],fn:()=>{say("Hi ducky! 🦆");hearts(335,610,5);}}]};
+       {r:[279,601,112,68],fn:()=>{if(season()==="winter"){say("The pond is frozen! ❄️");hearts(335,610,5,"❄️");}
+         else{say("Hi ducky! 🦆");hearts(335,610,5);}}}]};
 cv.addEventListener("pointerdown",e=>{
  const p=stagePos(e);
  const rc=chuRect();
@@ -1190,7 +1227,7 @@ function loop(t){
  if(chu.path.length){const[tx,ty]=chu.path[0];const dx=tx-chu.x,dy=ty-chu.y,d=Math.hypot(dx,dy);
    if(d<6)chu.path.shift();
    else{chu.x+=dx/d*chu.speed*dt;chu.y+=dy/d*chu.speed*dt;
-     chu.face=Math.abs(dx)>Math.abs(dy)?(dx>0?"right":"left"):(dy>0?"front":"back");}}
+     chu.face=dir8(dx,dy);}}
  if(chu.pose&&now()>chu.poseUntil&&chu.pose!=="sleep")chu.pose=null;
  if(isNapTime()===false&&S.sleeping&&chu.pose==="sleep"&&phase()==="day"&&etParts().hour>=14&&etParts().hour<20){
    // wakes herself after nap window if it was the nap
