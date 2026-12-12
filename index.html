@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.29.1";
+const W=420,H=760,VERSION="1.29.2";
 /* AI chat endpoint (Cloudflare Workers AI worker). Empty =
    scripted dialogue only. Set after the chuchee-chat worker is deployed and
    the worker in worker/chat-worker.js is deployed. */
@@ -1966,17 +1966,19 @@ function woodPanel(x,y,w,h,base="#8a5a33",dark="#6e4525",light="#a9744f"){
  ctx.beginPath();ctx.roundRect(x,y,w,h,6);ctx.stroke();}
 function drawBed(x,y,w,h,blanket="#ff9ec6",blanketD="#e87aa8"){
  groundShadow(x+w/2,y+h+8,w*.56);
+ const hs=clamp(h/110,.55,1); // short friend beds scale headboard/pillow down
  // headboard with posts + finials
- woodPanel(x,y,w,44,"#7a4a28","#5d3719","#96633a");
+ woodPanel(x,y,w,44*hs,"#7a4a28","#5d3719","#96633a");
  for(const px of[x-3,x+w-9]){rr(px,y-12,12,h*.62,5,"#6e4525");
    ctx.beginPath();ctx.arc(px+6,y-15,8,0,7);ctx.fillStyle="#96633a";ctx.fill();
    ctx.beginPath();ctx.arc(px+6,y-17,3,0,7);ctx.fillStyle="#c99a68";ctx.fill();}
  // mattress + fitted sheet shading
- rr(x+4,y+34,w-8,h-40,12,vgrad(y+34,h,"#ffffff","#d9e4f2"));
- // pillow: plump, seam, soft shadow
- rr(x+14,y+40,Math.min(70,w*.36),36,14,vgrad(y+40,36,"#ffffff","#e3ecf7"));
+ rr(x+4,y+34*hs,w-8,h-40*hs,12,vgrad(y+34*hs,h,"#ffffff","#d9e4f2"));
+ // pillow: plump, seam, soft shadow (scaled so it never spills past the footboard)
+ const pw=Math.min(70,w*.36),ph=36*hs;
+ rr(x+14,y+40*hs,pw,ph,14*hs,vgrad(y+40*hs,ph,"#ffffff","#e3ecf7"));
  ctx.strokeStyle="#b9cadd";ctx.lineWidth=2;
- ctx.beginPath();ctx.roundRect(x+19,y+45,Math.min(60,w*.36-10),26,10);ctx.stroke();
+ ctx.beginPath();ctx.roundRect(x+19,y+45*hs,pw-10,Math.max(8,ph-10),10*hs);ctx.stroke();
  // blanket: folded top band, drape folds, stitched hem, paw print
  const by=y+h*.52;
  rr(x+2,by,w-4,h*.48,14,vgrad(by,h*.48,blanket,blanketD));
@@ -2777,6 +2779,10 @@ function wallRoom(wall,floor){
  // lamp-warm night (ambient overlay finishes the job)
  ctx.fillStyle=wall;ctx.fillRect(0,0,W,330);
  ctx.fillStyle=floor;ctx.fillRect(0,330,W,H-330);
+ // skirting board + ceiling trim belong to the wall: drawn here, BEFORE
+ // any furniture, so the footer line never shows through a couch/bed/etc.
+ ctx.fillStyle="#00000020";ctx.fillRect(0,322,W,8); // skirting board
+ ctx.fillStyle="#ffffff55";ctx.fillRect(0,0,W,10); // ceiling trim
  ctx.fillStyle="#00000018";for(let i=0;i<8;i++)ctx.fillRect(0,360+i*52,W,3);
  ctx.strokeStyle="#00000010";ctx.lineWidth=2; // floorboards
  for(let x=30;x<W;x+=58){ctx.beginPath();ctx.moveTo(x,330);ctx.lineTo(x-16,H);ctx.stroke();}
@@ -3076,8 +3082,7 @@ function drawRoom(){
  if(r==="living"||isFriendRoom(r))drawXmasTree(r); // Dec 1-26, every living room
  // interior detail pass: trim, pictures, curtains, themed touches
  if(ROOMS[r]?.indoor){
-   ctx.fillStyle="#00000020";ctx.fillRect(0,322,W,8); // skirting board
-   ctx.fillStyle="#ffffff55";ctx.fillRect(0,0,W,10); // ceiling trim
+   // (skirting/ceiling trim are drawn in wallRoom, behind the furniture)
    // curtains on the window
    ctx.fillStyle="#ff9ec6cc";rr(138,52,22,140,9,"#ff9ec6cc");rr(260,52,22,140,9,"#ff9ec6cc");
    ctx.fillStyle="#8a5a33";ctx.fillRect(132,46,156,7);
@@ -3096,7 +3101,7 @@ function drawRoom(){
      ctx.strokeRect(308,158,42,42);ctx.strokeRect(354,158,42,42);
      ctx.font="22px serif";ctx.fillText("🍽️",45,180);ctx.fillText("🫙",91,180);
      ctx.fillText("☕",329,180);ctx.fillText("🍯",375,180);
-     ctx.fillStyle="#bfe9ff55";ctx.fillRect(140,238,160,52);
+     ctx.fillStyle="#bfe9ff55";ctx.fillRect(140,238,160,50); // backsplash ends at counter top
      ctx.font="20px serif";ctx.fillText("🍳",168,262);ctx.fillText("🥄",210,262);ctx.fillText("🔪",252,262);}
    if(r==="bathroom"){ // mirror + towels + plant + vanity light bar
      rr(318,138,54,10,5,"#3a4452");
