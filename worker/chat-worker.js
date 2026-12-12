@@ -30,10 +30,11 @@ const NAME = { chu: "Chuchee", mochi: "Mochi", clover: "Clover", pip: "Pip", bra
 // (~0.026/input token, ~0.075/output token): we charge 0.08/input token
 // and 0.23/output token. Typical chat (~250 in + 60 out) ~= 34 est. neurons,
 // so 2,000 allows ~58 AI chats per character per day worst-case, while real
-// usage lands near 1/3 of estimate. Lean exchange (max_tokens 64,
-// <=4 lines x 80 chars, lean prompt) ~= 32 est. neurons total,
-// ~16 per speaker; 8 exchanges/day worst-case same pair ~= 128 est.
-// per character — far inside the 2,000 cap.
+// usage lands near 1/3 of estimate. Lean exchange (max_tokens 56,
+// <=4 lines x 80 chars, lean prompt + avoid-list) ~= 30 est. neurons
+// total, ~15 per speaker. Cadence: target ~100 AI exchanges/day
+// town-wide, hard max 115/day, >=5 min apart, waking hours only;
+// 115 same-pair worst case ~= 1,725 est. per character < 2,000 cap.
 const CHAR_DAILY_CAP = 2000;
 const GLOBAL_DAILY_CAP = 9000;
 let budgetDay = "";
@@ -104,7 +105,8 @@ async function ai(env, system, turns, maxTokens) {
   const out = await env.AI.run(MODEL, {
     messages: [{ role: "system", content: system }, ...turns],
     max_tokens: maxTokens,
-    temperature: 0.85,
+    temperature: 1.0,
+    top_p: 0.95,
   });
   return String(out?.response || "").trim();
 }
@@ -126,19 +128,29 @@ export default {
       if (body.mode === "exchange") {
         const a = NAME[body.a] ? body.a : "mochi";
         const b = NAME[body.b] ? body.b : "clover";
+        const avoidTopics = (Array.isArray(body.avoidTopics) ? body.avoidTopics : [])
+          .slice(0, 10).map((t) => String(t).slice(0, 30)).join(", ");
+        const avoidLines = (Array.isArray(body.avoidLines) ? body.avoidLines : [])
+          .slice(0, 6).map((t) => String(t).slice(0, 50)).join(" | ");
         const system =
-          "Write a tiny cozy conversation between two villagers in a cute farming town. " +
+          "Write a tiny cozy casual conversation between two villagers in a cute farming town. " +
           NAME[a] + ": " + PERSONALITY[a] + " " + NAME[b] + ": " + PERSONALITY[b] +
           " Context: " + String(body.context || "greeting") +
-          ". Town state: " + JSON.stringify(body.state || {}).slice(0, 180) +
+          ". Talk casually about " + String(body.topic || "town life").slice(0, 60) +
+          " — everyday town stuff (weather, gardens, shops, meals, friendship, seasons, events, what they are doing). " +
+          "NEVER repeat earlier conversations. Avoid these recent topics: " + (avoidTopics || "none") +
+          ". Do not reuse or paraphrase these recent lines: " + (avoidLines || "none") +
+          (body.retry ? ". Your last try repeated a line — say something completely different." : "") +
+          (body.wish ? ". IMPORTANT: one line MUST clearly wish for something specific the town is missing, starting with I wish our town had... (a bench, a festival, a library corner, a fountain, a market day, a bandstand) — sweet and in character; the other reacts warmly to the idea." : "") +
+          ". Town state: " + JSON.stringify(body.state || {}).slice(0, 140) +
           ". Friendship bond: " + (body.bond ?? "n/a") +
           ". Output ONLY 4 lines, alternating speakers, format exactly:\n" +
           a + ": <line>\n" + b + ": <line>\n" + a + ": <line>\n" + b + ": <line>\n" +
-          "Each line VERY short: max 80 characters, warm, in character, occasional emoji.";
-        const est = estimateNeurons(system.length + 30, 64);
+          "Each line VERY short: max 80 characters, warm, in character, occasional emoji, fresh wording every time.";
+        const est = estimateNeurons(system.length + 30, 56);
         if (!reserve({ [a]: Math.ceil(est / 2), [b]: Math.ceil(est / 2) }))
           return json({ error: "daily AI budget reached" }, 429, origin);
-        const text = await ai(env, system, [{ role: "user", content: "Write the conversation now." }], 64);
+        const text = await ai(env, system, [{ role: "user", content: "Write the conversation now." }], 56);
         const lines = text.split("\n").map((l) => {
           const m = l.match(/^\s*(chu|mochi|clover|pip|bramble)\s*:\s*(.+)$/i);
           if (!m) return null;

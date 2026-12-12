@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.16.0";
+const W=420,H=760,VERSION="1.17.0";
 /* AI chat endpoint (Cloudflare Workers AI worker). Empty =
    scripted dialogue only. Set after the chuchee-chat worker is deployed and
    the worker in worker/chat-worker.js is deployed. */
@@ -1683,9 +1683,9 @@ function renderPanel(){
    const entries=(logData&&logData.entries)||[];
    body.innerHTML="<p class='small'>What everyone talked about "+
      (panelTab==="yesterday"?"yesterday":"today")+
-     " — read-only. The log resets at midnight Eastern. 💙</p>"+
+     " — read-only. 💡 marks wishes for things they feel the town is missing. Resets at midnight Eastern. 💙</p>"+
      (entries.length?entries.map(e=>
-       `<div class="card" style="margin-bottom:8px"><div class="ds">🕐 ${e.time} · 📍 ${e.where}${e.ai?" · ✨ AI":""}</div>`+
+       `<div class="card" style="margin-bottom:8px"><div class="ds">🕐 ${e.time} · 📍 ${e.where}${e.ai?" · ✨ AI":""}${e.wish?" · 💡 wish":""}</div>`+
        e.lines.map(l=>`<div style="margin-top:4px"><b>${CHARNAME[l.who]||l.who}:</b> ${String(l.text).replace(/</g,"&lt;")}</div>`).join("")+
        "</div>").join("")
       :"<p class='small'>No conversations logged "+(panelTab==="yesterday"?"yesterday":"yet today")+". When Chu and the villagers chat, it will show up here. 💙</p>");}
@@ -2089,41 +2089,89 @@ function chatLogDayCheck(){
      S.chatLogPrev=S.chatLog; // archive yesterday
    S.chatLog={day:today,entries:[]};save();}
  return S.chatLog;}
-function logConversation(lines,where,ai){
+function logConversation(lines,where,ai,topic,wish){
  if(!lines||lines.length<2)return;
  const cl=chatLogDayCheck();
  cl.entries.push({t:Date.now(),time:etTimeLabel(),
-   where:where||ROOMNAMES[chu.room]||"Town",ai:!!ai,
+   where:where||ROOMNAMES[chu.room]||"Town",ai:!!ai,topic:topic||null,wish:!!wish,
    lines:lines.map(l=>({who:l.who,text:String(l.text).slice(0,300)}))});
- if(cl.entries.length>60)cl.entries=cl.entries.slice(-60);
+ if(cl.entries.length>150)cl.entries=cl.entries.slice(-150);
  save();}
 let exchangeBusy=false;
+/* AI conversation topics: casual town talk, rotated so they never
+   repeat — weather, gardens, shops, meals, friendship, seasons,
+   events, and what they are doing right now. */
+const AI_TOPICS=["the weather","their gardens","the shops","a meal they cooked",
+ "friendship","the season","town events","what they are doing today",
+ "the bakery","flowers","the park","fetch","coins and prices","crops growing",
+ "rain or sunshine","the pond","songs","books and toys","baking","harvests",
+ "watering twice a day","visiting friends","the Paw Shop","morning routines",
+ "evening plans","stars and sky","seeds","soap and baths","naps","the town"];
+const normLine=t=>String(t).toLowerCase().replace(/[^a-z0-9 ]/g,"").replace(/\s+/g," ").trim();
+function recentExchangeMemory(){
+ // avoid-list from today's Chat Log: recent topics + recent AI lines
+ const cl=chatLogDayCheck(),topics=[],lines=[];
+ for(let i=cl.entries.length-1;i>=0&&lines.length<6;i--){
+   const e=cl.entries[i];
+   if(e.topic&&!topics.includes(e.topic))topics.push(e.topic);
+   if(e.ai)for(const l of e.lines)if(lines.length<6)lines.push(l.text.slice(0,50));}
+ return{topics:topics.slice(0,10),lines};}
+function pickAiTopic(avoid){
+ const fresh=AI_TOPICS.filter(t=>!avoid.includes(t));
+ return pick(fresh.length?fresh:AI_TOPICS);}
+function linesRepeat(lines){
+ // dedupe: identical (normalized) to any line already in today's log,
+ // or repeated within this exchange itself
+ const seen=new Set();
+ for(const e of chatLogDayCheck().entries)
+   for(const l of e.lines)seen.add(normLine(l.text));
+ for(const l of lines){const n=normLine(l.text);
+   if(!n||seen.has(n))return true;seen.add(n);}
+ return false;}
 async function playExchange(aId,bId,ctx="greeting"){
  if(exchangeBusy||S.sleeping)return null;
  exchangeBusy=true;
- let lines=null,usedAI=false;
- // budget guard: scripted dialogue carries everything routine; AI
- // villager exchanges are occasional and SHORT (hard cap: 2-4 lines,
- // each max ~80 characters, lean prompt) so the daily budget is never
- // burned in a few hours — max 8/day, at least 90 minutes apart.
- // There is no player chat input (protects the daily AI limit);
- // worker still enforces each character's
- // 2,000-neuron/day cap + 9,000 global stop, scripted fallback beyond.
- const AI_EXCHANGE_MAX_PER_DAY=8,AI_EXCHANGE_MIN_GAP_MS=90*60*1000;
+ let lines=null,usedAI=false,aiTopic=null,aiWish=false;
+ // Cadence (nick): they can afford ~117 AI conversations/day, so
+ // target ~100 town-wide, hard max 115/day, at least ~5 minutes
+ // apart spread across waking hours (none while asleep/napping),
+ // triggered only by real encounters (meets/visits/help/cooking/
+ // park/town) — no encounter means scripted only. Guardrails stay:
+ // worker enforces 2,000 est. neurons/character/day + 9,000 global
+ // stop; at ~15 est./speaker, 115 same-pair worst case = 1,725.
+ const AI_EXCHANGE_MAX_PER_DAY=115,AI_EXCHANGE_MIN_GAP_MS=5*60*1000;
  S.aiBudget=S.aiBudget||{day:"",count:0,last:0};
- const _today=new Date().toDateString();
+ const _today=etDay();
  if(S.aiBudget.day!==_today){S.aiBudget.day=_today;S.aiBudget.count=0;}
- const aiExchangeOk=CHAT_API_URL&&S.aiBudget.count<AI_EXCHANGE_MAX_PER_DAY
+ const _h=etParts().hour;
+ const awake=_h>=6&&_h<22&&!((aId==="chu"||bId==="chu")&&isNapTime());
+ const aiExchangeOk=CHAT_API_URL&&awake
+   &&S.aiBudget.count<AI_EXCHANGE_MAX_PER_DAY
    &&now()-S.aiBudget.last>=AI_EXCHANGE_MIN_GAP_MS;
- if(aiExchangeOk){ // AI exchange when enabled + within budget, scripted otherwise
+ if(aiExchangeOk){
    S.aiBudget.count++;S.aiBudget.last=now();save();
-   try{const r=await aiFetch({mode:"exchange",a:aId,b:bId,context:ctx,
-     state:townContext(aId),bond:aId==="chu"||bId==="chu"?null:bondOf(aId,bId)});
-     if(r&&Array.isArray(r.lines)&&r.lines.length>=2){
-       lines=r.lines.slice(0,4).map(l=>({who:l.who,
-         text:String(l.text).slice(0,80)}));usedAI=true;}
-   }catch(e){}}
+   const mem=recentExchangeMemory();
+   aiTopic=pickAiTopic(mem.topics);
+   // ~1 in 10 AI exchanges: someone wishes the town had something
+   // (a bench, a festival, a library corner...) — ideas for nick,
+   // marked 💡 in the Chat Log. Never the same wish topic twice in
+   // a row thanks to the avoid-list.
+   aiWish=Math.random()<0.1;
+   if(aiWish)aiTopic="something they wish the town had";
+   // one regenerate if the AI repeats a line from today, then scripted
+   for(let attempt=0;attempt<2&&!lines;attempt++){
+     try{const r=await aiFetch({mode:"exchange",a:aId,b:bId,context:ctx,
+       topic:aiTopic,wish:aiWish,avoidTopics:mem.topics,avoidLines:mem.lines,
+       retry:attempt>0,
+       state:townContext(aId),bond:aId==="chu"||bId==="chu"?null:bondOf(aId,bId)});
+       if(r&&Array.isArray(r.lines)&&r.lines.length>=2){
+         const cand=r.lines.slice(0,4).map(l=>({who:l.who,
+           text:String(l.text).slice(0,80)}));
+         if(!linesRepeat(cand)){lines=cand;usedAI=true;}
+         else mem.lines.push(...cand.map(l=>l.text.slice(0,50)));}
+     }catch(e){break;}}}
  if(!lines){
+   aiTopic=null;aiWish=false;
    const c2=ctx==="greeting"?contextNow(aId):ctx;
    lines=[{who:aId,text:lineCtx(aId,c2)},{who:bId,text:lineCtx(bId,c2)},
           {who:aId,text:lineCtx(aId,pick(["friendship","play","idle"]))},
@@ -2137,7 +2185,7 @@ async function playExchange(aId,bId,ctx="greeting"){
    if(l.who==="chu"&&/tail wag/i.test(l.text))chu.wagUntil=now()+3200;
    if(i===lines.length-1)setTimeout(()=>exchangeBusy=false,3400);
  },i*3400));
- logConversation(lines,ROOMNAMES[(npcState[aId]||{}).room]||ROOMNAMES[chu.room],usedAI);
+ logConversation(lines,ROOMNAMES[(npcState[aId]||{}).room]||ROOMNAMES[chu.room],usedAI,aiTopic,aiWish);
  remember(aId,"Chatted with "+CHARNAME[bId]+": "+lines[0].text);
  remember(bId,"Chatted with "+CHARNAME[aId]);
  return lines;}
@@ -2342,7 +2390,7 @@ function meetCheck(){
   if(sa.room!==sb.room)continue;
   if(Math.hypot(sa.x-sb.x,sa.y-sb.y)>150)continue;
   const key=bondKey(a.id,b.id);
-  if(now()-(meetCooldown[key]||0)<15*60*1000)continue;
+  if(now()-(meetCooldown[key]||0)<5*60*1000)continue;
   meetCooldown[key]=now();
   const ctx=sa.room==="park"?"play":sa.room==="town"?"greeting":
     sa.room==="shop"?"shop":contextNow(a.id);
