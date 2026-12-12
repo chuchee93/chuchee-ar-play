@@ -18,7 +18,7 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#10233f;font
 #stage{position:relative;width:min(100vw,calc(100vh*0.5526));height:min(100vh,calc(100vw/0.5526));max-width:520px;overflow:hidden;background:#87b7e8;box-shadow:0 0 40px #0008}
 canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block}
 video#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;background:#000}
-#hud{position:absolute;top:0;left:0;right:0;padding:6px 8px 4px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;background:linear-gradient(#0007,transparent);font-size:12px;font-weight:700;pointer-events:none;z-index:5}
+#hud{position:absolute;top:0;left:0;right:0;padding:calc(16px + env(safe-area-inset-top)) 8px 4px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;background:linear-gradient(#0007,transparent);font-size:12px;font-weight:700;pointer-events:none;z-index:5}
 .pill{background:#10233fb8;border:1.5px solid #ffffff55;border-radius:999px;padding:2px 8px;white-space:nowrap}
 #meters{display:flex;gap:3px;flex-wrap:wrap}
 .meter{display:flex;align-items:center;gap:3px;background:#10233fb8;border:1.5px solid #ffffff55;border-radius:999px;padding:2px 6px}
@@ -27,7 +27,7 @@ video#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;disp
 .meter.low .fill{background:#ffb347}.meter.crit .fill{background:#ff6b6b}
 #bubble{position:absolute;z-index:6;max-width:62%;background:#fff;color:#17365e;border-radius:16px;padding:7px 11px;font-size:15px;font-weight:700;line-height:1.25;box-shadow:0 4px 14px #0005;transform:translate(-50%,-100%);display:none;pointer-events:none}
 #bubble:after{content:"";position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);border:9px solid transparent;border-top-color:#fff;border-bottom:0}
-#pawBtn{position:absolute;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));width:66px;height:66px;border-radius:50%;border:3px solid #fff;background:linear-gradient(145deg,#3f8cff,#1b4f9e);color:#fff;font-size:32px;z-index:9;box-shadow:0 6px 18px #0007;cursor:pointer}
+#pawBtn{position:absolute;right:14px;bottom:calc(6px + env(safe-area-inset-bottom));width:66px;height:66px;border-radius:50%;border:3px solid #fff;background:linear-gradient(145deg,#3f8cff,#1b4f9e);color:#fff;font-size:32px;z-index:9;box-shadow:0 6px 18px #0007;cursor:pointer}
 #pawBtn:active{transform:scale(.94)}
 #drawer{position:absolute;left:0;right:0;bottom:0;z-index:8;background:#10233ff2;border-top:3px solid #3f8cff;border-radius:22px 22px 0 0;padding:12px 12px calc(86px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .32s cubic-bezier(.2,1.4,.4,1);max-height:72%;overflow-y:auto}
 #drawer.open{transform:translateY(0)}
@@ -53,6 +53,7 @@ button.act.ghost{background:#ffffff1c}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .card{background:#ffffff14;border:1.5px solid #ffffff33;border-radius:14px;padding:10px;font-size:14px;line-height:1.45}
 .card b{font-size:16px}
+#cropBanner{position:absolute;left:50%;top:calc(96px + env(safe-area-inset-top));transform:translateX(-50%);background:linear-gradient(145deg,#f5b93f,#d18a12);color:#3a2403;border:2.5px solid #fff;border-radius:16px;padding:9px 16px;font-weight:900;font-size:16px;z-index:11;display:none;max-width:92%;text-align:center;box-shadow:0 6px 18px #0007;cursor:pointer}
 #toast{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);background:#10233fe8;border:2px solid #3f8cff;border-radius:14px;padding:8px 14px;font-weight:800;z-index:11;display:none;max-width:88%;text-align:center}
 #arbar{position:absolute;left:8px;right:92px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:7;display:none;flex-wrap:wrap;gap:6px}
 #arbar button{font-size:13px;padding:8px 10px}
@@ -66,6 +67,7 @@ button.act.ghost{background:#ffffff1c}
 <div id="hud"></div>
 <div id="bubble"></div>
 <div id="arbar"></div>
+<div id="cropBanner"></div>
 <div id="toast"></div>
 <button id="pawBtn" aria-label="Menu">🐾</button>
 <div id="drawer"></div>
@@ -73,7 +75,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.2.0";
+const W=420,H=760,VERSION="1.3.0";
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const rnd=(a,b)=>a+Math.random()*(b-a);
@@ -203,7 +205,8 @@ function applyDecay(){
  n.health=clamp(n.health+(avg>55?eff*0.02:-eff*0.03),10,100);
  // garden moisture / rain watering
  for(const p of S.plots){if(!p)continue;
-   p.moisture=clamp((p.moisture??70)-mins*0.02+(isRaining()?mins*0.2:0),0,100);}
+   // soil dries back over about a day; rain soaks it dark right away
+   p.moisture=isRaining()?100:clamp((p.moisture??70)-mins*0.04,0,100);}
  // streak
  const today=etDay();
  if(S.lastDay!==today){const y=new Date(Date.now()-864e5);
@@ -220,7 +223,8 @@ const SPRITES=["dir-front","dir-back","dir-left","dir-right","dir-se","dir-sw","
  "face-blink","face-talk","face-talk-wide","face-sad","face-angry","face-sleepy",
  ...Array.from({length:6},(_,i)=>"walk-side-"+i),...Array.from({length:4},(_,i)=>"walk-front-"+i),
  ...Array.from({length:4},(_,i)=>"walk-back-"+i),...Array.from({length:6},(_,i)=>"hop-"+i),
- ...Array.from({length:6},(_,i)=>"pose-"+i),...Array.from({length:6},(_,i)=>"action-"+i)];
+ ...Array.from({length:6},(_,i)=>"pose-"+i),...Array.from({length:6},(_,i)=>"action-"+i),
+ ...ALLPLANTS.flatMap(pl=>[0,1,2,3].map(st=>"crop-"+pl.id+"-"+st))];
 /* ---------- rooms & colliders ---------- */
 // collider: [x,y,w,h,label]
 const ROOMS={
@@ -405,13 +409,26 @@ function drawRoom(){
    ctx.fillStyle="#8a5a33";for(let x=8;x<W;x+=42)ctx.fillRect(x,282,8,44);ctx.fillRect(0,296,W,7);
    tree(376,250,.9);
    for(let i=0;i<12;i++){const[x,y]=PLOTPOS[i];const p=S.plots[i];
-     rr(x-34,y-26,68,52,10,p?"#6b4429":"#7d5233");
-     ctx.fillStyle="#00000022";for(let k=0;k<3;k++)ctx.fillRect(x-28,y-16+k*15,56,4);
-     if(p){const pl=plantById(p.id);const g=growth(p);
-       ctx.font=(16+g*22)+"px serif";
-       ctx.fillText(g>=1?pl.icon:g>0.55?"🌿":g>0.25?"🌱":"·",x,y-2);
-       if(g>=1){ctx.font="15px serif";ctx.fillText("✨",x+24,y-20);}
-       if(p.moisture<28){ctx.font="14px serif";ctx.fillText("💧?",x-24,y-20);}}}
+     // tilled soil visibly darkens as moisture rises (watering or rain)
+     const moist=p?clamp(p.moisture??70,0,100):35;
+     rr(x-34,y-26,68,52,10,soilColor(moist));
+     ctx.fillStyle=moist>55?"#00000044":"#00000022";
+     for(let k=0;k<3;k++)ctx.fillRect(x-28,y-16+k*15,56,4);
+     if(p){const pl=plantById(p.id);const st=growthStage(p);
+       // her own seed / sprout / young / mature sprite, anchored on the soil
+       const im=IMG["crop-"+p.id+"-"+st];
+       if(im)ctx.drawImage(im,x-44,y-64,88,88);
+       else{ctx.font="30px serif";ctx.fillText(pl.icon,x,y-6);}
+       // wet sheen over the soil band so watering reads instantly
+       if(moist>45){ctx.beginPath();ctx.ellipse(x,y+13,31,11,0,0,7);
+         ctx.fillStyle=`rgba(26,14,4,${(moist-45)/55*0.42})`;ctx.fill();}
+       if(st>=3){ // little floating stars above a mature crop
+         const t=performance.now()/1000;
+         for(let k=0;k<3;k++){const sx=x-26+k*26,sy=y-66+Math.sin(t*2.2+k*2.1)*3;
+           ctx.globalAlpha=0.55+0.45*Math.sin(t*3.4+k*2.4);
+           ctx.font=(13+(k===1?4:0))+"px serif";ctx.fillText("⭐",sx,sy);}
+         ctx.globalAlpha=1;}
+       if(p.moisture<28&&st<3){ctx.font="14px serif";ctx.fillText("💧?",x-26,y-34);}}}
    ctx.font="26px serif";ctx.fillText("🪣",368,712);}
  else if(r==="town"){drawSky();ground();
    ctx.fillStyle="#b8b0a4";ctx.fillRect(0,430,W,H-430);
@@ -456,6 +473,17 @@ function drawRoom(){
 }
 function growth(p){const pl=plantById(p.id);if(!pl)return 0;
  const days=(now()-p.plantedAt)/864e5;return clamp(days/pl.days,0,1);}
+// 0 seeds on the soil -> 1 sprout -> 2 young plant -> 3 mature, stepping
+// through the days so each day visibly transitions to the next stage.
+function growthStage(p){const pl=plantById(p.id);if(!pl)return 0;
+ const days=(now()-p.plantedAt)/864e5;
+ if(days>=pl.days)return 3;
+ return Math.min(2,Math.floor(days/(pl.days/3)));}
+function soilColor(moist){ // dry tilled brown -> dark wet brown
+ const t=clamp(moist,0,100)/100;
+ const dry=[141,95,58],wet=[58,36,20];
+ return `rgb(${dry.map((d,i)=>Math.round(d+(wet[i]-d)*t)).join(",")})`;}
+const maturePlots=()=>S.plots.map((p,i)=>p&&growthStage(p)>=3?i:-1).filter(i=>i>=0);
 function currentSprite(){
  const t=performance.now()/1000;
  if(chu.pose){const map={sit:"pose-0",dangle:"pose-1",lay:"pose-2",sleep:"pose-3",stretch:"pose-4",
@@ -521,8 +549,22 @@ function drawChu(){
  if(chu.carryBall){ctx.font="26px serif";ctx.fillText("🎾",chu.x+34,chu.y-92);}
  if(chu.pose==="sleep"){ctx.font="bold 24px sans-serif";ctx.fillStyle="#cfe6ff";
    const zz=Math.floor(t*1.2)%3;ctx.fillText("z".repeat(zz+1),chu.x+58,chu.y-fh-2);}
- if(chu.pose==="water"){ctx.strokeStyle="#7ec3f5";ctx.lineWidth=2.5;
-   for(let i=0;i<8;i++){const px=chu.x+58+rnd(-4,14);ctx.beginPath();ctx.moveTo(px,chu.y-58);ctx.lineTo(px+rnd(-3,3),chu.y-16);ctx.stroke();}}
+ if(chu.pose==="water"&&chu.waterTarget){
+   // can spout tip in the sprite sits at chu.x-34, chu.y-60 (measured on
+   // action-4, pot removed); she stands so the spout is over the plot and
+   // the pour falls straight onto the seed/plant in the soil.
+   const sx=chu.x-34,sy=chu.y-60,tx=chu.waterTarget.x,ty=chu.waterTarget.y;
+   const t=performance.now()/1000;
+   ctx.strokeStyle="#8fd0ff";ctx.lineWidth=3;ctx.lineCap="round";
+   for(let i=0;i<5;i++){const off=(i-2)*2.6;
+     ctx.beginPath();ctx.moveTo(sx+off*0.4,sy);
+     ctx.quadraticCurveTo(sx+off, (sy+ty)/2, tx+off*1.7, ty);ctx.stroke();}
+   ctx.fillStyle="#bfe9ff";
+   for(let i=0;i<10;i++){const f=((t*1.7+i/10)%1);
+     const dx=sx+(tx-sx)*f+Math.sin(i*7.3)*5*f, dy=sy+(ty-sy)*f*f;
+     ctx.beginPath();ctx.arc(dx,dy,2.2,0,7);ctx.fill();}
+   ctx.beginPath();ctx.ellipse(tx,ty+3,13+Math.sin(t*9)*2,4,0,0,7);
+   ctx.strokeStyle="#bfe9ffcc";ctx.lineWidth=2;ctx.stroke();}
  // need icon anchored above her actual head
  const n=S.needs;let icon=null;
  if(!S.sleeping){if(n.bathroom>85)icon="🚽";else if(n.hunger<25)icon="🍽️";
@@ -680,16 +722,22 @@ function actWater(plotIdx){
  if(!targets.length){say("Nothing planted yet! 🌱");return;}
  convince("water",()=>{let i=0;
    const next=()=>{if(i>=targets.length){say("All watered! 💧🌱");afterCare();return;}
-     const[x,y]=PLOTPOS[targets[i]];goTo(x,y+52);
+     const[x,y]=PLOTPOS[targets[i]];
+     // stand below-right of the plot so the can spout (chu.x-34) is exactly
+     // over the plant and the pour lands on it, not beside it
+     goTo(x+34,y+58);
      const w=setInterval(()=>{if(chu.path.length===0){clearInterval(w);
+       chu.x=x+34;chu.y=y+58;chu.face="left";
+       chu.waterTarget={x,y:y+12};
        setPose("water",1.6);const p=S.plots[targets[i]];if(p)p.moisture=100;
-       i++;setTimeout(next,1700);}},180);};
+       save();updateHUD();
+       i++;setTimeout(()=>{chu.waterTarget=null;next();},1700);}},180);};
    next();});}
 function actPlant(plotIdx,seedId){
  const pl=plantById(seedId);if(!pl)return;
  if(!pl.seasons.includes(season())){toast(pl.name+" can't grow in "+season()+"!");return;}
  if((S.inv.seeds[seedId]||0)<=0){toast("No "+pl.name+" seeds!");return;}
- S.inv.seeds[seedId]--;S.plots[plotIdx]={id:seedId,plantedAt:now(),moisture:80};
+ S.inv.seeds[seedId]--;S.plots[plotIdx]={id:seedId,plantedAt:now(),moisture:80,notified:false};
  say("Grow big and strong! "+pl.icon);log("Planted "+pl.name);afterCare();closePanel();}
 function actHarvest(plotIdx){const p=S.plots[plotIdx];if(!p)return;
  const pl=plantById(p.id);
@@ -708,6 +756,29 @@ function giftFlower(npcId,flowerId){
  say("For you, "+npc.name+"! "+plantById(flowerId).icon);
  hearts(chu.x,chu.y-130,9,"💗");log("Gifted "+plantById(flowerId).name+" to "+npc.name);
  afterCare();closePanel();}
+/* ---------- mature-crop notifications ---------- */
+// In-app notification system: banner + garden badge + Care Book log.
+// (True push while the app is closed isn't possible from the GitHub Pages
+// local save, so this fires the moment she opens / while playing.)
+let cropBannerT=null;
+function showCropBanner(text){
+ const b=$("cropBanner");b.textContent=text;b.style.display="block";
+ clearTimeout(cropBannerT);
+ cropBannerT=setTimeout(()=>b.style.display="none",9000);}
+$("cropBanner").onclick=()=>{$("cropBanner").style.display="none";
+ if(chu.room!=="garden")goRoom("garden",210,680);};
+function checkMatureCrops(){
+ const fresh=[];
+ S.plots.forEach((p,i)=>{if(p&&growthStage(p)>=3&&!p.notified){
+   p.notified=true;fresh.push(plantById(p.id));}});
+ if(!fresh.length)return;
+ for(const pl of fresh)log("🌟 "+pl.name+" is ready to harvest!");
+ const names=[...new Set(fresh.map(pl=>pl.name))];
+ showCropBanner(fresh.length===1
+   ?"🌟 Your "+names[0].toLowerCase()+" is ready to harvest! Tap to go 🌻"
+   :"🌟 "+fresh.length+" crops are ready to harvest: "+names.join(", ")+"! Tap to go 🌻");
+ say("Harvest time! 🌟🌻",3.4);
+ save();updateHUD();}
 /* ---------- HUD & drawer ---------- */
 function updateHUD(){
  const n=S.needs,p=phase(),sea=season();
@@ -718,6 +789,7 @@ function updateHUD(){
   `<span class="pill">${WX.icon} ${WX.temp!=null?WX.temp+"°F":""} ${WX.label}</span>`+
   `<span class="pill">🪙 ${S.coins}</span><span class="pill">⭐ ${S.stars}</span>`+
   `<span class="pill">📍 ${ROOMNAMES[chu.room]}</span>`+
+  (maturePlots().length?`<span class="pill" style="background:#d18a12dd;border-color:#ffe9a8">🌟 ${maturePlots().length} ready 🌻</span>`:"")+
   `<span id="meters">${m("🍽️",n.hunger)}${m("💙",n.happiness)}${m("⚡",n.energy)}${m("🫧",n.cleanliness)}${m("🚽",n.bathroom,true)}${m("❤️",n.health)}</span>`;}
 function roomActions(){
  const r=chu.room,a=[];
@@ -769,7 +841,7 @@ function buildDrawer(){
  const add=(parent,label,fn,cls="")=>{const b=document.createElement("button");
    b.className="act "+cls;b.textContent=label;b.onclick=()=>{fn();buildDrawer();};$(parent).appendChild(b);};
  for(const a of roomActions())add("dActions",a.label,a.fn,a.cls);
- for(const r of rooms)add("dRooms",(r==="ar"?"📷 ":r==="garden"?"🌻 ":r==="town"?"🏘️ ":r==="park"?"🌳 ":"🏠 ")+ROOMNAMES[r],
+ for(const r of rooms)add("dRooms",(r==="ar"?"📷 ":r==="garden"?"🌻 ":r==="town"?"🏘️ ":r==="park"?"🌳 ":"🏠 ")+ROOMNAMES[r]+(r==="garden"&&maturePlots().length?" 🌟"+maturePlots().length+" ready":""),
    ()=>{if(r==="ar")enterAR();else{exitAR();goRoom(r,210,560);}closeDrawer();},r===chu.room?"pink":"ghost");
  add("dCare","🍽️ Feed",()=>actEat(Object.keys(S.inv.food).find(k=>S.inv.food[k]>0)||"muffin"));
  add("dCare","🛁 Bath",actBath);add("dCare","🚽 Toilet",actToilet);
@@ -850,8 +922,10 @@ function renderPanel(){
      <div class="card">🍽️ Hunger ${Math.round(n.hunger)}%<br>💙 Happiness ${Math.round(n.happiness)}%</div>
      <div class="card">⚡ Energy ${Math.round(n.energy)}%<br>🫧 Clean ${Math.round(n.cleanliness)}%</div>
      <div class="card">🚽 Bathroom ${Math.round(n.bathroom)}%<br>❤️ Health ${Math.round(n.health)}%</div>
-     <div class="card">🎾 Fetch ×${S.counts.fetch}<br>🌱 Harvests ×${S.counts.harvest}<br>🧑‍🍳 Baked ×${S.counts.bake||0}</div></div>
-     <h3 style="color:#9fd0ff">🏆 Achievements</h3>`+
+     <div class="card">🎾 Fetch ×${S.counts.fetch}<br>🌱 Harvests ×${S.counts.harvest}<br>🧑‍🍳 Baked ×${S.counts.bake||0}</div></div>`+
+     (maturePlots().length?`<h3 style="color:#ffe9a8">🌟 Ready to harvest</h3>`+
+       maturePlots().map(i=>`<div class="card" style="margin-bottom:6px">🌟 ${plantById(S.plots[i].id).icon} <b>${plantById(S.plots[i].id).name}</b> is ready in the garden!</div>`).join(""):"")+
+     `<h3 style="color:#9fd0ff">🏆 Achievements</h3>`+
      ACH.map(a=>`<div class="shopitem"><div class="ic">${S.ach[a.id]?"🏆":"🔒"}</div>
        <div class="inf"><div class="nm">${a.name}</div><div class="ds">${a.desc}</div></div></div>`).join("")+
      `<h3 style="color:#9fd0ff">📝 Memories</h3>`+S.log.map(l=>`<div class="card" style="margin-bottom:6px">${l}</div>`).join("");}
@@ -1107,7 +1181,7 @@ function loop(t){
  stepPhysics(dt);
  autonomy(dt);npcLife(dt);
  decayT+=dt;if(decayT>20){decayT=0;applyDecay();}
- hudT+=dt;if(hudT>2){hudT=0;updateHUD();}
+ hudT+=dt;if(hudT>2){hudT=0;updateHUD();checkMatureCrops();}
  // draw
  if(chu.room==="ar"&&!arStream){const[a,b]=skyColors();const g=ctx.createLinearGradient(0,0,0,H);
    g.addColorStop(0,a);g.addColorStop(1,b);ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
@@ -1139,13 +1213,13 @@ async function checkUpdate(){try{
 (async()=>{
  await Promise.all(SPRITES.map(loadImg));
  if(chu.room==="ar")chu.room="living";
- updateHUD();buildDrawer();
+ updateHUD();buildDrawer();checkMatureCrops();
  if(isNapTime()){S.sleeping=true;setPose("sleep",9999);say("Nap time… 💤",4);}
  else say(pick(["Hi nick! 💙","You're here! 💙","I missed you!"]),3.4);
  checkUpdate();
  requestAnimationFrame(loop);
  setInterval(save,15000);
- document.addEventListener("visibilitychange",()=>{if(document.hidden)save();else{applyDecay();updateHUD();checkUpdate();}});
+ document.addEventListener("visibilitychange",()=>{if(document.hidden)save();else{applyDecay();updateHUD();checkMatureCrops();checkUpdate();}});
 })();
 </script>
 </body>
