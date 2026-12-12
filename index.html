@@ -84,7 +84,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.10.0";
+const W=420,H=760,VERSION="1.11.0";
 /* AI chat endpoint (Cloudflare Workers AI worker). Empty =
    scripted dialogue only. Set after the chuchee-chat worker is deployed and
    the worker in worker/chat-worker.js is deployed. */
@@ -402,7 +402,10 @@ const SPRITES=["dir-front","dir-back","dir-left","dir-right","dir-se","dir-sw","
  ...ALLPLANTS.flatMap(pl=>[0,1,2,3].map(st=>"crop-"+pl.id+"-"+st)),
  ...NPCS.flatMap(n=>["npc-"+n.id,...["front","back","left","right","sw","se","nw","ne"].map(d=>"npc-"+n.id+"-"+d),
  ...["side","front","back"].flatMap(k=>[0,1,2,3].map(i=>"npc-"+n.id+"-walk-"+k+"-"+i)),
- ...["hop-crouch","hop-air","wave","cheer","sit","blink","talk","flavor"].map(a=>"npc-"+n.id+"-"+a)])];
+ ...["hop-crouch","hop-air","wave","cheer","sit","blink","talk","flavor"].map(a=>"npc-"+n.id+"-"+a),
+ ...["cook","eat"].flatMap(k=>[0,1,2,3].map(i=>"npc-"+n.id+"-"+k+"-"+i))]),
+ ...["cook","eat"].flatMap(k=>[0,1,2,3].map(i=>"chu-"+k+"-"+i)),
+ ...["pot","pan","pie","bowl","meal","soup","cake","cocoa"].map(k=>"prop-"+k)];
 /* ---------- rooms & colliders ---------- */
 // collider: [x,y,w,h,label]
 const ROOMS={
@@ -498,6 +501,10 @@ function npcAnim(st,name,secs=1.6){st.anim=name;st.animUntil=now()+secs*1000;}
 // 420px figure height / feet anchor, so villagers match her size and mass.
 function npcSprite(npc,st){
  const id=npc.id,frontish=["front","se","sw"].includes(st.face);
+ if(st.cookUntil>now()){const e=(now()-st.cookStart)/1000;
+   return{name:"npc-"+id+"-cook-"+(e>st.cookSecs-1.2?3:e>st.cookSecs-2.4?2:Math.floor(e*2.2)%2)};}
+ if(st.eatUntil>now()){const e=(now()-st.eatStart)/1000+(st.eatOff||0);
+   return{name:"npc-"+id+"-eat-"+[0,1,2,1,3,2][Math.floor(e*1.4)%6]};}
  if(st.anim&&now()<st.animUntil)return{name:"npc-"+id+"-"+st.anim};
  if(st.hopping||st.airY>0)return{name:"npc-"+id+((st.airY||0)>7?"-hop-air":"-hop-crouch")};
  if(st.path.length){const i=Math.floor(st.step*0.85)%4;
@@ -522,7 +529,7 @@ function goTo(x,y,speed=120){chu.path=findPath(chu.room,chu.x,chu.y,x,y);chu.spe
 function goRoom(room,x=210,y=560){chu.room=room;S.room=room;chu.x=x;chu.y=y;chu.path=[];chu.pose=null;ball=null;
  updateARBar();save();}
 function busy(secs){chu.busyUntil=now()+secs*1000;}
-function setPose(pose,secs){chu.pose=pose;chu.poseUntil=now()+secs*1000;chu.path=[];}
+function setPose(pose,secs){chu.pose=pose;chu.poseStart=now();chu.poseSecs=secs;chu.poseUntil=now()+secs*1000;chu.path=[];}
 function emotion(){
  const n=S.needs;
  if(S.sleeping||chu.pose==="sleep")return"sleepy";
@@ -582,6 +589,13 @@ function wallRoom(wall,floor){ctx.fillStyle=wall;ctx.fillRect(0,0,W,330);
      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-3,y+11);ctx.stroke();}}
  if(phase()==="night"||phase()==="dusk"){const lg=ctx.createRadialGradient(210,300,10,210,300,330);
    lg.addColorStop(0,"#ffd98a44");lg.addColorStop(1,"#00000000");ctx.fillStyle=lg;ctx.fillRect(0,0,W,H);}}
+function drawSteam(x,y){const t=performance.now()/1000;
+ ctx.save();ctx.strokeStyle="#ffffffcc";ctx.lineWidth=3;ctx.lineCap="round";
+ for(let i=0;i<3;i++){const ph=(t*0.9+i/3)%1,sx=x+(i-1)*13+Math.sin(t*2+i*2)*3;
+  ctx.globalAlpha=0.75*(1-ph);ctx.beginPath();
+  ctx.moveTo(sx,y-ph*34);ctx.quadraticCurveTo(sx+6,y-12-ph*34,sx,y-24-ph*34);ctx.stroke();}
+ ctx.restore();ctx.globalAlpha=1;}
+let mealState=null;
 function drawRoom(){
  ctx.textAlign="center";ctx.textBaseline="middle";
  const r=chu.room;
@@ -714,6 +728,18 @@ function drawRoom(){
      for(let i=0;i<26;i++){const gx=14+srand(i*5+40)*392,gy=408+srand(i*5+41)*320;
        ctx.globalAlpha=.5+.5*srand(i*7+3);ctx.beginPath();ctx.arc(gx,gy,2,0,7);ctx.fill();}
      ctx.globalAlpha=1;}}
+ // shared-meal table dressing: dishes + steam wherever a meal is live
+ if(mealState&&mealState.room===r&&now()<mealState.until){
+   const[tx,ty]=mealState.table;
+   rr(tx-78,ty-16,156,34,14,"#a9744f");rr(tx-78,ty-22,156,16,8,"#c99a68");
+   if(IMG["prop-meal"])ctx.drawImage(IMG["prop-meal"],tx-62,ty-58,52,52);
+   if(IMG["prop-soup"])ctx.drawImage(IMG["prop-soup"],tx+12,ty-58,52,52);
+   if(IMG["prop-cocoa"])ctx.drawImage(IMG["prop-cocoa"],tx-14,ty-50,34,34);
+   drawSteam(tx-36,ty-56);drawSteam(tx+38,ty-56);}
+ // cooking steam over whoever is at a stove in this room
+ if(r==="kitchen"&&chu.pose==="cook")drawSteam(chu.x,chu.y-118);
+ for(const npc of NPCS){const st=npcState[npc.id];
+   if(st.room===r&&st.cookUntil>now())drawSteam(st.x,st.y-112*(NPC_SCALE[npc.id]||.85));}
  // weather overlay outdoors / window light indoors
  const outdoor=["garden","town","park"].includes(r);
  if(outdoor&&(isRaining()||WX.code>=95)){ctx.strokeStyle="#cfe9ffcc";ctx.lineWidth=2;
@@ -751,6 +777,10 @@ function soilColor(moist){ // dry tilled brown -> dark wet brown
 const maturePlots=()=>S.plots.map((p,i)=>p&&growthStage(p)>=3?i:-1).filter(i=>i>=0);
 function currentSprite(){
  const t=performance.now()/1000;
+ if(chu.pose==="cook"){const e=(now()-(chu.poseStart||now()))/1000,total=chu.poseSecs||9;
+   return{name:"chu-cook-"+(e>total-1.1?3:e>total-2.2?2:Math.floor(e*2.2)%2)};}
+ if(chu.pose==="eatmeal"){const e=(now()-(chu.poseStart||now()))/1000;
+   return{name:"chu-eat-"+[0,1,2,1,3,2][Math.floor(e*1.4)%6]};}
  if(chu.pose){const map={sit:"pose-0",dangle:"pose-1",lay:"pose-2",sleep:"pose-3",stretch:"pose-4",
    grab:"action-0",carry:"action-1",eat:"action-2",read:"action-3",water:"action-4",wave:"action-5",
    bath:"pose-0",toilet:"pose-1"};return map[chu.pose]||"dir-front";}
@@ -796,7 +826,7 @@ function drawSprite(name,x,y,h=FIGH,flip=false,sx=1,sy=1,rot=0){
  return cw;}
 // figure height as a fraction of standing height, per sprite (for head/bubble/tap math)
 const SPR_FRAC={"pose-0":.69,"pose-1":.88,"pose-2":.31,"pose-3":.30,"pose-4":.98,
- "action-0":.71,"action-3":.73,"action-4":.95,"hop-1":.79,"hop-3":.77,"hop-5":.73};
+ "action-0":.71,"chu-eat-0":.82,"chu-eat-1":.82,"chu-eat-2":.82,"chu-eat-3":.82,"action-3":.73,"action-4":.95,"hop-1":.79,"hop-3":.77,"hop-5":.73};
 const sprH=name=>FIGH*(SPR_FRAC[name]||1);
 function drawChu(){
  const t=performance.now()/1000;
@@ -901,8 +931,10 @@ function actEat(foodId){
  if((S.inv.food[food.id]||0)<=0){toast("No "+food.name+" — buy some at the Paw Shop!");say("We're out… shop time? 🛒");return;}
  convince("eat",()=>{
    if(chu.room!=="kitchen")goRoom("kitchen",210,560);
-   const[bx,by]=ROOMS.kitchen.spots.bowl;goTo(bx,by);busy(1);
-   setTimeout(()=>{setPose("eat",2.6);say("Nom nom nom! "+food.icon);
+   goTo(300,605);busy(1);
+   setTimeout(()=>{chu.x=300;chu.y=605;setPose("eatmeal",4.2);
+     mealState={room:"kitchen",table:[345,500],until:now()+4200};
+     say("Nom nom nom! "+food.icon);
      S.inv.food[food.id]--;S.needs.hunger=clamp(S.needs.hunger+food.hunger,0,100);
      gainHappy(food.happy);
      if(food.bladder)S.needs.bathroom=clamp(S.needs.bathroom+food.bladder,0,100);
@@ -920,20 +952,27 @@ function actBake(recipeId){
    const[ox,oy]=ROOMS.kitchen.spots.oven;goTo(ox,oy);busy(1);
    setTimeout(()=>{if(!canBake(r))return;
      for(const[id,n]of Object.entries(r.ing))S.inv.produce[id]-=n;
-     chu.face="back";chu.bakingUntil=now()+3400;say("Baking "+r.name+"… ♨️",3.4);
+     chu.face="front";chu.bakingUntil=now()+5200;setPose("cook",5.2);
+     say("Cooking "+r.name+"… stir stir! ♨️",3.6);
+     // ingredient crop icons hop into the pot
+     Object.keys(r.ing).forEach((id,i)=>{for(let k=0;k<r.ing[id];k++)
+       setTimeout(()=>hearts(chu.x-30+k*28,chu.y-96,1,plantById(id)?.icon||"🌱"),400+i*700+k*350);});
      hearts(chu.x,chu.y-130,5,"♨️");afterCare();
      setTimeout(()=>{chu.bakingUntil=0;chu.face="front";
        S.inv.products[r.id]=(S.inv.products[r.id]||0)+1;
        S.counts.bake++;award("first-bake");startHop(34);
        say("Ding! "+r.icon+" "+r.name+" ready!");toast("♨️ Baked "+r.icon+" "+r.name);
-       log("Baked "+r.name);hearts(chu.x,chu.y-140,8,"✨");afterCare();},3500);
+       log("Baked "+r.name);hearts(chu.x,chu.y-140,8,"✨");afterCare();
+       maybeCookTogether(r);},5300);
    },1000);});}
 function actEatProduct(id){const r=recipeById(id);if(!r||(S.inv.products[id]||0)<=0)return;
  closePanel();
  convince("eat",()=>{
    if(chu.room!=="kitchen")goRoom("kitchen",210,560);
-   const[bx,by]=ROOMS.kitchen.spots.bowl;goTo(bx,by);busy(1);
-   setTimeout(()=>{setPose("eat",2.6);say("Mmm! "+r.icon+" "+r.name+"!");
+   goTo(300,605);busy(1);
+   setTimeout(()=>{chu.x=300;chu.y=605;setPose("eatmeal",4.2);
+     mealState={room:"kitchen",table:[345,500],until:now()+4200};
+     say("Mmm! "+r.icon+" "+r.name+"!");
      S.inv.products[id]--;S.needs.hunger=clamp(S.needs.hunger+r.hunger,0,100);
      gainHappy(r.happy);
      S.counts.feed++;award("first-feed");hearts(chu.x,chu.y-120,7,"💙");afterCare();},1100);});}
@@ -1396,6 +1435,119 @@ function giftToy(npcId,id){if((S.inv.toys[id]||0)<=0)return;
 // friendship event: good friends visit, help-water (only if a watering is
 // still needed today), hang out and play together — visible in the world
 let friendEventT=rnd(40,80);
+
+/* ---------- cooking & shared meals (scripted, zero AI tokens) ----------
+   Fresh whole-frame cook/eat sprite sheets for all five characters.
+   Decisions are scripted (hungry / harvest surplus / friend visit);
+   AI tokens remain conversation-only within existing caps. */
+const COOK_LINES={
+ chu:["Stir stir stir… ♨️","Smells SO good already!","A pinch of love… and carrots.","Careful, careful… perfect!"],
+ mochi:["Mrrp… the secret is patience. 🍰","Butter first. Always butter.","Taste… mmm, needs a hug of sugar.","My kitchen smells like home."],
+ clover:["Hop hop — stir stir! 🥕","Garden to pot, fresh as can be!","More crunch! More color!","Cooking is just gardening, but warm!"],
+ pip:["A song for the soup~ 🎵","Steam curls like little clouds…","Taste the sky in every bite!","Stirring to my own rhythm~"],
+ bramble:["Fair prices, fine flavours! 🦊","A shopkeeper's stew never fails.","Season it like you mean it.","Tail wagging means it's ready soon!"]};
+const MEAL_LINES={
+ chu:["Mmm! Best meal ever! 💙","Eating together tastes better!","*happy tail wag* Nom nom!","Save room for dessert… maybe."],
+ mochi:["Mrrp… seconds, please. 🍰","You cook with love, I can tell.","Nap after this. Definitely nap.","Warm food, warm friends."],
+ clover:["Crunch crunch — perfect! 🥕","My garden grew this! Proud!","Hop-worthy delicious!","Friends + food = best day!"],
+ pip:["It sings on my tongue~ 🎵","A picnic in every bite!","Thank you for this meal, friend.","Cocoa after? Please say cocoa."],
+ bramble:["Now THAT is a fine meal. 🦊","Worth every coin — and it's free!","Good food, good company.","Bramble approved. Five stars."]};
+function npcCook(npc,secs=8,line){
+ const st=npcState[npc.id],v=S.villagers[npc.id];
+ st.cookStart=now();st.cookSecs=secs;st.cookUntil=now()+secs*1000;
+ st.visitUntil=Math.max(st.visitUntil||0,now()+(secs+14)*1000);st.path=[];
+ st.face="front";
+ // bake from their own garden produce when a recipe is possible
+ const r=RECIPES.find(rc=>Object.entries(rc.ing).every(([id,n])=>(v.produce[id]||0)>=n));
+ if(r){for(const[id,n]of Object.entries(r.ing))v.produce[id]-=n;
+   st.cookDish=r;v.coins+=Math.round(r.sell*0.5);}
+ else st.cookDish=pick(RECIPES);
+ if(st.room===chu.room)npcSay(npc.id,line||pick(COOK_LINES[npc.id]),3.4);
+ // ingredient icons into the pot
+ Object.keys(st.cookDish.ing).forEach((id,i)=>
+   setTimeout(()=>{if(st.room===chu.room)hearts(st.x-24+i*26,st.y-92,1,plantById(id)?.icon||"🌱");},500+i*800));
+ setTimeout(()=>{if(st.room===chu.room){
+   npcSay(npc.id,"Ding! "+st.cookDish.icon+" "+st.cookDish.name+" ready!",3.2);
+   hearts(st.x,st.y-130,6,"✨");}},secs*1000);
+ log(npc.name+" cooked "+st.cookDish.name+" 🍳");save();
+ return st.cookDish;}
+function seatFor(room,side){ // [x,y] seats + table centre per room
+ if(room==="kitchen")return side?{seat:[388,605],table:[345,500]}:{seat:[300,605],table:[345,500]};
+ return side?{seat:[282,545],table:[210,472]}:{seat:[138,545],table:[210,472]};}
+function sharedMeal(aId,bId,room,dish){
+ // both sit at the table, eat with offset bite/chew/talk cycles,
+ // alternating scripted meal dialogue, friendship/bond boost
+ const secs=13,until=now()+secs*1000;
+ const A=seatFor(room,0),B=seatFor(room,1);
+ mealState={room,table:A.table,until};
+ const place=(id,seat,off)=>{
+   if(id==="chu"){chu.room=room;S.room=room;chu.x=seat[0];chu.y=seat[1];
+     setPose("eatmeal",secs);busy(secs);}
+   else{const st=npcState[id];st.room=room;st.x=seat[0];st.y=seat[1];st.path=[];
+     st.eatStart=now();st.eatOff=off;st.eatUntil=until;
+     st.visitUntil=Math.max(st.visitUntil||0,until+8000);}};
+ place(aId,A.seat,0);place(bId,B.seat,0.55);
+ const talk=(id,delay)=>setTimeout(()=>{
+   if(chu.room!==room)return;
+   const line=pick(MEAL_LINES[id]);
+   if(id==="chu")say(line,3.4);else npcSay(id,line,3.4);
+   hearts(210,400,4,"💗");},delay);
+ talk(aId,1200);talk(bId,4600);talk(aId,8000);talk(bId,11200);
+ if(aId==="chu"||bId==="chu"){const other=aId==="chu"?bId:aId;
+   S.friends[other]=clamp((S.friends[other]||0)+0.5,0,10);
+   S.needs.hunger=clamp(S.needs.hunger+35,0,100);gainHappy(10);
+   if(S.friends[other]>=5)award("besties");
+   log("Shared a meal with "+CHARNAME[other]+" 🍽️💗");}
+ else{S.bonds[bondKey(aId,bId)]=clamp(bondOf(aId,bId)+0.5,0,10);
+   log(CHARNAME[aId]+" & "+CHARNAME[bId]+" shared a meal 🍽️💗");}
+ afterCare();return{room,secs,dish:dish?.name||null};}
+function cookTogether(aId,bId,room){
+ // side by side at the counter: alternating stir/taste, chat, then eat
+ const spots=room==="kitchen"?[[185,430],[262,430]]:[[150,440],[272,440]];
+ const set=(id,[x,y])=>{
+   if(id==="chu"){chu.room=room;S.room=room;chu.x=x;chu.y=y;setPose("cook",9);busy(9);}
+   else{const st=npcState[id];st.room=room;st.x=x;st.y=y;st.path=[];
+     st.visitUntil=Math.max(st.visitUntil||0,now()+30000);}};
+ set(aId,spots[0]);set(bId,spots[1]);
+ let dish=null;
+ if(aId!=="chu")dish=npcCook(NPCS.find(n=>n.id===aId),9);
+ if(bId!=="chu")dish=npcCook(NPCS.find(n=>n.id===bId),9)||dish;
+ if(chu.room===room){if(aId==="chu")say(pick(COOK_LINES.chu),3.4);
+   setTimeout(()=>{if(chu.room===room&&bId!=="chu")npcSay(bId,pick(COOK_LINES[bId]),3.4);},3200);
+   setTimeout(()=>{if(chu.room===room&&aId==="chu")say("Taste test… mmm! 💙",3);},6200);}
+ setTimeout(()=>sharedMeal(aId,bId,room,dish),9600);
+ log(CHARNAME[aId]+" & "+CHARNAME[bId]+" cooked together 🍳💗");save();
+ return{room};}
+let cookTogetherCd=0;
+function maybeCookTogether(recipe){
+ // friend visiting the kitchen while Chu cooks -> cook + eat together
+ if(now()<cookTogetherCd||isStorm())return false;
+ const guest=NPCS.find(n=>npcState[n.id].room==="kitchen"&&(S.friends[n.id]||0)>=1);
+ if(!guest)return false;
+ cookTogetherCd=now()+20*60*1000;
+ say(guest.name+", cook with me? 🍳💙",3.4);
+ setTimeout(()=>cookTogether("chu",guest.id,"kitchen"),1400);
+ return true;}
+let mealT=35;
+function villagerMealTick(dt){
+ mealT-=dt;if(mealT>0)return;mealT=rnd(80,140);
+ const h=etParts().hour;
+ if(h>=22||h<6||S.sleeping&&chu.room==="ar")return;
+ // a villager cooks at home from their garden (visible if you visit),
+ // sometimes inviting their best friend to cook + share the meal
+ const cook=pick(NPCS),st=npcState[cook.id];
+ if(st.cookUntil>now()||st.eatUntil>now())return;
+ if(Math.random()<0.45&&!isStorm()){
+   const others=NPCS.filter(n=>n.id!==cook.id)
+     .sort((x,y)=>bondOf(cook.id,y.id)-bondOf(cook.id,x.id));
+   const friend=others[0],fs=npcState[friend.id];
+   if(fs.cookUntil<=now()&&fs.eatUntil<=now()){
+     cookTogether(cook.id,friend.id,cook.home);return;}}
+ st.room=cook.home;st.x=322;st.y=432;st.path=[];
+ npcCook(cook,9);
+ // Chu is visiting their house: she gets invited to the table
+ if(chu.room===cook.home&&(S.friends[cook.id]||0)>=1)
+   setTimeout(()=>{if(chu.room===cook.home)sharedMeal("chu",cook.id,cook.home,st.cookDish);},9800);}
 function friendshipEvent(){
  if(isStorm())return null; // no visiting during a thunderstorm
  const pairs=[];for(let i=0;i<NPCS.length;i++)for(let j=i+1;j<NPCS.length;j++)
@@ -1417,7 +1569,9 @@ function friendshipEvent(){
  S.bonds[bondKey(a.id,b.id)]=clamp(bondOf(a.id,b.id)+0.3,0,10);
  log(visitor.name+" visited "+host.name+" 💗");
  if(chu.room===host.home)say(visitor.name+" came to help "+host.name+"! 💗",3.6);
- setTimeout(()=>playExchange(visitor.id,host.id,need.length?"garden":"play"),3000);
+ if(Math.random()<0.5&&!need.length){
+   setTimeout(()=>cookTogether(visitor.id,host.id,host.home),3500);}
+ else setTimeout(()=>playExchange(visitor.id,host.id,need.length?"garden":"play"),3000);
  save();return{visitor:visitor.id,host:host.id,helped:need.length>0};}
 // daily routines: sleep night at home, morning garden, shop hours,
 // afternoon town/park wander, evening visit/home
@@ -1807,12 +1961,14 @@ function npcLife(dt){
        st.face=dir8(dx,dy);st.step+=dt*9;}} // face travel dir, advance walk cycle
    if(now()>=st.blinkNext){st.blinkUntil=now()+150;st.blinkNext=now()+rnd(2200,5200);}
    st.t-=dt;
-   if(st.t<=0){st.t=rnd(5,11);const roll=Math.random();
+   if(st.cookUntil>now()||st.eatUntil>now()){st.path=[];}
+   else if(st.t<=0){st.t=rnd(5,11);const roll=Math.random();
      if(roll<0.62)st.path=findPath(st.room,st.x,st.y,rnd(60,W-60),rnd(400,H-90));
      else if(roll<0.78)npcHop(st,rnd(22,40));
      else if(roll<0.9)npcAnim(st,pick(["flavor","wave","cheer"]),1.8);
      else npcAnim(st,"sit",4);}}
  routineT-=dt;if(routineT<=0){routineT=25;villagerRoutine();}
+ villagerMealTick(dt);
  meetT-=dt;if(meetT<=0){meetT=20;meetCheck();}
  friendEventT-=dt;
  if(friendEventT<=0){friendEventT=rnd(70,130);friendshipEvent();}
@@ -1825,7 +1981,10 @@ function npcLife(dt){
      if(kind==="visit"&&["living","kitchen","garden"].includes(chu.room)){
        st.room=chu.room;st.x=50;st.y=560;st.path=findPath(st.room,50,560,300,540);
        npcAnim(st,"wave",1.6);say(npc.name+" came to hang out! 💗");log(npc.name+" visited");
-       setTimeout(()=>{if(st.room===chu.room)playExchange("chu",npc.id,"friendship");},2500);
+       if(chu.room==="kitchen"&&now()>=cookTogetherCd){
+         cookTogetherCd=now()+20*60*1000;
+         setTimeout(()=>{if(st.room==="kitchen")cookTogether("chu",npc.id,"kitchen");},2200);}
+       else setTimeout(()=>{if(st.room===chu.room)playExchange("chu",npc.id,"friendship");},2500);
        setTimeout(()=>{st.room=npc.home;},90000);}
      else if(kind==="park"){st.room="park";st.x=300;st.y=520;npcAnim(st,"sit",6);
        if(chu.room!=="park")say("Meet "+npc.name+" at the park? 🌳");
