@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.24.0";
+const W=420,H=760,VERSION="1.25.0";
 /* AI chat endpoint (Cloudflare Workers AI worker). Empty =
    scripted dialogue only. Set after the chuchee-chat worker is deployed and
    the worker in worker/chat-worker.js is deployed. */
@@ -357,7 +357,7 @@ function isNapTime(){const h=etParts().hour;return h>=12&&h<14;}
    Wake 6 AM into morning routines. Chu noon-2 nap unchanged.
    Player can still tap-wake Chu groggy (10-min grace before she
    heads back to bed). No AI/scripted exchanges while asleep. */
-function isBedtime(){const h=etParts().hour;return h>=22||h<6;}
+function isBedtime(){const p=etParts();const h=p.hour;if(h>=22||h<6){try{if(eventBedtimeWaived(p))return false;}catch(e){}return true;}return false;}
 function isWindDown(){const q=etParts();return q.hour===21&&q.minute>=30;}
 const WIND_LINES={chu:["Getting sleepy… almost bedtime. 🌙","*yawn* Time to wind down… 💙","Bedtime soon — cozy time. 🌙"],
  mochi:["Mrrp… winding down for bed. 🌙","Oven off, paws up, bedtime soon…"],
@@ -536,6 +536,7 @@ applyDecay();
 /* ---------- sprites (whole-frame only) ---------- */
 const IMG={};
 function loadImg(name){return new Promise(res=>{const i=new Image();i.onload=()=>{IMG[name]=i;res();};i.onerror=res;i.src="assets/"+name+".png";});}
+const EVENT_SPRITES=["flower","easter","firefly","picnic","berry","honey","harvest","halloween","feast","newyear","birthday","market"];
 const SPRITES=["dir-front","dir-back","dir-left","dir-right","dir-se","dir-sw","dir-ne","dir-nw",
  "face-blink","face-talk","face-talk-wide","face-sad","face-angry","face-sleepy",
  ...Array.from({length:6},(_,i)=>"walk-side-"+i),...Array.from({length:4},(_,i)=>"walk-front-"+i),
@@ -550,6 +551,7 @@ const SPRITES=["dir-front","dir-back","dir-left","dir-right","dir-se","dir-sw","
  ...Array.from({length:6},(_,i)=>"chu-snow-"+i),
  ...NPCS.flatMap(n=>Array.from({length:6},(_,i)=>"npc-"+n.id+"-snow-"+i)),
  ...["pot","pan","pie","bowl","meal","soup","cake","cocoa"].map(k=>"prop-"+k),
+ ...["chu","mochi","clover","pip","bramble"].flatMap(id=>EVENT_SPRITES.map(k=>"event-"+id+"-"+k)),
  "santa-walk-0","santa-walk-1","santa-stand","santa-place","santa-wave","santa-back","santa-sleigh","santa-reindeer"];
 /* ---------- rooms & colliders ---------- */
 // collider: [x,y,w,h,label]
@@ -666,6 +668,7 @@ function npcSprite(npc,st){
    if(st.face==="left")return{name:`npc-${id}-walk-side-${i}`,flip:true};
    if(["back","ne","nw"].includes(st.face))return{name:`npc-${id}-walk-back-${i}`};
    return{name:`npc-${id}-walk-front-${i}`};}
+ if(st.eventSprite&&!st.path.length&&IMG[st.eventSprite])return{name:st.eventSprite};
  if(st.cookUntil>now()){const e=(now()-st.cookStart)/1000;
    return{name:"npc-"+id+"-cook-"+(e>st.cookSecs-1.2?3:e>st.cookSecs-2.4?2:Math.floor(e*2.2)%2)};}
  if(st.eatUntil>now()){const e=(now()-st.eatStart)/1000+(st.eatOff||0);
@@ -1814,6 +1817,7 @@ function drawRoom(){
  if(p==="night"){ctx.fillStyle="#101e42" + (ROOMS[r]?.indoor?"33":"55");ctx.fillRect(0,0,W,H);}
  else if(p==="dusk"){ctx.fillStyle="#ff8c4244";ctx.fillRect(0,0,W,H);}
  else if(p==="morning"){ctx.fillStyle="#ffd98a2e";ctx.fillRect(0,0,W,H);}
+ try{drawEventDecor(r);}catch(e){}
 }
 function growth(p,at=now()){const pl=plantById(p.id);if(!pl)return 0;
  const days=(at-p.plantedAt)/864e5-(p.dryPenalty||0);return clamp(days/pl.days,0,1);}
@@ -1831,6 +1835,7 @@ const maturePlots=()=>S.plots.map((p,i)=>p&&growthStage(p)>=3?i:-1).filter(i=>i>
 function currentSprite(){
  const t=performance.now()/1000;
  if(S.sleeping)return{name:"pose-3"}; // asleep = sleeping pose, never standing
+ if(chu.eventSprite&&!chu.path.length&&IMG[chu.eventSprite])return{name:chu.eventSprite};
  if(chu.path.length&&(chu.pose==="cook"||chu.pose==="eatmeal")){
    const[tx,ty]=chu.path[0];const dx=tx-chu.x,dy=ty-chu.y;
    const f=Math.floor(t*8);
@@ -2363,7 +2368,9 @@ function buildDrawer(){
  add("dTown","💗 Friends & gifts",()=>openPanel("friends"),"pink");
  add("dTown","🧑‍🍳 Recipe Book",()=>openPanel("recipes"),"gold");
  add("dTown","📖 Care Book",()=>openPanel("care"));
- add("dTown","🌿 Almanac",()=>openPanel("almanac"));}
+ add("dTown","🌿 Almanac",()=>openPanel("almanac"));
+ const _ev=activeEvent()||todaysEvents()[0];
+ add("dTown","🎉 Events"+(_ev?" · "+_ev.icon+" today!":""),()=>openPanel("events"),_ev?"pink":"");}
 function closeDrawer(){$("drawer").classList.remove("open");}
 $("pawBtn").onclick=()=>{buildDrawer();$("drawer").classList.toggle("open");};
 /* ---------- panels ---------- */
@@ -2503,6 +2510,13 @@ function renderPanel(){
      const[n,f]=b.dataset.giftprod.split(":");giftProduct(n,f);});
    body.querySelectorAll("[data-visit]").forEach(b=>b.onclick=()=>{closePanel();lookInsideFriend(b.dataset.visit);});
    body.querySelectorAll("[data-vshop]").forEach(b=>b.onclick=()=>openPanel("vshop-"+b.dataset.vshop));}
+ else if(panelKind==="events"){$("panelTitle").textContent="🎉 Town Events";tabs([]);
+   const es=eventState(),up=upcomingEvents(8);
+   body.innerHTML="<p class='small'>Real-life seasonal calendar, Eastern Time. Everyone travels to events themselves — you just watch and enjoy. 🎄 Christmas has its own magic (trees Dec 1, Santa Dec 24, 11 PM).</p>"
+   +up.map(u=>`<div class="card" style="margin-bottom:8px">${u.ev.icon} <b>${u.ev.name}</b> — ${u.today?"<b>today!</b>":u.month+"/"+u.day} · ${u.ev.window[0]}:00–${u.ev.window[1]}:00 ET · ${ROOMNAMES[u.ev.room]}<br><span class="ds">${u.ev.desc}</span></div>`).join("")
+   +"<h3 style='color:#9fd0ff'>🎁 Keepsakes</h3>"
+   +(Object.keys(es.items).length?Object.entries(es.items).map(([k,v])=>`<div class="card" style="margin-bottom:6px">${k} ×${v}</div>`).join(""):"<p class='small'>No event keepsakes yet — first event brings one home.</p>")
+   +(es.summaries.length?"<h3 style='color:#9fd0ff'>💌 While you were away</h3>"+es.summaries.map(x=>`<div class="card" style="margin-bottom:6px">${x}</div>`).join(""):"");}
  else if(panelKind==="chatlog"){chatLogDayCheck();
    $("panelTitle").textContent="💬 Chat Log";
    tabs([["today","Today"],["yesterday","Yesterday"]]);
@@ -3049,7 +3063,7 @@ function remember(id,text){
  c.mem.unshift(text.slice(0,140));c.mem=c.mem.slice(0,12);}
 function townContext(id){
  const v=S.villagers[id];
- return{season:season(),phase:phase(),weather:WX.label,temp:WX.temp,
+ return{season:season(),phase:phase(),weather:WX.label,temp:WX.temp,event:(activeEvent()||{}).name||null,
   room:ROOMNAMES[chu.room],friendship:id==="chu"?null:(S.friends[id]||0),
   coins:id==="chu"?S.coins:(v?v.coins:null),
   gardenReady:id==="chu"?maturePlots().length:(v?v.plots.filter(pl=>pl&&growthStage(pl)>=3).length:0),
@@ -3353,6 +3367,225 @@ function xmasTick(dt){
     &&!S.sleeping&&!isBedtime())
    xmasMorning();
  xmasChecked=true;}
+/* ---------- seasonal event calendar (nick, Dec 12) ----------
+   Real-life dates, Eastern Time. Detailed decorations, fresh
+   whole-frame event sprite per character per event (held items
+   gripped naturally), scripted autonomy: everyone physically
+   travels to the event, participates, talks about it (scripted
+   lines + AI topic), earns rewards/items. Christmas is its own
+   system above (trees/Santa/gifts) and is NOT duplicated here;
+   Winter Feast is the separate Dec 20 town feast.
+   Offline catch-up: events missed while away are summarized in
+   the log/Care Book with a small keepsake, never silently lost. */
+const BIRTHDAYS={chu:[9,15],mochi:[3,14],clover:[4,4],pip:[6,21],bramble:[10,2]};
+function easterSunday(y){ // Computus (Gregorian)
+ const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,
+  f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),
+  h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,
+  l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),
+  mo=Math.floor((h+l-7*m+114)/31),da=((h+l-7*m+114)%31)+1;
+ return[mo,da];}
+function firstSaturday(y,mo){const d=new Date(Date.UTC(y,mo-1,1));
+ return 1+((6-d.getUTCDay())+7)%7;}
+/* date:[month,day] fixed, or fn(year)->[month,day]; window:[startHour,endHour] ET */
+const EVENTS=[
+ {id:"flower",name:"Flower Festival",icon:"🌸",date:[4,25],window:[10,16],room:"park",sprite:"flower",
+  desc:"Clover judges the blooms, everyone wears a flower, picnic in the park.",
+  lines:["The Flower Festival! 🌸 Clover, judge my crown!","Every bloom in town showed up today! 🌷","I wore my best flower. Obviously. 🌸💙"],
+  reward:{coins:25,item:"flower-crown",itemName:"🌸 Flower Crown"}},
+ {id:"easter",name:"Easter Egg Hunt",icon:"🥚",date:y=>easterSunday(y),window:[9,15],room:"park",sprite:"easter",
+  desc:"Decorated eggs hidden around town, gardens and park. Baskets ready!",
+  lines:["I found an egg!! 🥚💙","Baskets ready — hunt time! 🧺","That one's painted like a tiny sky! 🥚✨"],
+  reward:{coins:20,item:"easter-egg",itemName:"🥚 Painted Egg"}},
+ {id:"firefly",name:"Firefly Night",icon:"✨",date:[7,18],window:[20,23],room:"park",sprite:"firefly",lateNight:true,
+  desc:"Jars, glowing park, bedtime waived for one magical evening.",
+  lines:["The whole park is sparkling! ✨","I caught a jar of stars! 🫙✨","Fireflies make the best night-lights. 💙"],
+  reward:{coins:15,item:"firefly-jar",itemName:"🫙 Firefly Jar"}},
+ {id:"picnic",name:"Summer Picnic",icon:"🧺",date:[7,11],window:[11,16],room:"park",sprite:"picnic",
+  desc:"Blankets on the grass, sandwiches, lemonade, lazy summer afternoon.",
+  lines:["Picnic day! Blankets down, snacks out! 🧺","Best sandwich ever. I made it. 🥪💙","Summer tastes like lemonade. 🍋"],
+  reward:{coins:15,item:"picnic-blanket",itemName:"🧺 Picnic Blanket"}},
+ {id:"berry",name:"Berry-Picking Contest",icon:"🫐",date:[8,8],window:[10,15],room:"park",sprite:"berry",
+  desc:"Who fills their basket fastest? Bushes beware.",
+  lines:["Berry contest! My basket's winning! 🫐","One for the basket, one for me… 🫐💙","The bushes don't stand a chance!"],
+  reward:{coins:30,item:"berry-basket",itemName:"🫐 Berry Basket"}},
+ {id:"honey",name:"Honey Harvest Day",icon:"🍯",date:[8,22],window:[10,15],room:"garden",sprite:"honey",
+  desc:"Thank the bees, collect the golden harvest, taste everything.",
+  lines:["Honey Harvest Day! Thank you, bees! 🐝🍯","Golden and sticky and perfect. 🍯💙","Mochi's already planning honey cake…"],
+  reward:{coins:30,item:"honey-pot",itemName:"🍯 Honey Pot"}},
+ {id:"harvest",name:"Harvest Festival",icon:"🎃",date:[10,10],window:[11,18],room:"park",sprite:"harvest",
+  desc:"Biggest-crop contest, pumpkin carving, feast from everyone's gardens.",
+  lines:["Harvest Festival! Look at that pumpkin! 🎃","My crop could win biggest. Just saying. 🌻","Carving time — spooky or cute? 🎃💙"],
+  reward:{coins:35,item:"harvest-ribbon",itemName:"🎃 Harvest Ribbon"}},
+ {id:"halloween",name:"Halloween",icon:"🎃",date:[10,31],window:[17,21],room:"town",sprite:"halloween",
+  desc:"Costumes for all five, trick-or-treating house to house, candy everywhere.",
+  lines:["Trick or treat!! 🎃🍬","My costume is the cutest. Fight me. 💙","Candy haul status: legendary. 🍬"],
+  reward:{coins:20,item:"candy-bucket",itemName:"🍬 Candy Bucket"}},
+ {id:"feast",name:"Winter Feast",icon:"🍽️",date:[12,20],window:[16,20],room:"living",sprite:"feast",
+  desc:"One big table, everyone's best dish, cozy winter evening together.",
+  lines:["Winter Feast! I brought my best dish! 🍽️💙","Pass the pie, please and thank you! 🥧","Cozy food, cozy friends. ❄️💙"],
+  reward:{coins:25,item:"feast-recipe",itemName:"📜 Feast Recipe Card"}},
+ {id:"newyear",name:"New Year's Eve",icon:"🎆",date:[12,31],window:[20,24],room:"park",sprite:"newyear",lateNight:true,
+  desc:"Park countdown, sparklers, midnight toast. Bedtime waived!",
+  lines:["Countdown soon! Sparklers ready! 🎆","New year, same best town. 💙","Three… two… one… HAPPY NEW YEAR! 🎆💙"],
+  reward:{coins:25,item:"sparkler",itemName:"🎇 Sparkler"}}];
+for(const[id,[mo,da]]of Object.entries(BIRTHDAYS))
+ EVENTS.push({id:"birthday-"+id,name:CHARNAME[id]+"'s Birthday",icon:"🎂",
+  date:[mo,da],window:[12,18],room:id==="chu"?"living":"friend-"+id,sprite:"birthday",
+  host:id,desc:"Cake, gifts, and everyone singing for "+CHARNAME[id]+".",
+  lines:["Happy birthday, "+CHARNAME[id]+"!! 🎂💙","Cake time! Make a wish! 🎂✨","Another year of being wonderful! 🎉"],
+  reward:{coins:20,item:"party-hat",itemName:"🎉 Party Hat"}});
+const eventDate=(ev,y)=>typeof ev.date==="function"?ev.date(y):ev.date;
+function eventOnDate(ev,p){const[mo,da]=eventDate(ev,p.year);
+ return p.month===mo&&p.day===da;}
+function isMarketDay(p){return p.day===firstSaturday(p.year,p.month);}
+function todaysEvents(p=etParts()){
+ const list=EVENTS.filter(ev=>eventOnDate(ev,p));
+ if(isMarketDay(p))list.push({id:"market",name:"Town Market Day",icon:"🏪",
+  date:[p.month,p.day],window:[10,16],room:"town",sprite:"market",
+  desc:"Monthly market: stalls up, baked goods and crafts for sale.",
+  lines:["Market day! Stalls up, coins ready! 🏪","Fresh bakes! Get 'em while they last! 🧁","I love market day haggling. 💙"],
+  reward:{coins:30,item:"market-tote",itemName:"👜 Market Tote"}});
+ return list;}
+function eventActiveNow(ev,p=etParts()){
+ if(!eventOnDate(ev,p)&&ev.id!=="market")return false;
+ if(ev.id==="market"&&!isMarketDay(p))return false;
+ const h=p.hour+p.minute/60;
+ return h>=ev.window[0]&&h<ev.window[1];}
+function activeEvent(){return todaysEvents().find(ev=>eventActiveNow(ev))||null;}
+/* bedtime waived for Firefly Night + New Year's Eve evenings */
+function eventBedtimeWaived(p=etParts()){
+ return todaysEvents(p).some(ev=>ev.lateNight&&eventActiveNow(ev,p));}
+function eventState(){const y=etParts().year;
+ if(!S.events||S.events.year!==y)
+   S.events={year:y,done:{},items:{},summaries:[],lastSeen:etDay()};
+ return S.events;}
+const EVENT_SPOTS=[[70,520],[140,560],[210,520],[280,560],[350,520]];
+let eventGathered=null,eventCheckT=0;
+function eventSpriteFor(id,ev){return"event-"+id+"-"+ev.sprite;}
+function startEvent(ev){
+ const es=eventState(),key=ev.id+"-"+etDay();
+ if(es.done[key]||eventGathered===key)return;
+ eventGathered=key;
+ toast(ev.icon+" "+ev.name+" today! "+ev.desc);
+ log(ev.icon+" "+ev.name+" — everyone gathers in the "+ROOMNAMES[ev.room]);
+ const ids=["chu","mochi","clover","pip","bramble"];
+ ids.forEach((id,i)=>{
+   const spot=EVENT_SPOTS[i];
+   const arrive=()=>{
+     if(id==="chu"){chu.eventSprite=eventSpriteFor(id,ev);chu.face="front";
+       say(pick(ev.lines),4.2);hearts(chu.x,chu.y-130,8,ev.icon);}
+     else{const st=npcState[id];st.eventSprite=eventSpriteFor(id,ev);
+       st.face="front";npcAnim(st,"cheer",2);
+       if(i%2)npcSay(id,pick(ev.lines),4.2);}};
+   if(id==="chu"){if(!S.sleeping)chuGo(ev.room,spot,arrive,{purpose:ev.name});}
+   else npcGo(NPCS.find(n=>n.id===id),ev.room,spot,arrive,{purpose:ev.name});});
+ // conversation about the event (AI topic when budget allows)
+ setTimeout(()=>playExchange("chu",pick(["mochi","clover","pip","bramble"]),
+   "friendship",{topic:ev.name+" in their town",
+   scripted:[{who:"chu",text:pick(ev.lines)},
+     {who:"mochi",text:"Best "+ev.name+" ever! "+ev.icon}]}),9000);
+ // rewards once per event day
+ setTimeout(()=>{const es2=eventState();
+   if(es2.done[key])return;es2.done[key]=Date.now();
+   S.coins+=ev.reward.coins;S.stars+=3;gainHappy(12);
+   es2.items[ev.reward.item]=(es2.items[ev.reward.item]||0)+1;
+   for(const n of NPCS){S.friends[n.id]=Math.min(5,(S.friends[n.id]||0)+0.15);
+     S.villagers[n.id].coins+=Math.round(ev.reward.coins/2);}
+   if(ev.id==="easter")es2.eggsFound=(es2.eggsFound||0)+12;
+   if(ev.id==="halloween")es2.candy=(es2.candy||0)+25;
+   log(ev.icon+" "+ev.name+" keepsake: "+ev.reward.itemName+" · +🪙"+ev.reward.coins);
+   toast(ev.icon+" "+ev.name+"! Keepsake: "+ev.reward.itemName);
+   save();updateHUD();},20000);
+ // clear event sprites when the window closes
+ const clearMs=Math.max(60000,(ev.window[1]-(etParts().hour+etParts().minute/60))*3600e3);
+ setTimeout(()=>{chu.eventSprite=null;
+   for(const n of NPCS)npcState[n.id].eventSprite=null;
+   if(eventGathered===key)eventGathered=null;},Math.min(clearMs,3*3600e3));}
+/* offline catch-up: missed events summarized, small keepsake kept */
+function eventCatchUp(){
+ const es=eventState(),today=etDay();
+ if(es.lastSeen===today)return;
+ const parseDay=str=>{const[a,b,c]=str.split("-").map(Number);return new Date(Date.UTC(a,b-1,c,12));};
+ const last=parseDay(es.lastSeen),nowD=parseDay(today);
+ const days=Math.min(31,Math.round((nowD-last)/864e5));
+ for(let i=1;i<=days;i++){const d=new Date(last.getTime()+i*864e5);
+   const p={year:d.getUTCFullYear(),month:d.getUTCMonth()+1,day:d.getUTCDate(),hour:12,minute:0};
+   for(const ev of todaysEvents(p)){
+     const key=ev.id+"-"+p.year+"-"+p.month+"-"+p.day;
+     if(es.done[key])continue;es.done[key]=Date.now();
+     es.items[ev.reward.item]=(es.items[ev.reward.item]||0)+1;
+     const s=ev.icon+" While you were away: "+ev.name+"! Everyone celebrated and saved you a keepsake ("+ev.reward.itemName+").";
+     es.summaries.unshift(s);log(s);}}
+ es.summaries=es.summaries.slice(0,12);es.lastSeen=today;save();}
+function eventsTick(dt){
+ eventCheckT-=dt;if(eventCheckT>0)return;eventCheckT=20;
+ eventCatchUp();
+ const ev=activeEvent();
+ if(ev&&!S.sleeping&&!isStorm())startEvent(ev);}
+/* decorations per event, drawn in the event room on the day */
+function drawEventDecor(room){
+ const ev=todaysEvents().find(e=>e.room===room);
+ if(!ev)return;
+ const t=performance.now()/1000;
+ ctx.textAlign="center";
+ // banner bunting across the top of the scene
+ const cols=["#ff9ec6","#ffd94d","#8fd0ff","#9fe8a8","#c9a8ff"];
+ for(let i=0;i<10;i++){const x=24+i*42,y=206+Math.sin(i*1.1)*6;
+   ctx.fillStyle=cols[i%5];ctx.beginPath();
+   ctx.moveTo(x-11,y);ctx.lineTo(x+11,y);ctx.lineTo(x,y+20);ctx.closePath();ctx.fill();}
+ ctx.font="bold 17px sans-serif";ctx.fillStyle="#17365e";
+ ctx.strokeStyle="#ffffffcc";ctx.lineWidth=4;
+ const title=ev.icon+" "+ev.name+" "+ev.icon;
+ ctx.strokeText(title,210,196);ctx.fillText(title,210,196);
+ if(ev.id==="flower"){ctx.font="26px serif";
+   for(let i=0;i<8;i++)ctx.fillText(["🌸","🌷","🌼","🌻"][i%4],36+i*50,700+((i*37)%26));}
+ else if(ev.id==="easter"){ctx.font="24px serif";
+   const eggs=[[60,470],[150,640],[250,470],[340,640],[105,560],[305,560],[210,690],[380,500]];
+   eggs.forEach(([x,y],i)=>ctx.fillText(["🥚","🐣","🌷"][i%3],x,y+Math.sin(t*2+i)*2));}
+ else if(ev.id==="firefly"){for(let i=0;i<36;i++){
+   const x=(i*97+Math.sin(t*.7+i)*22)%W,y=300+((i*61)%340)+Math.cos(t+i*1.7)*10;
+   ctx.globalAlpha=.45+.55*Math.abs(Math.sin(t*1.8+i*2.3));
+   ctx.fillStyle="#fff6a8";ctx.beginPath();ctx.arc(x,y,2.6,0,7);ctx.fill();}
+   ctx.globalAlpha=1;}
+ else if(ev.id==="picnic"||ev.id==="berry"||ev.id==="honey"){
+   rr(96,596,228,66,14,"#e2574c");rr(96,596,228,66,14,"#ffffff33");
+   ctx.font="26px serif";
+   ctx.fillText(ev.id==="honey"?"🍯🧀🍞":ev.id==="berry"?"🫐🧺🍓":"🥪🍋🧁",210,632);}
+ else if(ev.id==="harvest"){ctx.font="34px serif";
+   ctx.fillText("🎃",52,690);ctx.fillText("🎃",368,690);
+   ctx.font="26px serif";ctx.fillText("🌾🍎🌽",210,706);}
+ else if(ev.id==="halloween"){ctx.font="30px serif";
+   ctx.fillText("🎃",40,430);ctx.fillText("🎃",380,430);
+   ctx.fillText("🦇",120+Math.sin(t*1.4)*16,268);
+   ctx.fillText("🦇",300+Math.cos(t*1.1)*16,246);
+   ctx.font="22px serif";ctx.fillText("🍬🍭🍬",210,706);}
+ else if(ev.id==="feast"){rr(96,600,228,54,12,"#8a5a33");rr(96,590,228,18,8,"#fff3e0");
+   ctx.font="28px serif";ctx.fillText("🍗🥧🍲🕯️",210,626);}
+ else if(ev.id==="newyear"){for(let i=0;i<5;i++){
+   const fx=60+i*76,fy=250+((i*53)%70),ph=(t*.5+i*.37)%1;
+   ctx.globalAlpha=1-ph;ctx.strokeStyle=cols[i%5];ctx.lineWidth=2.4;
+   for(let k=0;k<8;k++){const a=k/8*Math.PI*2;
+     ctx.beginPath();ctx.moveTo(fx,fy);
+     ctx.lineTo(fx+Math.cos(a)*ph*42,fy+Math.sin(a)*ph*42);ctx.stroke();}}
+   ctx.globalAlpha=1;ctx.font="26px serif";ctx.fillText("🥂🎆🥂",210,706);}
+ else if(ev.id.startsWith("birthday")){ctx.font="30px serif";
+   ctx.fillText("🎂",210,690);ctx.font="22px serif";
+   ctx.fillText("🎈🎁🎈",110,300);ctx.fillText("🎈🎁🎈",310,300);}
+ else if(ev.id==="market"){for(const sx of[52,168,284]){
+   rr(sx,596,84,58,8,"#a9744f");
+   for(let i=0;i<6;i++){ctx.fillStyle=i%2?"#fff":"#c94f6d";
+     ctx.fillRect(sx-4+i*16,578,16,18);}
+   ctx.font="22px serif";ctx.fillText(["🧁","🌸","🧸"][sx%3],sx+42,628);}}}
+function upcomingEvents(n=6){
+ const out=[],base=new Date();
+ for(let i=0;i<370&&out.length<n;i++){
+   const d=new Date(base.getTime()+i*864e5);
+   const p={year:d.getUTCFullYear(),month:d.getUTCMonth()+1,day:d.getUTCDate(),hour:12,minute:0};
+   for(const ev of todaysEvents(p))
+     out.push({ev,month:p.month,day:p.day,today:i===0});}
+ return out.slice(0,n);}
+
 /* ---------- scripted self-care: 50% thresholds, zero AI tokens ----------
    Each status is checked; at ~half a script activates with a spoken
    line ("I have to…"). AI tokens are only ever spent on conversation.
@@ -3810,7 +4043,7 @@ function loop(t){
  if(chu.blink>0)chu.blink-=dt;
  stepPhysics(dt);stepBall(dt);
  travelTick(chu,dt,true);
- autonomy(dt);npcLife(dt);arDesireTick(dt);snowPlayTick(dt);xmasTick(dt);
+ autonomy(dt);npcLife(dt);arDesireTick(dt);snowPlayTick(dt);xmasTick(dt);eventsTick(dt);
  decayT+=dt;if(decayT>20){decayT=0;applyDecay();stormRoll();}
  hudT+=dt;if(hudT>2){hudT=0;updateHUD();checkMatureCrops();}
  // draw
