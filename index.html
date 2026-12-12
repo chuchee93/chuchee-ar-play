@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.28.0";
+const W=420,H=760,VERSION="1.28.1";
 /* AI chat endpoint (Cloudflare Workers AI worker). Empty =
    scripted dialogue only. Set after the chuchee-chat worker is deployed and
    the worker in worker/chat-worker.js is deployed. */
@@ -3210,7 +3210,7 @@ function currentSprite(){
    if(em==="angry")return{name:"face-angry"};
    if(em==="sleepy")return{name:"face-sleepy"};}
  return{name:"dir-"+chu.face};}
-const FIGH=84; // standing figure height (nick: characters were massive — 50% draw size, every sprite/animation)
+const FIGH=96.6; // standing figure height (nick: 50% draw size, then +15% — every sprite/animation)
 // Villager sprites are chibi-proportioned (bigger heads/mass than Chu at the
 // same 420px figure height), so at FIGH they towered over her. Per-villager
 // draw scale measured from sprite alpha area/width vs Chu so on-screen size
@@ -4550,14 +4550,14 @@ function drawSanta(){
    ctx.beginPath();ctx.ellipse(sl.x+40,sl.y+8,86,11,0,0,7);
    ctx.fillStyle="#00000030";ctx.fill();
    const sq=sl.settle>0?Math.sin(sl.settle*Math.PI)*4:0;
-   drawSprite("santa-sleigh",sl.x,sl.y-sl.air+sq,75);
+   drawSprite("santa-sleigh",sl.x,sl.y-sl.air+sq,86.3);
    let rf;
    if(sl.move&&sl.air>26)rf="reindeer-gallop-"+(Math.floor(performance.now()/150)%4);
    else if(sl.move&&sl.vy<-14)rf="reindeer-landing";
    else if(sl.move)rf="reindeer-takeoff";
    else rf=Math.floor(performance.now()/2600)%2?"reindeer-paw":"reindeer-breath";
    const bob=sl.air>4?Math.sin(performance.now()/150)*3:0;
-   drawSprite(rf,sl.x+64,sl.y-sl.air+bob+sq,66);
+   drawSprite(rf,sl.x+74,sl.y-sl.air+bob+sq,75.9);
    if(!sl.move&&rf==="reindeer-breath"){ctx.font="16px serif";
      ctx.fillText("💨",sl.x+196,sl.y-88);}
    if(sl.air>8){ctx.font="18px serif";
