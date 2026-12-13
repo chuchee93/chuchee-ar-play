@@ -89,7 +89,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.34.4";
+const W=420,H=760,VERSION="1.34.5";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -5313,7 +5313,7 @@ function suggestToChu(kind){
  save();return accept;}
 function buildDrawer(){
  const d=$("drawer");
- const rooms=["town","park","ar"]; // nick crossed out Living/Kitchen/Bathroom/Bedroom/Garden drawer buttons; doors/shortcuts still navigate
+ const rooms=["living","garden","town","park","easttown","bank","libraryrow","library","ar"]; // LOOK AROUND: every area, camera only (nick Dec 13); closed businesses toast via browseRoom
  d.innerHTML=`<h3>💙 Love</h3><div class="btnrow" id="dLove"></div>
   <h3>${ROOMNAMES[viewRoom]}</h3><div class="btnrow" id="dActions"></div>
   <h3>💡 Suggest (she decides)</h3><div class="btnrow" id="dSuggest"></div>
@@ -5330,7 +5330,9 @@ function buildDrawer(){
  for(const a of roomActions())add("dActions",a.label,a.fn,a.cls);
  for(const[kind,sg]of Object.entries(SUGGESTIONS))
    add("dSuggest",sg.label,()=>{viewChu();suggestToChu(kind);closeDrawer();},"ghost");
- for(const r of rooms)add("dRooms",(r==="ar"?"📷 ":r==="garden"?"🌻 ":r==="town"?"🏘️ ":r==="park"?"🌳 ":"🏠 ")+ROOMNAMES[r]+(r==="garden"&&maturePlots().length?" 🌟"+maturePlots().length+" ready":"")+(r==="ar"&&arDesire().active?" 💙 she wants to hang out!":""),
+ const roomIcon={living:"🏠 ",garden:"🌻 ",town:"🏘️ ",park:"🌳 ",easttown:"🏦 ",bank:"🏦 ",libraryrow:"📚 ",library:"📚 ",ar:"📷 "};
+ const roomLabel={living:"Chu's House"};
+ for(const r of rooms)add("dRooms",(roomIcon[r]||"🏠 ")+(roomLabel[r]||ROOMNAMES[r])+(r==="garden"&&maturePlots().length?" 🌟"+maturePlots().length+" ready":"")+(r==="ar"&&arDesire().active?" 💙 she wants to hang out!":"")+((r==="bank"||r==="library")&&!bizOpen(r)?" 🔴 closed":""),
    ()=>{if(r==="ar")enterAR();else browseRoom(r);closeDrawer();},r===viewRoom||(r==="ar"&&arDesire().active)?"pink":"ghost");
  add("dTown",AU.muted?"🔇 Sound off":"🔊 Sound on",()=>{audioInit();audioToggleMute();});
  add("dTown","🔉 Quieter",()=>{audioInit();audioSetVol(AU.vol-0.2);});
