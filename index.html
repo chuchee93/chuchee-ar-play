@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.29.26";
+const W=420,H=760,VERSION="1.29.27";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -263,7 +263,7 @@ function maybeAskAR(reason){const d=arDesire();
  d.wistful=false;
  say(pick(reason==="missing"?AR_ASK_MISS:AR_ASK_BORED)+(isStorm()?" Cozy inside with you sounds perfect 🌩️🏠":""),5);
  toast("📷 Chu wants to hang out in your world! Tap 🐾 → Your Room");
- log("Chu asked to hang out in nick's world 📷💙");
+ log("Chu asked to hang out in nick's world 📷💙","chu");
  updateARBadge();save();updateHUD();
  return true;}
 const AR_HANGOUT_LINES=["Your room is my favorite place. 💙","*sniff sniff* Smells like nick! 💗",
@@ -297,7 +297,7 @@ function fulfillARDesire(){const d=arDesire();
  d.active=false;d.reason=null;d.boredSec=0;d.wistful=false;
  if(credit){d.lastFulfilled=now();d.hangouts++;
    addAttention(2);gainHappy(9);hearts(chu.x,chu.y-140,10,"💗");
-   log("AR hangout in nick's world 📷💙");}
+   log("AR hangout in nick's world 📷💙","chu");}
  updateARBadge();save();
  return{wanted,credit};}
 /* Active villagers: own coins, garden plots, produce; bonds between them.
@@ -409,12 +409,17 @@ function log(msg,who,kind){
    so villagers filled the Care Book while Chu made none. logChu logs
    her day at the same rate, tagged chu, with a per-kind cooldown so
    repeated taps/actions can't spam the book. */
-function logChu(kind,msg,cdMins=60){
- const cut=now()-cdMins*60e3;
- if(S.log.some(e=>e.kind===kind&&e.t>cut))return false;
- log(msg,"chu",kind);return true;}
+const MEM_NAMES={chu:"Chu",mochi:"Mochi",clover:"Clover",pip:"Pip",bramble:"Bramble"};
+/* ANY meaningful activity carries a memory, all five (nick, Dec 13):
+   logAct dedupes identical activity spam per character+kind inside
+   the cooldown window, so a day reads as a life, not a loop. */
+function logAct(id,kind,msg,cdMins=60,who){
+ const key=id+":"+kind,cut=now()-cdMins*60e3;
+ if(S.log.some(e=>e.kind===key&&e.t>cut))return false;
+ log(msg,who||id,key);return true;}
+function logChu(kind,msg,cdMins=60){return logAct("chu",kind,msg,cdMins);}
 normalizeMemories();
-function award(id){if(S.ach[id])return;S.ach[id]=now();const a=ACH.find(x=>x.id===id);if(a){toast("🏆 "+a.name+"!");log("Achievement: "+a.name);S.stars+=5;}}
+function award(id){if(S.ach[id])return;S.ach[id]=now();const a=ACH.find(x=>x.id===id);if(a){toast("🏆 "+a.name+"!");log("Achievement: "+a.name,"chu");S.stars+=5;}}
 /* ---------- Eastern time / seasons ---------- */
 function etParts(){const f=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",hour:"numeric",minute:"numeric",month:"numeric",day:"numeric",year:"numeric",hour12:false});
  const p={};for(const x of f.formatToParts(new Date()))p[x.type]=+x.value;return p;}
@@ -757,7 +762,7 @@ function applyDecay(){
  if(S.lastDay!==today){const y=new Date(Date.now()-864e5);
    const yStr=new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York"}).format(y);
    S.streak=(S.lastDay===yStr)?S.streak+1:1;S.lastDay=today;
-   if(S.streak>=7)award("week");log("Day "+ageDays()+" with Chuchee 💙");}
+   if(S.streak>=7)award("week");log("Day "+ageDays()+" with Chuchee 💙","chu");}
  S.last=t;save();}
 function ageDays(){return Math.max(1,Math.floor((now()-S.born)/864e5)+1);}
 applyDecay();
@@ -1368,6 +1373,8 @@ function snowmanCommentCheck(force){
      setTimeout(()=>charSay(builder,reply,3.2),2800);
      logConversation([{who,text:line},{who:builder,text:reply}],
        ROOMNAMES[sm.room],false,"snowmen");
+     logAct(who,"snowcomment-"+builder,MEM_NAMES[who]+" admired "+
+       MEM_NAMES[builder]+"'s snowman ☃️💗",1440,[who,builder]);
      if(builder==="chu")gainHappy(4);
      return;}}}
 /* snowball fights at the park: grab -> pack -> windup -> throw ->
@@ -1607,7 +1614,7 @@ function startBandForming(){
  const b=bandState();if(b.formed||bandForming||bandPerf)return false;
  if(S.sleeping||isNapTime()||isBedtime()||isWindDown()||isStorm())return false;
  bandForming={step:0,nextAt:now()+600};
- log("🎸 Chu has an idea for the town…");
+ log("🎸 Chu has an idea for the town…","chu");
  return true;}
 function bandFormingTick(){
  if(!bandForming||now()<bandForming.nextAt)return;
@@ -3804,6 +3811,7 @@ function actToilet(){convince("toilet",()=>{
   const[tx,ty]=ROOMS.bathroom.spots.toilet;busy(1);
   chuGo("bathroom",[tx,ty],()=>{chu.x=345;chu.y=402;setPose("toilet",2.6);say("Privacy please! 🚪");
     setTimeout(()=>{S.needs.bathroom=0;say("Ahh, much better! 💙");toast("🚽 Flush!");
+      logChu("toilet","Chu took a bathroom break 🚽",240);
       gainHappy(4);afterCare();},2400);});});}
 function actSleep(where,kind="rest"){convince("sleep",()=>{
   // she sleeps IN HER BED (nap and night alike), walking there herself
@@ -3859,7 +3867,7 @@ function loseBall(){
  say(pick(["My ball… it's gone. 🥺🎾","Oh no… where did it go? 💔",
    "That was my favorite ball… 🥺"]),4.5);
  toast("🎾 Ball lost! Fetch unavailable until Chu buys a new one herself");
- log("The tennis ball was lost on a mighty toss 🎾💨");
+ log("The tennis ball was lost on a mighty toss 🎾💨","chu");
  gainHappy(-6);save();updateHUD();}
 function stepBall(dt){
  if(!ball||ball.room!==chu.room)return;
@@ -3918,7 +3926,8 @@ function actSitLay(pose){
      chu.y=pose==="lay"?362:pose==="dangle"?394:356;
      setPose(pose,8);say(pose==="lay"?"Comfy… 💙":"Sitting pretty!");});}
  else{setPose(pose,8);say(pose==="lay"?"Comfy… 💙":"Sitting pretty!");}
- gainHappy(3);afterCare();}
+ gainHappy(3);logChu("couch","Chu "+(pose==="lay"?"flopped on the couch":"sat and dangled her feet")+" 🛋️💙",240);
+ afterCare();}
 function actWater(plotIdx){
  if(chu.room!=="garden"){chuGo("garden",[210,680],()=>actWater(plotIdx));return;}
  // exactly two waterings a day: never bother with a third
@@ -3973,7 +3982,7 @@ function checkMatureCrops(){
  S.plots.forEach((p,i)=>{if(p&&growthStage(p)>=3&&!p.notified){
    p.notified=true;fresh.push(plantById(p.id));}});
  if(!fresh.length)return;
- for(const pl of fresh)log("🌟 "+pl.name+" is ready to harvest!");
+ for(const pl of fresh)log("🌟 Chu's "+pl.name+" is ready to harvest!","chu");
  const names=[...new Set(fresh.map(pl=>pl.name))];
  showCropBanner(fresh.length===1
    ?"🌟 Your "+names[0].toLowerCase()+" is ready to harvest! Tap to look 🌻"
@@ -4122,7 +4131,7 @@ function suggestToChu(kind){
  p=clamp(p+mood-lazy+(attentionToday()>0?0.08:0),0.05,0.97);
  const accept=Math.random()<p;
  say(pick(accept?sg.yes:sg.no),3.8);
- log("💡 Nick suggested "+kind+" — Chu "+(accept?"agreed 💙":"said later 🥺"));
+ log("💡 Nick suggested "+kind+" — Chu "+(accept?"agreed 💙":"said later 🥺"),"chu");
  if(accept){gainHappy(2);setTimeout(()=>{if(!S.sleeping)sg.run();},1300);}
  else gainHappy(1); // she likes being thought of either way
  save();return accept;}
@@ -4332,25 +4341,34 @@ function renderPanel(){
 // (morning + later) with no player interaction; friendship help-watering
 // is a social bonus, never required for their crops to survive.
 function villagerTendDay(id,at=now()){const v=S.villagers[id];
+ const did={harvest:0,plant:0,forage:0,sell:0};
  for(let i=0;i<v.plots.length;i++){let pl=v.plots[i];
    if(pl&&pl.withered){v.plots[i]=null;pl=null;} // retill withered plot, replant below
    if(pl&&growthStage(pl,at)>=3){ // harvest into produce; sold later at the Town Sell Stall
-     v.produce[pl.id]=(v.produce[pl.id]||0)+1;
+     v.produce[pl.id]=(v.produce[pl.id]||0)+1;did.harvest++;
      pl=null;v.plots[i]=null;}
    if(!pl){const pool=seasonalPlants();const plant=pick(pool);
      if(v.coins>=plant.seed){spendCoins(id,plant.seed,"Bought "+plant.name+" seeds");
-       v.plots[i]={id:plant.id,plantedAt:at,moisture:100,notified:true,
+       did.plant++;v.plots[i]={id:plant.id,plantedAt:at,moisture:100,notified:true,
          waterDay:etDay(),waterCount:2,dryPenalty:0};}}
    else{ensureWaterDay(pl);pl.waterCount=2;pl.moisture=100;}} // both waterings done
  // offline foraging: berries spring-fall, honey spring+summer
- for(const f of FORAGE)if(f.seasons.includes(season())&&Math.random()<0.5)
-   v.produce[f.id]=(v.produce[f.id]||0)+1;
+ for(const f of FORAGE)if(f.seasons.includes(season())&&Math.random()<0.5){
+   v.produce[f.id]=(v.produce[f.id]||0)+1;did.forage++;}
  // offline stall sale: surplus goes to the universal Town Sell Stall,
  // which always buys — income never depends on a neighbour's coins
  v.products=v.products||{};
  const basket=planBasket(id,v.produce,v.products,v.coins);
- if(basket.length>=2||(v.coins<50&&basket.length>=1))
-   executeSale(id,basket,v.produce,v.products,"Town Sell Stall");
+ if(basket.length>=2||(v.coins<50&&basket.length>=1)){
+   const res=executeSale(id,basket,v.produce,v.products,"Town Sell Stall");
+   if(res&&res.sold)did.sell+=res.sold;}
+ const bits=[];
+ if(did.harvest)bits.push("harvested ×"+did.harvest);
+ if(did.plant)bits.push("planted ×"+did.plant);
+ if(did.forage)bits.push("foraged ×"+did.forage);
+ if(did.sell)bits.push("sold ×"+did.sell+" at the stall");
+ bits.push("watered the growing room 💧");
+ logAct(id,"garden-day",MEM_NAMES[id]+" tended their garden — "+bits.join(", ")+" 🌱",1200);
  v.lastTend=now();}
 function tendVillagers(days=1){ // simulate elapsed days (offline catch-up)
  const n=clamp(Math.floor(days),0,14);
@@ -4372,15 +4390,16 @@ function stormRoll(){
      struck.push({garden:gid,plot:i});
      if(gid==="chu"){
        showCropBanner("⚡ Lightning struck your "+plantById(plots[i].id).name+"! Tap the withered plot to retill 🌩️");
-       say("Oh no, lightning! ⚡🥀",3.6);log("⚡ Lightning withered a "+plantById(plots[i].id).name);
+       say("Oh no, lightning! ⚡🥀",3.6);log("⚡ Lightning withered Chu's "+plantById(plots[i].id).name,"chu");
        if(chu.room==="garden"){const[x,y]=PLOTPOS[i];hearts(x,y-40,10,"⚡");}}
-     else log("⚡ Lightning withered a crop in "+NPCS.find(n=>n.id===gid).name+"'s garden");}}
+     else log("⚡ Lightning withered a crop in "+NPCS.find(n=>n.id===gid).name+"'s garden",gid);}}
  save();return struck;}
 // catch up villager gardens for time away, then tend once for today
 tendVillagers((now()-Math.min(...NPCS.map(n=>S.villagers[n.id].lastTend||now())))/864e5);
 function useToy(id){if((S.inv.toys[id]||0)<=0)return;const t=TOYS.find(x=>x.id===id);
  gainHappy(t.happy);
- say(t.icon+" "+t.name+" time!");startHop(38);hearts(chu.x,chu.y-130,7,"✨");afterCare();closePanel();}
+ say(t.icon+" "+t.name+" time!");startHop(38);hearts(chu.x,chu.y-130,7,"✨");
+ logChu("toy-"+id,"Chu played with her "+t.name+" "+t.icon,180);afterCare();closePanel();}
 // friendship event: good friends visit, help-water (only if a watering is
 // still needed today), hang out and play together — visible in the world
 let friendEventT=rnd(40,80);
@@ -4421,7 +4440,8 @@ function npcCook(npc,secs=8,line){if(isBedtime())return false;
    npcSay(npc.id,"Ding! "+st.cookDish.icon+" "+st.cookDish.name+" ready!",3.2);
    hearts(st.x,st.y-130,6,"✨");}},secs*1000);
  v.hunger=clamp((v.hunger??70)+45,0,100);
- log(npc.name+" cooked "+st.cookDish.name+" 🍳");save();
+ log(npc.name+" cooked "+st.cookDish.name+" 🍳",npc.id);
+ logAct(npc.id,"eat",npc.name+" ate "+st.cookDish.name+" "+st.cookDish.icon,45);save();
  return st.cookDish;}
 function seatFor(room,side){ // [x,y] seats + table centre per room
  if(room==="kitchen")return side?{seat:[388,605],table:[345,500]}:{seat:[300,605],table:[345,500]};
@@ -4457,9 +4477,9 @@ function sharedMeal(aId,bId,room,dish){
    S.friends[other]=clamp((S.friends[other]||0)+0.5,0,10);
    S.needs.hunger=clamp(S.needs.hunger+35,0,100);gainHappy(10);
    if(S.friends[other]>=5)award("besties");
-   log("Shared a meal with "+CHARNAME[other]+" 🍽️💗");}
+   log("Chu & "+CHARNAME[other]+" shared a meal 🍽️💗",["chu",other]);}
  else{S.bonds[bondKey(aId,bId)]=clamp(bondOf(aId,bId)+0.5,0,10);
-   log(CHARNAME[aId]+" & "+CHARNAME[bId]+" shared a meal 🍽️💗");}
+   log(CHARNAME[aId]+" & "+CHARNAME[bId]+" shared a meal 🍽️💗",[aId,bId]);}
  afterCare();return{room,secs,dish:dish?.name||null};}
 function cookTogether(aId,bId,room){if(isBedtime())return false;
  // side by side at the counter: alternating stir/taste, chat, then eat.
@@ -4490,7 +4510,7 @@ function startCookTogether(aId,bId,room,spots){
    setTimeout(()=>{if(chu.room===room&&bId!=="chu")npcSay(bId,pick(COOK_LINES[bId]),3.4);},3200);
    setTimeout(()=>{if(chu.room===room&&aId==="chu")say("Taste test… mmm! 💙",3);},6200);}
  setTimeout(()=>sharedMeal(aId,bId,room,dish),9600);
- log(CHARNAME[aId]+" & "+CHARNAME[bId]+" cooked together 🍳💗");save();
+ log(CHARNAME[aId]+" & "+CHARNAME[bId]+" cooked together 🍳💗",[aId,bId]);save();
  return{room};}
 let cookTogetherCd=0;
 function maybeCookTogether(recipe){
@@ -4547,13 +4567,15 @@ function friendshipEvent(){
      // into the host's growing room to help water the plots there
      npcGo(visitor,friendSub(host.id,"grow"),[x,y+52],()=>{
        if(waterPlot(hv.plots[need[0]])){
-         npcAnim(vs,"flavor",1.8);hearts(x,y-30,6,"💧");save();}},
+         npcAnim(vs,"flavor",1.8);hearts(x,y-30,6,"💧");
+         log(visitor.name+" helped water "+host.name+"'s garden 💧🌱",[visitor.id,host.id]);
+         save();}},
        {purpose:"help water in growing room"});}
    else vs.path=findPath(vs.room,vs.x,vs.y,240,470);
    setTimeout(()=>{npcAnim(vs,"cheer",1.8);npcAnim(hs,"cheer",1.8);
      npcHop(vs,40);npcHop(hs,40);hearts(210,380,8,"💗");},2400);
    S.bonds[bondKey(a.id,b.id)]=clamp(bondOf(a.id,b.id)+0.3,0,10);
-   log(visitor.name+" visited "+host.name+" 💗");
+   log(visitor.name+" visited "+host.name+" 💗",[visitor.id,host.id]);
    if(chu.room===host.home)say(visitor.name+" came to help "+host.name+"! 💗",3.6);
    if(Math.random()<0.5&&!need.length){
      setTimeout(()=>cookTogether(visitor.id,host.id,friendSub(host.id,"kitchen")),3500);}
@@ -4586,23 +4608,31 @@ function enforceBedtime(){
      if(Math.hypot(st.x-130,st.y-405)>6){
        if(!st.path.length)st.path=findPath(st.room,st.x,st.y,130,480);
        if(Math.hypot(st.x-130,st.y-480)<26||!st.path.length){
-         st.x=130;st.y=405;st.path=[];st.face="front";}}
+         st.x=130;st.y=405;st.path=[];st.face="front";
+         if(st.sleepMemDay!==etDay()){st.sleepMemDay=etDay();
+           logAct(npc.id,"sleep",npc.name+" went to bed for the night 🌙💤",1200);}}}
    }else if(!st.travel||st.travel.dest!==bed){
      if(st.travel){cancelTravel(st);st.path=[];}
      if(st.room===chu.room)npcSay(npc.id,"I have to sleep… 💤");
      // walk home, through the living room door, into their bedroom
      npcGo(npc,bed,[130,480],()=>{
-       st.x=130;st.y=405;st.path=[];st.face="front";},
+       st.x=130;st.y=405;st.path=[];st.face="front";
+       if(st.sleepMemDay!==etDay()){st.sleepMemDay=etDay();
+         logAct(npc.id,"sleep",npc.name+" went to bed for the night 🌙💤",1200);}},
        {purpose:"bedtime"});}}}
 function villagerRoutine(){
  const h=etParts().hour;
  if(isBedtime()){enforceBedtime();return;}
  if(isStorm()){ // thunderstorm: everyone walks home and stays inside
    for(const npc of NPCS){const st=npcState[npc.id];
-     if(friendIdOf(st.room)!==npc.id&&!st.travel)
-       npcGo(npc,npc.home,[240,470],null,{purpose:"home from storm"});}
+     if(friendIdOf(st.room)!==npc.id&&!st.travel){
+       logAct(npc.id,"storm-home",npc.name+" hurried home from the storm 🌩️🏠",720);
+       npcGo(npc,npc.home,[240,470],null,{purpose:"home from storm"});}}
    return;}
  for(const npc of NPCS){const st=npcState[npc.id];
+   if(h>=6&&h<12&&st.wakeMemDay!==etDay()&&!npcAsleep(npc.id)){
+     st.wakeMemDay=etDay();
+     if(st.sleepMemDay)logAct(npc.id,"wake",npc.name+" woke up in the morning ☀️",1200);}
    if(st.travel)continue;
    if(now()<st.visitUntil)continue;
    let room;
@@ -4620,11 +4650,17 @@ function villagerRoutine(){
        :friendSubOf(room)==="grow"?[210,620]
        :room===npc.home?[240,470]
        :room==="park"?[210,610]:[rnd(90,330),492];
+     if(isWindDown())logAct(npc.id,"winddown",npc.name+" wound down for the night 🌙",1200);
+     else if(h>=9&&h<17&&(room==="shop"||room===npc.home))
+       logAct(npc.id,"shop-open",npc.name+" opened up for the day 🛒",1200);
+     else if(room==="park"||room==="town")
+       logAct(npc.id,"wander-"+room,npc.name+" went out to the "+(room==="park"?"park 🌳":"town 🏘️"),360);
      npcGo(npc,room,target,null,
        {purpose:isWindDown()?"wind down":"routine"});}
    else if(isWindDown()&&st.windDay!==etDay()){st.windDay=etDay();
      if(st.room===chu.room)npcSay(npc.id,pick(WIND_LINES[npc.id]));}
    else if(h>=6&&h<9&&st.mornDay!==etDay()){st.mornDay=etDay();
+     logAct(npc.id,"morning-garden",npc.name+" tended the growing room in the morning 🌻💧",1200);
      if(st.room===chu.room)npcSay(npc.id,"Morning! Garden time! 🌻☀️");}}}
 /* ---------- dialogue: scripted lines + AI-ready conversations ----------
    Script handles everyday talk instantly and free. When CHAT_API_URL is
@@ -4846,7 +4882,9 @@ async function playExchange(aId,bId,ctx="greeting",opts={}){
    if(spoken.length>=2){
      logConversation(spoken,ROOMNAMES[(npcState[aId]||{}).room]||ROOMNAMES[chu.room],usedAI,aiTopic,aiWish);
      remember(aId,"Chatted with "+CHARNAME[bId]+": "+spoken[0].text);
-     remember(bId,"Chatted with "+CHARNAME[aId]);}};
+     remember(bId,"Chatted with "+CHARNAME[aId]);
+     logAct(aId,"chat-"+[aId,bId].sort().join("-"),
+       CHARNAME[aId]+" & "+CHARNAME[bId]+" hung out and chatted 💬💗",240,[aId,bId]);}};
  lines.forEach((l,i)=>setTimeout(()=>{
    if(charSay(l.who,l.text,3.2)){
      spoken.push(l);
@@ -5299,7 +5337,7 @@ function startEvent(ev){
  try{stinger(ev.id==="halloween"?"halloween":ev.id==="newyear"?"fireworks":
    ev.id.startsWith("birthday")?"birthday":"festival");}catch(e){}
  toast(ev.icon+" "+ev.name+" today! "+ev.desc);
- log(ev.icon+" "+ev.name+" — everyone gathers in the "+ROOMNAMES[ev.room]);
+ log(ev.icon+" "+ev.name+" — everyone gathers in the "+ROOMNAMES[ev.room],["chu","mochi","clover","pip","bramble"]);
  const ids=["chu","mochi","clover","pip","bramble"];
  ids.forEach((id,i)=>{
    const spot=(EVENT_SPOTS_BY_ROOM[ev.room]||EVENT_SPOTS_FRIEND)[i];
@@ -5325,7 +5363,7 @@ function startEvent(ev){
      earnCoins(n.id,Math.round(ev.reward.coins/2),ev.name+" reward");}
    if(ev.id==="easter")es2.eggsFound=(es2.eggsFound||0)+12;
    if(ev.id==="halloween")es2.candy=(es2.candy||0)+25;
-   log(ev.icon+" "+ev.name+" keepsake: "+ev.reward.itemName+" · +🪙"+ev.reward.coins);
+   log(ev.icon+" "+ev.name+" keepsake: "+ev.reward.itemName+" · +🪙"+ev.reward.coins,["chu","mochi","clover","pip","bramble"]);
    toast(ev.icon+" "+ev.name+"! Keepsake: "+ev.reward.itemName);
    save();updateHUD();},20000);
  // clear event sprites when the window closes
@@ -5347,7 +5385,7 @@ function eventCatchUp(){
      if(es.done[key])continue;es.done[key]=Date.now();
      es.items[ev.reward.item]=(es.items[ev.reward.item]||0)+1;
      const s=ev.icon+" While you were away: "+ev.name+"! Everyone celebrated and saved you a keepsake ("+ev.reward.itemName+").";
-     es.summaries.unshift(s);log(s);}}
+     es.summaries.unshift(s);log(s,["chu","mochi","clover","pip","bramble"]);}}
  es.summaries=es.summaries.slice(0,12);es.lastSeen=today;save();}
 function eventsTick(dt){
  eventCheckT-=dt;if(eventCheckT>0)return;eventCheckT=20;
@@ -5404,7 +5442,7 @@ function startBirthdayParty(ev){
    es2.items[ev.reward.item]=(es2.items[ev.reward.item]||0)+1;
    for(const n of NPCS){S.friends[n.id]=Math.min(5,(S.friends[n.id]||0)+0.15);
      earnCoins(n.id,Math.round(ev.reward.coins/2),ev.name+" reward");}
-   log("🎂 "+ev.name+" keepsake: "+ev.reward.itemName+" · +🪙"+ev.reward.coins);
+   log("🎂 "+ev.name+" keepsake: "+ev.reward.itemName+" · +🪙"+ev.reward.coins,["chu","mochi","clover","pip","bramble"]);
    toast("🎂 "+ev.name+"! Keepsake: "+ev.reward.itemName);
    save();updateHUD();},20000);}
 function partyGoToSpot(g){
@@ -5421,6 +5459,8 @@ function partyGoToSpot(g){
 function partyGrabPlate(g){
  const bp=birthdayParty,a=partyActor(g.id);
  g.stage="eat";g.stageAt=now();a.cakeFrame=0;a.eventSprite=null;
+ logAct(g.id,"birthday-cake",MEM_NAMES[g.id]+" ate birthday cake at "+
+   CHARNAME[bp.host]+"'s party 🍰🎂",1200,[g.id,bp.host]);
  a.face="front";
  partySparkle(a.x,a.y-86,bp.room,"🍰");
  if(Math.random()<0.6)partySay(g.id,g.id===bp.host
@@ -5439,7 +5479,7 @@ function endBirthdayParty(){
    a.cakeFrame=null;a.eventSprite=null;
    if(g.id!=="chu"){a.partyUntil=0;a.visitUntil=Math.min(a.visitUntil||0,now());}}
  if(eventGathered===bp.key)eventGathered=null;
- log("🎂 "+CHARNAME[bp.host]+"'s birthday party wound down — what a day! 🎈");
+ log("🎂 "+CHARNAME[bp.host]+"'s birthday party wound down — what a day! 🎈",bp.guests.map(g=>g.id));
  toast("🎂 Party's over — happy birthday, "+CHARNAME[bp.host]+"! 🎈");}
 function partyTick(dt){
  const bp=birthdayParty;if(!bp)return;
@@ -6209,6 +6249,8 @@ function autonomy(dt){
      if(chuVisitFriend(npc.id,{returnHome:true}))return;}
    const dest=pick(dests);
    if(dest!==chu.room){
+     if(["park","town","garden"].includes(dest))
+       logChu("wander-"+dest,"Chu went out to the "+ROOMNAMES[dest]+" 💙",240);
      say(pick(["Off to the "+ROOMNAMES[dest]+"!","Gonna check the "+ROOMNAMES[dest]+".","Adventure time! 💙"]));
      chuGo(dest,roomHomeSpot(dest),null,{purpose:"wander"});
      toast("📍 Chuchee is heading to the "+ROOMNAMES[dest]);return;}}
@@ -6328,11 +6370,13 @@ function npcLife(dt){
            npcGo(npc,npc.home,[210,470],null,{purpose:"home"});},90000);},
          {purpose:"visit Chu"});}
      else if(kind==="park"){
+       logAct(npc.id,"park",npc.name+" hung out at Paw Park 🌳",360);
        npcGo(npc,"park",[300,560],()=>{npcAnim(st,"sit",6);
          if(chu.room==="park")playExchange("chu",npc.id,"play");},
          {purpose:"park"});
        if(chu.room!=="park")say("Meet "+npc.name+" at the park? 🌳");}
-     else{npcGo(npc,"town",[120,492],null,{purpose:"town walk"});
+     else{logAct(npc.id,"town",npc.name+" took a walk around town 🏘️",360);
+       npcGo(npc,"town",[120,492],null,{purpose:"town walk"});
        if(chu.room!=="town")say(npc.name+" is walking around town! 🏘️");}}}}
 /* ---------- AR mode (screen-anchored, manual room context) ---------- */
 let arStream=null,arContext="living",followMode=false,stepCount=0,lastStep=0;
@@ -6396,7 +6440,8 @@ function photoAR(){
        await navigator.share({files:[file],title:"Chuchee 💙"});
      else{const a=document.createElement("a");a.href=URL.createObjectURL(blob);
        a.download="chuchee.png";a.click();}
-     toast("📷 Photo saved!");});
+     toast("📷 Photo saved!");
+     logChu("photo","Chu took a photo with nick 📷💙",120);});
  }catch(e){toast("Photo failed on this device");}}
 /* ---------- input: affection + ball + looking around ONLY ----------
    Nick's taps never influence Chu's movement: no tap-to-walk, no
