@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.29.9";
+const W=420,H=760,VERSION="1.29.10";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -724,13 +724,13 @@ const SPRITES=["dir-front","dir-back","dir-left","dir-right","dir-se","dir-sw","
 /* ---------- rooms & colliders ---------- */
 // collider: [x,y,w,h,label]
 const ROOMS={
- living:{indoor:true,colliders:[[30,282,180,88,"couch"],[300,250,90,120,"bookshelf"],[20,520,70,50,"coffee table"],[150,540,120,86,"fireplace"],[382,567,18,77,"floor lamp"],[38,622,92,36,"dog bed"],[338,540,44,44,"flower pot"]],
+ living:{indoor:true,colliders:[[30,282,180,88,"couch"],[300,250,90,120,"bookshelf"],[20,520,70,50,"coffee table"],[150,540,120,86,"fireplace"],[382,592,18,52,"floor lamp"],[38,622,92,36,"dog bed"],[338,540,44,44,"flower pot"]],
    spots:{couch:[120,385],read:[345,400],flower:[320,600],window:[252,300]}},
  kitchen:{indoor:true,colliders:[[20,240,90,150,"fridge"],[150,288,140,72,"stove counter"],[300,480,90,70,"table"],[38,569,84,32,"food bowl"]],
    spots:{fridge:[132,420],table:[345,580],bowl:[142,592],oven:[220,398]}},
  bathroom:{indoor:true,colliders:[[30,282,170,90,"tub"],[314,292,62,92,"toilet"],[300,480,90,60,"sink"]],
    spots:{tub:[115,395],toilet:[345,410],sink:[345,565]}},
- bedroom:{indoor:true,colliders:[[40,300,190,110,"bed"],[320,280,70,90,"dresser"],[331,515,36,77,"floor lamp"],[246,458,32,24,"slippers"]],
+ bedroom:{indoor:true,colliders:[[40,300,190,110,"bed"],[320,280,70,90,"dresser"],[333,540,32,52,"floor lamp"],[246,458,32,24,"slippers"]],
    spots:{bed:[135,440],lamp:[300,600]}},
  garden:{indoor:false,colliders:[[0,672,56,32,"bush"],[364,672,56,32,"bush"],[40,252,10,38,"tree trunk"],[370,250,12,48,"tree trunk"],[4,300,412,14,"fence"],[192,262,36,44,"scarecrow"],[304,586,28,84,"garden lantern"],[84,700,36,16,"flower bed"],[160,700,70,16,"flower bed"],[270,700,66,16,"flower bed"]],spots:{gate:[210,680]}},
  town:{indoor:false,colliders:[[14,225,104,150,"shop"],[158,225,104,150,"mochi house"],[302,225,104,150,"clover house"],[20,520,104,150,"pip house"],[296,520,104,150,"bramble house"],
@@ -2109,22 +2109,23 @@ function drawDresser(x,y,w,h){
  drawTeddy(x+w/2,y-34,1); // teddy sitting on top, watching the room
  ctx.font="17px serif";ctx.fillText("🌸",x+14,y-16);}
 function drawFloorLamp(x,y){ // base at (x,y), shade above; lit at dusk/night
- // floor lamps stand taller than the characters: ~1.4x her height (nick)
- const lit=lampsOn(),s=(FIGH*1.4)/110;
- groundShadow(x,y+4,30);
- rr(x-18,y-5,36,7,3,vgrad(y-5,7,"#6b7686","#3a4452"));
- rr(x-3,y-64*s,6,60*s,2,"#4a5464");
+ // floor lamp is SHORTER than the characters: shade top ~75% of her
+ // height, below head height (nick correction)
+ const lit=lampsOn(),s=(FIGH*0.75)/110;
+ groundShadow(x,y+4,26);
+ rr(x-16,y-5,32,7,3,vgrad(y-5,7,"#6b7686","#3a4452"));
+ rr(x-2.6,y-64*s,5.2,60*s,2,"#4a5464");
  const sg=vgrad(y-102*s,42*s,lit?"#ffe9b0":"#f2d492",lit?"#f5b95e":"#d9b878");
- ctx.beginPath();ctx.moveTo(x-30,y-62*s);ctx.lineTo(x+30,y-62*s);
- ctx.lineTo(x+19,y-102*s);ctx.lineTo(x-19,y-102*s);ctx.closePath();
+ ctx.beginPath();ctx.moveTo(x-26,y-62*s);ctx.lineTo(x+26,y-62*s);
+ ctx.lineTo(x+17,y-102*s);ctx.lineTo(x-17,y-102*s);ctx.closePath();
  ctx.fillStyle=sg;ctx.fill();
  ctx.strokeStyle="rgba(140,95,30,.5)";ctx.lineWidth=1.6;ctx.stroke();
  ctx.strokeStyle="rgba(140,95,30,.30)";
  for(let i=-2;i<=2;i++){ctx.beginPath();
-   ctx.moveTo(x+i*12,y-63*s);ctx.lineTo(x+i*7.5,y-101*s);ctx.stroke();}
- if(lit){ctx.beginPath();ctx.ellipse(x,y-62*s,27,5.5,0,0,7);
+   ctx.moveTo(x+i*10.5,y-63*s);ctx.lineTo(x+i*6.5,y-101*s);ctx.stroke();}
+ if(lit){ctx.beginPath();ctx.ellipse(x,y-62*s,24,5,0,0,7);
    ctx.fillStyle="#fff6d8";ctx.fill();}
- ctx.beginPath();ctx.arc(x,y-106*s,4.5,0,7);ctx.fillStyle="#8a6a3a";ctx.fill();}
+ ctx.beginPath();ctx.arc(x,y-106*s,4,0,7);ctx.fillStyle="#8a6a3a";ctx.fill();}
 function drawFridge(x,y,w,h){
  groundShadow(x+w/2,y+h+6,w*.6);
  rr(x,y,w,h,14,vgrad(y,h,"#f4f9fd","#c3d5e4"));
@@ -2505,10 +2506,10 @@ function drawLightingOverlay(room){
    if(fireplaceLit()){ // fireplace: flickering orange heart of the room
      drawGlow(210,592,150*fl,"255,140,50",.55*fl);
      drawLightPool(210,636,110,"255,150,60",.4*fl);}
-   if(L.lampsOn)lamp(390,534,112,.48,106); // floor-lamp shade center, pool at its base
+   if(L.lampsOn)lamp(390,569,100,.48,71); // floor-lamp shade center, pool at its base
    if(L.lampsOn&&xmasTreeUp())drawGlow(362,428,110,"255,190,120",.34+.1*Math.sin(t*2.6));
  }else if(room==="bedroom"){
-   if(L.lampsOn)lamp(349,482,124,.52,106); // floor-lamp shade center, pool at its base
+   if(L.lampsOn)lamp(349,517,112,.52,71); // floor-lamp shade center, pool at its base
  }else if(room==="kitchen"){
    if(chu.bakingUntil>now())drawGlow(220,326,86*fl,"255,150,50",.5*fl); // oven
    if(L.lampsOn)lamp(345,430,100,.42); // pendant over the table
@@ -3347,7 +3348,7 @@ function currentSprite(){
    if(em==="angry")return{name:"face-angry"};
    if(em==="sleepy")return{name:"face-sleepy"};}
  return{name:"dir-"+chu.face};}
-const FIGH=101.43; // standing figure height (nick: 50% draw size, then +15%, then +5% — every sprite/animation)
+const FIGH=126.79; // standing figure height (nick: 50% draw size, then +15%, +5%, +25% — every sprite/animation)
 // Villager sprites are chibi-proportioned (bigger heads/mass than Chu at the
 // same 420px figure height), so at FIGH they towered over her. Per-villager
 // draw scale measured from sprite alpha area/width vs Chu so on-screen size
@@ -4756,24 +4757,24 @@ function santaTick(dt){
 function drawSanta(){
  const sl=santa.sleigh;
  if(sl.visible&&sl.room===viewRoom){
-   ctx.beginPath();ctx.ellipse(sl.x+40,sl.y+8,86,11,0,0,7);
+   ctx.beginPath();ctx.ellipse(sl.x+50,sl.y+8,108,12,0,0,7);
    ctx.fillStyle="#00000030";ctx.fill();
    const sq=sl.settle>0?Math.sin(sl.settle*Math.PI)*4:0;
-   drawSprite("santa-sleigh",sl.x,sl.y-sl.air+sq,90.6);
+   drawSprite("santa-sleigh",sl.x,sl.y-sl.air+sq,113.3);
    let rf;
    if(sl.move&&sl.air>26)rf="reindeer-gallop-"+(Math.floor(performance.now()/150)%4);
    else if(sl.move&&sl.vy<-14)rf="reindeer-landing";
    else if(sl.move)rf="reindeer-takeoff";
    else rf=Math.floor(performance.now()/2600)%2?"reindeer-paw":"reindeer-breath";
    const bob=sl.air>4?Math.sin(performance.now()/150)*3:0;
-   drawSprite(rf,sl.x+74,sl.y-sl.air+bob+sq,79.7);
+   drawSprite(rf,sl.x+93,sl.y-sl.air+bob+sq,99.6);
    if(!sl.move&&rf==="reindeer-breath"){ctx.font="16px serif";
-     ctx.fillText("💨",sl.x+196,sl.y-88);}
+     ctx.fillText("💨",sl.x+245,sl.y-110);}
    if(sl.air>8){ctx.font="18px serif";
-     ctx.fillText("✨",sl.x-70,sl.y-sl.air-40);
-     ctx.fillText("✨",sl.x+60,sl.y-sl.air-96);}}
+     ctx.fillText("✨",sl.x-88,sl.y-sl.air-50);
+     ctx.fillText("✨",sl.x+75,sl.y-sl.air-120);}}
  if(santa.visible&&santa.room===viewRoom){
-   ctx.beginPath();ctx.ellipse(santa.x,santa.y+6,40,10,0,0,7);
+   ctx.beginPath();ctx.ellipse(santa.x,santa.y+6,50,11,0,0,7);
    ctx.fillStyle="#00000038";ctx.fill();
    drawSprite(santa.frame,santa.x,santa.y,FIGH*1.02,santa.flip);
    ctx.font="bold 13px sans-serif";ctx.fillStyle="#fff";
