@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.31.7";
+const W=420,H=760,VERSION="1.31.8";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -2260,15 +2260,18 @@ function drawBandstandBack(){
  for(const px of[66,354]){
    rr(px-6,316,12,164,4,vgrad(316,164,"#fff8ec","#e8d9bd"));
    rr(px-9,310,18,10,3,"#c94f6d");rr(px-9,472,18,9,3,"#c94f6d");}
- // roof raised (nick, Dec 13): opaque cap with eaves at y316, clear
- // above performers' heads (~349) so nobody renders through the roof
- // or floats at the roofline — they stand on the stage under it.
- ctx.beginPath();ctx.moveTo(38,316);ctx.lineTo(210,230);ctx.lineTo(382,316);
- ctx.lineTo(360,316);ctx.lineTo(210,250);ctx.lineTo(60,316);ctx.closePath();
- ctx.fillStyle=vgrad(230,86,"#d96a86","#a83a58");ctx.fill();
+ // roof raised (nick, Dec 13): SOLID opaque fill, no see-through
+ // hollow middle. Bottom edge stops at y313, just above the sign
+ // (sign top y316), so it never covers the sign; eaves clear above
+ // performers' heads (~349) — they stand on the stage under it.
+ ctx.beginPath();ctx.moveTo(38,313);ctx.lineTo(210,230);ctx.lineTo(382,313);
+ ctx.closePath();
+ ctx.fillStyle=vgrad(230,83,"#d96a86","#a83a58");ctx.fill();
+ ctx.save();ctx.clip();
  ctx.strokeStyle="rgba(90,20,40,.45)";ctx.lineWidth=2;
- for(let i=1;i<4;i++){const y=316-i*21,w=172-i*40;
+ for(let i=1;i<4;i++){const y=313-i*21,w=172*(y-230)/83;
    ctx.beginPath();ctx.moveTo(210-w,y);ctx.lineTo(210+w,y);ctx.stroke();}
+ ctx.restore();
  if(sea==="winter"){ctx.fillStyle="#ffffffdd";ctx.beginPath();
    ctx.moveTo(120,274);ctx.lineTo(210,230);ctx.lineTo(300,274);
    ctx.lineTo(282,276);ctx.lineTo(210,244);ctx.lineTo(138,276);
