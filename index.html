@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.29.29";
+const W=420,H=760,VERSION="1.30.0";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -180,7 +180,7 @@ const NPCS=[
 {id:"clover",name:"Clover",kind:"bunny",emoji:"🐰",color:"#e8e3f5",home:"friend-clover",lines:["Hop hop! Race you!","I found the crunchiest carrot.","Your flower is so pretty!"]},
 {id:"pip",name:"Pip",kind:"bird",emoji:"🐦",color:"#6fc3ff",home:"friend-pip",lines:["Tweet! Morning, Chuchee!","I saw the whole town from up there!","Sing with me?"]},
 {id:"bramble",name:"Bramble",kind:"shopkeeper",emoji:"🦊",color:"#d97b4f",home:"friend-bramble",lines:["Welcome to the Paw Shop!","Fresh seeds today, Chuchee.","You grow it, I'll buy it!"]}];
-const ROOMNAMES={living:"Living Room",kitchen:"Kitchen",bathroom:"Bathroom",bedroom:"Bedroom",garden:"Garden",town:"Town",shop:"Paw Shop",park:"Park","friend-mochi":"Mochi's House","friend-clover":"Clover's House","friend-pip":"Pip's House","friend-bramble":"Bramble's House",ar:"Your Room"};
+const ROOMNAMES={living:"Living Room",kitchen:"Kitchen",bathroom:"Bathroom",bedroom:"Bedroom",garden:"Garden",town:"Town",shop:"Paw Shop",park:"Park","friend-mochi":"Mochi's House","friend-clover":"Clover's House","friend-pip":"Pip's House","friend-bramble":"Bramble's House",easttown:"Bank Row",bank:"Paw Bank",ar:"Your Room"};
 const ACH=[
 {id:"first-feed",name:"First Meal",desc:"Chuchee eats a meal"},
 {id:"first-bath",name:"Squeaky Clean",desc:"Chuchee takes a bath"},
@@ -637,16 +637,135 @@ function ledgerOf(who){const o=who==="chu"?S:S.villagers[who];
  o.ledger=o.ledger||{earned:0,spent:0,entries:[]};return o.ledger;}
 function ledgerAdd(who,kind,amount,label){
  if(!amount)return;const L=ledgerOf(who);
- if(kind==="earn")L.earned+=amount;else L.spent+=amount;
+ if(kind==="earn")L.earned+=amount;else if(kind==="spend")L.spent+=amount;
  L.entries.unshift({day:etDay(),kind,amount,label});
  L.entries=L.entries.slice(0,24);}
 function earnCoins(who,amount,label){
  if(amount>0)try{sfx("coins");}catch(e){}
  if(who==="chu")S.coins+=amount;else S.villagers[who].coins+=amount;
- ledgerAdd(who,"earn",amount,label);return amount;}
+ ledgerAdd(who,"earn",amount,label);
+ bankAutoRepay(who,amount); // half of every earning pays down a loan
+ return amount;}
 function spendCoins(who,amount,label){ // caller checks affordability
  if(who==="chu")S.coins-=amount;else S.villagers[who].coins-=amount;
  ledgerAdd(who,"spend",amount,label);return amount;}
+/* ---------- Paw Bank: loans + savings (nick, Dec 13) ----------
+   Town expansion east: Bank Row + the Paw Bank. When Chu or a
+   villager runs low on coin they physically walk town -> Bank Row
+   -> through the bank door to the teller counter and take a loan
+   (10% flat interest added to the debt, +2%/day while it stands).
+   Half of every earning automatically repays the loan; a flush
+   wallet makes a voluntary repay trip. Savings: surplus over a
+   comfy float is deposited at the counter (+1%/day interest) and
+   withdrawn before borrowing. Debt/savings tracked in the Care
+   Book; every bank visit is a memory. Scripted, zero AI tokens. */
+const BANK_LOAN_AT=40,BANK_LOAN_TO=120,BANK_DEBT_CAP=220;
+function bankAcct(who){S.bank=S.bank||{};
+ if(!S.bank[who])S.bank[who]={debt:0,savings:0,loans:0,repaid:0,
+   lastInterestDay:null,lastSaveDay:null};
+ return S.bank[who];}
+const coinsOf=who=>who==="chu"?S.coins:S.villagers[who].coins;
+function addCoinsRaw(who,amt){if(who==="chu")S.coins+=amt;
+ else S.villagers[who].coins+=amt;}
+const bankName=who=>who==="chu"?"Chu":NPCS.find(n=>n.id===who).name;
+function bankDaily(){ // interest once per Eastern day, everyone
+ const today=etDay();let changed=false;
+ for(const who of["chu",...NPCS.map(n=>n.id)]){
+  const a=bankAcct(who);
+  if(a.debt>0&&a.lastInterestDay!==today){
+   if(a.lastInterestDay){const i=Math.max(1,Math.ceil(a.debt*0.02));
+     a.debt+=i;ledgerAdd(who,"interest",i,"Loan interest at Paw Bank");
+     logAct(who,"bank-interest",bankName(who)+"'s loan grew by 🪙"+i+" interest 🏦",1440);}
+   a.lastInterestDay=today;changed=true;}
+  if(a.savings>0&&a.lastSaveDay!==today){
+   if(a.lastSaveDay){const i=Math.max(1,Math.floor(a.savings*0.01));
+     a.savings+=i;ledgerAdd(who,"interest",i,"Savings interest at Paw Bank");}
+   a.lastSaveDay=today;changed=true;}}
+ if(changed)save();}
+function bankAutoRepay(who,earned){
+ const a=bankAcct(who);
+ if(a.debt<=0||earned<=0)return 0;
+ const pay=Math.min(a.debt,Math.floor(earned/2),Math.max(0,coinsOf(who)-10));
+ if(pay<=0)return 0;
+ addCoinsRaw(who,-pay);a.debt-=pay;a.repaid+=pay;
+ ledgerAdd(who,"repay",pay,"Loan repayment from earnings");
+ if(a.debt===0)log(bankName(who)+" paid off their Paw Bank loan! 🎉🏦",who);
+ else logAct(who,"bank-repay",bankName(who)+" repaid 🪙"+pay+
+   " of their bank loan (🪙"+a.debt+" left) 🏦",720);
+ return pay;}
+function bankNeeds(who){ // what would they do at the counter?
+ const a=bankAcct(who),coins=coinsOf(who);
+ if(coins<BANK_LOAN_AT&&a.savings>0)return"withdraw";
+ if(coins<BANK_LOAN_AT&&a.debt<BANK_DEBT_CAP)return"loan";
+ if(a.debt>0&&coins>170)return"repay";
+ if(coins>320)return"deposit";
+ return null;}
+function bankTransact(who,kind){ // executes at the teller counter
+ const a=bankAcct(who),coins=coinsOf(who);let msg="";
+ if(kind==="withdraw"&&a.savings>0){
+  const amt=Math.min(a.savings,BANK_LOAN_TO-coins);
+  a.savings-=amt;addCoinsRaw(who,amt);
+  ledgerAdd(who,"withdraw",amt,"Withdrew savings at Paw Bank");
+  msg="Withdrew 🪙"+amt+" from savings! 🏦";
+  log(bankName(who)+" withdrew 🪙"+amt+" savings at Paw Bank 🏦",who);}
+ else if(kind==="loan"){
+  const amt=Math.max(50,Math.min(150,BANK_LOAN_TO-coins));
+  const interest=Math.ceil(amt*0.10);
+  a.debt+=amt+interest;a.loans++;addCoinsRaw(who,amt);
+  ledgerAdd(who,"loan",amt,"Loan from Paw Bank (+"+interest+" interest owed)");
+  msg="Loan approved: +🪙"+amt+"! 🏦";
+  log(bankName(who)+" took a 🪙"+amt+" loan at Paw Bank (owes 🪙"+a.debt+") 🏦",who);}
+ else if(kind==="repay"&&a.debt>0){
+  const amt=Math.min(a.debt,Math.max(0,coins-80));
+  if(amt>0){addCoinsRaw(who,-amt);a.debt-=amt;a.repaid+=amt;
+   ledgerAdd(who,"repay",amt,"Loan repayment at Paw Bank");
+   msg=a.debt===0?"Loan paid off! 🎉🏦":"Repaid 🪙"+amt+" — 🪙"+a.debt+" left 🏦";
+   log(bankName(who)+(a.debt===0?" paid off their Paw Bank loan! 🎉🏦"
+     :" repaid 🪙"+amt+" at Paw Bank (🪙"+a.debt+" left) 🏦"),who);}}
+ else if(kind==="deposit"&&coins>220){
+  const amt=coins-220;a.savings+=amt;addCoinsRaw(who,-amt);
+  ledgerAdd(who,"save",amt,"Deposited savings at Paw Bank");
+  msg="Saved 🪙"+amt+"! 🏦💰";
+  log(bankName(who)+" deposited 🪙"+amt+" savings at Paw Bank 🏦",who);}
+ if(msg){try{sfx("coins");}catch(e){}save();updateHUD();}
+ return msg;}
+const BANK_LINES={
+ loan:["Coins are low… I have to visit the Paw Bank. 🏦","Time for a little loan to get by. 🏦🥺"],
+ withdraw:["Good thing I saved! To the Paw Bank. 🏦","Withdrawing my savings today. 🏦"],
+ repay:["Extra coins — paying down my loan! 🏦","Off to repay the bank! 🏦🪙"],
+ deposit:["Purse is heavy — saving the extra! 🏦💰","Deposit time at Paw Bank! 🏦"]};
+function chuBankTrip(kind){
+ if(S.sleeping||isBedtime()||isStorm()||chu.travel||chu.bankTrip)return false;
+ const origin=["bank","easttown","ar"].includes(chu.room)?"living":chu.room;
+ chu.bankTrip=true;busy(4);say(pick(BANK_LINES[kind]),3.6);
+ chuGo("bank",ROOMS.bank.spots.counter,()=>{
+  chu.face="back";setPose("grab",2.6);busy(3.4);
+  setTimeout(()=>{const msg=bankTransact("chu",kind);
+   say(msg||"Hmm, nothing to do here today. 🏦",3.6);
+   hearts(chu.x,chu.y-120,7,"🪙");
+   chu.bankTrip=false;afterCare();
+   setTimeout(()=>chuGo(origin,roomHomeSpot(origin),null,
+     {purpose:"home from bank"}),900);},1400);
+ },{purpose:"Paw Bank "+kind});
+ return true;}
+function npcBankTrip(npc,kind){
+ const st=npcState[npc.id];
+ if(st.travel||st.bankTrip||isBedtime()||isWindDown()||isStorm())return false;
+ if(st.cookUntil>now()||st.eatUntil>now()||now()<st.visitUntil)return false;
+ st.bankTrip=true;st.visitUntil=now()+150000;
+ if(st.room===chu.room)npcSay(npc.id,pick(BANK_LINES[kind]),3.4);
+ npcGo(npc,"bank",ROOMS.bank.spots.counter,()=>{
+  st.face="back";npcAnim(st,"flavor",2.6);
+  setTimeout(()=>{const msg=bankTransact(npc.id,kind);
+   if(st.room===chu.room&&msg){npcSay(npc.id,msg,3.6);
+     hearts(st.x,st.y-110,7,"🪙");}
+   st.bankTrip=false;save();updateHUD();
+   const home=npc.id==="bramble"&&etParts().hour>=9&&etParts().hour<17?"shop":npc.home;
+   npcGo(npc,home,home==="shop"?[300,410]:[240,470],null,
+     {purpose:"home from bank"});},1400);
+ },{purpose:"Paw Bank "+kind});
+ return true;}
+
 /* pick a basket of surplus: keep a small reserve unless coins are low */
 function planBasket(who,produce,products,coins){
  const keep=coins<50?0:1,items=[];
@@ -856,6 +975,16 @@ const ROOMS={
    spots:{shop:[66,392],street:[210,490]}},
  shop:{indoor:true,colliders:[[40,288,340,72,"counter"],[30,180,80,90,"shelf"],[310,180,80,90,"shelf"]],
    spots:{counter:[210,410]}},
+ /* Town expansion east (nick, Dec 13): Bank Row, right of town —
+    the Paw Bank stands here; tap it to look inside, everyone walks
+    town -> Bank Row -> through the bank door to the teller counter. */
+ easttown:{indoor:false,colliders:[[70,225,280,190,"bank"],[26,460,10,60,"lamp"],[384,460,10,60,"lamp"],
+   [36,318,10,34,"tree trunk"],[374,318,10,34,"tree trunk"],[120,560,80,16,"flower bed"],[230,560,80,16,"flower bed"],
+   [150,640,120,34,"bench"],[30,620,34,44,"coin sign"]],
+   spots:{bank:[210,442],street:[210,492]}},
+ bank:{indoor:true,colliders:[[50,300,320,64,"teller counter"],[302,470,88,104,"vault"],[30,480,96,58,"desk"],
+   [150,560,120,40,"queue bench"],[34,600,36,44,"plant"],[352,600,36,44,"plant"]],
+   spots:{counter:[210,425],vault:[262,540]}},
  park:{indoor:false,colliders:[[63,330,14,58,"tree trunk"],[343,330,14,58,"tree trunk"],[205,300,10,42,"tree trunk"],[158,558,104,37,"bench"],[279,601,112,68,"pond"],
    [36,442,56,40,"bush"],[328,442,56,40,"bush"],[178,670,64,44,"bush"],[43,514,10,60,"lamp"],[367,514,10,60,"lamp"],
    [8,376,112,20,"fence"],[300,376,106,20,"fence"],[120,404,180,16,"flower bed"],[98,564,8,34,"park sign post"],[84,638,28,28,"picnic basket"],
@@ -1184,7 +1313,8 @@ const WORLD_GRAPH={
  living:["kitchen","bedroom","bathroom","garden","town"],
  kitchen:["living","garden"],bedroom:["living"],bathroom:["living"],
  garden:["living","kitchen","town","park"],
- town:["living","garden","park","shop","friend-mochi","friend-clover","friend-pip","friend-bramble"],
+ town:["living","garden","park","shop","friend-mochi","friend-clover","friend-pip","friend-bramble","easttown"],
+ easttown:["town","bank"],bank:["easttown"],
  park:["town","garden"],shop:["town"],
  "friend-mochi":["town"],"friend-clover":["town"],
  "friend-pip":["town"],"friend-bramble":["town"]};
@@ -1201,7 +1331,9 @@ const DOOR_POINTS={
    shop:TOWN_BUILDINGS.shop.door,"friend-mochi":TOWN_BUILDINGS["friend-mochi"].door,
    "friend-clover":TOWN_BUILDINGS["friend-clover"].door,
    "friend-pip":TOWN_BUILDINGS["friend-pip"].door,
-   "friend-bramble":TOWN_BUILDINGS["friend-bramble"].door},
+   "friend-bramble":TOWN_BUILDINGS["friend-bramble"].door,easttown:[368,492]},
+ easttown:{town:[56,492],bank:[210,442]},
+ bank:{easttown:[210,716]},
  shop:{town:[210,716]}};
 for(const n of NPCS){
  DOOR_POINTS[n.home]={town:[210,716],
@@ -1209,7 +1341,7 @@ for(const n of NPCS){
    [friendSub(n.id,"bed")]:[28,470],[friendSub(n.id,"grow")]:[392,470]};
  for(const k of FRIEND_SUBS)DOOR_POINTS[friendSub(n.id,k)]={[n.home]:[210,716]};}
 const DOOR_LABELS={living:"🏠 Home",kitchen:"🍳 Kitchen",bedroom:"🛏️ Bedroom",
- bathroom:"🛁 Bathroom",garden:"🌻 Garden",town:"🏘️ Town",park:"🌳 Park",shop:"🐾 Paw Shop"};
+ bathroom:"🛁 Bathroom",garden:"🌻 Garden",town:"🏘️ Town",park:"🌳 Park",shop:"🐾 Paw Shop",easttown:"🏦 Bank Row",bank:"🏦 Paw Bank"};
 function doorPoint(room,next){return DOOR_POINTS[room]?.[next]||[210,716];}
 /* Town bottom quick-access shortcuts (nick): slim camera tap pills.
    One shared rect list drives BOTH the drawn pills and the tap test, so
@@ -1231,6 +1363,7 @@ function routeRooms(from,to){
  return[from,to];}
 function roomHomeSpot(room){
  return{garden:[210,680],park:[210,610],town:[210,492],shop:[210,410],
+  easttown:[210,560],bank:[210,470],
   "friend-mochi":[205,470],"friend-clover":[205,470],
   "friend-pip":[205,470],"friend-bramble":[205,470]}[room]||
   (friendSubOf(room)==="grow"?[210,620]:friendSubOf(room)==="bed"?[240,520]:
@@ -1379,7 +1512,7 @@ function distToSeg(px,py,x1,y1,x2,y2){
  const t=clamp(((px-x1)*dx+(py-y1)*dy)/L,0,1);
  return Math.hypot(px-(x1+dx*t),py-(y1+dy*t));}
 function snowmanSpotFree(room,x,y){
- if(!["park","garden","town"].includes(room))return false;
+ if(!["park","garden","town","easttown"].includes(room))return false;
  if(x<52||x>W-52||y<360||y>H-64)return false;
  // no overlap: houses/fences/decor/bushes/trees/bench/pond/plots/lamps
  for(const c of collidersFor(room))if(rectHit(x,y,c,34))return false;
@@ -1395,6 +1528,9 @@ function snowmanSpotFree(room,x,y){
      if(Math.abs(x-b.door[0])<34&&y>360&&y<600)return false;
    if(rectHit(x,y,[164,356,92,28],16)||rectHit(x,y,[60,670,100,28],16)||
       rectHit(x,y,[260,670,100,28],16))return false;}
+ if(room==="easttown"){
+   for(const[x,y]of[[31,520],[389,520]])add(y,()=>lampPost(x,y));
+   add(674,()=>benchDraw(210,656));}
  if(room==="park"){
    for(const seg of[[64,716,150,620],[150,620,210,560],[210,560,300,600],[356,716,300,620]])
      if(distToSeg(x,y,...seg)<40)return false;
@@ -2711,7 +2847,7 @@ function drawLightingOverlay(room){
  if(room==="ar")return;
  const L=lightState(),t=performance.now()/1000;
  const indoor=!!(ROOMS[room]?.indoor);
- const outdoor=["garden","town","park"].includes(room);
+ const outdoor=["garden","town","park","easttown"].includes(room);
  // ambient: real-sun daylight, weather dimming, golden warmth
  if(indoor){
    const dark=(1-L.daylight)*.34+(1-L.weatherDim)*.10;
@@ -2775,6 +2911,11 @@ function drawLightingOverlay(room){
    for(const b of Object.values(TOWN_BUILDINGS))
      for(const wx of[b.x+25,b.x+b.w-25])
        drawGlow(wx,b.y+78,44,"255,205,120",.38);
+ }else if(room==="easttown"){
+   for(const[x,y]of[[31,520],[389,520]])lamp(x,y-64,92,.5);
+   for(const wx of[120,210,300])drawGlow(wx,330,52,"255,205,120",.42);
+ }else if(room==="bank"){
+   if(L.lampsOn){lamp(210,300,170,.5);lamp(120,430,90,.4);lamp(300,430,90,.4);}
  }else if(room==="park"){
    for(const[x,y]of[[31,574],[389,574]])lamp(x,y-64,92,.5);
  }else if(room==="garden"){
@@ -3118,7 +3259,7 @@ function foregroundDecor(room){
    if(bh&&birthdayRoomFor(bh)===room){
      add(BDAY_BIN[1]+BDAY_BIN[3],()=>drawBirthdayBin());
      add(BDAY_TABLE[1]+BDAY_TABLE[3],()=>drawBirthdayTable(bh));}}catch(e){}
- if(["park","garden","town"].includes(room)){
+ if(["park","garden","town","easttown"].includes(room)){
    for(const[who,sm]of Object.entries(ensureSnowmen().built))
      if(sm.room===room)add(sm.y+10,()=>drawSnowman({...sm,who}));
    if(snowBuilding&&snowBuilding.room===room){
@@ -3422,7 +3563,140 @@ function drawRoom(){
      ctx.strokeStyle="#8a5a33";ctx.lineWidth=1.5;
      ctx.beginPath();ctx.roundRect(x,y,w,h,16);ctx.stroke();
      ctx.fillStyle="#17365e";ctx.font="bold 11.5px sans-serif";
-     ctx.fillText(sc.label,x+w/2,y+h/2);}}
+     ctx.fillText(sc.label,x+w/2,y+h/2);}
+   // expansion signpost at the right end of the street: Bank Row ->
+   rr(384,492,8,44,3,"#5a4632");
+   rr(314,482,100,30,15,"#fff8ece6");
+   ctx.strokeStyle="#8a5a33";ctx.lineWidth=1.5;
+   ctx.beginPath();ctx.roundRect(314,482,100,30,15);ctx.stroke();
+   ctx.fillStyle="#17365e";ctx.font="bold 12px sans-serif";
+   ctx.fillText("🏦 Bank →",364,498);}
+ else if(r==="easttown"){drawSky(r);ground();
+   const sea=season();
+   ctx.fillStyle="#00000010";
+   for(let x=0;x<W;x+=42)if((x/42)%2===0){ctx.fillRect(x,300,42,104);ctx.fillRect(x,504,42,196);}
+   // the town street continues east into Bank Row
+   ctx.fillStyle="#cfc8ba";ctx.fillRect(0,380,W,24);ctx.fillRect(0,480,W,24);
+   ctx.strokeStyle="#00000022";ctx.lineWidth=2;
+   for(let x=0;x<=W;x+=42){ctx.beginPath();ctx.moveTo(x,380);ctx.lineTo(x,404);ctx.stroke();
+     ctx.beginPath();ctx.moveTo(x,480);ctx.lineTo(x,504);ctx.stroke();}
+   ctx.fillStyle="#6e6a63";ctx.fillRect(0,STREET.y,W,STREET.h);
+   ctx.fillStyle="#5d5952";ctx.fillRect(0,STREET.y,W,5);ctx.fillRect(0,STREET.y+STREET.h-5,W,5);
+   ctx.fillStyle="#ffd94d";
+   for(let x=10;x<W;x+=52)ctx.fillRect(x,STREET.y+STREET.h/2-3,30,6);
+   pathStones(210,442,210,404);pathStones(56,492,140,492);
+   fenceRun(6,64,378);fenceRun(356,414,378);
+   flowerBed(120,560,80);flowerBed(230,560,80);
+   tree(41,318,.62);tree(379,318,.62);
+   // ---- the Paw Bank: stone facade, columns, pediment, coin crest
+   const bx=70,by=225,bw=280,bh=190,cx=210;
+   ctx.fillStyle="#00000026";ctx.beginPath();
+   ctx.ellipse(cx,by+bh+4,bw/2+8,10,0,0,7);ctx.fill();
+   rr(bx-6,by+bh-8,bw+12,12,4,"#8a8172"); // foundation
+   rr(bx,by+34,bw,bh-34,8,"#e8dfca"); // stone wall
+   ctx.fillStyle="#00000010"; // stone courses
+   for(let yy=by+58;yy<by+bh-12;yy+=18)ctx.fillRect(bx+6,yy,bw-12,2);
+   for(let xx=bx+34;xx<bx+bw-10;xx+=44)ctx.fillRect(xx,by+40,2,bh-52);
+   // pediment + roofline
+   ctx.beginPath();ctx.moveTo(bx-14,by+38);ctx.lineTo(cx,by-26);
+   ctx.lineTo(bx+bw+14,by+38);ctx.closePath();ctx.fillStyle="#7a6a4f";ctx.fill();
+   ctx.beginPath();ctx.moveTo(bx-4,by+36);ctx.lineTo(cx,by-16);
+   ctx.lineTo(bx+bw+4,by+36);ctx.closePath();ctx.fillStyle="#e8dfca";ctx.fill();
+   if(sea==="winter"){ctx.fillStyle="#ffffffdd";ctx.beginPath();
+     ctx.moveTo(bx-14,by+38);ctx.lineTo(cx,by-26);ctx.lineTo(bx+bw+14,by+38);
+     ctx.lineTo(bx+bw,by+38);ctx.lineTo(cx,by-12);ctx.lineTo(bx,by+38);
+     ctx.closePath();ctx.fill();}
+   // coin crest in the pediment
+   ctx.beginPath();ctx.arc(cx,by+14,17,0,7);ctx.fillStyle="#f5c542";ctx.fill();
+   ctx.strokeStyle="#b8860b";ctx.lineWidth=2.5;ctx.stroke();
+   ctx.font="17px serif";ctx.fillText("🐾",cx,by+15);
+   // sign board
+   rr(cx-72,by+42,144,26,8,"#17365e");
+   ctx.strokeStyle="#f5c542";ctx.lineWidth=2;ctx.strokeRect(cx-72,by+42,144,26);
+   ctx.fillStyle="#ffe9a8";ctx.font="bold 16px sans-serif";
+   ctx.fillText("🏦 PAW BANK",cx,by+56);
+   // columns with capitals + bases
+   for(const colX of[bx+22,bx+78,bx+bw-94,bx+bw-38]){
+     rr(colX,by+78,16,bh-92,5,"#f4ecd8");
+     ctx.fillStyle="#00000014";ctx.fillRect(colX+10,by+82,3,bh-100);
+     rr(colX-3,by+72,22,9,3,"#cbbfa3");rr(colX-3,by+bh-22,22,9,3,"#cbbfa3");}
+   // tall arched windows, warm at night
+   const lit=lampsOn();
+   for(const wx of[bx+48,cx,bx+bw-48]){
+     if(wx===cx)continue;
+     ctx.beginPath();ctx.moveTo(wx-17,by+150);ctx.lineTo(wx-17,by+104);
+     ctx.arc(wx,by+104,17,Math.PI,0);ctx.lineTo(wx+17,by+150);
+     ctx.closePath();ctx.fillStyle=lit?"#ffd98a":"#bfe9ff";ctx.fill();
+     ctx.strokeStyle="#7a6a4f";ctx.lineWidth=3;ctx.stroke();
+     ctx.beginPath();ctx.moveTo(wx,by+88);ctx.lineTo(wx,by+150);
+     ctx.moveTo(wx-17,by+122);ctx.lineTo(wx+17,by+122);ctx.stroke();
+     rr(wx-20,by+150,40,7,3,"#cbbfa3");}
+   // grand door + steps (swings open while someone passes)
+   const open=doorIsOpen("easttown","bank")||doorIsOpen("bank","easttown");
+   rr(cx-30,by+96,60,94,8,"#7a6a4f");
+   rr(cx-25,by+101,50,89,7,open?"#241a12":"#5a4632");
+   if(open){rr(cx+16,by+105,18,85,5,"#8a6a4a");
+     ctx.font="16px serif";ctx.fillText("✨",cx,by+88);}
+   else{ctx.strokeStyle="#cbbfa3";ctx.lineWidth=2;
+     ctx.strokeRect(cx-18,by+110,15,34);ctx.strokeRect(cx+3,by+110,15,34);
+     ctx.strokeRect(cx-18,by+150,15,32);ctx.strokeRect(cx+3,by+150,15,32);
+     ctx.fillStyle="#f5c542";ctx.beginPath();ctx.arc(cx-4,by+148,3.4,0,7);
+     ctx.arc(cx+4,by+148,3.4,0,7);ctx.fill();}
+   rr(cx-44,by+bh-4,88,8,3,"#b8ab90");rr(cx-56,by+bh+3,112,8,3,"#a89a7e");
+   // coin sign by the bench lot + hours board
+   rr(38,632,10,34,3,"#5a4632");rr(28,606,52,30,8,"#17365e");
+   ctx.fillStyle="#ffe9a8";ctx.font="bold 11px sans-serif";
+   ctx.fillText("🪙 Loans",54,617);ctx.fillText("Savings",54,630);
+   ctx.fillStyle="#17365e";ctx.font="bold 12px sans-serif";
+   ctx.fillText("← Town",44,470);}
+ else if(r==="bank"){wallRoom("#e8dfca","#8a7a5c");
+   rr(60,420,300,120,24,"#17365e33"); // rug
+   ctx.strokeStyle="#f5c54266";ctx.lineWidth=3;
+   ctx.beginPath();ctx.roundRect(72,432,276,96,20);ctx.stroke();
+   ctx.fillStyle="#17365e";ctx.font="bold 20px sans-serif";
+   ctx.fillText("🏦 Paw Bank",210,248);
+   ctx.font="12px sans-serif";ctx.fillStyle="#5a4632";
+   ctx.fillText("Loans · Savings · 10% loan interest · half of earnings repay",210,272);
+   // teller counter: marble top, wood front, brass grille, bell, coins
+   rr(50,300,320,64,10,"#7a5a38");
+   rr(44,292,332,18,8,"#f4ecd8");
+   ctx.fillStyle="#00000018";
+   for(let xx=76;xx<360;xx+=44)ctx.fillRect(xx,318,26,36);
+   ctx.strokeStyle="#c9a44a";ctx.lineWidth=2;
+   for(let xx=66;xx<366;xx+=18){ctx.beginPath();ctx.moveTo(xx,296);ctx.lineTo(xx,310);ctx.stroke();}
+   ctx.font="24px serif";ctx.fillText("🦉",210,292); // teller
+   ctx.font="17px serif";ctx.fillText("🛎️",262,306);ctx.fillText("🪙🪙",140,306);
+   ctx.fillText("📒",300,306);
+   ctx.fillStyle="#ffe9a8";ctx.font="bold 12px sans-serif";
+   ctx.fillText("TELLER",210,338);
+   // vault: round steel door with wheel + rivets
+   rr(302,470,88,104,10,"#5a6472");
+   ctx.beginPath();ctx.arc(346,522,34,0,7);ctx.fillStyle="#7d8896";ctx.fill();
+   ctx.strokeStyle="#3f4754";ctx.lineWidth=4;ctx.stroke();
+   ctx.beginPath();ctx.arc(346,522,13,0,7);ctx.strokeStyle="#c9a44a";ctx.lineWidth=3;ctx.stroke();
+   for(let i=0;i<6;i++){const a=i*Math.PI/3;
+     ctx.beginPath();ctx.moveTo(346,522);
+     ctx.lineTo(346+Math.cos(a)*30,522+Math.sin(a)*30);
+     ctx.strokeStyle="#3f4754";ctx.lineWidth=3;ctx.stroke();
+     ctx.beginPath();ctx.arc(346+Math.cos(a)*34,522+Math.sin(a)*34,2.6,0,7);
+     ctx.fillStyle="#2c3542";ctx.fill();}
+   ctx.fillStyle="#ffe9a8";ctx.font="bold 11px sans-serif";
+   ctx.fillText("VAULT",346,486);
+   // desk with ledger + lamp, queue bench, plants, clock, savings board
+   rr(30,480,96,58,8,"#7a5a38");rr(26,472,104,14,6,"#a9744f");
+   ctx.font="19px serif";ctx.fillText("📒",62,478);ctx.fillText("🪔",102,476);
+   rr(150,560,120,40,10,"#5a7ac8");rr(150,560,120,14,7,"#7a9ae8");
+   ctx.font="26px serif";ctx.fillText("🪴",52,626);ctx.fillText("🪴",370,626);
+   ctx.beginPath();ctx.arc(356,262,20,0,7);ctx.fillStyle="#fff8ec";ctx.fill();
+   ctx.strokeStyle="#7a6a4f";ctx.lineWidth=3;ctx.stroke();
+   const ep=etParts(),ha=((ep.hour%12)+ep.minute/60)*Math.PI/6,ma=ep.minute*Math.PI/30;
+   ctx.beginPath();ctx.moveTo(356,262);ctx.lineTo(356+Math.sin(ha)*10,262-Math.cos(ha)*10);
+   ctx.moveTo(356,262);ctx.lineTo(356+Math.sin(ma)*15,262-Math.cos(ma)*15);
+   ctx.strokeStyle="#17365e";ctx.lineWidth=2.4;ctx.stroke();
+   rr(24,238,104,52,8,"#17365e");
+   ctx.fillStyle="#ffe9a8";ctx.font="bold 11px sans-serif";
+   ctx.fillText("💰 Savings +1%/day",76,254);
+   ctx.fillText("🏦 Loans 10%",76,272);}
  else if(r==="shop"){wallRoom("#f7e3c8","#b98a5e");
    rr(30,180,80,90,8,"#a9744f");rr(310,180,80,90,8,"#a9744f");
    ctx.font="26px serif";ctx.fillText("🌱🧁",70,225);ctx.fillText("🎾🧼",350,225);
@@ -3536,7 +3810,7 @@ function drawRoom(){
  for(const npc of NPCS){const st=npcState[npc.id];
    if(st.room===r&&st.cookUntil>now())drawSteam(st.x,st.y-112*(NPC_SCALE[npc.id]||.85));}
  // weather overlay outdoors / window light indoors
- const outdoor=["garden","town","park"].includes(r);
+ const outdoor=["garden","town","park","easttown"].includes(r);
  if(outdoor&&(isRaining()||isStorm())){ // rain streaks, heavier in storms
    const n=isStorm()?130:85;
    ctx.strokeStyle=isStorm()?"#d8ecffdd":"#cfe9ffcc";ctx.lineWidth=2;ctx.lineCap="round";
@@ -4466,8 +4740,14 @@ function renderPanel(){
        <div class="card">💙 <b>Chuchee</b><br>🪙 ${S.coins} coins<br>Earned 🪙${ledgerOf("chu").earned} · Spent 🪙${ledgerOf("chu").spent}</div>
        ${NPCS.map(n=>`<div class="card">${n.emoji} <b>${n.name}</b><br>🪙 ${S.villagers[n.id].coins} coins<br>Earned 🪙${ledgerOf(n.id).earned} · Spent 🪙${ledgerOf(n.id).spent}</div>`).join("")}
       </div>`+
+     `<h3 style="color:#ffe9a8">🏦 Paw Bank (Bank Row, east of town)</h3>
+      <div class="card" style="margin-bottom:6px">Low on coin? Chu and the villagers walk to the Paw Bank for a loan (10% interest, +2%/day while it stands). Half of every earning repays it automatically. Surplus coins get deposited as savings (+1%/day) and withdrawn before borrowing.</div>
+      <div class="grid2">
+       <div class="card">💙 <b>Chuchee</b><br>🏦 Owes 🪙${bankAcct("chu").debt} · Saved 🪙${bankAcct("chu").savings}<br>Loans ×${bankAcct("chu").loans} · Repaid 🪙${bankAcct("chu").repaid}</div>
+       ${NPCS.map(n=>`<div class="card">${n.emoji} <b>${n.name}</b><br>🏦 Owes 🪙${bankAcct(n.id).debt} · Saved 🪙${bankAcct(n.id).savings}<br>Loans ×${bankAcct(n.id).loans} · Repaid 🪙${bankAcct(n.id).repaid}</div>`).join("")}
+      </div>`+
      (ledgerOf("chu").entries.length?`<h3 style="color:#9fd0ff">🪙 Chu's recent money</h3>`+
-       ledgerOf("chu").entries.slice(0,8).map(e=>`<div class="card" style="margin-bottom:6px">${e.kind==="earn"?"➕":"➖"} 🪙${e.amount} · ${e.label} <span class="ds">(${e.day})</span></div>`).join(""):"")+
+       ledgerOf("chu").entries.slice(0,8).map(e=>`<div class="card" style="margin-bottom:6px">${{earn:"➕",spend:"➖",loan:"🏦",repay:"✅",save:"💰",withdraw:"🏦",interest:"📈"}[e.kind]||"🪙"} 🪙${e.amount} · ${e.label} <span class="ds">(${e.day})</span></div>`).join(""):"")+
      `<h3 style="color:#9fd0ff">🏆 Achievements</h3>`+
      ACH.map(a=>`<div class="shopitem"><div class="ic">${S.ach[a.id]?"🏆":"🔒"}</div>
        <div class="inf"><div class="nm">${a.name}</div><div class="ds">${a.desc}</div></div></div>`).join("")+
@@ -4775,7 +5055,7 @@ function cancelNpcActivity(st){
  st.eventSprite=null;st.snowUntil=0;st.coffeeUntil=0;st.brushUntil=0;
  st.cakeFrame=null;st.partyUntil=0;
  st.anim=null;st.animUntil=0;st.talkUntil=0;st.carryBasket=null;
- st.sellTrip=false;st.hopping=false;st.airY=0;hushNpc(st.id||"");}
+ st.sellTrip=false;st.bankTrip=false;st.hopping=false;st.airY=0;hushNpc(st.id||"");}
 function enforceBedtime(){
  for(const npc of NPCS){const st=npcState[npc.id];st.id=npc.id;
    cancelNpcActivity(st);
@@ -6311,6 +6591,10 @@ function selfCare(){
    say(pick(["Energy's at 40%… power nap time. 💤","So sleepy… quick power nap. 😴"]),3.2);
    busy(3);actSleep("bed","power");return true;}
  if(careReady("garden",45)&&gardenAuto())return true;
+ // Paw Bank: low coin -> loan/withdraw; flush -> repay/deposit
+ if(phase()!=="night"&&!isStorm()){
+   const bk=bankNeeds("chu");
+   if(bk&&careReady("bank",6*3600)&&chuBankTrip(bk))return true;}
  // foraging: ripe berries/honey nearby -> walk over and pick herself
  if(!isStorm()&&phase()!=="night"&&careReady("forage",3*3600)){
    const node=pick(ripeNodes());
@@ -6416,7 +6700,7 @@ function autonomy(dt){
  if(wanderT<=0){wanderT=rnd(45,90);
    // wander between areas on her own
    const dests=phase()==="night"||isStorm()?["bedroom","living"]:
-     isRaining()?["living","kitchen","bedroom"]:["garden","park","town","living","kitchen"];
+     isRaining()?["living","kitchen","bedroom"]:["garden","park","town","easttown","living","kitchen"];
    if(isStorm()&&["garden","park","town"].includes(chu.room))
      say("Thunderstorm! Heading inside 🌩️🏠");
    // sometimes she decides to hang out with a friend instead:
@@ -6426,7 +6710,7 @@ function autonomy(dt){
      if(chuVisitFriend(npc.id,{returnHome:true}))return;}
    const dest=pick(dests);
    if(dest!==chu.room){
-     if(["park","town","garden"].includes(dest))
+     if(["park","town","garden","easttown"].includes(dest))
        logChu("wander-"+dest,"Chu went out to the "+ROOMNAMES[dest]+" 💙",240);
      say(pick(["Off to the "+ROOMNAMES[dest]+"!","Gonna check the "+ROOMNAMES[dest]+".","Adventure time! 💙"]));
      chuGo(dest,roomHomeSpot(dest),null,{purpose:"wander"});
@@ -6452,7 +6736,7 @@ function autonomy(dt){
      goTo(st.x-56,st.y,110);setTimeout(()=>{if(chu.room===r)playExchange("chu",npc.id,contextNow(npc.id));},1300);}
    else goTo(rnd(60,W-60),rnd(380,H-80),95);}}
 /* NPC life + hangouts */
-let npcT=5,meetT=15,forageT=45,sellT=35;const meetCooldown={};
+let npcT=5,meetT=15,forageT=45,sellT=35,bankT=25;const meetCooldown={};
 // villagers who bump into each other (town, park, shops, visits) stop
 // and chat — AI when the exchange budget allows, scripted otherwise
 function meetCheck(){
@@ -6518,6 +6802,12 @@ function npcLife(dt){
  if(sellT<=0){sellT=rnd(55,110);
    if(!isStorm()&&!isBedtime()&&!isWindDown()&&phase()!=="night")
      npcSellTrip(pick(NPCS));}
+ bankT-=dt;bankDaily();
+ if(bankT<=0){bankT=rnd(60,120);
+   if(!isStorm()&&!isBedtime()&&!isWindDown()&&phase()!=="night"){
+     const needy=NPCS.filter(n=>bankNeeds(n.id));
+     if(needy.length){const npc=pick(needy);
+       npcBankTrip(npc,bankNeeds(npc.id));}}}
  villagerMealTick(dt);villagerHungerTick(dt);villagerCoffeeTick(dt);
  meetT-=dt;if(meetT<=0){meetT=20;meetCheck();}
  friendEventT-=dt;
@@ -6649,7 +6939,14 @@ const TAPZONES={
  town:[{r:SELL_STALL.rect,info:true,fn:()=>toast("🧺 Town Sell Stall — always buys! Today: "+
         Object.entries(SELL_CATS).map(([c,n])=>n+" "+Math.round(stallWobble(c)*100)+"%").join(" · "))},
        ...Object.entries(TOWN_BUILDINGS).map(([room,b])=>({r:[b.x,b.y-16,b.w,b.h+16],
-        info:true,fn:()=>browseRoom(room)}))],
+        info:true,fn:()=>browseRoom(room)})),
+       {r:[314,482,100,30],info:true,fn:()=>browseRoom("easttown")}],
+ easttown:[{r:[56,199,308,224],info:true,fn:()=>browseRoom("bank")},
+       {r:[0,440,90,80],info:true,fn:()=>browseRoom("town")}],
+ bank:[{r:[44,292,332,72],info:true,fn:()=>toast("🏦 Paw Bank — "+
+        ["chu",...NPCS.map(n=>n.id)].map(w=>bankName(w)+" owes 🪙"+bankAcct(w).debt+
+        " · saved 🪙"+bankAcct(w).savings).join(" · "))},
+       {r:[302,470,88,104],info:true,fn:()=>toast("🔐 The vault — everyone's savings sleep here")}],
  shop:[{r:[40,288,340,72],info:true,fn:()=>toast("Paw Shop counter — Chu does her own shopping 🐾🛒")}],
  park:[{r:[44,300,332,232],info:true,fn:()=>toast(bandState().formed?
         "🎶 Paw Park Bandstand — Chu 🎸 Mochi 🎻 Clover 🪈 Pip 🎺 Bramble 🥁 · skill: "+bandSkillLabel()+" · concert Saturdays 🎵"
