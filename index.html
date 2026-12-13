@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.29.5";
+const W=420,H=760,VERSION="1.29.6";
 /* AI chat endpoint (Cloudflare Workers AI worker). Empty =
    scripted dialogue only. Set after the chuchee-chat worker is deployed and
    the worker in worker/chat-worker.js is deployed. */
@@ -738,9 +738,13 @@ const ROOMS={
  park:{indoor:false,colliders:[[63,330,14,58,"tree trunk"],[343,330,14,58,"tree trunk"],[205,300,10,42,"tree trunk"],[158,558,104,37,"bench"],[279,601,112,68,"pond"],
    [36,442,56,40,"bush"],[328,442,56,40,"bush"],[178,670,64,44,"bush"],[43,514,10,60,"lamp"],[367,514,10,60,"lamp"],
    [8,376,112,20,"fence"],[300,376,106,20,"fence"],[120,404,180,16,"flower bed"],[98,564,8,34,"park sign post"],[84,638,28,28,"picnic basket"],
-   [58,440,16,84,"bandstand post"],[346,440,16,84,"bandstand post"],[66,446,288,12,"bandstand rail"],
-   [52,490,128,12,"bandstand rail"],[240,490,128,12,"bandstand rail"],
-   [224,498,20,20,"music stand"],[156,502,20,20,"music stand"],[102,506,20,20,"music stand"],[292,502,20,20,"music stand"],[344,506,20,20,"music stand"]],
+   [58,440,16,84,"bandstand post"],[346,440,16,84,"bandstand post"],
+   // stage railing colliders are FULL: back + both sides + front,
+   // with the center steps as the only way on or off the stage (nick)
+   [52,446,316,12,"bandstand back rail"],
+   [52,446,14,78,"bandstand side rail"],[354,446,14,78,"bandstand side rail"],
+   [52,490,130,34,"bandstand front rail"],[238,490,130,34,"bandstand front rail"],
+   [228,486,12,6,"music stand"],[176,486,12,6,"music stand"],[122,486,12,6,"music stand"],[280,486,12,6,"music stand"],[334,486,12,6,"music stand"]],
    spots:{bench:[210,620],pond:[250,620],grass:[210,610],bandstand:[210,545]}},
  "friend-mochi":{indoor:true,colliders:[[30,282,180,88,"couch"],[35,435,170,62,"bed"],[252,288,140,66,"shop counter"],[252,360,70,54,"sink"]],spots:{couch:[120,385],bed:[120,520],sink:[287,452]}},
  "friend-clover":{indoor:true,colliders:[[30,282,180,88,"couch"],[35,435,170,62,"bed"],[252,288,140,66,"shop counter"],[252,360,70,54,"sink"]],spots:{couch:[120,385],bed:[120,520],sink:[287,452]}},
@@ -983,7 +987,7 @@ function routeRooms(from,to){
      q.push(n);}}
  return[from,to];}
 function roomHomeSpot(room){
- return{garden:[210,680],park:[210,470],town:[210,492],shop:[210,410],
+ return{garden:[210,680],park:[210,610],town:[210,492],shop:[210,410],
   "friend-mochi":[240,470],"friend-clover":[240,470],
   "friend-pip":[240,470],"friend-bramble":[240,470]}[room]||[210,560];}
 function actorWalk(actor,x,y,speed){
@@ -1443,7 +1447,9 @@ function drawSnowman(sm,progress=1){
    forming conversation is chat-logged and "their band" is an AI topic. */
 const BAND_INSTRUMENTS={chu:{name:"guitar",icon:"🎸"},mochi:{name:"violin",icon:"🎻"},
  clover:{name:"flute",icon:"🪈"},pip:{name:"trumpet",icon:"🎺"},bramble:{name:"drums",icon:"🥁"}};
-const BAND_SPOTS={chu:[210,508],mochi:[142,512],clover:[88,516],pip:[278,512],bramble:[330,516]};
+// performer spots are ON the stage, behind the front railing: they
+// enter through the center steps gap, never through the rails (nick)
+const BAND_SPOTS={chu:[210,476],mochi:[158,480],clover:[104,476],pip:[262,480],bramble:[316,476]};
 const BAND_AUDIENCE_SPOTS=[[96,616],[156,632],[216,622],[268,640]];
 function bandState(){
  if(!S.band)S.band={formed:false,formedDay:null,skill:0,practiceDay:null,
@@ -1644,8 +1650,10 @@ function bandTick(dt){
      if(startBandPerformance("impromptu",performers))
        bandImpromptuCd=now()+rnd(2.5,5)*3600e3;}}}
 /* bandstand drawing: gazebo center of Paw Park facing the pond/audience.
-   Back structure + roof drawn with the room; front railings, steps and
-   string lights depth-sorted in front of the performers' feet. */
+   Two depth layers (foregroundDecor): back structure + roof at y=458
+   (behind performers on stage, in front of anyone behind the stage),
+   front/side railings + steps at y=520 (over performers' lower bodies
+   only, behind anyone south of the stage). */
 function drawBandstandBack(){
  const sea=season(),lit=lampsOn(),t=performance.now()/1000;
  // platform: octagonal-ish wooden stage with plank lines + skirt
@@ -1714,13 +1722,20 @@ function drawBandStringLights(x1,y1,x2,y2){
    ctx.fillStyle=lit?"#fff3c4":"#e8e2d2";ctx.fill();
    ctx.strokeStyle="#8a6a3a";ctx.lineWidth=1;ctx.stroke();}}
 function drawBandstandFront(){
- // front railings either side of the center steps + music stands
+ // front railings either side of the center steps + side railings
+ // running back to the posts + music stands. Drawn as the y=520 depth
+ // layer: over performers' lower bodies, behind anyone south of stage.
  ctx.strokeStyle="#fff3e0";ctx.lineCap="round";
  for(const[x1,x2]of[[58,182],[238,362]]){
    ctx.lineWidth=4.4;ctx.beginPath();ctx.moveTo(x1,496);ctx.lineTo(x2,496);ctx.stroke();
    ctx.lineWidth=2.6;
    for(let x=x1+8;x<x2;x+=15){ctx.beginPath();
      ctx.moveTo(x,496);ctx.lineTo(x,520);ctx.stroke();}}
+ for(const[fx,bx]of[[58,66],[362,354]]){ // side rails, front post to back post
+   ctx.lineWidth=4.4;ctx.beginPath();ctx.moveTo(fx,496);ctx.lineTo(bx,452);ctx.stroke();
+   ctx.lineWidth=2.6;
+   for(let i=1;i<4;i++){const u=i/4,x=fx+(bx-fx)*u,y=496+(452-496)*u;
+     ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+24);ctx.stroke();}}
  // steps down to the grass, center
  for(let i=0;i<3;i++)rr(186-i*7,524+i*10,48+i*14,10,3,
    vgrad(524+i*10,10,"#d9b183","#a9744f"));
@@ -2820,7 +2835,15 @@ function foregroundDecor(room){
    add(614,()=>drawSellStall()); // universal sell point, depth-sorted
    add(730,()=>benchDraw(150,712));} // bench on grass lot, clear of the centre door
  if(room==="park"){
-   add(556,()=>drawBandstandFront()); // rails/steps/stands in front of feet
+   /* Depth layers by base/feet y (nick, Dec 12): fences sit behind
+      anyone south of them and in front of anyone north; the bandstand
+      back (platform/back rail/roof) sits behind performers on stage
+      but in front of anyone behind the stage; the front railing sits
+      in front of performers' lower bodies only, and behind anyone
+      standing south of the stage. */
+   add(398,()=>{fenceRun(8,120,392);fenceRun(300,406,392);});
+   add(458,()=>drawBandstandBack()); // platform/back rail/roof
+   add(520,()=>drawBandstandFront()); // front+side rails/steps/stands
    add(598,()=>drawParkSign()); // lower-left open spot, clear of the bandstand (nick)
    for(const[x,y]of[[48,574],[372,574]])add(y,()=>lampPost(x,y));
    for(const nd of FORAGE_NODES.filter(n=>n.room==="park"&&n.kind==="wildberry"))
@@ -3107,9 +3130,9 @@ function drawRoom(){
    beehive(322,338,FORAGE_NODES.find(n=>n.id==="park-hive2"));
    pathStones(64,716,150,620);pathStones(150,620,210,560);
    pathStones(210,560,300,600);pathStones(356,716,300,620);
-   fenceRun(8,120,392);fenceRun(300,406,392);
+   // park fences + bandstand are depth-sorted layers (foregroundDecor),
+   // never painted flat over/under actors regardless of where they stand
    flowerBed(120,404,180);
-   drawBandstandBack(); // Chu's wish: gazebo center park, facing the pond
    // picnic blanket + basket
    rr(52,624,92,58,8,"#e86a8a");ctx.fillStyle="#ffffff66";
    for(let i=0;i<4;i++)ctx.fillRect(52+i*24,624,12,58);
@@ -4278,7 +4301,7 @@ function villagerRoutine(){
        h<17?"I have to open my shop! 🛒":"Time to wander! 💙");
      const target=room==="shop"?[300,410]
        :room===npc.home?(isBedtime()?[120,475]:[240,470])
-       :room==="park"?[210,470]:[rnd(90,330),492];
+       :room==="park"?[210,610]:[rnd(90,330),492]; // park wander spot is audience grass, never on stage
      npcGo(npc,room,target,()=>{
        if(isBedtime()&&st.room===npc.home){st.x=120;st.y=468;
          st.face="front";npcAnim(st,"sit",30);}},
@@ -5746,7 +5769,7 @@ function npcLife(dt){
            npcGo(npc,npc.home,[210,470],null,{purpose:"home"});},90000);},
          {purpose:"visit Chu"});}
      else if(kind==="park"){
-       npcGo(npc,"park",[300,520],()=>{npcAnim(st,"sit",6);
+       npcGo(npc,"park",[300,560],()=>{npcAnim(st,"sit",6);
          if(chu.room==="park")playExchange("chu",npc.id,"play");},
          {purpose:"park"});
        if(chu.room!=="park")say("Meet "+npc.name+" at the park? 🌳");}
