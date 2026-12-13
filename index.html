@@ -92,7 +92,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.34.7";
+const W=420,H=760,VERSION="1.34.8";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -1655,7 +1655,7 @@ function goRoom(room,x=210,y=560){cancelTravel(chu);chu.room=room;S.room=room;ch
 function browseRoom(room){
  if(BIZ_ROOMS[room]&&!bizOpen(room)){bizClosedToast(room);return;} // camera stays out when closed (nick)
  followTarget=null;followChu=false; // browsing elsewhere stops FOLLOW
- exitAR();
+ sendGuestHome();exitAR();
  if(chu.room==="ar"){ // leaving AR hangout: she heads back home
    cancelTravel(chu);chu.room="living";S.room="living";chu.x=210;chu.y=560;
    chu.path=[];chu.pose=null;ball=null;}
@@ -4970,17 +4970,28 @@ function actFetch(player=true){
  chu.pose=null;
  say(player?"Hold the ball and toss it for me! 🎾":"Fetch time! 🎾",3.4);
  if(!player)setTimeout(()=>{if(ball&&ball.state==="idle")throwBall(rnd(-750,750),rnd(-260,-80));},1400);}
+function actFetchVillager(id){
+ const npc=NPCS.find(n=>n.id===id),st=npcState[id];if(!npc||!st)return;
+ if(!isConscious(id)){toast("💤 "+npc.name+" is sleeping — zzz only");return;}
+ if((S.inv.ball||0)<=0){toast("No tennis ball — Chu will buy one herself 🎾");return;}
+ if(ball&&["thrown","return"].includes(ball.state))return;
+ ball={x:210,y:648,room:st.room,z:190,vx:0,vy:0,vz:0,roll:0,state:"drop",
+   player:true,actor:id,bounces:0,chaseT:0,grabbed:false};
+ npcSay(id,"Hold the ball and toss it for me! 🎾",3.4);}
 function throwBall(vx,vy){
  if(!ball)return;
  const speed=Math.hypot(vx,vy);
- if(typeof xr!=="undefined"&&xr.active&&xr.anchor&&ball.room==="ar"&&speed<=LOST_SPEED){
+ if(!ball.actor&&typeof xr!=="undefined"&&xr.active&&xr.anchor&&ball.room==="ar"&&speed<=LOST_SPEED){
    xrThrowBall(vx,vy,speed);return;}
  ball.vx=vx;ball.vy=vy;ball.vz=clamp(speed*0.5,130,540);
  ball.state=speed>LOST_SPEED?"lost":"thrown";ball.grabbed=false;ball.chaseT=0;
  ball.chaseElapsed=0;ball.rescued=0;ball.treeBounced=false;ball.lastTarget=null;
- if(ball.state==="lost"){say("Whoa whoa whoa—! 🎾💨",3);}
- else if(speed>=160){say(pick(["I got it I got it! 🎾","On it!! 💨","Fetch!! 🎾"]),2.6);
-   startHop(30);busy(20);}
+ if(ball.state==="lost"){if(ball.actor){if(isConscious(ball.actor))npcSay(ball.actor,"Whoa whoa whoa—! 🎾💨",3);}
+   else say("Whoa whoa whoa—! 🎾💨",3);}
+ else if(speed>=160){if(ball.actor){if(isConscious(ball.actor))npcSay(ball.actor,pick(["I got it I got it! 🎾","On it!! 💨","Fetch!! 🎾"]),2.6);
+     npcHop(npcState[ball.actor],30);}
+   else{say(pick(["I got it I got it! 🎾","On it!! 💨","Fetch!! 🎾"]),2.6);
+   startHop(30);busy(20);}}
  else ball.state="drop";}
 function loseBall(){
  ball=null;S.inv.ball=Math.max(0,(S.inv.ball||0)-1);
@@ -5052,7 +5063,9 @@ function collideBall(){
    try{sfx("bounce");}catch(e){}
    return;}}
 function stepBall(dt){
- if(!ball||ball.room!==chu.room)return;
+ if(!ball)return;
+ if(ball.actor){stepBallVillager(dt);return;}
+ if(ball.room!==chu.room)return;
  if(typeof xr!=="undefined"&&xr.active&&xr.anchor&&ball.room==="ar"){xrStepBall(dt);return;}
  if(ball.state==="held"||ball.state==="carried")return;
  ball.vz-=GRAV*dt;ball.z+=ball.vz*dt;
@@ -5107,6 +5120,50 @@ function stepBall(dt){
      logChu(ball.player?"fetch-nick":"fetch",
        ball.player?"Chu played fetch with nick 🎾💙":"Chu played fetch 🎾",90);
      S.stars+=1;afterCare();}}}
+function stepBallVillager(dt){
+ const id=ball.actor,st=npcState[id],npc=NPCS.find(n=>n.id===id);
+ if(!st||ball.room!==st.room)return;
+ if(ball.state==="held"||ball.state==="carried")return;
+ ball.vz-=GRAV*dt;ball.z+=ball.vz*dt;
+ ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;ball.roll+=ball.vx*dt/16;
+ if(ball.z<=0){ball.z=0;
+   if(ball.vz<-170){ball.vz=-ball.vz*0.55;ball.vx*=0.74;ball.vy*=0.74;ball.bounces++;try{sfx("bounce");}catch(e){}}
+   else{ball.vz=0;const f=Math.max(0,1-2.6*dt);ball.vx*=f;ball.vy*=f;}}
+ if(ball.state==="lost"){if(ball.x<-60||ball.x>W+60||ball.y<80||ball.y>H+60){
+   ball=null;S.inv.ball=Math.max(0,(S.inv.ball||0)-1);
+   if(isConscious(id))npcSay(id,"Oh no, the ball is gone… 🥺🎾",3.6);
+   toast("🎾 Ball lost!");save();}return;}
+ ball.x=clamp(ball.x,26,W-26);ball.y=clamp(ball.y,300,H-44);
+ if(ball.vx<-10&&ball.x<=27)ball.vx=Math.abs(ball.vx)*0.6;
+ if(ball.vx>10&&ball.x>=W-27)ball.vx=-Math.abs(ball.vx)*0.6;
+ const speed=Math.hypot(ball.vx,ball.vy);
+ if(ball.state==="drop"&&ball.z===0&&ball.vz===0&&speed<24){ball.state="idle";ball.vx=ball.vy=0;}
+ if(ball.state==="thrown"){
+   ball.chaseElapsed=(ball.chaseElapsed||0)+dt;
+   if(ball.chaseElapsed>18){st.path=[];
+     if(isConscious(id))npcSay(id,"I can't reach it… 🎾🥺",3.4);
+     ball={x:210,y:640,room:st.room,z:80,vx:0,vy:0,vz:0,roll:0,state:"drop",player:true,actor:id,bounces:0,chaseT:0,grabbed:false};
+     return;}
+   ball.chaseT-=dt;
+   if(ball.chaseT<=0){ball.chaseT=0.28;
+     actorWalk(st,clamp(ball.x,36,W-36),clamp(ball.y+14,320,H-40),238);}
+   const d=Math.hypot(st.x-ball.x,st.y-(ball.y+14));
+   if(!ball.grabbed&&d<44&&ball.z<46&&speed<330){
+     ball.grabbed=true;ball.state="return";ball.vx=ball.vy=0;
+     npcAnim(st,"cheer",0.95);
+     if(isConscious(id))npcSay(id,"Got it! 🎾💗",2.2);
+     setTimeout(()=>{if(ball&&ball.state==="return")actorWalk(st,210,606,205);},600);}
+   return;}
+ if(ball.state==="return"){
+   ball.x=st.x+34;ball.y=st.y-80;ball.z=0;
+   if(st.path.length===0){
+     ball={x:210,y:640,room:st.room,z:56,vx:0,vy:0,vz:0,roll:0,state:"drop",player:true,actor:id,bounces:0,chaseT:0,grabbed:false};
+     npcHop(st,42);
+     if(isConscious(id))npcSay(id,"Again again! Throw it again! 🎾💗",3.4);
+     hearts(st.x,st.y-130,7,"💗");
+     S.friends[id]=clamp((S.friends[id]||0)+0.3,0,10);
+     logAct(id,"fetch-nick",npc.name+" played fetch with nick 🎾💗",90);
+     save();updateHUD();}}}
 function actRead(){
  const[sx,sy]=ROOMS.living.spots.couch;
  chuGo("living",[sx,sy],()=>{chu.x=120;chu.y=356;setPose("read",6);
@@ -5316,6 +5373,39 @@ function bellyRub(){if(S.sleeping){wake();return;}addAttention(1);
 function boop(){if(S.sleeping){wake();return;}addAttention(1);sfx("boop");
  say("Boop! 👃💙");hearts(chu.x,chu.y-150,5,"💗");
  gainHappy(2);logChu("boop","nick booped Chu's nose 👃💙",180);afterCare();}
+/* Followed-villager affection (nick Dec 13): head pats / belly rubs /
+   nose boop work on the followed villager too, with reactions.
+   Conscious gate: asleep = no reaction, zzz only. */
+function villagerAffection(id,kind){
+ const npc=NPCS.find(n=>n.id===id),st=npcState[id];if(!npc||!st)return;
+ if(!isConscious(id)){toast("💤 "+npc.name+" is sleeping — zzz only");return;}
+ const lines={pats:["Hehe! Head pats! 💗","Ooh, right there! ✨","Pats make everything better!"],
+  rubs:["Hehehe! Belly rubs! 💗","That tickles in the best way!","More rubs, please! ✨"],
+  boop:["Boop! 👃💗","Hey! My nose! Hehe!","Booped! Right back at you!"]}[kind];
+ st.face="front";npcHop(st,kind==="boop"?26:32);
+ npcAnim(st,kind==="rubs"?"cheer":"wave",1.6);
+ npcSay(id,pick(lines),3.2);
+ hearts(st.x,st.y-120,6,"💗");
+ S.friends[id]=clamp((S.friends[id]||0)+0.2,0,10);
+ logAct(id,kind==="pats"?"pats":kind==="rubs"?"rubs":"boop",
+   "nick gave "+npc.name+" "+(kind==="pats"?"head pats 🤚💗":kind==="rubs"?"belly rubs 💗":"a nose boop 👃💗"),180);
+ save();updateHUD();}
+let arGuest=null; // villager brought into Your Room AR (nick Dec 13)
+function bringVillagerToAR(id){
+ const npc=NPCS.find(n=>n.id===id),st=npcState[id];if(!npc||!st)return;
+ if(!isConscious(id)){toast("💤 "+npc.name+" is sleeping — can't come to Your Room");return;}
+ if(isBedtime()){toast("🌙 Bedtime — "+npc.name+" needs sleep");return;}
+ cancelTravel(st);st.travel=null;st.path=[];st.room="ar";st.x=290;st.y=600;st.face="front";
+ arGuest=id;followTarget=id;followChu=false;
+ enterAR(); // Chu + camera into Your Room too
+ setTimeout(()=>{if(st.room==="ar"&&isConscious(id)){
+   npcHop(st,36);npcSay(id,"Wow, your room, nick! 📷💗",3.6);
+   hearts(st.x,st.y-120,7,"💗");
+   logAct(id,"ar-visit",npc.name+" hung out in nick's room (AR) 📷💗",240);
+   S.friends[id]=clamp((S.friends[id]||0)+0.3,0,10);save();updateHUD();}},900);}
+function sendGuestHome(){if(!arGuest)return;const st=npcState[arGuest],npc=NPCS.find(n=>n.id===arGuest);
+ if(st&&st.room==="ar"){st.room=npc.home;st.x=240;st.y=470;st.path=[];st.travel=null;}
+ arGuest=null;}
 
 /* ---------- gentle suggestions (nick): influence, never control ----------
    Nick may SUGGEST bath/eat/sleep/garden/water/cook. Chu decides by
@@ -5377,10 +5467,13 @@ function buildDrawer(){
   <p class="small">Chuchee is in the ${ROOMNAMES[chu.room]}${viewRoom!==chu.room?" · you're looking at the "+ROOMNAMES[viewRoom]:""} · Day ${ageDays()} · ${S.streak}-day streak · ${season()} in Clinton, NC. She looks after herself and her garden — you just bring the love and fetch. 💙</p>`;
  const add=(parent,label,fn,cls="")=>{const b=document.createElement("button");
    b.className="act "+cls;b.textContent=label;b.onclick=()=>{fn();buildDrawer();};$(parent).appendChild(b);};
- add("dLove","🤚 Head pats",()=>{viewChu();petHer();closeDrawer();},"pink");
- add("dLove","💗 Belly rubs",()=>{viewChu();bellyRub();closeDrawer();},"pink");
- add("dLove","👃 Boop nose",()=>{viewChu();boop();closeDrawer();},"pink");
- add("dLove","🎾 Play Fetch",()=>{viewChu();actFetch();closeDrawer();},"green");
+ const fv=followTarget&&followTarget!=="chu"?followTarget:null;
+ const fvName=fv?NPCS.find(n=>n.id===fv).name:null;
+ add("dLove","🤚 Head pats"+(fvName?" ("+fvName+")":""),()=>{if(fv)villagerAffection(fv,"pats");else{viewChu();petHer();}closeDrawer();},"pink");
+ add("dLove","💗 Belly rubs"+(fvName?" ("+fvName+")":""),()=>{if(fv)villagerAffection(fv,"rubs");else{viewChu();bellyRub();}closeDrawer();},"pink");
+ add("dLove","👃 Boop nose"+(fvName?" ("+fvName+")":""),()=>{if(fv)villagerAffection(fv,"boop");else{viewChu();boop();}closeDrawer();},"pink");
+ add("dLove","🎾 Play Fetch"+(fvName?" ("+fvName+")":""),()=>{if(fv)actFetchVillager(fv);else{viewChu();actFetch();}closeDrawer();},"green");
+ if(fv)add("dLove","📷 Bring "+fvName+" to Your Room",()=>{bringVillagerToAR(fv);closeDrawer();},"pink");
  add("dLove","💬 Chat Log",()=>openPanel("chatlog"),"ghost");
  for(const a of roomActions())add("dActions",a.label,a.fn,a.cls);
  for(const[kind,sg]of Object.entries(SUGGESTIONS))
@@ -5876,6 +5969,9 @@ function cancelNpcActivity(st){
  st.sellTrip=false;st.bankTrip=false;st.libraryTrip=false;st.readUntil=0;st.hopping=false;st.airY=0;hushNpc(st.id||"");}
 function enforceBedtime(){
  for(const npc of NPCS){const st=npcState[npc.id];st.id=npc.id;
+   if(st.room==="ar"){st.room=friendSub(npc.id,"bed");st.x=130;st.y=405;
+     st.path=[];st.travel=null;if(arGuest===npc.id)arGuest=null;
+     toast("🌙 "+npc.name+" went home to bed");}
    if(st.room===friendSub(npc.id,"bed")&&!st.travel&&!st.path.length
       &&Math.hypot(st.x-130,st.y-405)<=6)st.sleeping=true;
    cancelNpcActivity(st);
@@ -5908,6 +6004,7 @@ function villagerRoutine(){
        npcGo(npc,npc.home,[240,470],null,{purpose:"home from storm"});}}
    return;}
  for(const npc of NPCS){const st=npcState[npc.id];
+   if(st.room==="ar")continue; // AR guest: stays until nick leaves / bedtime
    if(h>=6&&h<12&&st.wakeMemDay!==etDay()&&!npcAsleep(npc.id)){
      st.wakeMemDay=etDay();
      if(st.sleepMemDay)logAct(npc.id,"wake",npc.name+" woke up in the morning ☀️",1200);}
@@ -8501,7 +8598,14 @@ cv.addEventListener("pointerdown",e=>{
  // tap NPC (drawn sprite rect at NPC_SCALE + name)
  for(const npc of NPCS){const st=npcState[npc.id],ns=NPC_SCALE[npc.id]||0.85;
    if(st.room===viewRoom&&Math.abs(p.x-st.x)<=22*ns+6&&p.y>st.y-(FIGH*ns+12)&&p.y<st.y+30){
-     chatNPC(npc.id);return;}}
+     if(followTarget===npc.id){ // followed: nose/head/belly zones like Chu
+       const fh=FIGH*ns,fromTop=(p.y-(st.y-fh))/fh;
+       if(fromTop<0.30&&Math.abs(p.x-st.x)<16&&fromTop>0.10)villagerAffection(npc.id,"boop");
+       else if(fromTop<0.32)villagerAffection(npc.id,"pats");
+       else if(fromTop>=0.40&&fromTop<0.62)villagerAffection(npc.id,"rubs");
+       else chatNPC(npc.id);
+     }else chatNPC(npc.id);
+     return;}}
  // tap a labelled door: nick's camera goes through it (camera only)
  if(viewRoom!=="town"&&DOOR_POINTS[viewRoom])
    for(const[next,[dx,dy]]of Object.entries(DOOR_POINTS[viewRoom])){
