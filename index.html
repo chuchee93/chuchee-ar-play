@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.29.28";
+const W=420,H=760,VERSION="1.29.29";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -927,45 +927,118 @@ function segBlocked(room,x1,y1,x2,y2){ // sampled straight-line check
  for(let i=1;i<n;i++){const t=i/n;
    if(blocked(room,x1+(x2-x1)*t,y1+(y2-y1)*t))return true;}
  return false;}
-/* BFS pathfinding on 14px grid — she walks AROUND furniture */
+/* BFS pathfinding on 14px grid — she walks AROUND furniture.
+   Anti-stuck (nick, Dec 13): the goal is chosen from cells actually
+   REACHABLE from the actor — never a free cell sealed inside the
+   bandstand/fence/furniture — and path smoothing only shortcuts
+   where the straight line clips nothing, so a smoothed segment can
+   never cut through a bench or rail. */
+function nearestFree(room,x,y){
+ if(!blocked(room,x,y))return[x,y];
+ let best=null,bd=1e18;
+ for(let gy=196;gy<H-24;gy+=7)for(let gx=28;gx<W-24;gx+=7){
+   if(blocked(room,gx,gy))continue;
+   const d=(gx-x)**2+(gy-y)**2;if(d<bd){bd=d;best=[gx,gy];}}
+ return best||[210,610];}
 function findPath(room,sx,sy,tx,ty){
  const cell=14,gw=Math.ceil(W/cell),gh=Math.ceil(H/cell);
  const key=(x,y)=>y*gw+x;
  const start=[clamp(Math.round(sx/cell),0,gw-1),clamp(Math.round(sy/cell),0,gh-1)];
- let goal=[clamp(Math.round(tx/cell),0,gw-1),clamp(Math.round(ty/cell),0,gh-1)];
+ const goal=[clamp(Math.round(tx/cell),0,gw-1),clamp(Math.round(ty/cell),0,gh-1)];
  const free=(x,y)=>!blocked(room,x*cell,y*cell);
- if(!free(goal[0],goal[1])){ // find nearest free cell to goal
-   let best=null,bd=1e9;
-   for(let y=0;y<gh;y++)for(let x=0;x<gw;x++)if(free(x,y)){
-     const d=(x-goal[0])**2+(y-goal[1])**2;if(d<bd){bd=d;best=[x,y];}}
-   if(best)goal=best;}
  const prev=new Map(),q=[start];prev.set(key(...start),null);
  while(q.length){const[x,y]=q.shift();
-   if(x===goal[0]&&y===goal[1])break;
    for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){
      const nx=x+dx,ny=y+dy;
      if(nx<0||ny<0||nx>=gw||ny>=gh||prev.has(key(nx,ny))||!free(nx,ny))continue;
-     // no corner cutting: a diagonal step needs both side cells free too
-     if(dx&&dy&&(!free(x+dx,y)||!free(x,y+dy)))continue;
+     if(dx&&dy&&(!free(x+dx,y)||!free(x,y+dy)))continue; // no corner cutting
      prev.set(key(nx,ny),[x,y]);q.push([nx,ny]);}}
- if(!prev.has(key(...goal))){ // unreachable (e.g. behind a fence): walk as close as possible
-   let best=start,bd=1e18;
+ let dest=goal;
+ if(!free(goal[0],goal[1])||!prev.has(key(...goal))){
+   // target inside an object or sealed off: closest REACHABLE cell wins
+   let bd=1e18;dest=start;
    for(const k of prev.keys()){const x=k%gw,y=(k-x)/gw;
-     const d=(x-goal[0])**2+(y-goal[1])**2;if(d<bd){bd=d;best=[x,y];}}
-   goal=best;}
- const path=[];let cur=goal;
- while(cur){path.unshift([cur[0]*cell,cur[1]*cell]);cur=prev.get(key(...cur));}
- while(path.length>1&&blocked(room,path[0][0],path[0][1]))path.shift();
- /* Final step only if the exact target is free AND the straight line
-    to it clips nothing — never walk INTO an object to reach a spot
-    inside its collider; stopping at the nearest free cell is arrival. */
- const fx=clamp(tx,26,W-26),fy=clamp(ty,190,H-30),last=path[path.length-1];
+     if(!free(x,y))continue;
+     const d=(x-goal[0])**2+(y-goal[1])**2;if(d<bd){bd=d;dest=[x,y];}}}
+ const raw=[];let cur=dest;
+ while(cur){raw.unshift([cur[0]*cell,cur[1]*cell]);cur=prev.get(key(...cur));}
+ while(raw.length>1&&blocked(room,raw[0][0],raw[0][1]))raw.shift();
+ const fx=clamp(tx,26,W-26),fy=clamp(ty,190,H-30),last=raw[raw.length-1];
  if(!blocked(room,fx,fy)&&last&&!segBlocked(room,last[0],last[1],fx,fy))
-   path.push([fx,fy]);
- // simplify collinear points
- return path.filter((p,i)=>i===0||i===path.length-1||
-   Math.sign(p[0]-path[i-1][0])!==Math.sign(path[i+1][0]-p[0])||
-   Math.sign(p[1]-path[i-1][1])!==Math.sign(path[i+1][1]-p[1]));}
+   raw.push([fx,fy]);
+ // line-of-sight smoothing: shortcut only over verified-clear segments
+ const path=[];let i=0;
+ while(i<raw.length){path.push(raw[i]);let j=raw.length-1;
+   while(j>i+1&&segBlocked(room,raw[i][0],raw[i][1],raw[j][0],raw[j][1]))j--;
+   i=j===i?i+1:j;}
+ return path;}
+/* ---------- anti-stuck watchdog (nick, Dec 13) ----------
+   Nobody stays stuck on a bench, rail or tree: if an actor with a
+   path makes no real progress, repath around colliders; still stuck,
+   nudge to the nearest free tile and repath; still stuck, give up
+   the walk gracefully (travel completes at its door/target spot)
+   instead of hopping in place forever. Same for Chu and villagers. */
+function actorDest(actor){
+ const t=actor.travel;
+ if(t&&(t.stage==="walk-door"||t.stage==="walk-target"))
+   return t.stage==="walk-door"?doorPoint(actor.room,t.route[t.leg+1]):t.target;
+ if(actor._dest)return actor._dest;
+ return actor.path.length?actor.path[actor.path.length-1]:null;}
+function actorBusyPosed(actor,isChu){
+ if(isChu)return !!(S.sleeping||chu.pose);
+ return !!(actor.cookUntil>now()||actor.eatUntil>now()||
+   actor.bandFrame!=null||actor.cakeFrame!=null||actor.snowUntil>now()||
+   (actor.anim&&now()<actor.animUntil));}
+function unstuckActor(actor,isChu){
+ const[fx,fy]=nearestFree(actor.room,actor.x,actor.y);
+ actor.x=fx;actor.y=fy;actor.path=[];}
+function watchdogTick(actor,dt,isChu){
+ if(actor.room==="ar"||actorBusyPosed(actor,isChu)){actor._stuck=null;return;}
+ const t=actor.travel;
+ if(t&&t.stage!=="walk-door"&&t.stage!=="walk-target"){actor._stuck=null;return;}
+ if(!actor.path.length){
+   // idle but standing inside a solid object: step out to free ground
+   if(blocked(actor.room,actor.x,actor.y)){
+     actor._inSolid=(actor._inSolid||0)+dt;
+     if(actor._inSolid>1.6){unstuckActor(actor,isChu);actor._inSolid=0;}
+   }else actor._inSolid=0;
+   actor._stuck=null;return;}
+ actor._inSolid=0;
+ const w=actor._stuck||(actor._stuck={x:actor.x,y:actor.y,t:0,tries:0,room:actor.room});
+ if(w.room!==actor.room){actor._stuck={x:actor.x,y:actor.y,t:0,tries:0,room:actor.room};return;}
+ w.t+=dt;
+ if(w.t<1.2)return;
+ const moved=Math.hypot(actor.x-w.x,actor.y-w.y);
+ w.x=actor.x;w.y=actor.y;w.t=0;
+ if(moved>=10){w.tries=0;return;} // making progress
+ w.tries++;
+ const dest=actorDest(actor);
+ if(w.tries===1&&dest){ // repath around whatever is in the way
+   actor.path=findPath(actor.room,actor.x,actor.y,dest[0],dest[1]);return;}
+ if(w.tries===2){ // nudge out to nearest free tile, then repath
+   unstuckActor(actor,isChu);
+   if(dest)actor.path=findPath(actor.room,actor.x,actor.y,dest[0],dest[1]);
+   return;}
+ // give up gracefully: travel lands at its spot, plain walks just stop
+ actor._stuck=null;actor.path=[];
+ if(t){const spot=t.stage==="walk-door"?doorPoint(actor.room,t.route[t.leg+1]):t.target;
+   const[fx,fy]=nearestFree(actor.room,spot[0],spot[1]);actor.x=fx;actor.y=fy;}
+ else if(isChu&&ball&&ball.state==="thrown")giveUpFetch();}
+/* Move along path with collision sliding: never walk INTO a solid
+   object; slide along it instead. Standing inside one (legacy save,
+   pose exit) may always walk out. */
+function stepActorPath(actor,dt,speed){
+ if(!actor.path.length)return;
+ const[tx,ty]=actor.path[0],dx=tx-actor.x,dy=ty-actor.y,d=Math.hypot(dx,dy);
+ if(d<6){actor.path.shift();return;}
+ const mx=dx/d*speed*dt,my=dy/d*speed*dt;
+ const inside=blocked(actor.room,actor.x,actor.y);
+ if(inside||!blocked(actor.room,actor.x+mx,actor.y+my)){
+   actor.x+=mx;actor.y+=my;}
+ else if(!blocked(actor.room,actor.x+mx,actor.y))actor.x+=mx;
+ else if(!blocked(actor.room,actor.x,actor.y+my))actor.y+=my;
+ else return; // boxed in this frame: watchdog will repath/unstick
+ actor.face=dir8(dx,dy);}
 /* ---------- actor ---------- */
 const chu={x:S.x||210,y:S.y||520,room:S.room in ROOMS?S.room:"living",path:[],speed:120,
  anim:"idle",animT:0,face:"front",busyUntil:0,pose:null,poseUntil:0,sayUntil:0,
@@ -1065,7 +1138,7 @@ let toastT=null;
 function toast(t){const el=$("toast");el.textContent=t;el.style.display="block";
  clearTimeout(toastT);toastT=setTimeout(()=>el.style.display="none",2600);}
 function hearts(x,y,n=6,emoji="💙"){for(let i=0;i<n;i++)particles.push({x:x+rnd(-24,24),y:y+rnd(-10,10),vy:rnd(-46,-26),vx:rnd(-12,12),life:1.4,emoji,room:chu.room});}
-function goTo(x,y,speed=120){chu.path=findPath(chu.room,chu.x,chu.y,x,y);chu.speed=speed;chu.pose=null;}
+function goTo(x,y,speed=120){chu._dest=[x,y];chu.path=findPath(chu.room,chu.x,chu.y,x,y);chu.speed=speed;chu.pose=null;}
 function goRoom(room,x=210,y=560){cancelTravel(chu);chu.room=room;S.room=room;chu.x=x;chu.y=y;chu.path=[];chu.pose=null;ball=null;
  viewRoom=room;followChu=true;updateARBar();save();}
 // nick browsing: camera ONLY. Chu and every villager stay exactly put.
@@ -1163,6 +1236,7 @@ function roomHomeSpot(room){
   (friendSubOf(room)==="grow"?[210,620]:friendSubOf(room)==="bed"?[240,520]:
    friendSubOf(room)==="bath"?[210,600]:friendSubOf(room)==="kitchen"?[210,620]:[210,560]);}
 function actorWalk(actor,x,y,speed){
+ actor._dest=[x,y];
  actor.path=findPath(actor.room,actor.x,actor.y,x,y);
  if(speed)actor.speed=speed;}
 function startTravel(actor,dest,target,onArrive,opts={}){
@@ -3886,6 +3960,7 @@ function throwBall(vx,vy){
  const speed=Math.hypot(vx,vy);
  ball.vx=vx;ball.vy=vy;ball.vz=clamp(speed*0.5,130,540);
  ball.state=speed>LOST_SPEED?"lost":"thrown";ball.grabbed=false;ball.chaseT=0;
+ ball.chaseElapsed=0;ball.rescued=0;ball.treeBounced=false;ball.lastTarget=null;
  if(ball.state==="lost"){say("Whoa whoa whoa—! 🎾💨",3);}
  else if(speed>=160){say(pick(["I got it I got it! 🎾","On it!! 💨","Fetch!! 🎾"]),2.6);
    startHop(30);busy(20);}
@@ -3898,6 +3973,67 @@ function loseBall(){
  toast("🎾 Ball lost! Fetch unavailable until Chu buys a new one herself");
  log("The tennis ball was lost on a mighty toss 🎾💨","chu");
  gainHappy(-6);save();updateHUD();}
+/* Ball vs world (nick, Dec 13): the ball collides with tree canopies
+   and solid objects — it bounces out and drops to reachable ground
+   instead of lodging in a tree — and if it settles somewhere Chu
+   cannot reach (inside a bench/pond/rail, behind a fence) it rolls
+   itself out to the nearest free spot. Fetch also has a timeout:
+   she gives up gracefully and the ball comes back for another throw
+   rather than her hopping on a bench forever. */
+const TREE_CANOPIES={park:[[70,296,50],[350,296,50],[210,272,40]],
+ garden:[[44,224,38],[376,222,48]],town:[[140,296,30],[284,296,30]]};
+function ballSpotFree(x,y){return x>=30&&x<=W-30&&y>=300&&y<=H-44&&
+ !blocked(ball.room,x,y)&&!blocked(ball.room,x,y+14);}
+function ballReachableSpot(){
+ if(ballSpotFree(ball.x,ball.y))return[ball.x,ball.y];
+ let best=[210,640],bd=1e18;
+ for(let gy=306;gy<H-40;gy+=7)for(let gx=32;gx<W-28;gx+=7){
+   if(!ballSpotFree(gx,gy))continue;
+   const d=(gx-ball.x)**2+(gy-ball.y)**2;if(d<bd){bd=d;best=[gx,gy];}}
+ return best;}
+function rescueBall(){
+ const[fx,fy]=ballReachableSpot();
+ ball.rescued=(ball.rescued||0)+1;
+ ball.vx=(fx-ball.x)*2.2;ball.vy=(fy-ball.y)*2.2;ball.vz=210;ball.z=Math.max(ball.z,2);
+ if(ball.state==="drop")ball.state="thrown";}
+function giveUpFetch(){
+ if(!ball||ball.state!=="thrown")return;
+ say(pick(["I can't reach it… 🎾🥺","It got away from me! 🎾💙",
+   "Okay, that one wins. Throw again? 🎾"]),3.6);
+ chu.path=[];chu.carryBall=false;
+ ball={x:210,y:640,room:chu.room,z:80,vx:0,vy:0,vz:0,roll:0,state:"drop",
+   player:ball.player,bounces:0,chaseT:0,grabbed:false};}
+function collideBall(){
+ const room=ball.room,sx=ball.x,sy=ball.y-8-ball.z;
+ // tree canopies: bounce out along the normal and drop
+ for(const[cx,cy,r]of TREE_CANOPIES[room]||[]){
+   const dx=sx-cx,dy=sy-cy,d=Math.hypot(dx,dy);
+   if(d<r&&d>0.01){const nx=dx/d,ny=dy/d;
+     ball.x=cx+nx*(r+2);
+     const screenVy=ball.vy-ball.vz;
+     const dot=ball.vx*nx+screenVy*ny;
+     if(dot<0){ball.vx=(ball.vx-2*dot*nx)*0.55;
+       const nvy=(screenVy-2*dot*ny)*0.55;
+       ball.vy=nvy*0.4;ball.vz=-(Math.abs(nvy)*0.6+120);}
+     ball.y=clamp(cy+ny*(r+2)+8+ball.z,300,H-44);
+     if(!ball.treeBounced){ball.treeBounced=true;
+       say("It bounced out of the tree! 🎾🌳",2.6);}
+     try{sfx("bounce");}catch(e){}
+     return;}}
+ // solid objects at ground level: push out the shallow side, reflect
+ if(ball.z>78)return; // sailing over benches/fences/bushes is fine
+ for(const[cx,cy,cw,ch,label]of collidersFor(room)){
+   if(ball.x<=cx-6||ball.x>=cx+cw+6||ball.y<=cy-4||ball.y>=cy+ch+8)continue;
+   const left=ball.x-(cx-6),right=(cx+cw+6)-ball.x,
+         top=ball.y-(cy-4),bottom=(cy+ch+8)-ball.y;
+   const m=Math.min(left,right,top,bottom);
+   if(m===left){ball.x=cx-7;ball.vx=-Math.abs(ball.vx)*0.55;}
+   else if(m===right){ball.x=cx+cw+7;ball.vx=Math.abs(ball.vx)*0.55;}
+   else if(m===top){ball.y=cy-5;ball.vy=-Math.abs(ball.vy)*0.55;}
+   else{ball.y=cy+ch+9;ball.vy=Math.abs(ball.vy)*0.55;}
+   if(ball.vz===0&&Math.hypot(ball.vx,ball.vy)>40)ball.vz=90; // little hop out
+   try{sfx("bounce");}catch(e){}
+   return;}}
 function stepBall(dt){
  if(!ball||ball.room!==chu.room)return;
  if(ball.state==="held"||ball.state==="carried")return;
@@ -3913,13 +4049,23 @@ function stepBall(dt){
  if(ball.x>W-26){ball.x=W-26;ball.vx=-Math.abs(ball.vx)*0.6;}
  if(ball.y<300){ball.y=300;ball.vy=Math.abs(ball.vy)*0.6;}
  if(ball.y>H-44){ball.y=H-44;ball.vy=-Math.abs(ball.vy)*0.6;}
+ collideBall();
+ ball.x=clamp(ball.x,26,W-26);ball.y=clamp(ball.y,300,H-44);
  const speed=Math.hypot(ball.vx,ball.vy);
- if(ball.state==="drop"&&ball.z===0&&ball.vz===0&&speed<24){ball.state="idle";ball.vx=ball.vy=0;}
+ if(ball.state==="drop"&&ball.z===0&&ball.vz===0&&speed<24){
+   if(!ballSpotFree(ball.x,ball.y))rescueBall();
+   else{ball.state="idle";ball.vx=ball.vy=0;}}
  if(ball.state==="thrown"){
-   busy(2);ball.chaseT-=dt;
+   busy(2);ball.chaseT-=dt;ball.chaseElapsed=(ball.chaseElapsed||0)+dt;
+   if(ball.chaseElapsed>18){giveUpFetch();return;}
+   if(ball.z===0&&ball.vz===0&&speed<26&&!ballSpotFree(ball.x,ball.y))
+     rescueBall();
    if(ball.chaseT<=0){ball.chaseT=0.28;
-     goTo(clamp(ball.x,36,W-36),clamp(ball.y+14,320,H-40),238);
-     if(Math.random()<0.4)startHop(26);}
+     const tx=clamp(ball.x,36,W-36),ty=clamp(ball.y+14,320,H-40);
+     const lt=ball.lastTarget;
+     if(!chu.path.length||!lt||Math.hypot(tx-lt[0],ty-lt[1])>26){
+       ball.lastTarget=[tx,ty];goTo(tx,ty,238);}
+     if(Math.hypot(chu.x-ball.x,chu.y-ball.y)<130&&Math.random()<0.4)startHop(26);}
    const d=Math.hypot(chu.x-ball.x,chu.y-(ball.y+14));
    if(!ball.grabbed&&d<44&&ball.z<46&&speed<330){
      ball.grabbed=true;ball.state="return";chu.carryBall=true;ball.vx=ball.vy=0;
@@ -3930,7 +4076,7 @@ function stepBall(dt){
    busy(2);ball.x=chu.x+34;ball.y=chu.y-80;ball.z=0;
    if(chu.path.length===0&&!chu.pose){
      chu.carryBall=false;
-     ball={x:210,y:656,room:chu.room,z:56,vx:0,vy:0,vz:0,roll:0,state:"drop",
+     ball={x:210,y:640,room:chu.room,z:56,vx:0,vy:0,vz:0,roll:0,state:"drop",
        player:ball.player,bounces:0,chaseT:0,grabbed:false};
      chu.wagUntil=now()+3400;startHop(42);
      say(pick(["Again again! *happy tail wag* 🎾","Your turn, nick! *happy tail wag* 💙",
@@ -6327,10 +6473,8 @@ function npcLife(dt){
  for(const npc of NPCS){const st=npcState[npc.id];
    if(st.hopping){st.vy-=GRAV*dt;st.airY+=st.vy*dt;
      if(st.airY<=0){st.airY=0;st.vy=0;st.hopping=false;st.squashUntil=now()+140;}}
-   if(st.path.length){const[tx,ty]=st.path[0];const dx=tx-st.x,dy=ty-st.y,d=Math.hypot(dx,dy);
-     if(d<5)st.path.shift();else{const sp=st.travel?96:70;
-       st.x+=dx/d*sp*dt;st.y+=dy/d*sp*dt;
-       st.face=dir8(dx,dy);st.step+=dt*9;}} // face travel dir, advance walk cycle
+   if(st.path.length){stepActorPath(st,dt,st.travel?96:70);st.step+=dt*9;}
+   watchdogTick(st,dt,false);
    travelTick(st,dt,false);
    if(now()>=st.blinkNext){st.blinkUntil=now()+150;st.blinkNext=now()+rnd(2200,5200);}
    st.t-=dt;
@@ -6584,10 +6728,8 @@ function loop(t){
  hushSleepers(); // nobody talks while napping/sleeping — zzz only
  if(S.sleeping){chu.path=[];if(chu.pose!=="sleep"||chu.room!=="bedroom")ensureChuInBed();}
  // movement along path
- if(chu.path.length){const[tx,ty]=chu.path[0];const dx=tx-chu.x,dy=ty-chu.y,d=Math.hypot(dx,dy);
-   if(d<6)chu.path.shift();
-   else{chu.x+=dx/d*chu.speed*dt;chu.y+=dy/d*chu.speed*dt;
-     chu.face=dir8(dx,dy);}}
+ stepActorPath(chu,dt,chu.speed);
+ watchdogTick(chu,dt,true);
  if(chu.pose&&now()>chu.poseUntil&&chu.pose!=="sleep")chu.pose=null;
  if(isNapTime()===false&&S.sleeping&&chu.pose==="sleep"&&phase()==="day"&&etParts().hour>=14&&etParts().hour<20){
    // wakes herself after nap window if it was the nap
