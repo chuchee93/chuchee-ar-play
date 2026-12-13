@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.29.19";
+const W=420,H=760,VERSION="1.29.20";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -3895,10 +3895,8 @@ function roomActions(){
  // autonomy. Drawer actions here are camera/panel only — looking inside
  // a building moves nick's view, never Chu. Affection + fetch live in
  // the Love section; tap-wake stays.
- if(r==="town"){B("🐾 Look inside Paw Shop",
-     ()=>{browseRoom("shop");closeDrawer();});
-   for(const n of NPCS)B("🏠 Look inside "+n.name+"'s house",
-     ()=>{lookInsideFriend(n.id);closeDrawer();});}
+ // Town buildings are entered by tapping them / doors (nick removed
+ // the drawer "Look inside" buttons Dec 12).
  if(isFriendRoom(r)){const fid=friendIdOf(r),npc=NPCS.find(n=>n.id===fid);
    B("🛋️ Living room",()=>{browseRoom(npc.home);closeDrawer();});
    B("🍳 Kitchen",()=>{browseRoom(friendSub(fid,"kitchen"));closeDrawer();});
@@ -4023,7 +4021,7 @@ function suggestToChu(kind){
  save();return accept;}
 function buildDrawer(){
  const d=$("drawer");
- const rooms=["living","kitchen","bathroom","bedroom","garden","town","park","ar"];
+ const rooms=["town","park","ar"]; // nick crossed out Living/Kitchen/Bathroom/Bedroom/Garden drawer buttons; doors/shortcuts still navigate
  d.innerHTML=`<h3>💙 Love</h3><div class="btnrow" id="dLove"></div>
   <h3>${ROOMNAMES[viewRoom]}</h3><div class="btnrow" id="dActions"></div>
   <h3>💡 Suggest (she decides)</h3><div class="btnrow" id="dSuggest"></div>
