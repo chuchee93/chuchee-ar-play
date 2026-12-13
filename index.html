@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.29.21";
+const W=420,H=760,VERSION="1.29.22";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -201,7 +201,7 @@ function freshState(){return{
  plots:Array.from({length:12},()=>null),
  friends:{mochi:1,clover:1,pip:1,bramble:1},villagers:null,bonds:null,
  grown:{},ach:{},counts:{fetch:0,feed:0,bath:0,harvest:0,sell:0,gift:0,bake:0},
- streak:1,lastDay:etDay(),log:["Chuchee moved in! 💙"],sleeping:false};}
+ streak:1,lastDay:etDay(),log:[{t:now(),msg:"Chuchee moved in! 💙"}],sleeping:false};}
 let S;
 try{S=JSON.parse(localStorage.getItem(SAVEKEY))||freshState();}catch(e){S=freshState();}
 if(!S.needs)S=freshState();
@@ -350,7 +350,30 @@ const forageSpot=node=>node.spot||[clamp(node.x,40,W-40),clamp(node.y+42,300,H-6
 const bondKey=(a,b)=>[a,b].sort().join("-");
 const bondOf=(a,b)=>S.bonds[bondKey(a,b)]||0;
 function save(){S.last=now();try{if(chu.room!=="ar"){S.room=chu.room;S.x=chu.x;S.y=chu.y;}}catch(e){}try{localStorage.setItem(SAVEKEY,JSON.stringify(S));}catch(e){}}
-function log(msg){S.log.unshift(msg);S.log=S.log.slice(0,30);}
+/* Memories (Care Book): timestamped entries {t,msg}, organized
+   year > day, collapsible (nick, Dec 12 — the flat list was getting
+   out of hand). Existing undated string entries migrate once: recent
+   ones group under today (they were capped at 30, so they are recent),
+   the move-in entry keeps the born date, and legacy entries show no
+   fabricated time. Prune: newest 2,000 kept, nothing older than
+   3 years — recent memories are never dropped by the age rule. */
+const MEM_CAP=2000,MEM_MAX_AGE=3*365*864e5;
+function pruneMemories(){
+ const cutoff=now()-MEM_MAX_AGE;
+ S.log=S.log.filter((e,i)=>i<100||e.t>=cutoff).slice(0,MEM_CAP);}
+function normalizeMemories(){
+ if(!Array.isArray(S.log))S.log=[];
+ const t0=now();
+ S.log=S.log.map((e,i)=>{
+   if(e&&typeof e==="object"&&typeof e.msg==="string"&&+e.t>0)
+     return{t:+e.t,msg:e.msg,...(e.legacy?{legacy:true}:{})};
+   const msg=String(e&&e.msg!==undefined?e.msg:e);
+   const t=/moved in/i.test(msg)&&S.born?S.born:t0-i*60e3;
+   return{t,msg,legacy:true};});
+ S.log.sort((a,b)=>b.t-a.t);
+ pruneMemories();}
+function log(msg){S.log.unshift({t:now(),msg});pruneMemories();}
+normalizeMemories();
 function award(id){if(S.ach[id])return;S.ach[id]=now();const a=ACH.find(x=>x.id===id);if(a){toast("🏆 "+a.name+"!");log("Achievement: "+a.name);S.stars+=5;}}
 /* ---------- Eastern time / seasons ---------- */
 function etParts(){const f=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",hour:"numeric",minute:"numeric",month:"numeric",day:"numeric",year:"numeric",hour12:false});
@@ -4062,6 +4085,58 @@ function tabs(list){const t=$("panelTabs");t.innerHTML="";
  for(const[id,label]of list){const b=document.createElement("button");
    b.className="act "+(panelTab===id?"pink":"ghost");b.textContent=label;
    b.onclick=()=>{panelTab=id;renderPanel();};t.appendChild(b);}}
+
+/* Care Book Memories: year > day collapsibles, today open by default.
+   Only expanded days render their entries, so years of memories stay
+   light. Open/closed state lasts the session. */
+const memOpen=new Set();let memOpenInit=false;
+const escHtml=x=>String(x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function memParts(t){
+ const f=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",
+   year:"numeric",month:"numeric",day:"numeric",hour:"numeric",
+   minute:"2-digit",hour12:true,weekday:"long"});
+ const p={};for(const x of f.formatToParts(new Date(t)))p[x.type]=x.value;
+ return{year:+p.year,month:+p.month,day:+p.day,weekday:p.weekday,
+   time:p.hour+":"+p.minute+" "+p.dayPeriod};}
+const memDayKey=p=>p.year+"-"+String(p.month).padStart(2,"0")+"-"+String(p.day).padStart(2,"0");
+function memoriesHTML(){
+ if(!S.log.length)return `<div class="card">No memories yet 💙</div>`;
+ const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+ const years=new Map();
+ for(const e of S.log){const p=memParts(e.t),dk=memDayKey(p);
+   if(!years.has(p.year))years.set(p.year,new Map());
+   const days=years.get(p.year);
+   if(!days.has(dk))days.set(dk,{p,entries:[]});
+   days.get(dk).entries.push({e,p});}
+ const todayKey=memDayKey(memParts(now()));
+ const yestDate=new Date(now()-864e5),yestKey=memDayKey(memParts(yestDate.getTime()));
+ if(!memOpenInit){memOpenInit=true;
+   const latestYear=Math.max(...years.keys());
+   memOpen.add("y"+latestYear);
+   let openDay=null;
+   for(const[yr,days]of years)if(days.has(todayKey))openDay=todayKey;
+   if(!openDay)openDay=[...years.get(latestYear).keys()].sort().pop();
+   if(openDay)memOpen.add("d"+openDay);}
+ const hdr=(key,label,count,indent,big)=>{
+   const open=memOpen.has(key);
+   return `<button data-mem-toggle="${key}" style="display:flex;justify-content:space-between;align-items:center;width:calc(100% - ${indent}px);margin:0 0 6px ${indent}px;text-align:left;background:#ffffff1c;border:1.5px solid #ffffff3d;border-radius:14px;padding:${big?"12px":"10px"};color:#fff;font-size:${big?"17px":"15px"};font-weight:700;cursor:pointer">
+     <span>${open?"▾":"▸"} ${label}</span><span style="font-size:12px;opacity:.75;font-weight:600">${count} ${count===1?"memory":"memories"}</span></button>`;};
+ let h="";
+ for(const yr of[...years.keys()].sort((a,b)=>b-a)){
+   const days=years.get(yr);
+   const yCount=[...days.values()].reduce((n,d)=>n+d.entries.length,0);
+   h+=hdr("y"+yr,String(yr),yCount,0,true);
+   if(!memOpen.has("y"+yr))continue;
+   for(const dk of[...days.keys()].sort().reverse()){
+     const d=days.get(dk),p=d.p;
+     const rel=dk===todayKey?" · Today":dk===yestKey?" · Yesterday":"";
+     h+=hdr("d"+dk,`${p.weekday}, ${MONTHS[p.month-1]} ${p.day}${rel}`,d.entries.length,14,false);
+     if(!memOpen.has("d"+dk))continue;
+     h+=d.entries.map(({e,p:ep})=>
+       `<div class="card" style="margin:0 0 6px 28px">${e.legacy?"":`<span class="ds">🕐 ${ep.time}</span><br>`}${escHtml(e.msg)}</div>`).join("");
+   }
+ }
+ return h;}
 function renderPanel(){
  const body=$("panelBody");
  if(panelKind==="recipes"){$("panelTitle").textContent="🧑‍🍳 Recipe Book";tabs([]);
@@ -4114,7 +4189,12 @@ function renderPanel(){
      `<h3 style="color:#9fd0ff">🏆 Achievements</h3>`+
      ACH.map(a=>`<div class="shopitem"><div class="ic">${S.ach[a.id]?"🏆":"🔒"}</div>
        <div class="inf"><div class="nm">${a.name}</div><div class="ds">${a.desc}</div></div></div>`).join("")+
-     `<h3 style="color:#9fd0ff">📝 Memories</h3>`+S.log.map(l=>`<div class="card" style="margin-bottom:6px">${l}</div>`).join("");}
+     `<h3 style="color:#9fd0ff">📝 Memories (${S.log.length})</h3>`+memoriesHTML()+
+     `<p class="small">Newest 2,000 memories kept, up to 3 years. Tap a year or day to open or close it. 💙</p>`;
+   body.querySelectorAll("[data-mem-toggle]").forEach(b=>b.onclick=()=>{
+     const k=b.dataset.memToggle,sc=body.scrollTop;
+     if(memOpen.has(k))memOpen.delete(k);else memOpen.add(k);
+     renderPanel();body.scrollTop=sc;});}
  else if(panelKind==="almanac"){$("panelTitle").textContent="🌿 Almanac";tabs([]);
    body.innerHTML="<div class='grid2'>"+ALLPLANTS.map(p=>{
      const got=S.grown[p.id]||0;
