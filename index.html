@@ -9,10 +9,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chuchee">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="favicon.ico?v=1.35.0" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.35.0">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=1.35.0">
-<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=1.35.0">
+<link rel="preload" as="image" href="assets/loading-bg.jpg">
+<link rel="icon" href="favicon.ico?v=1.35.1" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.35.1">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=1.35.1">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=1.35.1">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#10233f;font-family:"Baloo 2","Comic Sans MS",system-ui,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -73,10 +74,19 @@ button.act.ghost{background:#ffffff1c}
 #arbar{position:absolute;left:8px;right:92px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:7;display:none;flex-wrap:wrap;gap:6px}
 #arbar button{font-size:13px;padding:8px 10px}
 .small{font-size:12.5px;color:#c6dcff;line-height:1.45}
+/* Startup loading screen (nick, Dec 13): full Chu AR artwork cover,
+   never a blank blue stage while sprites load. Fades to the game
+   once assets are ready and positions are validated. */
+#loading{position:absolute;inset:0;z-index:30;background:#87b7e8 url("assets/loading-bg.jpg") center/cover no-repeat;transition:opacity .5s ease}
+#loading.done{opacity:0;pointer-events:none}
+#loadPill{position:absolute;left:50%;bottom:calc(34px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#10233fd9;border:2px solid #ffffff88;border-radius:999px;padding:9px 18px;font-weight:900;font-size:16px;white-space:nowrap;box-shadow:0 6px 18px #0008}
+#loadBarWrap{position:absolute;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);width:62%;height:9px;background:#ffffff55;border-radius:99px;overflow:hidden}
+#loadBar{height:100%;width:0%;background:linear-gradient(90deg,#3f8cff,#ff7eb6);border-radius:99px;transition:width .2s}
 </style>
 </head>
 <body>
 <div id="wrap"><div id="stage">
+<div id="loading"><div id="loadPill">🐾 Loading…</div><div id="loadBarWrap"><div id="loadBar"></div></div></div>
 <video id="cam" playsinline muted autoplay></video>
 <canvas id="xrcanvas" width="840" height="1520"></canvas>
 <canvas id="game" width="420" height="760"></canvas>
@@ -94,7 +104,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.0";
+const W=420,H=760,VERSION="1.35.1";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -1214,7 +1224,14 @@ function ageDays(){return Math.max(1,Math.floor((now()-S.born)/864e5)+1);}
 applyDecay();
 /* ---------- sprites (whole-frame only) ---------- */
 const IMG={};
-function loadImg(name){return new Promise(res=>{const i=new Image();i.onload=()=>{IMG[name]=i;res();};i.onerror=res;i.src="assets/"+name+".png";});}
+let _loadedSprites=0;
+function loadImg(name){return new Promise(res=>{const i=new Image();let done=false;
+ const fin=ok=>{if(done)return;done=true;if(ok)IMG[name]=i;_loadedSprites++;
+  try{const b=$("loadBar");if(b&&typeof SPRITES!=="undefined")b.style.width=Math.round(_loadedSprites/SPRITES.length*100)+"%";}catch(e){}
+  res();};
+ i.onload=()=>fin(true);i.onerror=()=>fin(false);
+ setTimeout(()=>fin(false),10000); // a stalled sprite never traps the loading screen
+ i.src="assets/"+name+".png";});}
 const EVENT_SPRITES=["flower","easter","firefly","picnic","berry","honey","harvest","halloween","feast","newyear","birthday","market"];
 const SPRITES=["dir-front","dir-back","dir-left","dir-right","dir-se","dir-sw","dir-ne","dir-nw",
  "face-blink","face-talk","face-talk-wide","face-sad","face-angry","face-sleepy",
@@ -1545,6 +1562,30 @@ function stepPhysics(dt){
  }}
 let ball=null,particles=[],npcState={};
 for(const n of NPCS)npcState[n.id]={room:n.home,x:rnd(90,330),y:rnd(420,600),path:[],t:rnd(20,50),visitUntil:0,face:"front",step:0,airY:0,vy:0,hopping:false,squashUntil:0,anim:null,animUntil:0,talkUntil:0,blinkNext:Date.now()+rnd(1500,4500),blinkUntil:0,speed:70,travel:null,doorFade:1};
+/* Startup / offline-catch-up placement validation (nick, Dec 13):
+   saved and random positions are NEVER trusted verbatim — nobody
+   wakes up standing inside or on top of furniture or the Christmas
+   tree, and nobody is inside a closed business. Runs before the
+   first frame is revealed, so there is no visible teleport. Posed
+   actors (Chu asleep in bed, anyone settled on a couch) keep their
+   seat; ensureChuInBed places sleepers itself. */
+function validateActorPos(actor,homeRoom){
+ if(!actor||actor.room==="ar")return;
+ if(!ROOMS[actor.room]){actor.room=homeRoom;actor.x=210;actor.y=560;actor.path=[];actor.travel=null;}
+ const biz=BIZ_ROOMS[actor.room];
+ if(biz&&!bizOpen(actor.room)){ // closed = nobody inside, even on load
+   actor.room=biz.outside;actor.path=[];actor.travel=null;
+   const[fx,fy]=nearestFree(actor.room,biz.outsideSpot[0],biz.outsideSpot[1]);
+   actor.x=fx;actor.y=fy;return;}
+ if(actor===chu&&S.sleeping)return; // in bed, placed by ensureChuInBed
+ if(actor.couchUntil>now())return; // settled on a couch seat on purpose
+ actor.x=clamp(+actor.x||210,26,W-26);actor.y=clamp(+actor.y||560,190,H-30);
+ if(blocked(actor.room,actor.x,actor.y)){
+   const[fx,fy]=nearestFree(actor.room,actor.x,actor.y);
+   actor.x=fx;actor.y=fy;actor.path=[];}}
+function validateAllPositions(){
+ validateActorPos(chu,"living");
+ for(const n of NPCS)validateActorPos(npcState[n.id],n.home);}
 // 8-direction facing from a movement vector (screen coords: +y = toward viewer)
 function dir8(dx,dy){const a=Math.atan2(dy,dx)*180/Math.PI;
  if(a>=-22.5&&a<22.5)return"right";if(a>=22.5&&a<67.5)return"se";
@@ -8867,18 +8908,24 @@ async function checkUpdate(){try{
 }catch(e){}}
 /* ---------- init ---------- */
 (async()=>{
- await Promise.all(SPRITES.map(loadImg));
+ await Promise.all(SPRITES.map(loadImg)); // assets ready before reveal
  if(chu.room==="ar")chu.room="living";
+ validateAllPositions(); // nobody inside/on furniture or the tree
  viewRoom=chu.room;followTarget="chu";followChu=true;
  if(isNapTime()||S.sleeping){if(isNapTime()&&!S.sleeping)S.sleepKind="noon";
    S.sleeping=true;ensureChuInBed();viewRoom="bedroom";}
  updateHUD();buildDrawer();checkMatureCrops();updateARBadge();
  if(isNapTime()||S.sleeping){hushChu();} // asleep: zzz only, no bubble
- else say(pick(["Hi nick! 💙","You're here! 💙","I missed you!"]),3.4);
  checkUpdate();
  requestAnimationFrame(loop);
+ // fade the artwork loading screen only once the game has painted
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   const L=$("loading");if(L){L.classList.add("done");
+     setTimeout(()=>L.remove(),650);}
+   if(!(isNapTime()||S.sleeping))
+     say(pick(["Hi nick! 💙","You're here! 💙","I missed you!"]),3.4);}));
  setInterval(save,15000);
- document.addEventListener("visibilitychange",()=>{if(document.hidden){save();releaseWakeLock();}else{applyDecay();updateHUD();checkMatureCrops();checkUpdate();acquireWakeLock();}});
+ document.addEventListener("visibilitychange",()=>{if(document.hidden){save();releaseWakeLock();}else{applyDecay();validateAllPositions();updateHUD();checkMatureCrops();checkUpdate();acquireWakeLock();}});
 })();
 </script>
 </body>
