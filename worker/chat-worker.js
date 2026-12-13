@@ -29,8 +29,10 @@ const PERSONALITY = {
   clover: "Clover, an energetic white bunny gardener. Bouncy, cheerful, flower-obsessed, runs the flower stand, always mid-hop.",
   pip: "Pip, a dreamy sky-blue bird girl. Gentle, musical, loves the sky, songs, kites and stories, runs the toy and gift stand.",
   bramble: "Bramble, a warm orange fox shopkeeper. Friendly merchant of the Paw Shop, fair prices, proud of the town, tail always wagging.",
+  penny: "Penny, a wise barn-owl banker with round gold glasses and a burgundy bow tie. Precise, kind, counts everything twice, runs the Paw Bank 9 to 3. Soft 'hoo' sounds.",
+  juniper: "Juniper, a gentle deer librarian with small antlers, round glasses and a sage cardigan. Soft-spoken, thoughtful, runs the Paw Library 8 to 4, loves books, quiet corners and helping friends find the right story.",
 };
-const NAME = { chu: "Chuchee", mochi: "Mochi", clover: "Clover", pip: "Pip", bramble: "Bramble" };
+const NAME = { chu: "Chuchee", mochi: "Mochi", clover: "Clover", pip: "Pip", bramble: "Bramble", penny: "Penny", juniper: "Juniper" };
 
 // ---- Budget guard (nick: never hit the free limit) ----
 // Workers AI free tier = 10,000 neurons/day. Split evenly: 2,000 estimated
@@ -46,7 +48,7 @@ const NAME = { chu: "Chuchee", mochi: "Mochi", clover: "Clover", pip: "Pip", bra
 // total, ~15 per speaker. Cadence: target ~100 AI exchanges/day
 // town-wide, hard max 115/day, >=5 min apart, waking hours only;
 // 115 same-pair worst case ~= 1,725 est. per character < 2,000 cap.
-const CHAR_DAILY_CAP = 2000;
+const CHAR_DAILY_CAP = 1428; // 10,000 neurons / 7 characters (nick)
 const GLOBAL_DAILY_CAP = 9000;
 let budgetDay = "";
 let charUsed = {};   // per-character estimated neurons today
@@ -214,15 +216,15 @@ export default {
         const avoidLines = (Array.isArray(body.avoidLines) ? body.avoidLines : [])
           .slice(0, 6).map((t) => String(t).slice(0, 50)).join(" | ");
         const system =
-          "Write a tiny cozy casual conversation between two villagers in a cute farming town. " +
+          "Write a tiny thoughtful conversation between two villagers in a cute farming town. AI is reserved for meaningful talk: a real need, a problem to solve, something that needs changing, an event, or an idea the town truly needs — not small talk. " +
           NAME[a] + ": " + PERSONALITY[a] + " " + NAME[b] + ": " + PERSONALITY[b] +
           " Context: " + String(body.context || "greeting") +
-          ". Talk casually about " + String(body.topic || "town life").slice(0, 60) +
-          " — everyday town stuff (weather, gardens, shops, meals, friendship, seasons, events, what they are doing). " +
+          ". Talk specifically and thoughtfully about " + String(body.topic || "what the town needs").slice(0, 60) +
+          " — be concrete about what is needed or should change and why; generic pleasantries are not enough. " +
           "NEVER repeat earlier conversations. Avoid these recent topics: " + (avoidTopics || "none") +
           ". Do not reuse or paraphrase these recent lines: " + (avoidLines || "none") +
           (body.retry ? ". Your last try repeated a line — say something completely different." : "") +
-          (body.wish ? ". IMPORTANT: one line MUST clearly wish for something specific the town is missing, starting with I wish our town had... (a bench, a festival, a library corner, a fountain, a market day, a bandstand) — sweet and in character; the other reacts warmly to the idea." : "") +
+          (body.wish ? ". IMPORTANT: one line MUST clearly wish for something specific the town is missing, starting with I wish our town had... (something genuinely needed or missing, not decoration for its own sake) — specific, sweet and in character; the other reacts warmly to the idea." : "") +
           ". Town state: " + JSON.stringify(body.state || {}).slice(0, 140) +
           ". Friendship bond: " + (body.bond ?? "n/a") +
           ". Output ONLY 4 lines, alternating speakers, format exactly:\n" +
@@ -233,7 +235,7 @@ export default {
           return json({ error: "daily AI budget reached" }, 429, origin);
         const text = await ai(env, system, [{ role: "user", content: "Write the conversation now." }], 56);
         const lines = text.split("\n").map((l) => {
-          const m = l.match(/^\s*(chu|mochi|clover|pip|bramble)\s*:\s*(.+)$/i);
+          const m = l.match(/^\s*(chu|mochi|clover|pip|bramble|penny|juniper)\s*:\s*(.+)$/i);
           if (!m) return null;
           let t = m[2].trim();
           if (t.length > 80) t = t.slice(0, 80).replace(/\s+\S*$/, ""); // hard cap ~80 chars

@@ -89,7 +89,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.34.0";
+const W=420,H=760,VERSION="1.34.1";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -6098,20 +6098,14 @@ function wishTick(dt){
      vy:rnd(-46,-26),vx:rnd(-12,12),life:1.5,emoji:pick(["💗","💙","✨"]),room:a.room});
    if(i===lines.length-1){wishCelebrating=false;save();updateHUD();}
  },i*3000));}
-// the Library wish, fulfilled with v1.34.0: celebrated once, on the
+// the Library wish, fulfilled with v1.34.1: celebrated once, on the
 // first open/visit after the update when everyone is awake
 registerWishFulfilled("library","the Paw Library 📚");
 let exchangeBusy=false;
 /* AI conversation topics: casual town talk, rotated so they never
    repeat — weather, gardens, shops, meals, friendship, seasons,
    events, and what they are doing right now. */
-const AI_TOPICS=["the weather","their gardens","the shops","a meal they cooked",
- "friendship","the season","town events","what they are doing today",
- "the bakery","flowers","the park","fetch","coins and prices","crops growing",
- "rain or sunshine","the pond","songs","books and toys","baking","harvests",
- "watering twice a day","visiting friends","the Paw Shop","morning routines","their band and the bandstand concerts",
- "evening plans","stars and sky","seeds","soap and baths","naps","the town",
- "the Paw Library and Juniper the librarian","a book they borrowed from the library"];
+const AI_TOPICS=["something the town truly needs","a problem that needs fixing","what should change in town","a villager who needs help","an idea for the next event","making the shops work better","the library and books people need","saving coins and bank loans","garden trouble and what would help","a safer, easier path through town","what new villagers would need","preparing for the coming season","a wish that would really help everyone","thanking nick for something he built"];
 const normLine=t=>String(t).toLowerCase().replace(/[^a-z0-9 ]/g,"").replace(/\s+/g," ").trim();
 function recentExchangeMemory(){
  // avoid-list from today's Chat Log: recent topics + recent AI lines
@@ -6146,13 +6140,14 @@ async function playExchange(aId,bId,ctx="greeting",opts={}){
  // park/town) — no encounter means scripted only. Guardrails stay:
  // worker enforces 2,000 est. neurons/character/day + 9,000 global
  // stop; at ~15 est./speaker, 115 same-pair worst case = 1,725.
- const AI_EXCHANGE_MAX_PER_DAY=115,AI_EXCHANGE_MIN_GAP_MS=5*60*1000;
+ const AI_EXCHANGE_MAX_PER_DAY=30,AI_EXCHANGE_MIN_GAP_MS=20*60*1000; // nick: AI reserved for meaningful talk, scripted fills casual
  S.aiBudget=S.aiBudget||{day:"",count:0,last:0};
  const _today=etDay();
  if(S.aiBudget.day!==_today){S.aiBudget.day=_today;S.aiBudget.count=0;}
  const _h=etParts().hour;
  const awake=_h>=6&&_h<22&&allConscious([aId,bId]);
- const aiExchangeOk=CHAT_API_URL&&awake
+ const meaningful=opts.meaningful||opts.wish||["wish","need","problem","event","help","library","bank"].includes(ctx);
+ const aiExchangeOk=CHAT_API_URL&&awake&&(meaningful||Math.random()<0.25)
    &&S.aiBudget.count<AI_EXCHANGE_MAX_PER_DAY
    &&now()-S.aiBudget.last>=AI_EXCHANGE_MIN_GAP_MS;
  if(aiExchangeOk){
@@ -6163,7 +6158,7 @@ async function playExchange(aId,bId,ctx="greeting",opts={}){
    // (a bench, a festival, a library corner...) — ideas for nick,
    // marked 💡 in the Chat Log. Never the same wish topic twice in
    // a row thanks to the avoid-list.
-   aiWish=Math.random()<0.1;
+   aiWish=opts.wish||Math.random()<0.34; // wishes/needs are the point of AI talk now
    if(aiWish)aiTopic="something they wish the town had";
    // one regenerate if the AI repeats a line from today, then scripted
    for(let attempt=0;attempt<2&&!lines;attempt++){
