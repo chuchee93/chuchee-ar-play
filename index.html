@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.31.3";
+const W=420,H=760,VERSION="1.31.4";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -1099,7 +1099,7 @@ const ROOMS={
    [52,446,316,12,"bandstand back rail"],
    [52,446,14,78,"bandstand side rail"],[354,446,14,78,"bandstand side rail"],
    [52,490,130,34,"bandstand front rail"],[238,490,130,34,"bandstand front rail"],
-   [86,486,12,6,"music stand"],[138,486,12,6,"music stand"],[190,486,12,6,"music stand"],[242,486,12,6,"music stand"],[294,486,12,6,"music stand"],[346,486,12,6,"music stand"]],
+   [120,486,12,6,"music stand"],[176,486,12,6,"music stand"],[232,486,12,6,"music stand"],[288,486,12,6,"music stand"]],
    spots:{bench:[210,620],pond:[250,620],grass:[210,610],bandstand:[210,545]}},
  "friend-mochi":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"shop counter"],[18,536,80,104,"bookshelf"]],spots:{couch:[120,385],counter:[322,420]}},
  "friend-clover":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"shop counter"],[18,536,80,104,"bookshelf"]],spots:{couch:[120,385],counter:[322,420]}},
@@ -1991,17 +1991,19 @@ function drawSnowman(sm,progress=1){
 /* ---------- park bandstand + the town band (Chu's wish, nick approved) ----------
    Chu wished for a bandstand at the park; nick approved and designed the
    band: one-time forming-a-band dialogue (Chu proposes, each villager
-   decides by personality/friendship — all five join with instruments
+   decides by personality/friendship — the original four join (nick:
+   band is FOUR members max, ever; Bramble and Penny are audience,
+   never performers, and there are only four music stands)
    fitting who they are), daily practice that builds skill, a weekly
    Saturday-evening concert for an audience, impromptu jam sessions, and
    festival performances. Scripted decisions only (zero AI tokens); the
    forming conversation is chat-logged and "their band" is an AI topic. */
+const BAND_MEMBERS=["chu","mochi","clover","pip"]; // nick: four max, ever
 const BAND_INSTRUMENTS={chu:{name:"guitar",icon:"🎸"},mochi:{name:"violin",icon:"🎻"},
- clover:{name:"flute",icon:"🪈"},pip:{name:"trumpet",icon:"🎺"},bramble:{name:"drums",icon:"🥁"},
- penny:{name:"cello",icon:"🎻"}};
+ clover:{name:"flute",icon:"🪈"},pip:{name:"trumpet",icon:"🎺"}};
 // performer spots are ON the stage, behind the front railing: they
 // enter through the center steps gap, never through the rails (nick)
-const BAND_SPOTS={clover:[92,476],mochi:[144,480],chu:[196,476],pip:[248,480],bramble:[300,476],penny:[352,476]};
+const BAND_SPOTS={clover:[126,476],mochi:[182,480],chu:[238,476],pip:[294,480]}; // four spots/stands only
 const BAND_AUDIENCE_SPOTS=[[96,616],[156,632],[216,622],[268,640]];
 function bandState(){
  if(!S.band)S.band={formed:false,formedDay:null,skill:0,practiceDay:null,
@@ -2015,9 +2017,9 @@ const BAND_FORM_LINES=[
  ["mochi","A band? Mrrp… I do have my violin. Baking and bowing — yes, I'm in! 🎻"],
  ["clover","Hop hop! My flute has been waiting for this! Count me in! 🪈🐰"],
  ["pip","A BAND?! My trumpet was BORN for this! Tweet tweet, I'm in!! 🎺"],
- ["bramble","Heh. Someone has to keep the beat. Drums are mine. I'm in. 🥁🦊"],
- ["penny","A cello line under it all? Count me in — precisely. 🎻🦉"],
- ["chu","Then it's official — the Paw Park Band! Practice every day, concert Saturdays! 🎵💙"]];
+ ["bramble","Heh. Four's a proper band. I'll be front row, keeping time. 🦊👏"],
+ ["penny","And I shall count every beat from the audience. Precisely. 🦉🎵"],
+ ["chu","Then it's official — the Paw Park Band, just the four of us! Practice every day, concert Saturdays! 🎵💙"]];
 function startBandForming(){
  const b=bandState();if(b.formed||bandForming||bandPerf)return false;
  if(S.sleeping||isNapTime()||isBedtime()||isWindDown()||isStorm())return false;
@@ -2034,7 +2036,7 @@ function bandFormingTick(){
    const b=bandState();b.formed=true;b.formedDay=etDay();bandForming=null;
    for(const n of NPCS)S.friends[n.id]=clamp((S.friends[n.id]||0)+0.2,0,10);
    gainHappy(10);hearts(chu.x,chu.y-140,10,"🎵");
-   log("🎸 The Paw Park Band is formed! Chu 🎸 · Mochi 🎻 · Clover 🪈 · Pip 🎺 · Bramble 🥁 · Penny 🎻");
+   log("🎸 The Paw Park Band is formed! Chu 🎸 · Mochi 🎻 · Clover 🪈 · Pip 🎺");
    toast("🎵 The Paw Park Band is formed! Practice daily, concert Saturdays 🎸");
    logConversation(BAND_FORM_LINES.map(([who,text])=>({who,text})),
      "Park",false,"forming a band");
@@ -2051,11 +2053,11 @@ function startBandPerformance(kind,performers){
  const b=bandState();
  if(!b.formed||bandPerf||bandForming||snowFight)return false;
  if(isBedtime()||isWindDown()||isStorm())return false;
- const all=ALL_IDS;
- performers=performers||all;
- if(kind!=="impromptu"&&!all.every(bandFree))return false;
- if(kind==="impromptu"&&!performers.every(bandFree))return false;
- const audience=all.filter(id=>!performers.includes(id)&&bandFree(id));
+ // four members max, ever (nick): only BAND_MEMBERS can perform;
+ // Bramble/Penny (and any member sitting out a jam) are audience
+ performers=(performers||BAND_MEMBERS).filter(id=>BAND_MEMBERS.includes(id)).slice(0,4);
+ if(!performers.length||!performers.every(bandFree))return false;
+ const audience=ALL_IDS.filter(id=>!performers.includes(id)&&bandFree(id));
  bandPerf={kind,performers,audience,stage:"gather",until:now()+120000,
   playSecs:kind==="concert"?75:kind==="event"?40:kind==="practice"?45:35,
   noteT:0,clapT:0,lineT:6};
@@ -2085,9 +2087,7 @@ function bandArrived(id){
 const BAND_PLAY_LINES={chu:["*strumming* This is our song! 🎸💙","Feel that groove! 🎵"],
  mochi:["Mrrp, the violin sings tonight 🎻","Bow and whisk — same magic! 🎻"],
  clover:["*flute trill* Hop to the beat! 🪈","The breeze carries our tune! 🎵"],
- pip:["*trumpet fanfare* TWEET! 🎺","Louder! The pond ducks love it! 🎺🦆"],
- bramble:["*drumroll* Feel that beat! 🥁","Steady as a shop bell. 🥁"],
- penny:["*deep cello line* Right on the beat. 🎻","Counted in, perfectly in time. 🦉🎵"]};
+ pip:["*trumpet fanfare* TWEET! 🎺","Louder! The pond ducks love it! 🎺🦆"]};
 const BAND_AUDIENCE_LINES=["👏👏 Encore!!","*clapping* You sound amazing! 🎵",
  "*dancing* Best band in town! 💃","Woohoo!! 🎶👏"];
 function bandQualityLine(){
@@ -2194,9 +2194,6 @@ function bandTick(dt){
  bandCheckT-=dt;if(bandCheckT>0)return;bandCheckT=25;
  const b=bandState(),p=etParts(),h=p.hour+p.minute/60;
  if(!b.formed){if(h>=9&&h<19)startBandForming();return;}
- if(!b.pennyJoined&&h>=15&&h<20&&!pennyOnDuty()&&isConscious("penny")){b.pennyJoined=true;
-   charSay("penny","Room for a cello in the Paw Park Band? 🎻🦉",4);
-   log("🎻 Penny joined the Paw Park Band on cello!",["penny"]);save();}
  if(isBedtime()||isWindDown()||isStorm()||S.sleeping||isNapTime())return;
  // weekly Saturday evening concert (audience critters gather)
  if(etWeekday()===6&&h>=18.5&&h<20&&b.concertWeek!==bandWeekKey()){
@@ -2210,7 +2207,7 @@ function bandTick(dt){
    if(startBandPerformance("practice"))return;}
  // occasional impromptu jam: 2-3 of them, the rest are the audience
  if(now()>bandImpromptuCd&&h>=10&&h<19&&Math.random()<0.16){
-   const all=ALL_IDS.filter(bandFree);
+   const all=BAND_MEMBERS.filter(bandFree);
    if(all.length>=3){
      const shuffled=[...all].sort(()=>Math.random()-.5);
      const performers=shuffled.slice(0,Math.random()<0.5?2:3);
@@ -2475,10 +2472,6 @@ function bandPlayStep(t,step,bar,chord){
  const jitter=()=> (Math.random()-0.5)*Math.max(0,0.05-skill*0.004);
  const fluff=()=>Math.random()<Math.max(0,0.10-skill*0.008)?1:0;
  const has=id=>f.performers.includes(id);
- if(has("bramble")){ // drums: kick on beats, hat offbeats, snare 4/12
-   if(step%4===0)tone(120,t+jitter(),0.16,"sine",0.20,AU.music);
-   if(step===4||step===12)noiseHit(t+jitter(),0.11,1800,0.13,"bandpass",AU.music);
-   if(step%2===1)noiseHit(t,0.04,7000,0.035,"highpass",AU.music);}
  if(has("chu")&&step%2===0){ // guitar strum across the chord
    chord.forEach((n,i)=>tone(mf(n+fluff()),t+i*0.018+jitter(),0.5,"triangle",0.055,AU.music));}
  if(has("mochi")&&step%8===0){ // violin long bowed note
@@ -7309,7 +7302,7 @@ const TAPZONES={
        {r:[302,470,88,104],info:true,fn:()=>toast("🔐 The vault — everyone's savings sleep here")}],
  shop:[{r:[40,288,340,72],info:true,fn:()=>toast("🐾 Paw Shop ("+bizStatus("shop")+") — Bramble runs the counter; Chu does her own shopping 🛒")}],
  park:[{r:[44,300,332,232],info:true,fn:()=>toast(bandState().formed?
-        "🎶 Paw Park Bandstand — Chu 🎸 Mochi 🎻 Clover 🪈 Pip 🎺 Bramble 🥁 Penny 🎻 · skill: "+bandSkillLabel()+" · concert Saturdays 🎵"
+        "🎶 Paw Park Bandstand — Chu 🎸 Mochi 🎻 Clover 🪈 Pip 🎺 · skill: "+bandSkillLabel()+" · concert Saturdays 🎵"
         :"🎶 Paw Park Bandstand — Chu wished for this! 💙")},
        {r:[150,556,120,42],info:true,fn:()=>toast("Park bench 🌳")},
        {r:[279,601,112,68],info:true,fn:()=>{if(season()==="winter"){say("The pond is frozen! ❄️");hearts(335,610,5,"❄️");}
