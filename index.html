@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.29.25";
+const W=420,H=760,VERSION="1.29.26";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -371,16 +371,22 @@ function memInferWho(msg){
  if(/\bChu\b|Chuchee/.test(m))who.push("chu");
  for(const[id,,name]of MEM_WHO.slice(1,5))
    if(new RegExp("\\b"+name+"\\b").test(m))who.push(id);
- if(/Paw Park Band is formed/.test(m))return["chu","mochi","clover","pip","bramble"];
+ if(/Paw Park Band is formed|Band practice|Saturday concert|bandstand|Impromptu jam|Festival performance/.test(m))
+   return["chu","mochi","clover","pip","bramble"];
  if(/^Shared a meal with /.test(m)&&who.length&&!who.includes("chu"))who.unshift("chu");
  if(/ visited$/.test(m)&&who.length===1&&who[0]!=="chu")who.push("chu");
  if(who.length)return who;
  /* Chu's own doings that don't name her */
- if(/^(Baked|Planted|Harvested|Achievement:|Day \d+ with|🌟 .*ready to harvest|The tennis ball was lost)/.test(m))return["chu"];
+ if(/^(Baked|Planted|Harvested|Achievement:|Day \d+ with|🌟 .*ready to harvest|The tennis ball was lost|AR hangout)/.test(m))return["chu"];
  return["town"];}
 function memWhoOf(e){
  const w=Array.isArray(e.who)?[...new Set(e.who.filter(id=>MEM_IDS.has(id)))]:[];
- return w.length?w:memInferWho(e.msg);}
+ if(!w.length)return memInferWho(e.msg);
+ /* entries stored Town-only before Chu/band logging was fixed get
+    re-inferred, so mis-tagged memories file under their real owners */
+ if(w.length===1&&w[0]==="town"){const inf=memInferWho(e.msg);
+   if(!(inf.length===1&&inf[0]==="town"))return inf;}
+ return w;}
 function pruneMemories(){
  const cutoff=now()-MEM_MAX_AGE;
  S.log=S.log.filter((e,i)=>i<100||e.t>=cutoff).slice(0,MEM_CAP);}
@@ -389,15 +395,24 @@ function normalizeMemories(){
  const t0=now();
  S.log=S.log.map((e,i)=>{
    if(e&&typeof e==="object"&&typeof e.msg==="string"&&+e.t>0)
-     return{t:+e.t,msg:e.msg,who:memWhoOf(e),...(e.legacy?{legacy:true}:{})};
+     return{t:+e.t,msg:e.msg,who:memWhoOf(e),...(e.kind?{kind:e.kind}:{}),...(e.legacy?{legacy:true}:{})};
    const msg=String(e&&e.msg!==undefined?e.msg:e);
    const t=/moved in/i.test(msg)&&S.born?S.born:t0-i*60e3;
    return{t,msg,who:memInferWho(msg),legacy:true};});
  S.log.sort((a,b)=>b.t-a.t);
  pruneMemories();}
-function log(msg,who){
+function log(msg,who,kind){
  const w=who?(Array.isArray(who)?who:[who]).filter(id=>MEM_IDS.has(id)):[];
- S.log.unshift({t:now(),msg,who:w.length?w:memInferWho(msg)});pruneMemories();}
+ S.log.unshift({t:now(),msg,who:w.length?w:memInferWho(msg),...(kind?{kind}:{})});
+ pruneMemories();}
+/* Chu's own memories (nick, Dec 13): her core care never called log(),
+   so villagers filled the Care Book while Chu made none. logChu logs
+   her day at the same rate, tagged chu, with a per-kind cooldown so
+   repeated taps/actions can't spam the book. */
+function logChu(kind,msg,cdMins=60){
+ const cut=now()-cdMins*60e3;
+ if(S.log.some(e=>e.kind===kind&&e.t>cut))return false;
+ log(msg,"chu",kind);return true;}
 normalizeMemories();
 function award(id){if(S.ach[id])return;S.ach[id]=now();const a=ACH.find(x=>x.id===id);if(a){toast("🏆 "+a.name+"!");log("Achievement: "+a.name);S.stars+=5;}}
 /* ---------- Eastern time / seasons ---------- */
@@ -1631,7 +1646,7 @@ function startBandPerformance(kind,performers){
   event:"Festival performance at the bandstand! 🎉",
   impromptu:"Impromptu jam at the bandstand! 🎸"}[kind];
  charSay(performers.includes("chu")?"chu":performers[0],label,4);
- log("🎵 "+label);
+ log("🎵 "+label,[...performers,...audience]);
  performers.forEach(id=>{
    const spot=BAND_SPOTS[id];
    if(id==="chu"){busy(180);chuGo("park",spot,null,{purpose:"band "+kind});}
@@ -1673,9 +1688,9 @@ function bandFinish(){
    else{const st=npcState[id];st.visitUntil=now()+8000;npcAnim(st,"cheer",2);}}
  b.performances++;
  if(f.kind==="practice"){b.skill=Math.min(20,b.skill+1);b.practiceDay=etDay();
-   log("🎵 Band practice done — skill growing ("+bandSkillLabel()+")");}
+   log("🎵 Band practice done — skill growing ("+bandSkillLabel()+")",f.performers);}
  if(f.kind==="concert"){b.concertWeek=bandWeekKey();
-   S.stars+=2;log("🎶 Saturday concert! "+bandQualityLine());}
+   S.stars+=2;log("🎶 Saturday concert! "+bandQualityLine(),f.performers);}
  if(f.kind==="event")b.eventDay=etDay();
  if(f.performers.includes("chu"))gainHappy(f.kind==="concert"?14:9);
  for(const n of NPCS)if(f.performers.includes(n.id))
@@ -1711,7 +1726,8 @@ function bandTick(dt){
          f.kind==="concert"?"Good evening, Paw Park! We're the Paw Park Band! 🎶"
          :f.kind==="practice"?"From the top, everyone! 🎵":"One, two, three… 🎸",4);
      }else if(now()>f.until){ // someone couldn't make it: call it off kindly
-       log("🎵 Band "+f.kind+" postponed — someone couldn't make it");
+       log("🎵 Band "+f.kind+" postponed — someone couldn't make it",
+         [...f.performers,...f.audience]);
        bandPerf=null;
        if(chu.pose==="band"){chu.pose=null;chu.busyUntil=0;}
        for(const n of NPCS)npcState[n.id].bandFrame=null;}
@@ -3739,7 +3755,8 @@ function actEat(foodId){
      if(food.energy)S.needs.energy=clamp(S.needs.energy+food.energy,0,100);
      gainHappy(food.happy);
      if(food.bladder)S.needs.bathroom=clamp(S.needs.bathroom+food.bladder,0,100);
-     S.counts.feed++;award("first-feed");hearts(chu.x,chu.y-120,5,"💙");afterCare();});});}
+     S.counts.feed++;award("first-feed");hearts(chu.x,chu.y-120,5,"💙");
+     logChu("eat","Chu ate "+food.name+" "+food.icon,45);afterCare();});});}
 function canBake(r){return recipeInSeason(r)&&Object.entries(r.ing).every(([id,n])=>(S.inv.produce[id]||0)>=n);}
 function recipeKnown(r){return (S.counts.bake>0&&S.inv.products[r.id]!=null)||
  Object.keys(r.ing).some(id=>(S.grown[id]||0)>0||(S.inv.produce[id]||0)>0);}
@@ -3762,7 +3779,7 @@ function actBake(recipeId){
        S.inv.products[r.id]=(S.inv.products[r.id]||0)+1;
        S.counts.bake++;award("first-bake");startHop(34);
        sfx("ding");say("Ding! "+r.icon+" "+r.name+" ready!");toast("♨️ Baked "+r.icon+" "+r.name);
-       log("Baked "+r.name);hearts(chu.x,chu.y-140,8,"✨");afterCare();
+       log("Baked "+r.name,"chu");hearts(chu.x,chu.y-140,8,"✨");afterCare();
        maybeCookTogether(r);},5300);
    });});}
 function actEatProduct(id){const r=recipeById(id);if(!r||(S.inv.products[id]||0)<=0)return;
@@ -3775,12 +3792,14 @@ function actEatProduct(id){const r=recipeById(id);if(!r||(S.inv.products[id]||0)
      S.inv.products[id]--;S.needs.hunger=clamp(S.needs.hunger+r.hunger,0,100);
      if(r.energy)S.needs.energy=clamp(S.needs.energy+r.energy,0,100);
      gainHappy(r.happy);
-     S.counts.feed++;award("first-feed");hearts(chu.x,chu.y-120,7,"💙");afterCare();});});}
+     S.counts.feed++;award("first-feed");hearts(chu.x,chu.y-120,7,"💙");
+     logChu("eat","Chu ate her "+r.name+" "+r.icon,45);afterCare();});});}
 function actBath(){convince("bath",()=>{
   const[tx,ty]=ROOMS.bathroom.spots.tub;busy(1);
   chuGo("bathroom",[tx,ty],()=>{chu.x=115;chu.y=352;setPose("bath",4);sfx("bath");say("Splash splash! 🫧");
     S.needs.cleanliness=100;gainHappy(10);
-    S.counts.bath++;award("first-bath");hearts(chu.x,chu.y-130,7,"🫧");afterCare();});});}
+    S.counts.bath++;award("first-bath");hearts(chu.x,chu.y-130,7,"🫧");
+    logChu("bath","Chu took a bubble bath 🛁🫧",120);afterCare();});});}
 function actToilet(){convince("toilet",()=>{
   const[tx,ty]=ROOMS.bathroom.spots.toilet;busy(1);
   chuGo("bathroom",[tx,ty],()=>{chu.x=345;chu.y=402;setPose("toilet",2.6);say("Privacy please! 🚪");
@@ -3790,14 +3809,18 @@ function actSleep(where,kind="rest"){convince("sleep",()=>{
   // she sleeps IN HER BED (nap and night alike), walking there herself
   chuGo("bedroom",ROOMS.bedroom.spots.bed,()=>{
     say(kind==="power"?"Power nap… wake me at 70% 💤":"Night night… 💤");
-    S.sleeping=true;S.sleepKind=kind;ensureChuInBed();afterCare();});});}
+    S.sleeping=true;S.sleepKind=kind;ensureChuInBed();
+    logChu("sleep-"+kind,kind==="power"?"Chu took a power nap 💤"
+      :kind==="noon"?"Chu took her noon nap 💤":"Chu went to bed for the night 🌙💤",180);
+    afterCare();});});}
 function wake(grumpy=true){if(!S.sleeping&&chu.pose!=="sleep")return false;
  S.sleeping=false;S.sleepKind=undefined;chu.pose=null;
  if(chu.room==="bedroom"&&chu.y<440){chu.x=255;chu.y=520;} // step out of bed
  setPose("stretch",1.8);
  chu.awakeGraceUntil=now()+10*60*1000; // tap-woken: groggy grace, no instant re-sleep
  if(grumpy){chu.grumpyUntil=now()+6000;say("Mmm… five more minutes… 😖");}
- else say("I'm up, I'm up! ☀️");afterCare();return true;}
+ else say("I'm up, I'm up! ☀️");
+ logChu("wake","Chu woke up ☀️💙",120);afterCare();return true;}
 /* ---------- fetch: real ball physics, nick throws, Chu retrieves ----------
    Press Play Fetch: menu closes, ball drops in and bounces to rest.
    Nick tap-and-holds the ball to pick it up, drags, and tosses it —
@@ -3880,11 +3903,14 @@ function stepBall(dt){
      S.needs.energy=clamp(S.needs.energy-3,0,100);
      if(ball.player)addAttention(2);
      S.counts.fetch++;if(S.counts.fetch>=10)award("fetch10");
+     logChu(ball.player?"fetch-nick":"fetch",
+       ball.player?"Chu played fetch with nick 🎾💙":"Chu played fetch 🎾",90);
      S.stars+=1;afterCare();}}}
 function actRead(){
  const[sx,sy]=ROOMS.living.spots.couch;
  chuGo("living",[sx,sy],()=>{chu.x=120;chu.y=356;setPose("read",6);
-   say("Once upon a time… 📖");gainHappy(7);afterCare();});}
+   say("Once upon a time… 📖");gainHappy(7);
+   logChu("read","Chu read a storybook on the couch 📖💙",180);afterCare();});}
 function actSitLay(pose){
  // on the couch she sits/lays ON the cushion; elsewhere she settles where she is
  if(chu.room==="living"){const[sx,sy]=ROOMS.living.spots.couch;
@@ -3902,7 +3928,8 @@ function actWater(plotIdx){
    say(S.plots.some(Boolean)?"Already watered twice today! 💧💧":"Nothing planted yet! 🌱");
    return;}
  convince("water",()=>{let i=0;
-   const next=()=>{if(i>=targets.length){say("Watered! Twice a day keeps them growing 💧🌱");afterCare();return;}
+   const next=()=>{if(i>=targets.length){say("Watered! Twice a day keeps them growing 💧🌱");
+     logChu("water","Chu watered her garden 💧🌱",240);afterCare();return;}
      const[x,y]=PLOTPOS[targets[i]];
      // stand below-right of the plot so the can spout (chu.x-34) is exactly
      // over the plant and the pour lands on it, not beside it
@@ -3921,7 +3948,7 @@ function actPlant(plotIdx,seedId){
  if(!pl.seasons.includes(season())){toast(pl.name+" can't grow in "+season()+"!");return;}
  if((S.inv.seeds[seedId]||0)<=0){toast("No "+pl.name+" seeds!");return;}
  S.inv.seeds[seedId]--;S.plots[plotIdx]={id:seedId,plantedAt:now(),moisture:80,notified:false,waterDay:etDay(),waterCount:0,dryPenalty:0};
- sfx("plant");say("Grow big and strong! "+pl.icon);log("Planted "+pl.name);afterCare();closePanel();}
+ sfx("plant");say("Grow big and strong! "+pl.icon);log("Chu planted "+pl.name+" "+pl.icon,"chu");afterCare();closePanel();}
 function actHarvest(plotIdx){const p=S.plots[plotIdx];if(!p)return;
  const pl=plantById(p.id);
  if(growth(p)<1){toast(pl.name+" needs "+Math.ceil(pl.days-(now()-p.plantedAt)/864e5)+" more day(s)");return;}
@@ -3929,7 +3956,7 @@ function actHarvest(plotIdx){const p=S.plots[plotIdx];if(!p)return;
  chuGo("garden",[x,y+52],()=>{setPose("grab",1);S.plots[plotIdx]=null;
    S.inv.produce[p.id]=(S.inv.produce[p.id]||0)+1;
    S.grown[p.id]=(S.grown[p.id]||0)+1;S.counts.harvest++;award("first-harvest");
-   sfx("harvest");say("Harvested "+pl.icon+" "+pl.name+"!");log("Harvested "+pl.name);hearts(x,y-40,6,"✨");afterCare();});}
+   sfx("harvest");say("Harvested "+pl.icon+" "+pl.name+"!");log("Chu harvested "+pl.name+" "+pl.icon,"chu");hearts(x,y-40,6,"✨");afterCare();});}
 /* ---------- mature-crop notifications ---------- */
 // In-app notification system: banner + garden badge + Care Book log.
 // (True push while the app is closed isn't possible from the GitHub Pages
@@ -4009,7 +4036,7 @@ function chuVisitFriend(id,opts={}){
    say("Hi "+npc.name+"! 💙",3.2);
    S.friends[id]=clamp((S.friends[id]||0)+0.3,0,10);
    if(S.friends[id]>=5)award("besties");
-   log("Chu hung out with "+npc.name+" 💗");afterCare();
+   log("Chu hung out with "+npc.name+" 💗",["chu",npc.id]);afterCare();
    setTimeout(()=>{if(st.room===chu.room&&!st.travel)
      playExchange("chu",id,"friendship");},1600);
    if(opts.returnHome)setTimeout(()=>{
@@ -4040,15 +4067,16 @@ function chatNPC(id){const npc=NPCS.find(n=>n.id===id);const st=npcState[id];
 function petHer(){if(S.sleeping){wake();return;}addAttention(1);sfx("pet");
  chu.wagUntil=now()+2400; // happy moment: tail wags after the hop lands
  startHop(30);say(pick(["Hehe! 💙","That tickles!","More pets please!"]));
- gainHappy(3);hearts(chu.x,chu.y-140,6);afterCare();}
+ gainHappy(3);hearts(chu.x,chu.y-140,6);
+ logChu("pats","nick gave Chu head pats 🤚💙",180);afterCare();}
 function bellyRub(){if(S.sleeping){wake();return;}addAttention(1);
  if(chu.pose==="lay"||chu.pose==="dangle"){say("Hehehe! Belly rubs! 💙");startHop(26);}
  else say("Hehe! 💙");
  chu.wagUntil=now()+2200;hearts(chu.x,chu.y-90,7,"💗");
- gainHappy(3);afterCare();}
+ gainHappy(3);logChu("rubs","nick gave Chu belly rubs 💗",180);afterCare();}
 function boop(){if(S.sleeping){wake();return;}addAttention(1);sfx("boop");
  say("Boop! 👃💙");hearts(chu.x,chu.y-150,5,"💗");
- gainHappy(2);afterCare();}
+ gainHappy(2);logChu("boop","nick booped Chu's nose 👃💙",180);afterCare();}
 
 /* ---------- gentle suggestions (nick): influence, never control ----------
    Nick may SUGGEST bath/eat/sleep/garden/water/cook. Chu decides by
@@ -6037,7 +6065,10 @@ function selfCare(){
      if(chu.room==="bedroom"&&chu.y<440){chu.x=255;chu.y=520;}
      setPose("stretch",1.8);
      say(kind==="power"?"Power nap done — 70% and ready! ⚡💙"
-       :h<9?"Morning! ☀️ Garden time! 🌻":"All rested! ☀️💙");afterCare();
+       :h<9?"Morning! ☀️ Garden time! 🌻":"All rested! ☀️💙");
+     logChu("wake",kind==="power"?"Chu woke from her power nap, recharged ⚡💙"
+       :h<9?"Chu woke up in the morning ☀️🌻":"Chu woke up all rested ☀️💙",120);
+     afterCare();
      if(h>=6&&h<9)setTimeout(()=>{if(!S.sleeping)gardenAuto();},2500);}
    return true;}
  if(isWindDown()&&windDownDay!==etDay()&&chu.room!=="ar"){
@@ -6162,7 +6193,8 @@ function autonomy(dt){
  // nap window
  if(isNapTime()&&!S.sleeping){say("Nap time… noon already? 💤");
    chuGo("bedroom",ROOMS.bedroom.spots.bed,()=>{if(isNapTime()){
-     S.sleeping=true;S.sleepKind="noon";ensureChuInBed();save();}});return;}
+     S.sleeping=true;S.sleepKind="noon";ensureChuInBed();
+     logChu("sleep-noon","Chu took her noon nap 💤",180);save();}});return;}
  autoT-=dt;wanderT-=dt;
  if(wanderT<=0){wanderT=rnd(45,90);
    // wander between areas on her own
@@ -6285,7 +6317,7 @@ function npcLife(dt){
        const dest=chu.room;
        npcGo(npc,dest,[300,540],()=>{
          npcAnim(st,"wave",1.6);
-         say(npc.name+" came to hang out! 💗");log(npc.name+" visited");
+         say(npc.name+" came to hang out! 💗");log(npc.name+" visited Chu 💗",[npc.id,"chu"]);
          if(chu.room==="kitchen"&&now()>=cookTogetherCd){
            cookTogetherCd=now()+20*60*1000;
            setTimeout(()=>{if(st.room==="kitchen"&&chu.room==="kitchen")
