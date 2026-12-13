@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.29.17";
+const W=420,H=760,VERSION="1.29.18";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -712,7 +712,7 @@ const SPRITES=["dir-front","dir-back","dir-left","dir-right","dir-se","dir-sw","
  ...["side","front","back"].flatMap(k=>[0,1,2,3].map(i=>"npc-"+n.id+"-walk-"+k+"-"+i)),
  ...["hop-crouch","hop-air","wave","cheer","sit","blink","talk","flavor","sleep-0","sleep-1"].map(a=>"npc-"+n.id+"-"+a),
  ...["cook","eat"].flatMap(k=>[0,1,2,3].map(i=>"npc-"+n.id+"-"+k+"-"+i))]),
- ...["cook","eat"].flatMap(k=>[0,1,2,3].map(i=>"chu-"+k+"-"+i)),
+ ...["cook","eat"].flatMap(k=>[0,1,2,3].map(i=>"chu-"+k+"-"+i)),"chu-sleep-0","chu-sleep-1",
  ...Array.from({length:6},(_,i)=>"chu-snow-"+i),
  ...Array.from({length:4},(_,i)=>"chu-band-"+i),
  ...NPCS.flatMap(n=>Array.from({length:4},(_,i)=>"npc-"+n.id+"-band-"+i)),
@@ -962,7 +962,7 @@ function viewChu(){viewRoom=chu.room;followChu=true;updateHUD();}
 function ensureChuInBed(){
  if(!S.sleeping||chu.room==="ar")return;
  cancelTravel(chu);chu.room="bedroom";S.room="bedroom";
- chu.x=135;chu.y=368;chu.path=[];chu.face="front";
+ chu.x=135;chu.y=386; // aligned: sprite pillow on bed pillow, blanket over body, bottom above footboardchu.path=[];chu.face="front";
  chu.pose="sleep";chu.poseStart=now();chu.poseSecs=9999;chu.poseUntil=now()+9999*1000;
  hushChu();} // in bed = zzz only, any live bubble dies here
 function busy(secs){chu.busyUntil=now()+secs*1000;}
@@ -3384,7 +3384,8 @@ function soilColor(moist){ // dry tilled brown -> dark wet brown
 const maturePlots=()=>S.plots.map((p,i)=>p&&growthStage(p)>=3?i:-1).filter(i=>i>=0);
 function currentSprite(){
  const t=performance.now()/1000;
- if(S.sleeping)return{name:"pose-3"}; // asleep = sleeping pose, never standing
+ if(S.sleeping&&chu.room==="bedroom")return{name:"chu-sleep-"+(Math.floor(performance.now()/2800)%2)}; // head on pillow, blanket over body, breathing frames (nick, Dec 12)
+ if(S.sleeping)return{name:"pose-3"}; // asleep elsewhere = sleeping pose, never standing
  if(chu.pose==="band"){const t2=performance.now()/1000;
    return{name:"chu-band-"+[1,2,1,2,0][Math.floor(t2*2.4)%5]};}
  if(chu.pose==="bandfinale")return{name:"chu-band-3"};
@@ -3399,7 +3400,7 @@ function currentSprite(){
    return{name:"chu-cook-"+(e>total-1.1?3:e>total-2.2?2:Math.floor(e*2.2)%2)};}
  if(chu.pose==="eatmeal"){const e=(now()-(chu.poseStart||now()))/1000;
    return{name:"chu-eat-"+[0,1,2,1,3,2][Math.floor(e*1.4)%6]};}
- if(chu.pose){const map={sit:"pose-0",dangle:"pose-1",lay:"pose-2",sleep:"pose-3",stretch:"pose-4",
+ if(chu.pose){const map={sit:"pose-0",dangle:"pose-1",lay:"pose-2",sleep:"chu-sleep-0",stretch:"pose-4",
    grab:"action-0",carry:"action-1",eat:"action-2",read:"action-3",water:"action-4",wave:"action-5",
    snow0:"chu-snow-0",snow1:"chu-snow-1",snow2:"chu-snow-2",snow3:"chu-snow-3",snow4:"chu-snow-4",snow5:"chu-snow-5",
    bath:"pose-0",toilet:"pose-1"};return map[chu.pose]||"dir-front";}
@@ -3444,7 +3445,7 @@ function drawSprite(name,x,y,h=FIGH,flip=false,sx=1,sy=1,rot=0){
  ctx.drawImage(im,-240*k,-465*k,cw,cw);ctx.restore();
  return cw;}
 // figure height as a fraction of standing height, per sprite (for head/bubble/tap math)
-const SPR_FRAC={"pose-0":.69,"pose-1":.88,"pose-2":.31,"pose-3":.30,"pose-4":.98,
+const SPR_FRAC={"pose-0":.69,"pose-1":.88,"pose-2":.31,"pose-3":.30,"chu-sleep-0":.50,"chu-sleep-1":.50,"pose-4":.98,
  "action-0":.71,"chu-snow-0":.72,"chu-snow-1":.96,"chu-snow-2":.98,"chu-snow-3":.97,"chu-snow-4":.95,"chu-snow-5":.93,"chu-eat-0":.82,"chu-eat-1":.82,"chu-eat-2":.82,"chu-eat-3":.82,"action-3":.73,"action-4":.95,"hop-1":.79,"hop-3":.77,"hop-5":.73};
 const sprH=name=>FIGH*(SPR_FRAC[name]||1);
 
@@ -3521,14 +3522,14 @@ function drawChu(){
  let sx=1,sy=1;
  if(now()<chu.squashUntil){sx=1.07;sy=0.90;}
  else if(chu.hopping&&chu.vy>120){sx=0.97;sy=1.04;} // stretch on launch
- else if(chu.pose==="sleep")sy=1+Math.sin(t*1.6)*0.006;
+ else if(chu.pose==="sleep"&&!name.startsWith("chu-sleep"))sy=1+Math.sin(t*1.6)*0.006; // chu-sleep frames breathe via blanket rise
  const fh=sprH(name);
  ctx.globalAlpha=chu.doorFade??1; // stepping through a door
  // shadow anchored under her feet; shrinks when airborne, widens when laying
  const shW=chu.pose==="lay"||chu.pose==="sleep"?32:21;
- drawActorShadow(chu.x,chu.y,shW,lift);
+ if(!name.startsWith("chu-sleep"))drawActorShadow(chu.x,chu.y,shW,lift); // in bed under blanket: no floor shadow
  const snowBuildScale=(snowBuilding&&snowBuilding.who==="chu")?0.8:1; // building sequence: 60% smaller than original
- drawSprite(name,chu.x,chu.y-lift,FIGH*snowBuildScale,flip,sx,sy);
+ drawSprite(name,chu.x,chu.y-lift,FIGH*snowBuildScale*(name.startsWith("chu-sleep")?1.18:1),flip,sx,sy); // sleep sprite spans the bed like villagers
  if(chu.pose==="bath"){ // tub front occludes her lower body: she sits IN the tub
    ctx.beginPath();ctx.moveTo(34,318);ctx.lineTo(196,318);
    ctx.quadraticCurveTo(192,370,166,370);ctx.lineTo(64,370);
