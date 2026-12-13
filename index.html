@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.30.0";
+const W=420,H=760,VERSION="1.30.1";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -3687,16 +3687,18 @@ function drawRoom(){
    ctx.font="19px serif";ctx.fillText("📒",62,478);ctx.fillText("🪔",102,476);
    rr(150,560,120,40,10,"#5a7ac8");rr(150,560,120,14,7,"#7a9ae8");
    ctx.font="26px serif";ctx.fillText("🪴",52,626);ctx.fillText("🪴",370,626);
-   ctx.beginPath();ctx.arc(356,262,20,0,7);ctx.fillStyle="#fff8ec";ctx.fill();
+   // rate board + clock shifted up (nick): clear of the Paw Bank
+   // title/subtitle and the teller counter, below the framed pictures
+   ctx.beginPath();ctx.arc(356,192,20,0,7);ctx.fillStyle="#fff8ec";ctx.fill();
    ctx.strokeStyle="#7a6a4f";ctx.lineWidth=3;ctx.stroke();
    const ep=etParts(),ha=((ep.hour%12)+ep.minute/60)*Math.PI/6,ma=ep.minute*Math.PI/30;
-   ctx.beginPath();ctx.moveTo(356,262);ctx.lineTo(356+Math.sin(ha)*10,262-Math.cos(ha)*10);
-   ctx.moveTo(356,262);ctx.lineTo(356+Math.sin(ma)*15,262-Math.cos(ma)*15);
+   ctx.beginPath();ctx.moveTo(356,192);ctx.lineTo(356+Math.sin(ha)*10,192-Math.cos(ha)*10);
+   ctx.moveTo(356,192);ctx.lineTo(356+Math.sin(ma)*15,192-Math.cos(ma)*15);
    ctx.strokeStyle="#17365e";ctx.lineWidth=2.4;ctx.stroke();
-   rr(24,238,104,52,8,"#17365e");
+   rr(24,168,104,52,8,"#17365e");
    ctx.fillStyle="#ffe9a8";ctx.font="bold 11px sans-serif";
-   ctx.fillText("💰 Savings +1%/day",76,254);
-   ctx.fillText("🏦 Loans 10%",76,272);}
+   ctx.fillText("💰 Savings +1%/day",76,184);
+   ctx.fillText("🏦 Loans 10%",76,202);}
  else if(r==="shop"){wallRoom("#f7e3c8","#b98a5e");
    rr(30,180,80,90,8,"#a9744f");rr(310,180,80,90,8,"#a9744f");
    ctx.font="26px serif";ctx.fillText("🌱🧁",70,225);ctx.fillText("🎾🧼",350,225);
