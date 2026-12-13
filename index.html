@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.29.24";
+const W=420,H=760,VERSION="1.29.25";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -761,6 +761,8 @@ const SPRITES=["dir-front","dir-back","dir-left","dir-right","dir-se","dir-sw","
  ...["hop-crouch","hop-air","wave","cheer","sit","blink","talk","flavor","sleep-0","sleep-1"].map(a=>"npc-"+n.id+"-"+a),
  ...["cook","eat"].flatMap(k=>[0,1,2,3].map(i=>"npc-"+n.id+"-"+k+"-"+i))]),
  ...["cook","eat"].flatMap(k=>[0,1,2,3].map(i=>"chu-"+k+"-"+i)),"chu-sleep-0","chu-sleep-1",
+ ...Array.from({length:8},(_,i)=>"chu-cake-"+i),
+ ...NPCS.flatMap(n=>Array.from({length:8},(_,i)=>"npc-"+n.id+"-cake-"+i)),
  ...Array.from({length:6},(_,i)=>"chu-snow-"+i),
  ...Array.from({length:4},(_,i)=>"chu-band-"+i),
  ...NPCS.flatMap(n=>Array.from({length:4},(_,i)=>"npc-"+n.id+"-band-"+i)),
@@ -769,6 +771,22 @@ const SPRITES=["dir-front","dir-back","dir-left","dir-right","dir-se","dir-sw","
  ...["chu","mochi","clover","pip","bramble"].flatMap(id=>EVENT_SPRITES.map(k=>"event-"+id+"-"+k)),
  "santa-walk-0","santa-walk-1","santa-walk-2","santa-walk-3","santa-walk-front","santa-walk-back","santa-stand","santa-place","santa-wave","santa-back","santa-sleigh","santa-reindeer",
  "reindeer-gallop-0","reindeer-gallop-1","reindeer-gallop-2","reindeer-gallop-3","reindeer-landing","reindeer-takeoff","reindeer-paw","reindeer-breath"];
+/* Birthdays (nick, Dec 12): Chu Dec 12, Mochi Mar 14, Clover Apr 4,
+   Pip Jun 21, Bramble Oct 2. Single source for calendar + events +
+   the temporary birthday table. */
+const BIRTHDAYS={chu:[12,12],mochi:[3,14],clover:[4,4],pip:[6,21],bramble:[10,2]};
+const birthdayRoomFor=id=>id==="chu"?"living":"friend-"+id;
+function birthdayHostToday(p=etParts()){
+ for(const[id,[mo,da]]of Object.entries(BIRTHDAYS))
+   if(p.month===mo&&p.day===da)return id;
+ return null;}
+/* temporary birthday table (nick, Dec 12): set up in the birthday
+   villager's home for their day only — table, cake, plates, gifts,
+   balloons and a party trash bin — then it all disappears when the
+   birthday is over (midnight). Clear of every doorway. */
+const BDAY_TABLE=[138,428,144,56],BDAY_BIN=[318,384,26,28];
+const BDAY_SPOTS={host:[210,410],guests:[[104,452],[316,452],[150,528],[282,516]]};
+const BDAY_BIN_SPOT=[331,440];
 /* ---------- rooms & colliders ---------- */
 // collider: [x,y,w,h,label]
 const ROOMS={
@@ -844,6 +862,9 @@ function collidersFor(room){
    // clear of every doorway; the flower pot it replaces stops colliding
    for(let i=c.length-1;i>=0;i--)if(c[i][4]==="flower pot")c.splice(i,1);
    c.push([tx-52,ty-63,104,69,"christmas tree"]);}}catch(e){}
+ try{const bh=birthdayHostToday();
+   if(bh&&birthdayRoomFor(bh)===room){
+     c.push([...BDAY_TABLE,"birthday table"],[...BDAY_BIN,"party trash bin"]);}}catch(e){}
  try{for(const sm of Object.values(ensureSnowmen().built))
    if(sm.room===room)c.push([sm.x-13,sm.y-10,26,18,"snowman"]);}catch(e){}
  _collCache.map[room]=c;return c;}
@@ -938,6 +959,8 @@ function npcSprite(npc,st){
  // proper sleep: lying in own bed under blanket, eyes closed, breathing
  // (two-frame blanket rise/fall) — never sitting awake (nick, Dec 12)
  if(npcAsleep(id))return{name:"npc-"+id+"-sleep-"+(Math.floor(performance.now()/2800)%2)};
+ if(st.cakeFrame!=null&&IMG["npc-"+id+"-cake-"+st.cakeFrame])
+   return{name:"npc-"+id+"-cake-"+st.cakeFrame};
  if(st.path.length){const i=Math.floor(st.step*0.85)%4;
    if(st.face==="right")return{name:`npc-${id}-walk-side-${i}`};
    if(st.face==="left")return{name:`npc-${id}-walk-side-${i}`,flip:true};
@@ -2963,6 +2986,12 @@ function foregroundDecor(room){
     anyone in front renders over it — never flat over everyone. */
  if((room==="living"||isFriendLiving(room))&&xmasTreeUp()&&XMAS_TREE_SPOT[room])
    add(XMAS_TREE_SPOT[room][1],()=>drawXmasTree(room));
+ /* birthday table depth-sorted by its base: guests behind it are
+    behind it, guests in front pass over it (nick, Dec 12) */
+ try{const bh=birthdayHostToday();
+   if(bh&&birthdayRoomFor(bh)===room){
+     add(BDAY_BIN[1]+BDAY_BIN[3],()=>drawBirthdayBin());
+     add(BDAY_TABLE[1]+BDAY_TABLE[3],()=>drawBirthdayTable(bh));}}catch(e){}
  if(["park","garden","town"].includes(room)){
    for(const[who,sm]of Object.entries(ensureSnowmen().built))
      if(sm.room===room)add(sm.y+10,()=>drawSnowman({...sm,who}));
@@ -3449,6 +3478,8 @@ function currentSprite(){
  if(chu.pose==="band"){const t2=performance.now()/1000;
    return{name:"chu-band-"+[1,2,1,2,0][Math.floor(t2*2.4)%5]};}
  if(chu.pose==="bandfinale")return{name:"chu-band-3"};
+ if(chu.cakeFrame!=null&&IMG["chu-cake-"+chu.cakeFrame])
+   return{name:"chu-cake-"+chu.cakeFrame};
  if(chu.eventSprite&&!chu.path.length&&IMG[chu.eventSprite])return{name:chu.eventSprite};
  if(chu.path.length&&(chu.pose==="cook"||chu.pose==="eatmeal")){
    const[tx,ty]=chu.path[0];const dx=tx-chu.x,dy=ty-chu.y;
@@ -4515,6 +4546,7 @@ let routineT=0.5,wasBedtime=null;
 function cancelNpcActivity(st){
  st.cookUntil=0;st.eatUntil=0;st.visitUntil=0;st.bandFrame=null;
  st.eventSprite=null;st.snowUntil=0;st.coffeeUntil=0;st.brushUntil=0;
+ st.cakeFrame=null;st.partyUntil=0;
  st.anim=null;st.animUntil=0;st.talkUntil=0;st.carryBasket=null;
  st.sellTrip=false;st.hopping=false;st.airY=0;hushNpc(st.id||"");}
 function enforceBedtime(){
@@ -5141,9 +5173,6 @@ function xmasTick(dt){
    Winter Feast is the separate Dec 20 town feast.
    Offline catch-up: events missed while away are summarized in
    the log/Care Book with a small keepsake, never silently lost. */
-/* Birthdays (nick, Dec 12): Chu Dec 12, Mochi Mar 14, Clover Apr 4,
-   Pip Jun 21, Bramble Oct 2. Single source for calendar + events. */
-const BIRTHDAYS={chu:[12,12],mochi:[3,14],clover:[4,4],pip:[6,21],bramble:[10,2]};
 function easterSunday(y){ // Computus (Gregorian)
  const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,
   f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),
@@ -5235,6 +5264,7 @@ const EVENT_SPOTS_FRIEND=[[70,540],[140,560],[210,560],[280,540],[350,560]];
 let eventGathered=null,eventCheckT=0;
 function eventSpriteFor(id,ev){return"event-"+id+"-"+ev.sprite;}
 function startEvent(ev){
+ if(ev.id.startsWith("birthday")){startBirthdayParty(ev);return;}
  const es=eventState(),key=ev.id+"-"+etDay();
  if(es.done[key]||eventGathered===key)return;
  eventGathered=key;
@@ -5296,6 +5326,231 @@ function eventsTick(dt){
  eventCatchUp();
  const ev=activeEvent();
  if(ev&&!S.sleeping&&!isStorm())startEvent(ev);}
+
+/* ---------- birthday party (nick, Dec 12) ----------
+   A temporary table is set up in the birthday villager's home with
+   the birthday cake and a plate for every guest. Friends come over,
+   each grabs a plate with a slice of cake (fresh cake-plate sprites:
+   hold, bite, chew with the slice shrinking, last bite, empty plate
+   with crumbs), eats while hanging out and celebrating, then walks
+   the empty plate to the party trash bin and tosses it in. Seconds
+   happen. When the birthday is over the table, cake, plates, gifts,
+   balloons and bin all disappear. */
+let birthdayParty=null;
+const BDAY_LINES={
+ host:["Best birthday ever!! 🎂💙","I wished for more cake. Obviously. 🎂","Thank you for coming, everyone! 💗","Another slice? Don't mind if I do! 🍰"],
+ guest:["Happy birthday!! 🎂🎉","This cake is amazing! 🍰","Make a wish! Make a wish! ✨","Seconds, please! 🍰💙","Best party in town! 🎈"]};
+function partyActor(id){return id==="chu"?chu:npcState[id];}
+function partySay(id,text,secs=3.8){
+ if(id==="chu")say(text,secs);else npcSay(id,text,secs);}
+function partySparkle(x,y,room,emoji="✨"){
+ for(let i=0;i<5;i++)particles.push({x:x+rnd(-20,20),y:y+rnd(-8,8),
+   vy:rnd(-42,-24),vx:rnd(-10,10),life:1.2,emoji,room});}
+function startBirthdayParty(ev){
+ const es=eventState(),key=ev.id+"-"+etDay();
+ if(es.done[key]||(birthdayParty&&birthdayParty.key===key))return;
+ const host=ev.host,room=ev.room;
+ const p=etParts(),endMs=now()+Math.max(60000,
+   (ev.window[1]-(p.hour+p.minute/60))*3600e3);
+ const ids=[host,...["chu","mochi","clover","pip","bramble"].filter(id=>id!==host)];
+ birthdayParty={key,host,room,endMs,lineT:14,platesFx:[],
+   guests:ids.map((id,i)=>({id,
+     spot:i===0?BDAY_SPOTS.host:BDAY_SPOTS.guests[i-1],
+     stage:"coming",stageAt:now(),stagger:i*4200,lastGo:0,nextSliceAt:0}))};
+ eventGathered=key;
+ try{stinger("birthday");}catch(e){}
+ toast("🎂 "+ev.name+"! Party at "+(host==="chu"?"Chu's house":CHARNAME[host]+"'s house")+" — cake's on the table! 🍰");
+ log("🎂 Chuchee, Mochi, Clover, Pip and Bramble celebrated "+
+   CHARNAME[host]+"'s birthday with cake at the party table 🍰🎈");
+ for(const g of birthdayParty.guests){
+   const a=partyActor(g.id);
+   if(g.id!=="chu"){a.visitUntil=endMs;a.partyUntil=endMs;}
+   partyGoToSpot(g);}
+ setTimeout(()=>playExchange("chu",host==="chu"?"mochi":host,
+   "friendship",{topic:CHARNAME[host]+"'s birthday party and cake",
+   scripted:[{who:"chu",text:"Happy birthday, "+CHARNAME[host]+"!! 🎂💙"},
+     {who:host==="chu"?"mochi":host,text:"Cake time! Make a wish! 🎂✨"}]}),9000);
+ setTimeout(()=>{const es2=eventState();
+   if(es2.done[key])return;es2.done[key]=Date.now();
+   earnCoins("chu",ev.reward.coins,ev.name+" reward");S.stars+=3;gainHappy(12);
+   es2.items[ev.reward.item]=(es2.items[ev.reward.item]||0)+1;
+   for(const n of NPCS){S.friends[n.id]=Math.min(5,(S.friends[n.id]||0)+0.15);
+     earnCoins(n.id,Math.round(ev.reward.coins/2),ev.name+" reward");}
+   log("🎂 "+ev.name+" keepsake: "+ev.reward.itemName+" · +🪙"+ev.reward.coins);
+   toast("🎂 "+ev.name+"! Keepsake: "+ev.reward.itemName);
+   save();updateHUD();},20000);}
+function partyGoToSpot(g){
+ const bp=birthdayParty;if(!bp)return;
+ g.lastGo=now();
+ const arrive=()=>{if(birthdayParty!==bp)return;
+   const a=partyActor(g.id);a.face="front";
+   if(g.stage==="coming"){g.stage="waitGrab";g.stageAt=now()+g.stagger;
+     a.eventSprite=eventSpriteFor(g.id,{sprite:"birthday"});
+     partySay(g.id,g.id===bp.host?pick(BDAY_LINES.host)
+       :"Happy birthday, "+CHARNAME[bp.host]+"!! 🎂💙");}};
+ if(g.id==="chu"){if(!S.sleeping)chuGo(bp.room,g.spot,arrive,{purpose:"birthday party"});}
+ else npcGo(NPCS.find(n=>n.id===g.id),bp.room,g.spot,arrive,{purpose:"birthday party"});}
+function partyGrabPlate(g){
+ const bp=birthdayParty,a=partyActor(g.id);
+ g.stage="eat";g.stageAt=now();a.cakeFrame=0;a.eventSprite=null;
+ a.face="front";
+ partySparkle(a.x,a.y-86,bp.room,"🍰");
+ if(Math.random()<0.6)partySay(g.id,g.id===bp.host
+   ?"My birthday slice! 🎂🍰":pick(["Got my slice! 🍰","Cake cake cake! 🎂","Plate grabbed — digging in! 🍰"]));
+ setTimeout(()=>{if(birthdayParty===bp&&g.stage==="eat")sfx("eat");},2200);}
+function partyWalkTrash(g){
+ const bp=birthdayParty,a=partyActor(g.id);
+ g.stage="trash";g.stageAt=now();a.cakeFrame=5;a.eventSprite=null;
+ if(a.room===bp.room)actorWalk(a,BDAY_BIN_SPOT[0],BDAY_BIN_SPOT[1],88);
+ else if(g.id==="chu")chuGo(bp.room,BDAY_BIN_SPOT,null,{purpose:"trash plate"});
+ else npcGo(NPCS.find(n=>n.id===g.id),bp.room,BDAY_BIN_SPOT,null,{purpose:"trash plate"});}
+function endBirthdayParty(){
+ const bp=birthdayParty;if(!bp)return;
+ birthdayParty=null;
+ for(const g of bp.guests){const a=partyActor(g.id);
+   a.cakeFrame=null;a.eventSprite=null;
+   if(g.id!=="chu"){a.partyUntil=0;a.visitUntil=Math.min(a.visitUntil||0,now());}}
+ if(eventGathered===bp.key)eventGathered=null;
+ log("🎂 "+CHARNAME[bp.host]+"'s birthday party wound down — what a day! 🎈");
+ toast("🎂 Party's over — happy birthday, "+CHARNAME[bp.host]+"! 🎈");}
+function partyTick(dt){
+ const bp=birthdayParty;if(!bp)return;
+ if(now()>=bp.endMs||isBedtime()){endBirthdayParty();return;}
+ if(!S.sleeping)busy(20); // Chu stays at the party
+ bp.lineT-=dt;
+ if(bp.lineT<=0){bp.lineT=rnd(13,22);
+   const here=bp.guests.filter(g=>["eat","hangout","waitGrab"].includes(g.stage)
+     &&partyActor(g.id).room===bp.room);
+   if(here.length){const g=pick(here);
+     partySay(g.id,g.id===bp.host?pick(BDAY_LINES.host):pick(BDAY_LINES.guest));
+     const a=partyActor(g.id);
+     if(g.stage==="hangout"&&g.id!=="chu")npcAnim(a,pick(["cheer","wave","flavor"]),1.8);
+     partySparkle(a.x,a.y-120,bp.room,pick(["🎈","✨","💗"]));}}
+ for(const g of bp.guests){
+   const a=partyActor(g.id),e=(now()-g.stageAt)/1000;
+   if(g.stage==="coming"){
+     if(a.room===bp.room&&!a.travel&&!a.path.length
+        &&Math.hypot(a.x-g.spot[0],a.y-g.spot[1])<14){
+       g.stage="waitGrab";g.stageAt=now()+g.stagger;a.face="front";
+       a.eventSprite=eventSpriteFor(g.id,{sprite:"birthday"});}
+     else if(!a.travel&&!a.path.length&&now()-g.lastGo>8000
+        &&!(g.id==="chu"&&S.sleeping))partyGoToSpot(g);}
+   else if(g.stage==="waitGrab"){
+     if(now()>=g.stageAt)partyGrabPlate(g);}
+   else if(g.stage==="eat"){
+     // hold -> bite -> chew -> bite -> chew -> last bite -> chew -> crumbs
+     const seq=[[0,0],[2.2,1],[3.4,2],[5.2,1],[6.4,2],[8.2,3],[9.4,2],[11,4]];
+     let f=0;for(const[t,fr]of seq)if(e>=t)f=fr;
+     a.cakeFrame=f;
+     if(e>13.2){partySay(g.id,pick(["All gone! 🍰✨","Crumbs only. Worth it. 💙","Best slice ever! 🎂"]),3);
+       partyWalkTrash(g);}}
+   else if(g.stage==="trash"){
+     a.cakeFrame=5;
+     if(a.room===bp.room&&!a.travel&&!a.path.length
+        &&Math.hypot(a.x-BDAY_BIN_SPOT[0],a.y-BDAY_BIN_SPOT[1])<16){
+       g.stage="toss";g.stageAt=now();a.cakeFrame=6;a.face="front";
+       sfx("bounce");}}
+   else if(g.stage==="toss"){
+     if(e>0.95){g.stage="done";g.stageAt=now();a.cakeFrame=7;
+       partySparkle(BDAY_BIN[0]+13,BDAY_BIN[1]+8,bp.room,"✨");}}
+   else if(g.stage==="done"){
+     if(e>1.7){g.stage="return";g.stageAt=now();a.cakeFrame=null;
+       a.eventSprite=eventSpriteFor(g.id,{sprite:"birthday"});
+       actorWalk(a,g.spot[0],g.spot[1],92);}}
+   else if(g.stage==="return"){
+     if(!a.path.length&&Math.hypot(a.x-g.spot[0],a.y-g.spot[1])<14){
+       g.stage="hangout";g.stageAt=now();a.face="front";
+       g.nextSliceAt=now()+rnd(150,260)*1000;}}
+   else if(g.stage==="hangout"){
+     if(now()>=g.nextSliceAt&&a.room===bp.room)partyGrabPlate(g);}}
+ bp.platesFx=bp.platesFx.filter(fx=>(fx.t+=dt)<0.85);}
+/* temporary table + cake + plates + gifts, depth-sorted in the room */
+function drawBirthdayTable(host){
+ const[tx,ty,tw,th]=BDAY_TABLE,cx=tx+tw/2,t=performance.now()/1000;
+ groundShadow(cx,ty+th+8,tw*.58);
+ // legs + tablecloth with scalloped edge
+ ctx.fillStyle="#6e4525";
+ ctx.fillRect(tx+12,ty+th-16,9,22);ctx.fillRect(tx+tw-21,ty+th-16,9,22);
+ rr(tx,ty,tw,th,10,vgrad(ty,th,"#fff6fb","#ffd9ea"));
+ ctx.strokeStyle="#e87aa8";ctx.lineWidth=2;
+ ctx.beginPath();ctx.roundRect(tx,ty,tw,th,10);ctx.stroke();
+ ctx.fillStyle="#ff9ec6";
+ for(let i=0;i<9;i++){ctx.beginPath();
+   ctx.arc(tx+10+i*(tw-20)/8,ty+th-2,7,0,Math.PI);ctx.fill();}
+ rr(tx+6,ty+5,tw-12,10,5,"#ffffff88");
+ // gifts tucked beside the table
+ ctx.font="24px serif";ctx.textAlign="center";ctx.textBaseline="middle";
+ ctx.fillText("🎁",tx-16,ty+th-8);ctx.fillText("🎁",tx+tw+16,ty+th-8);
+ // the birthday cake: stand, layers, frosting, cherries, lit candles
+ const cy=ty+30;
+ ctx.beginPath();ctx.ellipse(cx,cy+16,34,8,0,0,7);
+ ctx.fillStyle="#dfe9f5";ctx.fill();ctx.strokeStyle="#9db8cc";ctx.lineWidth=1.6;ctx.stroke();
+ ctx.fillStyle="#b9c9dc";ctx.fillRect(cx-4,cy+16,8,8);
+ rr(cx-27,cy-6,54,22,6,"#fff3e0");
+ rr(cx-27,cy-6,54,9,5,"#ff9ec6");
+ rr(cx-20,cy-20,40,16,6,"#fff8ec");
+ rr(cx-20,cy-20,40,7,4,"#ffd1e8");
+ ctx.fillStyle="#e23b5e";
+ for(const dx of[-18,-6,6,18]){ctx.beginPath();ctx.arc(cx+dx,cy-1,3.4,0,7);ctx.fill();}
+ for(const dx of[-12,0,12]){
+   ctx.fillStyle="#fff";ctx.fillRect(cx+dx-2,cy-34,4,13);
+   ctx.fillStyle="#ff9ec6";ctx.fillRect(cx+dx-2,cy-30,4,3);
+   const fl=1+Math.sin(t*9+dx)*0.18;
+   ctx.beginPath();ctx.ellipse(cx+dx,cy-38,3*fl,5*fl,0,0,7);
+   ctx.fillStyle="#ffb347";ctx.fill();
+   ctx.beginPath();ctx.ellipse(cx+dx,cy-37,1.5,2.6,0,0,7);
+   ctx.fillStyle="#fff3b0";ctx.fill();}
+ drawGlow(cx,cy-30,54,"255,190,110",.35);
+ // plates with slices — one per guest, fewer as guests grab theirs
+ const holding=birthdayParty&&birthdayParty.room===(host==="chu"?"living":"friend-"+host)
+   ?birthdayParty.guests.filter(g=>["eat","trash","toss"].includes(g.stage)).length:0;
+ const plates=Math.max(0,5-holding);
+ const platePos=[[-52,14],[-34,34],[34,34],[52,14],[0,40]];
+ for(let i=0;i<plates;i++){const[dx,dy]=platePos[i],px=cx+dx,py=ty+dy;
+   ctx.beginPath();ctx.ellipse(px,py,13,5.5,0,0,7);
+   ctx.fillStyle="#ffffff";ctx.fill();
+   ctx.strokeStyle="#c9d6e8";ctx.lineWidth=1.4;ctx.stroke();
+   ctx.beginPath();ctx.moveTo(px-7,py+1);ctx.lineTo(px+7,py+1);
+   ctx.lineTo(px,py-9);ctx.closePath();
+   ctx.fillStyle="#fff3e0";ctx.fill();
+   ctx.beginPath();ctx.moveTo(px-4.5,py-3.6);ctx.lineTo(px+4.5,py-3.6);
+   ctx.lineTo(px,py-9);ctx.closePath();
+   ctx.fillStyle="#ff9ec6";ctx.fill();
+   ctx.beginPath();ctx.arc(px,py-9,2.4,0,7);ctx.fillStyle="#e23b5e";ctx.fill();}
+ // tossed plates arcing into the bin
+ if(birthdayParty)for(const fx of birthdayParty.platesFx){
+   const k=fx.t/0.85,bx=BDAY_BIN[0]+13,by=BDAY_BIN[1]+8;
+   const px=fx.x+(bx-fx.x)*k,py=fx.y+(by-fx.y)*k-Math.sin(k*Math.PI)*36;
+   ctx.save();ctx.translate(px,py);ctx.rotate(k*5);
+   ctx.beginPath();ctx.ellipse(0,0,11,4.6,0,0,7);
+   ctx.fillStyle="#ffffff";ctx.fill();
+   ctx.strokeStyle="#c9d6e8";ctx.lineWidth=1.4;ctx.stroke();ctx.restore();}}
+function drawBirthdayBin(){
+ const[bx,by,bw,bh]=BDAY_BIN;
+ groundShadow(bx+bw/2,by+bh+4,bw*.62);
+ rr(bx,by,bw,bh,5,vgrad(by,bh,"#8fd0ff","#3f8cff"));
+ ctx.strokeStyle="#2b6cb8";ctx.lineWidth=2;
+ ctx.beginPath();ctx.roundRect(bx,by,bw,bh,5);ctx.stroke();
+ ctx.beginPath();ctx.ellipse(bx+bw/2,by+3,bw/2-2,5,0,0,7);
+ ctx.fillStyle="#17365e";ctx.fill();
+ ctx.font="13px serif";ctx.textAlign="center";ctx.textBaseline="middle";
+ ctx.fillText("🗑️",bx+bw/2,by+bh/2+3);}
+function drawBirthdayBalloons(){
+ const t=performance.now()/1000;
+ const cols=["#ff9ec6","#ffd94d","#8fd0ff","#9fe8a8","#c9a8ff","#ff8a7a"];
+ const spots=[[52,300],[86,268],[334,268],[368,300],[210,240]];
+ spots.forEach(([x,y],i)=>{
+   const bob=Math.sin(t*1.6+i*1.7)*5;
+   ctx.strokeStyle="#ffffff99";ctx.lineWidth=1.4;
+   ctx.beginPath();ctx.moveTo(x,y+22+bob);
+   ctx.quadraticCurveTo(x+6,y+44+bob,x,y+62+bob);ctx.stroke();
+   ctx.beginPath();ctx.ellipse(x,y+bob,17,21,0,0,7);
+   ctx.fillStyle=cols[i%6];ctx.fill();
+   ctx.beginPath();ctx.ellipse(x-6,y-7+bob,5,8,-0.5,0,7);
+   ctx.fillStyle="#ffffff77";ctx.fill();
+   ctx.beginPath();ctx.moveTo(x-4,y+20+bob);ctx.lineTo(x+4,y+20+bob);
+   ctx.lineTo(x,y+26+bob);ctx.closePath();
+   ctx.fillStyle=cols[i%6];ctx.fill();});}
 /* decorations per event, drawn in the event room on the day */
 function drawEventDecor(room){
  const ev=todaysEvents().find(e=>e.room===room);
@@ -5342,9 +5597,7 @@ function drawEventDecor(room){
      ctx.beginPath();ctx.moveTo(fx,fy);
      ctx.lineTo(fx+Math.cos(a)*ph*42,fy+Math.sin(a)*ph*42);ctx.stroke();}}
    ctx.globalAlpha=1;ctx.font="26px serif";ctx.fillText("🥂🎆🥂",210,706);}
- else if(ev.id.startsWith("birthday")){ctx.font="30px serif";
-   ctx.fillText("🎂",210,690);ctx.font="22px serif";
-   ctx.fillText("🎈🎁🎈",110,300);ctx.fillText("🎈🎁🎈",310,300);}
+ else if(ev.id.startsWith("birthday"))drawBirthdayBalloons();
  else if(ev.id==="market"){
    ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;
    ctx.beginPath();ctx.moveTo(120,500);ctx.quadraticCurveTo(210,532,300,500);ctx.stroke();
@@ -5904,6 +6157,7 @@ function autonomy(dt){
  if(chu.travel)return; // physically travelling: watch her go
  if(ball&&["thrown","return","held"].includes(ball.state))return;
  if(selfCare())return; // scripted needs first, always
+ if(birthdayParty&&chu.room===birthdayParty.room)return; // at the party
  if(S.sleeping||chu.pose||chu.path.length||now()<chu.busyUntil)return;
  // nap window
  if(isNapTime()&&!S.sleeping){say("Nap time… noon already? 💤");
@@ -5977,6 +6231,9 @@ function npcLife(dt){
    st.t-=dt;
    if(st.travel){/* walking somewhere on purpose: no random detours */}
    else if(st.cookUntil>now()||st.eatUntil>now()||st.snowUntil>now()){st.path=[];}
+   else if(birthdayParty&&st.partyUntil>now()){
+     const g=birthdayParty.guests.find(g=>g.id===npc.id);
+     if(!g||!["coming","trash","return"].includes(g.stage))st.path=[];}
    else if(isBedtime()){/* hard bedtime: no wander/hop/anim; routine walks them home */}
    else if(st.t<=0){st.t=rnd(5,11);const roll=Math.random();
      if(roll<0.62)st.path=findPath(st.room,st.x,st.y,rnd(60,W-60),rnd(400,H-90));
@@ -6233,7 +6490,7 @@ function loop(t){
  if(chu.path.length&&chu.room===viewRoom&&!S.sleeping)sfx("step");
  stepPhysics(dt);stepBall(dt);
  travelTick(chu,dt,true);
- autonomy(dt);npcLife(dt);brushTick(dt);arDesireTick(dt);snowPlayTick(dt);xmasTick(dt);eventsTick(dt);bandTick(dt);
+ autonomy(dt);npcLife(dt);brushTick(dt);arDesireTick(dt);snowPlayTick(dt);xmasTick(dt);eventsTick(dt);bandTick(dt);partyTick(dt);
  decayT+=dt;if(decayT>20){decayT=0;applyDecay();stormRoll();}
  hudT+=dt;if(hudT>2){hudT=0;updateHUD();checkMatureCrops();}
  // draw
