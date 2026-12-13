@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.29.27";
+const W=420,H=760,VERSION="1.29.28";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -390,20 +390,44 @@ function memWhoOf(e){
 function pruneMemories(){
  const cutoff=now()-MEM_MAX_AGE;
  S.log=S.log.filter((e,i)=>i<100||e.t>=cutoff).slice(0,MEM_CAP);}
+/* Repeat memories on the same day collapse into one entry with a
+   ×2, ×3… counter (nick, Dec 13) instead of endless duplicates. */
+function memDayStamp(t){
+ const p={};for(const x of new Intl.DateTimeFormat("en-US",
+   {timeZone:"America/New_York",year:"numeric",month:"numeric",day:"numeric"})
+   .formatToParts(new Date(t)))p[x.type]=x.value;
+ return p.year+"-"+p.month+"-"+p.day;}
+const memKeyOf=e=>memDayStamp(e.t)+"|"+e.msg+"|"+[...e.who].sort().join(",");
+function collapseMemories(){
+ const seen=new Map(),out=[];
+ for(const e of S.log){const k=memKeyOf(e),prev=seen.get(k);
+   if(prev){prev.count=(prev.count||1)+(e.count||1);
+     prev.t=Math.max(prev.t,e.t);if(!prev.kind&&e.kind)prev.kind=e.kind;}
+   else{seen.set(k,e);out.push(e);}}
+ S.log=out;}
 function normalizeMemories(){
  if(!Array.isArray(S.log))S.log=[];
  const t0=now();
  S.log=S.log.map((e,i)=>{
    if(e&&typeof e==="object"&&typeof e.msg==="string"&&+e.t>0)
-     return{t:+e.t,msg:e.msg,who:memWhoOf(e),...(e.kind?{kind:e.kind}:{}),...(e.legacy?{legacy:true}:{})};
+     return{t:+e.t,msg:e.msg,who:memWhoOf(e),...(e.kind?{kind:e.kind}:{}),
+       ...(+e.count>1?{count:+e.count}:{}),...(e.legacy?{legacy:true}:{})};
    const msg=String(e&&e.msg!==undefined?e.msg:e);
    const t=/moved in/i.test(msg)&&S.born?S.born:t0-i*60e3;
    return{t,msg,who:memInferWho(msg),legacy:true};});
  S.log.sort((a,b)=>b.t-a.t);
+ collapseMemories();
+ S.log.sort((a,b)=>b.t-a.t);
  pruneMemories();}
 function log(msg,who,kind){
  const w=who?(Array.isArray(who)?who:[who]).filter(id=>MEM_IDS.has(id)):[];
- S.log.unshift({t:now(),msg,who:w.length?w:memInferWho(msg),...(kind?{kind}:{})});
+ const entry={t:now(),msg,who:w.length?w:memInferWho(msg),...(kind?{kind}:{})};
+ const i=S.log.findIndex(e=>memKeyOf(e)===memKeyOf(entry));
+ if(i>=0){const prev=S.log.splice(i,1)[0];
+   prev.count=(prev.count||1)+1;prev.t=entry.t;
+   if(kind)prev.kind=kind;
+   S.log.unshift(prev);}
+ else S.log.unshift(entry);
  pruneMemories();}
 /* Chu's own memories (nick, Dec 13): her core care never called log(),
    so villagers filled the Care Book while Chu made none. logChu logs
@@ -415,7 +439,12 @@ const MEM_NAMES={chu:"Chu",mochi:"Mochi",clover:"Clover",pip:"Pip",bramble:"Bram
    the cooldown window, so a day reads as a life, not a loop. */
 function logAct(id,kind,msg,cdMins=60,who){
  const key=id+":"+kind,cut=now()-cdMins*60e3;
- if(S.log.some(e=>e.kind===key&&e.t>cut))return false;
+ const i=S.log.findIndex(e=>e.kind===key&&e.t>cut);
+ if(i>=0){const prev=S.log[i];
+   if(memDayStamp(prev.t)===memDayStamp(now())){
+     S.log.splice(i,1);prev.count=(prev.count||1)+1;prev.t=now();
+     S.log.unshift(prev);pruneMemories();}
+   return false;}
  log(msg,who||id,key);return true;}
 function logChu(kind,msg,cdMins=60){return logAct("chu",kind,msg,cdMins);}
 normalizeMemories();
@@ -4222,22 +4251,24 @@ function memoriesHTML(){
  for(const[id,icon,name]of MEM_WHO){
    const years=cats.get(id);
    const total=[...years.values()].reduce((n,days)=>
-     n+[...days.values()].reduce((m,d)=>m+d.entries.length,0),0);
+     n+[...days.values()].reduce((m,d)=>m+d.entries.reduce((k,x)=>k+(x.e.count||1),0),0),0);
    h+=hdr("v"+id,`${icon} ${name}`,total,0,2);
    if(!memOpen.has("v"+id))continue;
    if(!total){h+=`<div class="card" style="margin:0 0 6px 14px">No memories yet 💙</div>`;continue;}
    for(const yr of[...years.keys()].sort((a,b)=>b-a)){
      const days=years.get(yr);
-     const yCount=[...days.values()].reduce((n,d)=>n+d.entries.length,0);
+     const yCount=[...days.values()].reduce((n,d)=>
+       n+d.entries.reduce((k,x)=>k+(x.e.count||1),0),0);
      h+=hdr(`v${id}:y${yr}`,String(yr),yCount,14,1);
      if(!memOpen.has(`v${id}:y${yr}`))continue;
      for(const dk of[...days.keys()].sort().reverse()){
        const d=days.get(dk),p=d.p;
        const rel=dk===todayKey?" · Today":dk===yestKey?" · Yesterday":"";
-       h+=hdr(`v${id}:d${dk}`,`${p.weekday}, ${MONTHS[p.month-1]} ${p.day}${rel}`,d.entries.length,28,0);
+       h+=hdr(`v${id}:d${dk}`,`${p.weekday}, ${MONTHS[p.month-1]} ${p.day}${rel}`,
+         d.entries.reduce((k,x)=>k+(x.e.count||1),0),28,0);
        if(!memOpen.has(`v${id}:d${dk}`))continue;
        h+=d.entries.map(({e,p:ep})=>
-         `<div class="card" style="margin:0 0 6px 42px">${e.legacy?"":`<span class="ds">🕐 ${ep.time}</span><br>`}${escHtml(e.msg)}</div>`).join("");
+         `<div class="card" style="margin:0 0 6px 42px">${e.legacy?"":`<span class="ds">🕐 ${ep.time}</span><br>`}${escHtml(e.msg)}${e.count>1?` <b style="color:#ffd166">×${e.count}</b>`:""}</div>`).join("");
      }
    }
  }
