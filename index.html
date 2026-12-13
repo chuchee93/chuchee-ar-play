@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.31.0";
+const W=420,H=760,VERSION="1.31.1";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -425,9 +425,41 @@ function normalizeMemories(){
  collapseMemories();
  S.log.sort((a,b)=>b.t-a.t);
  pruneMemories();}
+/* ---------- conscious / non-conscious (nick, Dec 13) ----------
+   Every character is in exactly one state. CONSCIOUS = actively
+   awake. NON-CONSCIOUS = actively asleep: Chu's noon-2 nap, power
+   nap, bedtime sleep; a villager in bed for the night. A
+   non-conscious character CANNOT speak, appear in the Chat Log, be
+   chosen as a conversation/social/meal/band/event partner, react,
+   or form memories of conversations. This is the ONE gate every
+   speak/log/exchange/partner path checks — scheduled lines, AI
+   replies that land after someone falls asleep, snowman comments,
+   and offline catch-up included. Tap-waking Chu sets a groggy
+   awake-grace: during it she IS conscious (she is up); when it
+   expires inside the nap window she is non-conscious again. */
+function isConscious(id){
+ try{
+  if(id==="chu"){
+   if(S.sleeping||chu.pose==="sleep")return false;
+   if(isNapTime()&&now()>=(chu.awakeGraceUntil||0))return false;
+   return true;}
+  const st=npcState[id];if(!st)return true;
+  if(st.sleeping)return false;
+  const npc=NPCS.find(n=>n.id===id);
+  if(npc&&isBedtime()&&st.room===friendSub(npc.id,"bed")
+     &&!st.travel&&!st.path.length)return false;
+  return true;
+ }catch(e){return true;}} // actors not built yet (early init)
+const consciousState=id=>isConscious(id)?"conscious":"non-conscious";
+const allConscious=ids=>ids.every(id=>isConscious(id));
 function log(msg,who,kind){
- const w=who?(Array.isArray(who)?who:[who]).filter(id=>MEM_IDS.has(id)):[];
- const entry={t:now(),msg,who:w.length?w:memInferWho(msg),...(kind?{kind}:{})};
+ // memories: a non-conscious character forms none — strip them from
+ // the participants (sleep/wake memories themselves are the exception)
+ const sleepMem=/sleep|nap|woke|went to bed/i.test(msg);
+ let w=who?(Array.isArray(who)?who:[who]).filter(id=>MEM_IDS.has(id))
+   :memInferWho(msg);
+ if(!sleepMem)w=w.filter(id=>isConscious(id));
+ const entry={t:now(),msg,who:w,...(kind?{kind}:{})};
  const i=S.log.findIndex(e=>memKeyOf(e)===memKeyOf(entry));
  if(i>=0){const prev=S.log.splice(i,1)[0];
    prev.count=(prev.count||1)+1;prev.t=entry.t;
@@ -444,6 +476,8 @@ const MEM_NAMES={chu:"Chu",mochi:"Mochi",clover:"Clover",pip:"Pip",bramble:"Bram
    logAct dedupes identical activity spam per character+kind inside
    the cooldown window, so a day reads as a life, not a loop. */
 function logAct(id,kind,msg,cdMins=60,who){
+ if(/^(chat-|snowcomment-)/.test(kind)
+    &&!allConscious(who?(Array.isArray(who)?who:[who]):[id]))return false;
  const key=id+":"+kind,cut=now()-cdMins*60e3;
  const i=S.log.findIndex(e=>e.kind===key&&e.t>cut);
  if(i>=0){const prev=S.log[i];
@@ -1287,18 +1321,20 @@ function npcSprite(npc,st){
    villager asleep = bedtime, home in bed, not still walking home
    (walking home they may still say "I have to sleep"). Event nights
    that waive bedtime (Firefly/NYE) leave everyone awake and talking. */
-function chuAsleep(){return !!S.sleeping||chu.pose==="sleep";}
-function npcAsleep(id){const st=npcState[id];if(!st)return false;
- const npc=NPCS.find(n=>n.id===id);
- return !!(npc&&isBedtime()&&st.room===friendSub(npc.id,"bed")&&!st.travel&&!st.path.length);}
-function charAsleep(id){return id==="chu"?chuAsleep():npcAsleep(id);}
+function chuAsleep(){return !isConscious("chu");}
+function npcAsleep(id){return !isConscious(id);}
+function charAsleep(id){return !isConscious(id);}
 function hushChu(){chu.sayUntil=0;chu.talkUntil=0;chu.wagUntil=0;
  const b=$("bubble");if(b)b.style.display="none";}
 function hushNpc(id){const st=npcState[id];if(!st)return;
  st.bubble=null;st.bubbleUntil=0;st.talkUntil=0;
  const nb=$("npcBubble");if(nb&&nb.dataset.who===id)nb.style.display="none";}
-function hushSleepers(){if(chuAsleep())hushChu();
- for(const n of NPCS)if(npcAsleep(n.id))hushNpc(n.id);}
+function hushSleepers(){
+ chu.conscious=isConscious("chu");
+ if(!chu.conscious)hushChu();
+ for(const n of NPCS){const st=npcState[n.id];if(!st)continue;
+  st.conscious=isConscious(n.id);
+  if(!st.conscious)hushNpc(n.id);}}
 function say(text,secs=3){
  if(chuAsleep()){hushChu();return false;} // zzz only while asleep
  const b=$("bubble");b.textContent=text;b.style.display=chu.room===viewRoom?"block":"none";
@@ -1604,7 +1640,7 @@ const SNOW_BUILD_LINES={chu:"I'm building a snowman! ☃️💙",mochi:"Snowman 
  clover:"Hop hop — snowman building! ☃️",pip:"A snowman! Sing while I roll! 🎵☃️",
  bramble:"Building a snowman for the town! ☃️"};
 function startSnowmanBuild(who){
- if(season()!=="winter"||snowBuilding||snowmanOf(who))return false;
+ if(season()!=="winter"||snowBuilding||snowmanOf(who)||!isConscious(who))return false;
  const design=pickSnowmanDesign();if(design===null)return false;
  const spot=findSnowmanSpot(who);if(!spot)return false;
  const begin=()=>{
@@ -1642,13 +1678,15 @@ const SNOWMAN_COMMENTS=[
 function snowmanCommentCheck(force){
  if(season()!=="winter"||exchangeBusy||isBedtime())return;
  for(const[builder,sm]of Object.entries(ensureSnowmen().built)){
-   const commenters=["chu",...NPCS.map(n=>n.id)].filter(id=>id!==builder&&!sm.comments[id]);
+   if(!isConscious(builder))continue; // asleep builder: no comment, no reply
+   const commenters=["chu",...NPCS.map(n=>n.id)]
+     .filter(id=>id!==builder&&!sm.comments[id]&&isConscious(id));
    for(const who of commenters){
      const room=who==="chu"?chu.room:npcState[who].room;
      const x=who==="chu"?chu.x:npcState[who].x,y=who==="chu"?chu.y:npcState[who].y;
      if(room!==sm.room)continue;
      if(!force&&Math.hypot(x-sm.x,y-sm.y)>240)continue;
-     if(who==="chu"&&S.sleeping)continue;
+     if(!allConscious([who,builder]))continue; // recheck at the moment
      sm.comments[who]=true;save();
      const line=pick(SNOWMAN_COMMENTS).replace("{design}",SNOWMAN_DESIGNS[sm.design].name);
      charSay(who,line,3.6);
@@ -1672,7 +1710,7 @@ function setSnowFrame(id,frame,secs){
  else{const st=npcState[id];st.snowUntil=now()+secs*1000;
    npcAnim(st,"snow-"+frame,secs);}}
 function startSnowballFight(a,b){
- if(season()!=="winter"||snowFight)return false;
+ if(season()!=="winter"||snowFight||!allConscious([a,b]))return false;
  snowFight={a,b,turn:a,throws:0,maxThrows:6,stage:"grab",stageUntil:now()+800,
    spots:{[a]:[110,580],[b]:[310,580]}};
  for(const id of[a,b]){
@@ -1688,7 +1726,7 @@ function maybeSnowballFight(){
  if(now()<snowFightCd||isStorm())return;
  const awakeChu=!S.sleeping&&!isNapTime()&&!chu.travel&&!chu.pose;
  const freeNpc=NPCS.filter(n=>{const st=npcState[n.id];
-   return!st.travel&&st.cookUntil<=now()&&st.eatUntil<=now()&&now()>st.visitUntil;});
+   return isConscious(n.id)&&!st.travel&&st.cookUntil<=now()&&st.eatUntil<=now()&&now()>st.visitUntil;});
  let pair=null;
  if(awakeChu&&freeNpc.length&&Math.random()<0.75)pair=["chu",pick(freeNpc).id];
  else if(freeNpc.length>=2){const s=[...freeNpc].sort(()=>Math.random()-.5);
@@ -1705,6 +1743,8 @@ function maybeSnowballFight(){
      npcSay(id,"Snowball fight at the park! ❄️",3.2);
      npcGo(npc,"park",spots[i],null,{purpose:"snowball fight"});}});}
 function snowFightTick(dt){
+ if(snowFight&&!allConscious([snowFight.a,snowFight.b])){
+   snowFight=null;snowBalls=[];return;} // fell asleep: fight is over, no log
  // pending: both walk to the park themselves, fight starts on arrival
  if(snowFightPending){
    const[pa,pb]=snowFightPending.pair;
@@ -1904,6 +1944,7 @@ function startBandForming(){
 function bandFormingTick(){
  if(!bandForming||now()<bandForming.nextAt)return;
  const[who,text]=BAND_FORM_LINES[bandForming.step];
+ if(!isConscious(who)){bandForming.nextAt=now()+30000;return;} // wait for wake
  charSay(who,text,4.4);
  bandForming.step++;bandForming.nextAt=now()+4600;
  if(bandForming.step>=BAND_FORM_LINES.length){
@@ -1918,7 +1959,8 @@ function bandFormingTick(){
    // first practice right after forming, if the day allows
    setTimeout(()=>startBandPerformance("practice"),7000);}}
 function bandFree(id){
- if(id==="chu")return!S.sleeping&&!isNapTime()&&!chu.travel&&!chu.pose;
+ if(!isConscious(id))return false;
+ if(id==="chu")return!chu.travel&&!chu.pose;
  const st=npcState[id];
  if(onDuty(id))return false; // running the Paw Shop / Paw Bank
  return!st.travel&&!(st.cookUntil>now())&&!(st.eatUntil>now())&&now()>st.visitUntil;}
@@ -2002,6 +2044,12 @@ const etWeekday=()=>{const p=etParts();
  return new Date(Date.UTC(p.year,p.month-1,p.day,12)).getUTCDay();}; // 0 Sun..6 Sat
 function bandTick(dt){
  bandFormingTick();
+ if(bandPerf&&!allConscious(bandPerf.performers)){
+   // a performer fell asleep: performance ends, nobody plays for them
+   for(const id of bandPerf.performers){
+     if(id==="chu"){if(chu.pose==="band"||chu.pose==="bandfinale")chu.pose=null;}
+     else npcState[id].bandFrame=null;}
+   bandPerf=null;return;}
  if(bandPerf){
    const f=bandPerf;
    if(f.stage==="gather"){
@@ -2063,7 +2111,7 @@ function bandTick(dt){
  bandCheckT-=dt;if(bandCheckT>0)return;bandCheckT=25;
  const b=bandState(),p=etParts(),h=p.hour+p.minute/60;
  if(!b.formed){if(h>=9&&h<19)startBandForming();return;}
- if(!b.pennyJoined&&h>=15&&h<20&&!pennyOnDuty()){b.pennyJoined=true;
+ if(!b.pennyJoined&&h>=15&&h<20&&!pennyOnDuty()&&isConscious("penny")){b.pennyJoined=true;
    charSay("penny","Room for a cello in the Paw Park Band? 🎻🦉",4);
    log("🎻 Penny joined the Paw Park Band on cello!",["penny"]);save();}
  if(isBedtime()||isWindDown()||isStorm()||S.sleeping||isNapTime())return;
@@ -4581,8 +4629,9 @@ function chuVisitFriend(id,opts={}){
  // their house if they are home; if they are out, walk to wherever
  // they actually are (park / town / shop / another house) and meet.
  const npc=NPCS.find(n=>n.id===id),st=npcState[id];
- if(chu.travel||S.sleeping)return false;
+ if(chu.travel||!allConscious(["chu",id]))return false;
  const greet=()=>{
+   if(!allConscious(["chu",id]))return; // fell asleep: no greeting/log
    if(st.room!==chu.room&&(opts.retries||0)<2){
      chuVisitFriend(id,{...opts,retries:(opts.retries||0)+1});return;}
    st.face=dir8(chu.x-st.x,chu.y-st.y);npcAnim(st,"wave",1.6);npcHop(st,34);
@@ -4614,6 +4663,7 @@ function chuVisitFriend(id,opts={}){
 // nick looking inside a friend's house: camera ONLY, Chu is not sent.
 function lookInsideFriend(id){browseRoom("friend-"+id);}
 function chatNPC(id){const npc=NPCS.find(n=>n.id===id);const st=npcState[id];
+ if(!isConscious(id))return; // asleep: no reaction, no line, no friendship
  st.face=dir8(chu.x-st.x,chu.y-st.y);npcAnim(st,"wave",1.3);npcHop(st,26);
  npcSay(id,lineCtx(id,contextNow(id)),3.6);
  S.friends[id]=clamp((S.friends[id]||0)+0.2,0,10);afterCare();}
@@ -4974,7 +5024,8 @@ const MEAL_LINES={
  pip:["It sings on my tongue~ 🎵","A picnic in every bite!","Thank you for this meal, friend.","Cocoa after? Please say cocoa."],
  bramble:["Now THAT is a fine meal. 🦊","Worth every coin — and it's free!","Good food, good company.","Bramble approved. Five stars."],
  penny:["Exquisite. Logged under 'best meals'. 🦉","Good food, good company — priceless.","Seconds? The ledger allows it.","Hoo, that was lovely."]};
-function npcCook(npc,secs=8,line){if(isBedtime())return false;
+function npcCook(npc,secs=8,line){
+ if(isBedtime()||!isConscious(npc.id))return false;
  const st=npcState[npc.id],v=S.villagers[npc.id];
  if(st.travel)return null; // still walking there: cook on arrival
  st.cookStart=now();st.cookSecs=secs;st.cookUntil=now()+secs*1000;
@@ -5002,6 +5053,7 @@ function seatFor(room,side){ // [x,y] seats + table centre per room
  if(friendSubOf(room)==="kitchen")return side?{seat:[282,600],table:[210,500]}:{seat:[138,600],table:[210,500]};
  return side?{seat:[282,545],table:[210,472]}:{seat:[138,545],table:[210,472]};}
 function sharedMeal(aId,bId,room,dish){
+ if(!allConscious([aId,bId]))return null; // asleep = no meal, no chat log
  // both sit at the table, eat with offset bite/chew/talk cycles,
  // alternating scripted meal dialogue, friendship/bond boost
  const secs=13,until=now()+secs*1000;
@@ -5035,7 +5087,8 @@ function sharedMeal(aId,bId,room,dish){
  else{S.bonds[bondKey(aId,bId)]=clamp(bondOf(aId,bId)+0.5,0,10);
    log(CHARNAME[aId]+" & "+CHARNAME[bId]+" shared a meal 🍽️💗",[aId,bId]);}
  afterCare();return{room,secs,dish:dish?.name||null};}
-function cookTogether(aId,bId,room){if(isBedtime())return false;
+function cookTogether(aId,bId,room){
+ if(isBedtime()||!allConscious([aId,bId]))return false;
  // side by side at the counter: alternating stir/taste, chat, then eat.
  // Nobody teleports: both walk there (through town + doors if needed)
  // and cooking starts only once both have actually arrived.
@@ -5052,6 +5105,7 @@ function cookTogether(aId,bId,room){if(isBedtime())return false;
  go(aId,spots[0]);go(bId,spots[1]);
  return{room,pending:true};}
 function startCookTogether(aId,bId,room,spots){
+ if(!allConscious([aId,bId]))return null; // fell asleep on the walk over
  const set=(id,[x,y])=>{
    if(id==="chu"){chu.x=x;chu.y=y;setPose("cook",9);busy(9);}
    else{const st=npcState[id];st.x=x;st.y=y;st.path=[];
@@ -5070,7 +5124,8 @@ let cookTogetherCd=0;
 function maybeCookTogether(recipe){
  // friend visiting the kitchen while Chu cooks -> cook + eat together
  if(now()<cookTogetherCd||isStorm())return false;
- const guest=NPCS.find(n=>npcState[n.id].room==="kitchen"&&(S.friends[n.id]||0)>=1);
+ if(!isConscious("chu"))return false;
+ const guest=NPCS.find(n=>isConscious(n.id)&&npcState[n.id].room==="kitchen"&&(S.friends[n.id]||0)>=1);
  if(!guest)return false;
  cookTogetherCd=now()+20*60*1000;
  say(guest.name+", cook with me? 🍳💙",3.4);
@@ -5083,10 +5138,10 @@ function villagerMealTick(dt){
  if(h>=22||h<6||S.sleeping&&chu.room==="ar")return;
  // a villager cooks at home from their garden (visible if you visit),
  // sometimes inviting their best friend to cook + share the meal
- const cook=pick(NPCS.filter(n=>!onDuty(n.id))),st=npcState[cook.id];
+ const cook=pick(NPCS.filter(n=>!onDuty(n.id)&&isConscious(n.id))),st=npcState[cook.id];
  if(st.travel||st.cookUntil>now()||st.eatUntil>now())return;
  if(Math.random()<0.45&&!isStorm()){
-   const others=NPCS.filter(n=>n.id!==cook.id&&!onDuty(n.id))
+   const others=NPCS.filter(n=>n.id!==cook.id&&!onDuty(n.id)&&isConscious(n.id))
      .sort((x,y)=>bondOf(cook.id,y.id)-bondOf(cook.id,x.id));
    const friend=others[0],fs=npcState[friend.id];
    if(!fs.travel&&fs.cookUntil<=now()&&fs.eatUntil<=now()){
@@ -5095,7 +5150,7 @@ function villagerMealTick(dt){
  npcGo(cook,friendSub(cook.id,"kitchen"),[220,430],()=>{
    st.x=220;st.y=430;npcCook(cook,9);
    // Chu is visiting their kitchen: she gets invited to the table
-   if(chu.room===friendSub(cook.id,"kitchen")&&(S.friends[cook.id]||0)>=1)
+   if(isConscious("chu")&&chu.room===friendSub(cook.id,"kitchen")&&(S.friends[cook.id]||0)>=1)
      setTimeout(()=>{if(chu.room===friendSub(cook.id,"kitchen"))
        sharedMeal("chu",cook.id,friendSub(cook.id,"kitchen"),st.cookDish);},9800);},
    {purpose:"home to cook"});}
@@ -5103,6 +5158,7 @@ function friendshipEvent(){
  if(isStorm())return null; // no visiting during a thunderstorm
  const pairs=[];for(let i=0;i<NPCS.length;i++)for(let j=i+1;j<NPCS.length;j++){
    if(onDuty(NPCS[i].id)||onDuty(NPCS[j].id))continue; // staffed counters
+   if(!allConscious([NPCS[i].id,NPCS[j].id]))continue; // asleep: no visit
    pairs.push([NPCS[i],NPCS[j],bondOf(NPCS[i].id,NPCS[j].id)]);}
  pairs.sort((a,b)=>b[2]-a[2]);
  const[a,b]=pick(pairs.slice(0,3));const visitor=Math.random()<0.5?a:b,host=visitor===a?b:a;
@@ -5114,6 +5170,7 @@ function friendshipEvent(){
  if(hs.room!==host.home)npcGo(host,host.home,[300,450],null,
    {purpose:"home for a visitor"});
  const arrive=()=>{
+   if(!allConscious([visitor.id,host.id]))return; // fell asleep: visit off
    if(hs.room!==host.home||hs.travel){ // host still on their way home
      setTimeout(arrive,1500);return;}
    // help water host plots that still need one of today's two waterings
@@ -5156,6 +5213,8 @@ function cancelNpcActivity(st){
  st.sellTrip=false;st.bankTrip=false;st.hopping=false;st.airY=0;hushNpc(st.id||"");}
 function enforceBedtime(){
  for(const npc of NPCS){const st=npcState[npc.id];st.id=npc.id;
+   if(st.room===friendSub(npc.id,"bed")&&!st.travel&&!st.path.length
+      &&Math.hypot(st.x-130,st.y-405)<=6)st.sleeping=true;
    cancelNpcActivity(st);
    const bed=friendSub(npc.id,"bed");
    if(st.room===bed){
@@ -5178,6 +5237,7 @@ function enforceBedtime(){
 function villagerRoutine(){
  const h=etParts().hour;
  if(isBedtime()){enforceBedtime();return;}
+ for(const npc of NPCS)npcState[npc.id].sleeping=false; // morning: conscious
  if(isStorm()){ // thunderstorm: everyone walks home and stays inside
    for(const npc of NPCS){const st=npcState[npc.id];
      if(friendIdOf(st.room)!==npc.id&&!st.travel){
@@ -5363,7 +5423,9 @@ function chatLogDayCheck(){
    S.chatLog={day:today,entries:[]};save();}
  return S.chatLog;}
 function logConversation(lines,where,ai,topic,wish){
- if(!lines||lines.length<2)return;
+ if(!lines||lines.length<2)return false;
+ // a conversation with a non-conscious speaker never enters the log
+ if(!allConscious([...new Set(lines.map(l=>l.who))]))return false;
  const cl=chatLogDayCheck();
  cl.entries.push({t:Date.now(),time:etTimeLabel(),
    where:where||ROOMNAMES[chu.room]||"Town",ai:!!ai,topic:topic||null,wish:!!wish,
@@ -5378,7 +5440,8 @@ function logConversation(lines,where,ai,topic,wish){
      headers:{"Content-Type":"application/json"},
      body:JSON.stringify({character:wl.who,text:String(wl.text).slice(0,200),
        timestamp:Date.now(),where:where||ROOMNAMES[chu.room]||"Town"})})
-     .catch(()=>{});}catch(e){}}}
+     .catch(()=>{});}catch(e){}}
+ return true;}
 let exchangeBusy=false;
 /* AI conversation topics: casual town talk, rotated so they never
    repeat — weather, gardens, shops, meals, friendship, seasons,
@@ -5413,7 +5476,7 @@ function linesRepeat(lines){
 async function playExchange(aId,bId,ctx="greeting",opts={}){
  // asleep/napping participant: no exchange at all (awake villagers may
  // still chat while Chu naps — she just never speaks in it)
- if(exchangeBusy||charAsleep(aId)||charAsleep(bId))return null;
+ if(exchangeBusy||!allConscious([aId,bId]))return null;
  exchangeBusy=true;
  let lines=null,usedAI=false,aiTopic=null,aiWish=false;
  // Cadence (nick): they can afford ~117 AI conversations/day, so
@@ -5428,8 +5491,7 @@ async function playExchange(aId,bId,ctx="greeting",opts={}){
  const _today=etDay();
  if(S.aiBudget.day!==_today){S.aiBudget.day=_today;S.aiBudget.count=0;}
  const _h=etParts().hour;
- const awake=_h>=6&&_h<22&&!charAsleep(aId)&&!charAsleep(bId)
-   &&!((aId==="chu"||bId==="chu")&&isNapTime()&&now()>=(chu.awakeGraceUntil||0));
+ const awake=_h>=6&&_h<22&&allConscious([aId,bId]);
  const aiExchangeOk=CHAT_API_URL&&awake
    &&S.aiBudget.count<AI_EXCHANGE_MAX_PER_DAY
    &&now()-S.aiBudget.last>=AI_EXCHANGE_MIN_GAP_MS;
@@ -5456,7 +5518,7 @@ async function playExchange(aId,bId,ctx="greeting",opts={}){
          else mem.lines.push(...cand.map(l=>l.text.slice(0,50)));}
      }catch(e){break;}}}
  // fell asleep while the AI was thinking: drop the exchange, log nothing
- if(charAsleep(aId)||charAsleep(bId)){exchangeBusy=false;return null;}
+ if(!allConscious([aId,bId])){exchangeBusy=false;return null;}
  if(!lines&&opts.scripted){lines=opts.scripted;aiWish=false;}
  if(!lines){
    aiTopic=null;aiWish=false;
@@ -5464,8 +5526,11 @@ async function playExchange(aId,bId,ctx="greeting",opts={}){
    lines=[{who:aId,text:lineCtx(aId,c2)},{who:bId,text:lineCtx(bId,c2)},
           {who:aId,text:lineCtx(aId,pick(["friendship","play","idle"]))},
           {who:bId,text:lineCtx(bId,pick(["friendship","idle","greeting"]))}];
-   if(chu.room===(npcState[aId]||{}).room&&aId!=="chu"&&bId!=="chu")
+   if(isConscious("chu")&&chu.room===(npcState[aId]||{}).room&&aId!=="chu"&&bId!=="chu")
      lines.splice(2,0,{who:"chu",text:lineCtx("chu","friendship")});}
+ // scripted/AI lines from anyone now non-conscious are dropped outright
+ lines=lines.filter(l=>isConscious(l.who));
+ if(lines.length<2){exchangeBusy=false;return null;}
  // Only lines actually spoken get logged: if someone falls asleep
  // mid-exchange their remaining lines are suppressed (zzz only) and
  // never enter the Chat Log or the wish inbox.
@@ -5492,6 +5557,7 @@ for(const id of ALL_IDS)
   S.chat[id]=S.chat[id]||{log:[],mem:[]};
 S.recentLines=S.recentLines||[];
 function remember(id,text){
+ if(!isConscious(id))return; // no conversation memories while asleep
  const c=S.chat[id];if(!c)return;
  c.mem.unshift(text.slice(0,140));c.mem=c.mem.slice(0,12);}
 function townContext(id){
@@ -5795,6 +5861,7 @@ function xmasMorning(){
  toast("🎄 Merry Christmas! Santa came in the night! 🎁");
  log("🎄 Christmas morning — gifts under every tree!");
  ids.forEach((id,i)=>setTimeout(()=>{
+   if(!isConscious(id))return; // asleep: gift waits, no line/reaction
    const def=xmasOpenGift(id);if(!def)return;
    if(id==="chu"){say(XMAS_OPEN_LINES.chu,4.4);
      hearts(chu.x,chu.y-140,10,"🎄");startHop(46);}
@@ -5949,7 +6016,7 @@ function startEvent(ev){
    ev.id.startsWith("birthday")?"birthday":"festival");}catch(e){}
  toast(ev.icon+" "+ev.name+" today! "+ev.desc);
  log(ev.icon+" "+ev.name+" — everyone gathers in the "+ROOMNAMES[ev.room],ALL_IDS);
- const ids=ALL_IDS;
+ const ids=ALL_IDS.filter(id=>isConscious(id));
  ids.forEach((id,i)=>{
    const spot=(EVENT_SPOTS_BY_ROOM[ev.room]||EVENT_SPOTS_FRIEND)[i];
    const arrive=()=>{
@@ -6002,7 +6069,11 @@ function eventsTick(dt){
  eventCheckT-=dt;if(eventCheckT>0)return;eventCheckT=20;
  eventCatchUp();
  const ev=activeEvent();
- if(ev&&!S.sleeping&&!isStorm())startEvent(ev);}
+ if(!ev||isStorm())return;
+ // Chu non-conscious (noon nap): town events wait for her; a villager
+ // birthday party still starts and she joins when she wakes
+ if(!isConscious("chu")&&!(ev.host&&ev.host!=="chu"))return;
+ startEvent(ev);}
 
 /* ---------- birthday party (nick, Dec 12) ----------
    A temporary table is set up in the birthday villager's home with
@@ -6057,7 +6128,7 @@ function startBirthdayParty(ev){
    toast("🎂 "+ev.name+"! Keepsake: "+ev.reward.itemName);
    save();updateHUD();},20000);}
 function partyGoToSpot(g){
- const bp=birthdayParty;if(!bp)return;
+ const bp=birthdayParty;if(!bp||!isConscious(g.id))return;
  g.lastGo=now();
  const arrive=()=>{if(birthdayParty!==bp)return;
    const a=partyActor(g.id);a.face="front";
@@ -6069,6 +6140,7 @@ function partyGoToSpot(g){
  else npcGo(NPCS.find(n=>n.id===g.id),bp.room,g.spot,arrive,{purpose:"birthday party"});}
 function partyGrabPlate(g){
  const bp=birthdayParty,a=partyActor(g.id);
+ if(!isConscious(g.id))return;
  g.stage="eat";g.stageAt=now();a.cakeFrame=0;a.eventSprite=null;
  logAct(g.id,"birthday-cake",MEM_NAMES[g.id]+" ate birthday cake at "+
    CHARNAME[bp.host]+"'s party 🍰🎂",1200,[g.id,bp.host]);
@@ -6095,17 +6167,18 @@ function endBirthdayParty(){
 function partyTick(dt){
  const bp=birthdayParty;if(!bp)return;
  if(now()>=bp.endMs||isBedtime()){endBirthdayParty();return;}
- if(!S.sleeping)busy(20); // Chu stays at the party
+ if(isConscious("chu"))busy(20); // Chu stays at the party
  bp.lineT-=dt;
  if(bp.lineT<=0){bp.lineT=rnd(13,22);
    const here=bp.guests.filter(g=>["eat","hangout","waitGrab"].includes(g.stage)
-     &&partyActor(g.id).room===bp.room);
+     &&isConscious(g.id)&&partyActor(g.id).room===bp.room);
    if(here.length){const g=pick(here);
      partySay(g.id,g.id===bp.host?pick(BDAY_LINES.host):pick(BDAY_LINES.guest));
      const a=partyActor(g.id);
      if(g.stage==="hangout"&&g.id!=="chu")npcAnim(a,pick(["cheer","wave","flavor"]),1.8);
      partySparkle(a.x,a.y-120,bp.room,pick(["🎈","✨","💗"]));}}
  for(const g of bp.guests){
+   if(!isConscious(g.id))continue; // napping guest/host: no party actions
    const a=partyActor(g.id),e=(now()-g.stageAt)/1000;
    if(g.stage==="coming"){
      if(a.room===bp.room&&!a.travel&&!a.path.length
@@ -6476,15 +6549,18 @@ function applyShare(askerId,helperId,share){
    " with hungry "+CHARNAME[askerId]+" 🍽️💗");
  save();updateHUD();}
 function foodAskScene(askerId,helperId,room,done){
+ if(!allConscious([askerId,helperId])){if(done)done(false);return;}
  const share=pickShare(helperId);
  const ask=pick(FOOD_ASK_LINES[askerId]);
  charSay(askerId,ask,4);
  const lines=[{who:askerId,text:ask}];
  setTimeout(()=>{
+   if(!allConscious([askerId,helperId])){if(done)done(false);return;}
    if(share){
      const give=pick(FOOD_SHARE_LINES[helperId])+" "+share.icon;
      charSay(helperId,give,4);lines.push({who:helperId,text:give});
      setTimeout(()=>{
+       if(!allConscious([askerId,helperId])){if(done)done(false);return;}
        applyShare(askerId,helperId,share);
        const thanks=pick(FOOD_THANKS_LINES[askerId]);
        charSay(askerId,thanks,4);lines.push({who:askerId,text:thanks});
@@ -6501,13 +6577,13 @@ function foodAskScene(askerId,helperId,room,done){
      if(done)done(false);
    }},2100);}
 function chuAskForFood(){
- if(S.sleeping||chu.travel||isBedtime())return false;
+ if(!isConscious("chu")||chu.travel||isBedtime())return false;
  S.foodHelp=S.foodHelp||{};
  if(now()-(S.foodHelp.chu||0)<30*60*1000)return false;
  // best friend who actually has something to share goes first
- const helpers=NPCS.filter(n=>pickShare(n.id))
+ const helpers=NPCS.filter(n=>isConscious(n.id)&&pickShare(n.id))
    .sort((a,b)=>(S.friends[b.id]||0)-(S.friends[a.id]||0));
- const npc=helpers[0]||pick(NPCS),st=npcState[npc.id];
+ const npc=helpers[0]||pick(NPCS.filter(n=>isConscious(n.id))),st=npcState[npc.id];
  S.foodHelp.chu=now();save();
  say("No food and no coins… I'll ask "+npc.name+" for help! 🥺💙",3.8);
  busy(4);
@@ -6533,13 +6609,13 @@ function chuAskForFood(){
  return true;}
 function npcAskForFood(npc){
  const st=npcState[npc.id],v=S.villagers[npc.id];
- if(st.travel||isBedtime()||isWindDown()||isStorm())return false;
+ if(!isConscious(npc.id)||st.travel||isBedtime()||isWindDown()||isStorm())return false;
  S.foodHelp=S.foodHelp||{};
  if(now()-(S.foodHelp[npc.id]||0)<2*3600*1000)return false;
  // helpers: other villagers + Chu (if awake and not in AR), whoever
  // has something to share, closest bond first
- const cand=[...NPCS.filter(n=>n.id!==npc.id).map(n=>n.id),
-   ...(!S.sleeping&&chu.room!=="ar"?["chu"]:[])]
+ const cand=[...NPCS.filter(n=>n.id!==npc.id&&isConscious(n.id)).map(n=>n.id),
+   ...(isConscious("chu")&&chu.room!=="ar"?["chu"]:[])]
    .filter(id=>pickShare(id));
  if(!cand.length)return false;
  const bond=id=>id==="chu"?(S.friends[npc.id]||0):bondOf(npc.id,id);
@@ -6914,9 +6990,10 @@ let npcT=5,meetT=15,forageT=45,sellT=35,bankT=25;const meetCooldown={};
 // villagers who bump into each other (town, park, shops, visits) stop
 // and chat — AI when the exchange budget allows, scripted otherwise
 function meetCheck(){
- if(S.sleeping||isStorm()||exchangeBusy||isBedtime())return;
+ if(isStorm()||exchangeBusy||isBedtime())return;
  for(let i=0;i<NPCS.length;i++)for(let j=i+1;j<NPCS.length;j++){
   const a=NPCS[i],b=NPCS[j],sa=npcState[a.id],sb=npcState[b.id];
+  if(!allConscious([a.id,b.id]))continue;
   if(sa.travel||sb.travel)continue;
   if(sa.room!==sb.room)continue;
   if(Math.hypot(sa.x-sb.x,sa.y-sb.y)>150)continue;
@@ -6965,7 +7042,7 @@ function npcLife(dt){
  forageT-=dt;
  if(forageT<=0){forageT=rnd(70,130);
    if(!isStorm()&&!isBedtime()&&!isWindDown()){
-     const npc=pick(NPCS.filter(n=>!onDuty(n.id))),
+     const npc=pick(NPCS.filter(n=>!onDuty(n.id)&&isConscious(n.id))),
        st=npcState[npc.id],node=pick(ripeNodes());
      if(node&&!st.travel&&st.cookUntil<=now()&&st.eatUntil<=now()
         &&now()>st.visitUntil){
@@ -6986,7 +7063,7 @@ function npcLife(dt){
  sellT-=dt;
  if(sellT<=0){sellT=rnd(55,110);
    if(!isStorm()&&!isBedtime()&&!isWindDown()&&phase()!=="night")
-     npcSellTrip(pick(NPCS));}
+     npcSellTrip(pick(NPCS.filter(n=>isConscious(n.id))));}
  bankT-=dt;bankDaily();
  if(bankT<=0){bankT=rnd(60,120);
    if(!isStorm()&&!isBedtime()&&!isWindDown()&&bizOpen("bank")){
@@ -7000,15 +7077,16 @@ function npcLife(dt){
  if(friendEventT<=0){friendEventT=rnd(70,130);friendshipEvent();}
  npcT-=dt;
  if(npcT<=0){npcT=rnd(50,100);
-   const friends=NPCS.filter(n=>!onDuty(n.id)&&(S.friends[n.id]||0)>=2
+   const friends=NPCS.filter(n=>!onDuty(n.id)&&isConscious(n.id)&&(S.friends[n.id]||0)>=2
      &&!npcState[n.id].travel);
-   if(friends.length&&Math.random()<0.6&&!S.sleeping&&!isBedtime()&&!isWindDown()){
+   if(friends.length&&Math.random()<0.6&&isConscious("chu")&&!isBedtime()&&!isWindDown()){
      const npc=pick(friends),st=npcState[npc.id];
      const kind=pick(["visit","park","walk"]);
      if(kind==="visit"&&["living","kitchen","garden"].includes(chu.room)){
        // walks over to Chu's house and in through the door
        const dest=chu.room;
        npcGo(npc,dest,[300,540],()=>{
+         if(!allConscious(["chu",npc.id]))return; // Chu napping: no visit scene
          npcAnim(st,"wave",1.6);
          say(npc.name+" came to hang out! 💗");log(npc.name+" visited Chu 💗",[npc.id,"chu"]);
          if(chu.room==="kitchen"&&now()>=cookTogetherCd){
