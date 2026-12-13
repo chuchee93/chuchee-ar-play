@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.29.20";
+const W=420,H=760,VERSION="1.29.21";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -1018,15 +1018,15 @@ for(const n of NPCS){
 const DOOR_LABELS={living:"🏠 Home",kitchen:"🍳 Kitchen",bedroom:"🛏️ Bedroom",
  bathroom:"🛁 Bathroom",garden:"🌻 Garden",town:"🏘️ Town",park:"🌳 Park",shop:"🐾 Paw Shop"};
 function doorPoint(room,next){return DOOR_POINTS[room]?.[next]||[210,716];}
-/* Town bottom quick-access shortcuts (nick): generous camera tap zones.
+/* Town bottom quick-access shortcuts (nick): slim camera tap pills.
    One shared rect list drives BOTH the drawn pills and the tap test, so
-   what nick sees is exactly what he can tap. Park ends at x=312, clear
+   what nick sees is exactly what he can tap. Park ends at x=292, clear
    of the paw button (DOM, bottom-right, ~x>=327 on a 360px-wide phone,
    >=334 on nick's) — no overlap, paw always wins its own corner. */
 const TOWN_SHORTCUTS=[
- {room:"garden",label:"🌻 Garden ↓",r:[4,700,106,54]},
- {room:"living",label:"🏠 Chu's house ↓",r:[114,700,122,54]},
- {room:"park",label:"🌳 Park ↓",r:[240,700,72,54]}];
+ {room:"garden",label:"🌻 Garden ↓",r:[6,724,92,32]},
+ {room:"living",label:"🏠 Chu's house ↓",r:[102,724,118,32]},
+ {room:"park",label:"🌳 Park ↓",r:[224,724,68,32]}];
 function routeRooms(from,to){
  if(from===to)return[from];
  const prev={[from]:null},q=[from];
@@ -3215,10 +3215,10 @@ function drawRoom(){
    rr(31,686,10,16,3,"#5a4632");rr(21,670,30,18,7,"#3f8cff");
    ctx.font="12px serif";ctx.fillText("✉️",36,680);
    for(const sc of TOWN_SHORTCUTS){const[x,y,w,h]=sc.r;
-     rr(x,y,w,h,14,"#fff8ece6");
-     ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;
-     ctx.beginPath();ctx.roundRect(x,y,w,h,14);ctx.stroke();
-     ctx.fillStyle="#17365e";ctx.font="bold 13px sans-serif";
+     rr(x,y,w,h,16,"#fff8ece6");
+     ctx.strokeStyle="#8a5a33";ctx.lineWidth=1.5;
+     ctx.beginPath();ctx.roundRect(x,y,w,h,16);ctx.stroke();
+     ctx.fillStyle="#17365e";ctx.font="bold 11.5px sans-serif";
      ctx.fillText(sc.label,x+w/2,y+h/2);}}
  else if(r==="shop"){wallRoom("#f7e3c8","#b98a5e");
    rr(30,180,80,90,8,"#a9744f");rr(310,180,80,90,8,"#a9744f");
