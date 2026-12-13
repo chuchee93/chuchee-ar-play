@@ -9,10 +9,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chuchee">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="favicon.ico?v=1.34.9" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.34.9">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=1.34.9">
-<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=1.34.9">
+<link rel="icon" href="favicon.ico?v=1.35.0" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.35.0">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=1.35.0">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=1.35.0">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#10233f;font-family:"Baloo 2","Comic Sans MS",system-ui,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -94,7 +94,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.34.9";
+const W=420,H=760,VERSION="1.35.0";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -1056,9 +1056,9 @@ function npcLibraryTrip(npc){
  return true;}
 let libraryT=40;
 function libraryTick(dt){ // villagers visit the library during hours
- libraryT-=dt;if(libraryT>0)return;libraryT=rnd(70,140);
+ libraryT-=dt;if(libraryT>0)return;libraryT=rnd(180,300);
  if(!bizCustomerEntry("library")||isStorm()||isBedtime()||isWindDown())return;
- const cand=NPCS.filter(n=>!onDuty(n.id)&&isConscious(n.id)&&
+ const cand=NPCS.filter(n=>!onDuty(n.id)&&isConscious(n.id)&&!committed(n.id)&&
    (libraryDueSoon(n.id)||now()-(libraryState().lastVisit[n.id]||0)>6*3600*1000));
  if(cand.length)npcLibraryTrip(pick(cand));}
 /* pick a basket of surplus: keep a small reserve unless coins are low */
@@ -1227,6 +1227,7 @@ const SPRITES=["dir-front","dir-back","dir-left","dir-right","dir-se","dir-sw","
  ...["hop-crouch","hop-air","wave","cheer","sit","blink","talk","flavor","sleep-0","sleep-1"].map(a=>"npc-"+n.id+"-"+a),
  ...["cook","eat"].flatMap(k=>[0,1,2,3].map(i=>"npc-"+n.id+"-"+k+"-"+i))]),
  ...["cook","eat"].flatMap(k=>[0,1,2,3].map(i=>"chu-"+k+"-"+i)),"chu-sleep-0","chu-sleep-1",
+ "chu-cuddle-0","chu-cuddle-1",...NPCS.flatMap(n=>[0,1].map(i=>"npc-"+n.id+"-cuddle-"+i)),
  ...Array.from({length:8},(_,i)=>"chu-cake-"+i),
  ...NPCS.flatMap(n=>Array.from({length:8},(_,i)=>"npc-"+n.id+"-cake-"+i)),
  ...Array.from({length:6},(_,i)=>"chu-snow-"+i),
@@ -1257,7 +1258,7 @@ const BDAY_BIN_SPOT=[331,440];
 // collider: [x,y,w,h,label]
 const ROOMS={
  living:{indoor:true,colliders:[[30,282,180,88,"couch"],[300,250,90,120,"bookshelf"],[20,520,70,50,"coffee table"],[150,540,120,86,"fireplace"],[382,592,18,52,"floor lamp"],[38,622,92,36,"dog bed"],[338,540,44,44,"flower pot"]],
-   spots:{couch:[120,385],read:[345,400],flower:[250,645],window:[252,300]}},
+   spots:{couch:[120,388],read:[345,400],flower:[250,645],window:[252,300]}},
  kitchen:{indoor:true,colliders:[[20,240,90,150,"fridge"],[150,288,140,72,"stove counter"],[300,480,90,70,"table"],[38,569,84,32,"food bowl"]],
    spots:{fridge:[132,420],table:[345,580],bowl:[142,592],oven:[220,398]}},
  bathroom:{indoor:true,colliders:[[30,282,170,90,"tub"],[314,292,62,92,"toilet"],[300,480,90,60,"sink"]],
@@ -1314,12 +1315,12 @@ const ROOMS={
    [52,490,130,34,"bandstand front rail"],[238,490,130,34,"bandstand front rail"],
    [120,486,12,6,"music stand"],[176,486,12,6,"music stand"],[232,486,12,6,"music stand"],[288,486,12,6,"music stand"]],
    spots:{bench:[210,620],pond:[250,620],grass:[210,610],bandstand:[210,545]}},
- "friend-mochi":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"shop counter"],[18,536,80,104,"bookshelf"]],spots:{couch:[120,385],counter:[322,420]}},
- "friend-clover":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"shop counter"],[18,536,80,104,"bookshelf"]],spots:{couch:[120,385],counter:[322,420]}},
- "friend-pip":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"shop counter"],[18,536,80,104,"bookshelf"]],spots:{couch:[120,385],counter:[322,420]}},
- "friend-bramble":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"shop counter"],[18,536,80,104,"bookshelf"]],spots:{couch:[120,385],counter:[322,420]}},
- "friend-penny":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"ledger desk"],[18,536,80,104,"bookshelf"]],spots:{couch:[120,385],counter:[322,420]}},
- "friend-juniper":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"library desk"],[18,536,80,104,"bookshelf"]],spots:{couch:[120,385],counter:[322,420]}},
+ "friend-mochi":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"shop counter"],[18,536,80,104,"bookshelf"]],spots:{couch:[120,388],counter:[322,420]}},
+ "friend-clover":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"shop counter"],[18,536,80,104,"bookshelf"]],spots:{couch:[120,388],counter:[322,420]}},
+ "friend-pip":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"shop counter"],[18,536,80,104,"bookshelf"]],spots:{couch:[120,388],counter:[322,420]}},
+ "friend-bramble":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"shop counter"],[18,536,80,104,"bookshelf"]],spots:{couch:[120,388],counter:[322,420]}},
+ "friend-penny":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"ledger desk"],[18,536,80,104,"bookshelf"]],spots:{couch:[120,388],counter:[322,420]}},
+ "friend-juniper":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"library desk"],[18,536,80,104,"bookshelf"]],spots:{couch:[120,388],counter:[322,420]}},
  ar:{indoor:false,colliders:[],spots:{}}};
 const PLOTPOS=Array.from({length:12},(_,i)=>[55+(i%4)*85,330+Math.floor(i/4)*105]);
 const VPLOTPOS=Array.from({length:6},(_,i)=>[75+(i%3)*135,370+Math.floor(i/3)*155]); // plots in the dedicated growing room
@@ -1543,7 +1544,7 @@ function stepPhysics(dt){
    chu.squashUntil=now()+140; // landing squash: weight hitting the ground
  }}
 let ball=null,particles=[],npcState={};
-for(const n of NPCS)npcState[n.id]={room:n.home,x:rnd(90,330),y:rnd(420,600),path:[],t:rnd(2,8),visitUntil:0,face:"front",step:0,airY:0,vy:0,hopping:false,squashUntil:0,anim:null,animUntil:0,talkUntil:0,blinkNext:Date.now()+rnd(1500,4500),blinkUntil:0,speed:70,travel:null,doorFade:1};
+for(const n of NPCS)npcState[n.id]={room:n.home,x:rnd(90,330),y:rnd(420,600),path:[],t:rnd(20,50),visitUntil:0,face:"front",step:0,airY:0,vy:0,hopping:false,squashUntil:0,anim:null,animUntil:0,talkUntil:0,blinkNext:Date.now()+rnd(1500,4500),blinkUntil:0,speed:70,travel:null,doorFade:1};
 // 8-direction facing from a movement vector (screen coords: +y = toward viewer)
 function dir8(dx,dy){const a=Math.atan2(dy,dx)*180/Math.PI;
  if(a>=-22.5&&a<22.5)return"right";if(a>=22.5&&a<67.5)return"se";
@@ -1573,6 +1574,9 @@ function npcSprite(npc,st){
    return{name:"npc-"+id+"-cook-"+(e>st.cookSecs-1.2?3:e>st.cookSecs-2.4?2:Math.floor(e*2.2)%2)};}
  if(st.eatUntil>now()){const e=(now()-st.eatStart)/1000+(st.eatOff||0);
    return{name:"npc-"+id+"-eat-"+[0,1,2,1,3,2][Math.floor(e*1.4)%6]};}
+ if(st.couchUntil>now()&&!st.path.length){
+   if(st.couchKind==="cuddle")return{name:"npc-"+id+"-cuddle-"+(st.couchSide||0)};
+   return{name:"npc-"+id+"-sit"};} // relax/read seated ON the couch cushion
  if(st.anim&&now()<st.animUntil)return{name:"npc-"+id+"-"+st.anim};
  if(st.hopping||st.airY>0)return{name:"npc-"+id+((st.airY||0)>7?"-hop-air":"-hop-crouch")};
  if(st.path.length){const i=Math.floor(st.step*0.85)%4;
@@ -4624,6 +4628,7 @@ function currentSprite(){
    return{name:"chu-cook-"+(e>total-1.1?3:e>total-2.2?2:Math.floor(e*2.2)%2)};}
  if(chu.pose==="eatmeal"){const e=(now()-(chu.poseStart||now()))/1000;
    return{name:"chu-eat-"+[0,1,2,1,3,2][Math.floor(e*1.4)%6]};}
+ if(chu.pose==="cuddle")return{name:"chu-cuddle-"+(chu.couchSide||0)};
  if(chu.pose){const map={sit:"pose-0",dangle:"pose-1",lay:"pose-2",sleep:"chu-sleep-0",stretch:"pose-4",
    grab:"action-0",carry:"action-1",eat:"action-2",read:"action-3",water:"action-4",wave:"action-5",
    snow0:"chu-snow-0",snow1:"chu-snow-1",snow2:"chu-snow-2",snow3:"chu-snow-3",snow4:"chu-snow-4",snow5:"chu-snow-5",
@@ -4670,7 +4675,7 @@ function drawSprite(name,x,y,h=FIGH,flip=false,sx=1,sy=1,rot=0){
  return cw;}
 // figure height as a fraction of standing height, per sprite (for head/bubble/tap math)
 const SPR_FRAC={"pose-0":.69,"pose-1":.88,"pose-2":.31,"pose-3":.30,"chu-sleep-0":.50,"chu-sleep-1":.50,"pose-4":.98,
- "action-0":.71,"chu-snow-0":.72,"chu-snow-1":.96,"chu-snow-2":.98,"chu-snow-3":.97,"chu-snow-4":.95,"chu-snow-5":.93,"chu-eat-0":.82,"chu-eat-1":.82,"chu-eat-2":.82,"chu-eat-3":.82,"action-3":.73,"action-4":.95,"hop-1":.79,"hop-3":.77,"hop-5":.73};
+ "action-0":.71,"chu-cuddle-0":.76,"chu-cuddle-1":.76,"chu-snow-0":.72,"chu-snow-1":.96,"chu-snow-2":.98,"chu-snow-3":.97,"chu-snow-4":.95,"chu-snow-5":.93,"chu-eat-0":.82,"chu-eat-1":.82,"chu-eat-2":.82,"chu-eat-3":.82,"action-3":.73,"action-4":.95,"hop-1":.79,"hop-3":.77,"hop-5":.73};
 const sprH=name=>FIGH*(SPR_FRAC[name]||1);
 
 function drawBasket(x,y,face,items,scale=1){
@@ -4832,6 +4837,11 @@ function drawNPCs(){
    if(IMG[spr])drawSprite(spr,st.x,st.y-lift,FIGH*ns*sbScale,!!sel.flip,sx,sy,rot);
    else if(IMG["npc-"+npc.id])drawSprite("npc-"+npc.id,st.x,st.y-lift,FIGH*ns*sbScale,false,sx,sy,rot);
    else{ctx.font="64px serif";ctx.fillText(npc.emoji,st.x,st.y-70);}
+   if(st.couchUntil>now()&&st.couchKind==="read"&&!st.path.length){
+     ctx.font="30px serif";ctx.fillText("📖",st.x,st.y-52*ns);}
+   if(st.couchUntil>now()&&st.couchKind==="cuddle"&&!st.path.length
+      &&Math.floor(performance.now()/1600)%2===0)
+     hearts(st.x,st.y-104*ns,1,"💗");
    drawBasket(st.x,st.y-lift,st.face,st.carryBasket,ns*0.5);
    if(st.coffeeUntil>now())drawCoffeeMug(st.x,st.y-lift,FIGH*ns/101);
    if(st.brushUntil>now())drawToothbrush(st.x,st.y-lift,FIGH*ns/101,st.brushStart);
@@ -5168,16 +5178,21 @@ function stepBallVillager(dt){
      save();updateHUD();}}}
 function actRead(){
  const[sx,sy]=ROOMS.living.spots.couch;
- chuGo("living",[sx,sy],()=>{chu.x=120;chu.y=356;setPose("read",6);
+ chuGo("living",[sx,sy],()=>{chu.x=120;chu.y=388;chu.couchUntil=now()+20*60e3;
+   chu.couchKind="read";chu.couchEnergyAt=now();chu.activityUntil=chu.couchUntil;
+   setPose("read",20*60);busy(20*60);
    say("Once upon a time… 📖");gainHappy(7);
    logChu("read","Chu read a storybook on the couch 📖💙",180);afterCare();});}
 function actSitLay(pose){
  // on the couch she sits/lays ON the cushion; elsewhere she settles where she is
  if(chu.room==="living"){const[sx,sy]=ROOMS.living.spots.couch;
    chuGo("living",[sx,sy],()=>{chu.x=120;
-     chu.y=pose==="lay"?362:pose==="dangle"?394:356;
-     setPose(pose,8);say(pose==="lay"?"Comfy… 💙":"Sitting pretty!");});}
- else{setPose(pose,8);say(pose==="lay"?"Comfy… 💙":"Sitting pretty!");}
+     chu.y=pose==="lay"?382:388; // ON the cushion, in FRONT of the couch back (nick)
+     chu.couchUntil=now()+18*60e3;chu.couchKind="relax";
+     chu.couchEnergyAt=now();chu.activityUntil=chu.couchUntil;
+     setPose(pose,18*60);busy(18*60);
+     say(pose==="lay"?"Comfy… 💙":"Sitting pretty!");});}
+ else{setPose(pose,120);say(pose==="lay"?"Comfy… 💙":"Sitting pretty!");}
  gainHappy(3);logChu("couch","Chu "+(pose==="lay"?"flopped on the couch":"sat and dangled her feet")+" 🛋️💙",240);
  afterCare();}
 function actWater(plotIdx){
@@ -5246,6 +5261,8 @@ function villagerActivity(id){const st=npcState[id];if(!st)return"";
  if(!isConscious(id))return"💤 sleeping";
  if(onDuty(id))return id==="bramble"?"🛒 running the Paw Shop":id==="penny"?"🏦 at the bank counter":"📚 at the library counter";
  if(st.travel)return"🚶 "+(st.travel.purpose||"walking");
+ if(st.couchUntil>now())return st.couchKind==="cuddle"?"💗 cuddling on the couch"
+   :st.couchKind==="read"?"📖 reading on the couch":"🛋️ relaxing on the couch";
  if(st.cookUntil>now())return"🍳 cooking";
  if(st.eatUntil>now())return"🍽️ eating";
  if(st.cakeFrame!=null)return"🎂 birthday cake";
@@ -5334,8 +5351,10 @@ function chuVisitFriend(id,opts={}){
    S.friends[id]=clamp((S.friends[id]||0)+0.3,0,10);
    if(S.friends[id]>=5)award("besties");
    log("Chu hung out with "+npc.name+" 💗",["chu",npc.id]);afterCare();
-   setTimeout(()=>{if(st.room===chu.room&&!st.travel)
-     playExchange("chu",id,"friendship");},1600);
+   setTimeout(()=>{if(st.room!==chu.room||st.travel)return;
+     if((chu.room==="living"||isFriendLiving(chu.room))&&Math.random()<0.6)
+       startCouch("chu",id,chu.room==="living"?"chu":id,couchKindPick());
+     else playExchange("chu",id,"friendship");},1600);
    if(opts.returnHome)setTimeout(()=>{
      if(!chu.travel&&!chu.pose&&!S.sleeping&&chu.room!=="living"){
        say("Bye "+npc.name+"! Heading home 💙",3);
@@ -5760,7 +5779,7 @@ function useToy(id){if((S.inv.toys[id]||0)<=0)return;const t=TOYS.find(x=>x.id==
  logChu("toy-"+id,"Chu played with her "+t.name+" "+t.icon,180);afterCare();closePanel();}
 // friendship event: good friends visit, help-water (only if a watering is
 // still needed today), hang out and play together — visible in the world
-let friendEventT=rnd(40,80);
+let friendEventT=rnd(120,240);
 
 /* ---------- cooking & shared meals (scripted, zero AI tokens) ----------
    Fresh whole-frame cook/eat sprite sheets for every character.
@@ -5782,7 +5801,7 @@ const MEAL_LINES={
  bramble:["Now THAT is a fine meal. 🦊","Worth every coin — and it's free!","Good food, good company.","Bramble approved. Five stars."],
  penny:["Exquisite. Logged under 'best meals'. 🦉","Good food, good company — priceless.","Seconds? The ledger allows it.","Hoo, that was lovely."],
  juniper:["Mmm — five stars, would read again. 🦌🍽️","Good food, good company, good story.","Seconds? The library allows it.","That meal deserves a bookmark."]};
-function npcCook(npc,secs=8,line){
+function npcCook(npc,secs=25,line){
  if(isBedtime()||!isConscious(npc.id))return false;
  const st=npcState[npc.id],v=S.villagers[npc.id];
  if(st.travel)return null; // still walking there: cook on arrival
@@ -5814,7 +5833,7 @@ function sharedMeal(aId,bId,room,dish){
  if(!allConscious([aId,bId]))return null; // asleep = no meal, no chat log
  // both sit at the table, eat with offset bite/chew/talk cycles,
  // alternating scripted meal dialogue, friendship/bond boost
- const secs=13,until=now()+secs*1000;
+ const secs=30,until=now()+secs*1000;
  const A=seatFor(room,0),B=seatFor(room,1);
  mealState={room,table:A.table,until};
  const place=(id,seat,off)=>{
@@ -5891,15 +5910,15 @@ function maybeCookTogether(recipe){
  return true;}
 let mealT=35;
 function villagerMealTick(dt){
- mealT-=dt;if(mealT>0)return;mealT=rnd(80,140);
+ mealT-=dt;if(mealT>0)return;mealT=rnd(180,300);
  const h=etParts().hour;
  if(h>=22||h<6||S.sleeping&&chu.room==="ar")return;
  // a villager cooks at home from their garden (visible if you visit),
  // sometimes inviting their best friend to cook + share the meal
- const cook=pick(NPCS.filter(n=>!onDuty(n.id)&&isConscious(n.id))),st=npcState[cook.id];
+ const cook=pick(NPCS.filter(n=>!onDuty(n.id)&&isConscious(n.id)&&!committed(n.id))),st=npcState[cook.id];
  if(st.travel||st.cookUntil>now()||st.eatUntil>now())return;
  if(Math.random()<0.45&&!isStorm()){
-   const others=NPCS.filter(n=>n.id!==cook.id&&!onDuty(n.id)&&isConscious(n.id))
+   const others=NPCS.filter(n=>n.id!==cook.id&&!onDuty(n.id)&&isConscious(n.id)&&!committed(n.id))
      .sort((x,y)=>bondOf(cook.id,y.id)-bondOf(cook.id,x.id));
    const friend=others[0],fs=npcState[friend.id];
    if(!fs.travel&&fs.cookUntil<=now()&&fs.eatUntil<=now()){
@@ -5912,10 +5931,129 @@ function villagerMealTick(dt){
      setTimeout(()=>{if(chu.room===friendSub(cook.id,"kitchen"))
        sharedMeal("chu",cook.id,friendSub(cook.id,"kitchen"),st.cookDish);},9800);},
    {purpose:"home to cook"});}
+
+/* ---------- couch relax / read / cuddle (nick, Dec 13) ----------
+   Sitting on the couch is a real hangout activity for everyone:
+   friends settle side by side on the cushion (seated IN FRONT of
+   the couch back — the old y=356 seat sorted behind the couch
+   front edge at y=370, so she vanished behind it), relax, read
+   books together, or cuddle with fresh lean-in sprites for all
+   seven. Sessions are long and committed (nick: actions changed
+   too rapidly) — decisions happen far less often, and only an
+   urgent need (bathroom/hunger/cleanliness/energy), bedtime,
+   duty or storm breaks a session early. Couch time restores
+   energy: +10% every 30 minutes on the couch. */
+const COUCH_SEATS=[[78,388],[162,388]],COUCH_CENTER=[120,388];
+const COUCH_MINS=35; // a proper sit-down, not a blink
+const actorOf=id=>id==="chu"?chu:npcState[id];
+const committed=id=>{const a=actorOf(id);
+ return !!a&&(a.couchUntil>now()||a.activityUntil>now());};
+function urgentNeed(id){
+ if(id==="chu"){const n=S.needs;
+  return n.bathroom>=85||n.hunger<=25||n.cleanliness<=25||n.energy<=25;}
+ const v=S.villagers[id];return (v.hunger??70)<=25||(v.energy??75)<=20;}
+function clearCouch(id){const a=actorOf(id);if(!a)return;
+ a.couchUntil=0;a.activityUntil=0;a.couchKind=null;a.couchPartner=null;
+ if(id==="chu"&&["cuddle","read","sit","dangle","lay"].includes(chu.pose))
+   chu.pose=null;}
+const COUCH_LINES={
+ relax:{chu:["Couch time is the best time. 💙","Just sitting with you makes the day softer."],
+  mochi:["Mrrp… this cushion knows my shape now.","Warm couch, warm friend. Perfect."],
+  clover:["Even bunnies need a sit-down sometimes.","My ears are relaxed. That means I'm happy."],
+  pip:["A quiet perch with my favorite person.","Resting my wings, resting my heart."],
+  bramble:["Shop's closed, couch is open. 🦊","A fox could get used to this."],
+  penny:["Rest, properly scheduled. Hoo. 🦉","Even ledgers close for couch time."],
+  juniper:["Every good story has a quiet chapter.","Couch, friend, calm. Shelved under perfect."]},
+ read:{chu:["Read with me? This chapter is so good. 📖","Shh… the brave little boat is almost home."],
+  mochi:["Read the cozy part again, please.","Books and blankets — my two food groups."],
+  clover:["I love when the garden wins in stories.","One more page, then carrots."],
+  pip:["This story sings, listen…","Reading together is a duet."],
+  bramble:["A fine tale, fairly told. 🦊📖","Chapter by chapter, friend by friend."],
+  penny:["Reading in order, no skipped pages. 🦉","A book shared is interest earned."],
+  juniper:["This is the part I saved for you. 📚","Every reader deserves a couch companion."]},
+ cuddle:{chu:["Cuddle pile! You're my favorite pillow. 💗","Stay a while… you're so warm. 💙"],
+  mochi:["Mrrp… purring means don't move.","You're the sunbeam I choose."],
+  clover:["Bunny cuddles are legally binding. 💗","Your shoulder is the best pillow."],
+  pip:["Fluff to fluff, heart to heart.","I'll sing you a quiet song…"],
+  bramble:["Tail's wagging. Can't help it. 🦊💗","Best seat in town, right here."],
+  penny:["Hoo… affection, duly recorded. 🦉💗","Cuddles balance every ledger."],
+  juniper:["Quiet hearts make the best stories.","Lean on me, I'll lean on you."]}};
+function couchSettle(id,seat,side,kind,partner,mins){
+ const a=actorOf(id),until=now()+mins*60e3;
+ a.x=seat[0];a.y=seat[1];a.path=[];a.face="front";
+ a.couchUntil=until;a.couchKind=kind;a.couchSide=side;
+ a.couchPartner=partner;a.couchEnergyAt=now();a.activityUntil=until;
+ if(id==="chu"){setPose(kind==="cuddle"?"cuddle":kind==="read"?"read":"sit",
+   mins*60);busy(mins*60);gainHappy(6);}
+ else{a.visitUntil=Math.max(a.visitUntil||0,until+30000);
+   npcAnim(a,"sit",mins*60);a.t=mins*60;}
+ setTimeout(()=>{if(a.couchUntil&&a.couchUntil<=now()+1000){
+   const was=a.couchKind;clearCouch(id);
+   if(isConscious(id)&&!isBedtime()){
+     if(id==="chu")say("That was cozy. Stretch time! 💙",3.2);
+     else npcSay(id,"That was cozy. Stretch time! 🛋️",3.2);}}},
+  mins*60e3+500);}
+function startCouch(aId,bId,hostId,kind,mins=COUCH_MINS){
+ const ids=bId?[aId,bId]:[aId];
+ if(!allConscious(ids)||isBedtime())return false;
+ if(ids.some(id=>committed(id)||actorOf(id).travel||onDuty(id)))return false;
+ const room=hostId==="chu"?"living":NPCS.find(n=>n.id===hostId).home;
+ const seats=bId?COUCH_SEATS:[COUCH_CENTER];
+ let arrived=0;
+ const begin=()=>{if(++arrived<ids.length)return;
+   if(!allConscious(ids)||isBedtime())return;
+   ids.forEach((id,i)=>couchSettle(id,seats[i],i,kind,
+     bId?(id===aId?bId:aId):null,mins));
+   const lines=[];
+   const sayAs=(who,text)=>{lines.push({who,text});
+     if(who==="chu")say(text,3.8);else npcSay(who,text,3.8);};
+   sayAs(aId,pick(COUCH_LINES[kind][aId]));
+   if(bId)setTimeout(()=>{if(allConscious(ids))
+     sayAs(bId,pick(COUCH_LINES[kind][bId]));},2600);
+   setTimeout(()=>{if(lines.length&&allConscious(ids))
+     logConversation(lines,ROOMNAMES[room]||"Living Room",false,"couch");},
+     bId?5600:800);
+   hearts(120,300,9,kind==="cuddle"?"💗":kind==="read"?"📖":"🛋️");
+   const label=kind==="cuddle"?"cuddled on the couch 💗🛋️"
+     :kind==="read"?"read together on the couch 📖🛋️"
+     :"relaxed together on the couch 🛋️💗";
+   if(bId){
+     if(aId==="chu"||bId==="chu"){const o=aId==="chu"?bId:aId;
+       S.friends[o]=clamp((S.friends[o]||0)+0.4,0,10);
+       if(S.friends[o]>=5)award("besties");}
+     else S.bonds[bondKey(aId,bId)]=clamp(bondOf(aId,bId)+0.4,0,10);
+     log(CHARNAME[aId]+" & "+CHARNAME[bId]+" "+label,ids);}
+   else logAct(aId,"couch-"+kind,CHARNAME[aId]+" "
+     +(kind==="read"?"read on the couch 📖🛋️":"relaxed on the couch 🛋️"),240);
+   save();};
+ ids.forEach((id,i)=>{
+   if(id==="chu")chuGo(room,seats[i],begin,{purpose:"couch "+kind});
+   else{const st=npcState[id];
+     st.visitUntil=Math.max(st.visitUntil||0,now()+(mins+5)*60e3);
+     npcGo(NPCS.find(n=>n.id===id),room,seats[i],begin,
+       {purpose:"couch "+kind});}});
+ return true;}
+const couchKindPick=()=>pick(["relax","read","cuddle","cuddle","read"]);
+/* +10% energy every 30 minutes spent on the couch (nick) */
+function couchTick(){
+ for(const id of ALL_IDS){const a=actorOf(id);
+  if(!a||!(a.couchUntil>now()))continue;
+  if(!a.couchEnergyAt){a.couchEnergyAt=now();continue;}
+  while(now()-a.couchEnergyAt>=30*60e3){
+   a.couchEnergyAt+=30*60e3;
+   if(id==="chu"){S.needs.energy=clamp(S.needs.energy+10,0,100);
+     hearts(chu.x,chu.y-120,5,"⚡");
+     logChu("couch-energy","Chu recharged on the couch (+10% energy) ⚡🛋️",20);}
+   else{const v=S.villagers[id];
+     v.energy=clamp((v.energy??75)+10,0,100);
+     logAct(id,"couch-energy",CHARNAME[id]
+       +" recharged on the couch (+10% energy) ⚡🛋️",20);}
+   save();updateHUD();}}}
 function friendshipEvent(){
  if(isStorm())return null; // no visiting during a thunderstorm
  const pairs=[];for(let i=0;i<NPCS.length;i++)for(let j=i+1;j<NPCS.length;j++){
    if(onDuty(NPCS[i].id)||onDuty(NPCS[j].id))continue; // staffed counters
+   if(committed(NPCS[i].id)||committed(NPCS[j].id))continue; // settled in an activity
    if(!allConscious([NPCS[i].id,NPCS[j].id]))continue; // asleep: no visit
    pairs.push([NPCS[i],NPCS[j],bondOf(NPCS[i].id,NPCS[j].id)]);}
  pairs.sort((a,b)=>b[2]-a[2]);
@@ -5947,7 +6085,9 @@ function friendshipEvent(){
    S.bonds[bondKey(a.id,b.id)]=clamp(bondOf(a.id,b.id)+0.3,0,10);
    log(visitor.name+" visited "+host.name+" 💗",[visitor.id,host.id]);
    if(chu.room===host.home)say(visitor.name+" came to help "+host.name+"! 💗",3.6);
-   if(Math.random()<0.5&&!need.length){
+   if(!need.length&&Math.random()<0.55){
+     setTimeout(()=>startCouch(visitor.id,host.id,host.id,couchKindPick()),3000);}
+   else if(Math.random()<0.5&&!need.length){
      setTimeout(()=>cookTogether(visitor.id,host.id,friendSub(host.id,"kitchen")),3500);}
    else setTimeout(()=>playExchange(visitor.id,host.id,
      need.length?"garden":"play"),3000);
@@ -5966,7 +6106,7 @@ let routineT=0.5,wasBedtime=null;
 function cancelNpcActivity(st){
  st.cookUntil=0;st.eatUntil=0;st.visitUntil=0;st.bandFrame=null;
  st.eventSprite=null;st.snowUntil=0;st.coffeeUntil=0;st.brushUntil=0;
- st.cakeFrame=null;st.partyUntil=0;
+ st.cakeFrame=null;st.partyUntil=0;st.couchUntil=0;st.activityUntil=0;
  st.anim=null;st.animUntil=0;st.talkUntil=0;st.carryBasket=null;
  st.sellTrip=false;st.bankTrip=false;st.libraryTrip=false;st.readUntil=0;st.hopping=false;st.airY=0;hushNpc(st.id||"");}
 function enforceBedtime(){
@@ -6011,6 +6151,9 @@ function villagerRoutine(){
      st.wakeMemDay=etDay();
      if(st.sleepMemDay)logAct(npc.id,"wake",npc.name+" woke up in the morning ☀️",1200);}
    if(st.travel)continue;
+   if(committed(npc.id)&&!urgentNeed(npc.id)&&!isWindDown()
+      &&!(onDuty(npc.id)&&st.room!==({bramble:"shop",penny:"bank",juniper:"library"})[npc.id]))
+     continue; // settled in a long activity
    if(now()<st.visitUntil)continue;
    let room;
    if(isWindDown())room=npc.home;
@@ -7717,6 +7860,8 @@ function selfCare(){
     &&careReady("bedtime",600)){
    say(pick(["Bedtime… night night, town. 🌙💤","10 o'clock — I have to sleep. 💤"]),3.4);
    chu.pose=null;busy(3);actSleep("bed","bedtime");return true;}
+ if(committed("chu")&&!urgentNeed("chu"))return false; // settled: no rapid switching
+ if(committed("chu")&&urgentNeed("chu"))clearCouch("chu"); // urgent need wins
  if(chu.pose||now()<chu.busyUntil||chu.bakingUntil>now())return false;
  if(chu.path.length&&n.bathroom<85&&n.hunger>25)return false;
  if(n.bathroom>=50&&careReady("toilet",600)){
@@ -7829,7 +7974,7 @@ function brushTick(dt){
       ||st.cookUntil>now()||st.eatUntil>now())continue;
    npcBrush(npc,slot);}}
 /* ---------- autonomy: her own life ---------- */
-let autoT=rnd(4,8),wanderT=rnd(35,70);
+let autoT=rnd(30,60),wanderT=rnd(180,360);
 const IDLE_LINES=["La la la~ 🎵","What a nice day!","*sniff sniff* 🌼","I love my flower. 🌸",
  "Wonder what Mochi's doing…","*happy tail wag*","Cloud watching is the best.","Maybe a snack later…"];
 function autonomy(dt){
@@ -7838,13 +7983,14 @@ function autonomy(dt){
  if(selfCare())return; // scripted needs first, always
  if(birthdayParty&&chu.room===birthdayParty.room)return; // at the party
  if(S.sleeping||chu.pose||chu.path.length||now()<chu.busyUntil)return;
+ if(committed("chu"))return; // long activity: decide again later
  // nap window
  if(isNapTime()&&!S.sleeping){say("Nap time… noon already? 💤");
    chuGo("bedroom",ROOMS.bedroom.spots.bed,()=>{if(isNapTime()){
      S.sleeping=true;S.sleepKind="noon";ensureChuInBed();
      logChu("sleep-noon","Chu took her noon nap 💤",180);save();}});return;}
  autoT-=dt;wanderT-=dt;
- if(wanderT<=0){wanderT=rnd(45,90);
+ if(wanderT<=0){wanderT=rnd(300,600);
    // wander between areas on her own
    const dests=phase()==="night"||isStorm()?["bedroom","living"]:
      isRaining()?["living","kitchen","bedroom"]:["garden","park","town","easttown","libraryrow","living","kitchen"];
@@ -7863,7 +8009,7 @@ function autonomy(dt){
      chuGo(dest,roomHomeSpot(dest),null,{purpose:"wander"});
      toast("📍 Chuchee is heading to the "+ROOMNAMES[dest]);return;}}
  if(autoT>0)return;
- autoT=rnd(6,13);
+ autoT=rnd(60,120);
  const r=chu.room,roll=Math.random();
  if(roll<0.34){goTo(rnd(60,W-60),rnd(380,H-80),95);} // wander in room
  else if(roll<0.46){say(attentionToday()===0&&etParts().hour>=10
@@ -7873,8 +8019,10 @@ function autonomy(dt){
  else if(roll<0.62&&r==="garden"){goTo(rnd(60,W-60),rnd(560,H-80),95);}
  else if(roll<0.70&&r==="living"){const pose=pick(["read","dangle","lay"]);
    const[sx,sy]=ROOMS.living.spots.couch;goTo(sx,sy);
-   setTimeout(()=>{if(chu.room==="living"){chu.x=120;
-     chu.y=pose==="lay"?362:pose==="dangle"?394:356;setPose(pose,6);}},900);}
+   setTimeout(()=>{if(chu.room==="living"&&!chu.travel){chu.x=120;
+     chu.y=pose==="lay"?382:388;chu.couchUntil=now()+18*60e3;
+     chu.couchKind=pose==="read"?"read":"relax";chu.couchEnergyAt=now();
+     chu.activityUntil=chu.couchUntil;setPose(pose,18*60);busy(18*60);}},900);}
  else if(roll<0.78){ // laziness is dialogue flavor only now
    say(pick(["Later… I'm comfy. 😴","Five more minutes…","*flops* …okay, up I get. 💙",...IDLE_LINES]));}
  else{ // greet an NPC here
@@ -7892,10 +8040,11 @@ function meetCheck(){
   const a=NPCS[i],b=NPCS[j],sa=npcState[a.id],sb=npcState[b.id];
   if(!allConscious([a.id,b.id]))continue;
   if(sa.travel||sb.travel)continue;
+  if(committed(a.id)||committed(b.id))continue;
   if(sa.room!==sb.room)continue;
   if(Math.hypot(sa.x-sb.x,sa.y-sb.y)>150)continue;
   const key=bondKey(a.id,b.id);
-  if(now()-(meetCooldown[key]||0)<5*60*1000)continue;
+  if(now()-(meetCooldown[key]||0)<15*60*1000)continue;
   meetCooldown[key]=now();
   const ctx=sa.room==="park"?"play":sa.room==="town"||sa.room==="libraryrow"||sa.room==="easttown"?"greeting":
     ["shop","bank","library"].includes(sa.room)?"shop":contextNow(a.id);
@@ -7919,7 +8068,7 @@ function npcLife(dt){
      if(Math.hypot(st.x-ax,st.y-ay)>10){
        if(!st.path.length)st.path=findPath(st.room,st.x,st.y,ax,ay);}
      else{st.path=[];if(st.animUntil<=now())st.face="front";}
-     st.t=rnd(5,11);}
+     st.t=rnd(30,60);}
    st.t-=dt;
    if(st.travel){/* walking somewhere on purpose: no random detours */}
    else if(st.cookUntil>now()||st.eatUntil>now()||st.snowUntil>now()){st.path=[];}
@@ -7927,20 +8076,23 @@ function npcLife(dt){
      const g=birthdayParty.guests.find(g=>g.id===npc.id);
      if(!g||!["coming","trash","return"].includes(g.stage))st.path=[];}
    else if(isBedtime()){/* hard bedtime: no wander/hop/anim; routine walks them home */}
-   else if(st.t<=0){st.t=rnd(5,11);const roll=Math.random();
-     if(roll<0.62)st.path=findPath(st.room,st.x,st.y,rnd(60,W-60),rnd(400,H-90));
-     else if(roll<0.78)npcHop(st,rnd(22,40));
-     else if(roll<0.9)npcAnim(st,pick(["flavor","wave","cheer"]),1.8);
-     else npcAnim(st,"sit",4);}}
+   else if(committed(npc.id)&&!urgentNeed(npc.id)){st.path=[];st.t=rnd(30,60);}
+   else if(st.t<=0){st.t=rnd(45,90);const roll=Math.random();
+     if(roll<0.45)st.path=findPath(st.room,st.x,st.y,rnd(60,W-60),rnd(400,H-90));
+     else if(roll<0.55)npcHop(st,rnd(22,40));
+     else if(roll<0.68)npcAnim(st,pick(["flavor","wave","cheer"]),6);
+     else if(st.room===npc.home&&!onDuty(npc.id))
+       startCouch(npc.id,null,npc.id,pick(["relax","read"]),32);
+     else{st.activityUntil=now()+90e3;npcAnim(st,"sit",90);}}}
  const bt=isBedtime();
  if(wasBedtime===null)wasBedtime=bt;
  if(bt&&!wasBedtime){villagerRoutine();routineT=5;} // 22:00 sharp: cancel + go home now
  wasBedtime=bt;
- routineT-=dt;if(routineT<=0){routineT=bt?5:25;villagerRoutine();}
+ routineT-=dt;if(routineT<=0){routineT=bt?5:60;villagerRoutine();}
  forageT-=dt;
- if(forageT<=0){forageT=rnd(70,130);
+ if(forageT<=0){forageT=rnd(180,300);
    if(!isStorm()&&!isBedtime()&&!isWindDown()){
-     const npc=pick(NPCS.filter(n=>!onDuty(n.id)&&isConscious(n.id))),
+     const npc=pick(NPCS.filter(n=>!onDuty(n.id)&&isConscious(n.id)&&!committed(n.id))),
        st=npcState[npc.id],node=pick(ripeNodes());
      if(node&&!st.travel&&st.cookUntil<=now()&&st.eatUntil<=now()
         &&now()>st.visitUntil){
@@ -7959,11 +8111,11 @@ function npcLife(dt){
          },2600);
        },{purpose:"forage "+node.kind});}}}
  sellT-=dt;
- if(sellT<=0){sellT=rnd(55,110);
+ if(sellT<=0){sellT=rnd(150,260);
    if(!isStorm()&&!isBedtime()&&!isWindDown()&&phase()!=="night")
      npcSellTrip(pick(NPCS.filter(n=>isConscious(n.id))));}
  bankT-=dt;bankDaily();
- if(bankT<=0){bankT=rnd(60,120);
+ if(bankT<=0){bankT=rnd(150,260);
    if(!isStorm()&&!isBedtime()&&!isWindDown()&&bizOpen("bank")){
      const needy=NPCS.filter(n=>bankNeeds(n.id)&&
        (bizCustomerEntry("bank")&&!onDuty(n.id)
@@ -7972,12 +8124,12 @@ function npcLife(dt){
      if(needy.length){const npc=pick(needy);
        npcBankTrip(npc,bankNeeds(npc.id));}}}
  villagerMealTick(dt);villagerHungerTick(dt);villagerCoffeeTick(dt);
- meetT-=dt;if(meetT<=0){meetT=20;meetCheck();sleepyCheck();}
+ meetT-=dt;if(meetT<=0){meetT=45;meetCheck();sleepyCheck();}
  friendEventT-=dt;
- if(friendEventT<=0){friendEventT=rnd(70,130);friendshipEvent();}
+ if(friendEventT<=0){friendEventT=rnd(180,300);friendshipEvent();}
  npcT-=dt;
- if(npcT<=0){npcT=rnd(50,100);
-   const friends=NPCS.filter(n=>!onDuty(n.id)&&isConscious(n.id)&&(S.friends[n.id]||0)>=2
+ if(npcT<=0){npcT=rnd(150,280);
+   const friends=NPCS.filter(n=>!onDuty(n.id)&&isConscious(n.id)&&!committed(n.id)&&(S.friends[n.id]||0)>=2
      &&!npcState[n.id].travel);
    if(friends.length&&Math.random()<0.6&&isConscious("chu")&&!isBedtime()&&!isWindDown()){
      const npc=pick(friends),st=npcState[npc.id];
@@ -7993,6 +8145,9 @@ function npcLife(dt){
            cookTogetherCd=now()+20*60*1000;
            setTimeout(()=>{if(st.room==="kitchen"&&chu.room==="kitchen")
              cookTogether("chu",npc.id,"kitchen");},2200);}
+         else if(dest==="living")setTimeout(()=>{
+           if(st.room==="living"&&chu.room==="living")
+             startCouch("chu",npc.id,"chu",couchKindPick());},2200);
          else setTimeout(()=>{if(st.room===chu.room)
            playExchange("chu",npc.id,"friendship");},2500);
          setTimeout(()=>{if(!st.travel&&st.cookUntil<=now())
@@ -8659,7 +8814,7 @@ function loop(t){
  if(chu.path.length&&chu.room===viewRoom&&!S.sleeping)sfx("step");
  stepPhysics(dt);stepBall(dt);
  travelTick(chu,dt,true);
- bizCloseTick(dt);autonomy(dt);npcLife(dt);brushTick(dt);arDesireTick(dt);snowPlayTick(dt);xmasTick(dt);eventsTick(dt);bandTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);
+ bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);arDesireTick(dt);snowPlayTick(dt);xmasTick(dt);eventsTick(dt);bandTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);
  decayT+=dt;if(decayT>20){decayT=0;applyDecay();stormRoll();}
  hudT+=dt;if(hudT>2){hudT=0;updateHUD();checkMatureCrops();}
  xrTick(dt); // tracked AR: project Chu/ball from real floor anchor
@@ -8680,8 +8835,13 @@ function loop(t){
  // by feet/base y, so things in front overlap things behind correctly
  const drawables=[];
  if(depthQueue)drawables.push(...depthQueue);depthQueue=null;
- for(const n of npcsHere)drawables.push({y:npcState[n.id].y,fn:()=>drawNPCsOne(n)});
- if(chuHere)drawables.push({y:chu.y,fn:drawChu});
+ for(const n of npcsHere){const st=npcState[n.id];
+   drawables.push({y:st.couchUntil>now()?Math.max(st.y,374):st.y,
+     fn:()=>drawNPCsOne(n)});}
+ if(chuHere)drawables.push({y:(chu.couchUntil>now()
+   ||["sit","dangle","lay","read","cuddle"].includes(chu.pose))
+   &&(chu.room==="living"||isFriendLiving(chu.room))
+   ?Math.max(chu.y,374):chu.y,fn:drawChu});
  for(const d of foregroundDecor(viewRoom))drawables.push(d);
  drawables.sort((a,b)=>a.y-b.y).forEach(d=>d.fn());
  if(viewRoom==="ar"&&xr.active&&xr.behind){ctx.font="bold 17px sans-serif";ctx.fillStyle="#fff";
