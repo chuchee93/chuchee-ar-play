@@ -89,7 +89,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.34.2";
+const W=420,H=760,VERSION="1.34.3";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -4640,7 +4640,7 @@ const FIGH=126.79; // standing figure height (nick: 50% draw size, then +15%, +5
 // same 420px figure height), so at FIGH they towered over her. Per-villager
 // draw scale measured from sprite alpha area/width vs Chu so on-screen size
 // and body mass match hers naturally at the same depth, feet anchored.
-const NPC_SCALE={mochi:0.84,clover:0.80,pip:0.86,bramble:0.88,penny:0.86,juniper:0.90};
+const NPC_SCALE={mochi:0.84,clover:0.80,pip:0.86,bramble:0.88,penny:0.86,juniper:0.82};
 function drawSprite(name,x,y,h=FIGH,flip=false,sx=1,sy=1,rot=0){
  const im=IMG[name];if(!im)return 0;
  const k=h/420, cw=480*k; // canvas px -> screen px
