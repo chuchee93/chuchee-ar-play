@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.29.7";
+const W=420,H=760,VERSION="1.29.8";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -3455,7 +3455,7 @@ function drawChu(){
    ctx.fillStyle="#ffffffdd";
    for(let i=0;i<16;i++){ctx.beginPath();ctx.arc(chu.x-52+(i*37)%104,chu.y-16-(i*17)%36,7+(i%3)*4,0,7);ctx.fill();}
    ctx.font="22px serif";ctx.fillText("🫧",chu.x+52,chu.y-fh-4);}
- if(chu.carryBall){ctx.font="16px serif";ctx.fillText("🎾",chu.x+18,chu.y-48);}
+ if(chu.carryBall){ctx.font="15px serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("🎾",chu.x+17,chu.y-46);}
  drawBasket(chu.x,chu.y-lift,chu.face,chu.carryBasket,0.5);
  if(chu.coffeeUntil>now())drawCoffeeMug(chu.x,chu.y-lift,FIGH/101);
  if(chu.pose==="brush")drawToothbrush(chu.x,chu.y-lift,FIGH/101,chu.poseStart);
@@ -3528,15 +3528,15 @@ function drawNPCs(){
    else if(nb.dataset.who===npc.id)nb.style.display="none";
    if(st.bubbleUntil>now()&&!npcAsleep(npc.id))nb.dataset.who=npc.id;
    ctx.globalAlpha=1;}}
-function drawBall(){if(!ball||ball.room!==viewRoom||ball.state==="carried")return;
+function drawBall(){if(!ball||ball.room!==viewRoom||ball.state==="carried"||ball.state==="return")return; // return = carried at paw, drawn once in drawChu
  const z=ball.z||0,sh=clamp(1-z/320,0.35,1);
- ctx.beginPath();ctx.ellipse(ball.x,ball.y+4,13*sh,4*sh,0,0,7);ctx.fillStyle="#00000033";ctx.fill();
- ctx.save();ctx.translate(ball.x,ball.y-12-z);ctx.rotate(ball.roll||0);
- ctx.font="30px serif";ctx.textAlign="center";ctx.textBaseline="middle";
+ ctx.beginPath();ctx.ellipse(ball.x,ball.y+3,8*sh,3*sh,0,0,7);ctx.fillStyle="#00000033";ctx.fill();
+ ctx.save();ctx.translate(ball.x,ball.y-8-z);ctx.rotate(ball.roll||0);
+ ctx.font="17px serif";ctx.textAlign="center";ctx.textBaseline="middle";
  ctx.fillText("🎾",0,0);ctx.restore();
  if(ball.state==="idle"&&ball.player){ctx.font="bold 12px sans-serif";ctx.fillStyle="#fff";
   ctx.strokeStyle="#00000088";ctx.lineWidth=3;const t="hold & toss! 🎾";
-  ctx.strokeText(t,ball.x,ball.y-44-z);ctx.fillText(t,ball.x,ball.y-44-z);}}
+  ctx.strokeText(t,ball.x,ball.y-30-z);ctx.fillText(t,ball.x,ball.y-30-z);}}
 function drawParticles(dt){particles=particles.filter(p=>p.life>0);
  for(const p of particles){p.life-=dt;p.x+=p.vx*dt;p.y+=p.vy*dt;
    if(p.room&&p.room!==viewRoom)continue;
