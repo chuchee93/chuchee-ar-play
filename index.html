@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.31.1";
+const W=420,H=760,VERSION="1.31.2";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -602,11 +602,17 @@ const onDuty=id=>(id==="bramble"&&brambleOnDuty())||(id==="penny"&&pennyOnDuty()
 const SHOP_COUNTER_SPOT=[300,386]; // Bramble's staffed spot at the counter
 const BANK_COUNTER_SPOT=[210,386]; // Penny's staffed spot at the teller counter
 function drawBizSign(kind,cx,y,w=92){const open=bizOpen(kind),b=BUSINESS_HOURS[kind];
- rr(cx-w/2,y-11,w,22,11,open?"#2f7d4c":"#a83a3a");
+ // OPEN = green sign + green circle; CLOSED = red sign + red circle (nick)
+ rr(cx-w/2,y-9,w,18,9,open?"#2f7d4c":"#a83a3a");
  ctx.strokeStyle="#fff8ec";ctx.lineWidth=1.6;
- ctx.beginPath();ctx.roundRect(cx-w/2,y-11,w,22,11);ctx.stroke();
+ ctx.beginPath();ctx.roundRect(cx-w/2,y-9,w,18,9);ctx.stroke();
  ctx.fillStyle="#ffffff";ctx.font="bold 10.5px sans-serif";
- ctx.fillText((open?"🟢 OPEN ":"🔴 CLOSED ")+b.label.replace(" AM","").replace(" PM",""),cx,y+1);}
+ const txt=(open?"OPEN ":"CLOSED ")+b.label.replace(" AM","").replace(" PM","");
+ const tw=ctx.measureText(txt).width;
+ ctx.beginPath();ctx.arc(cx-tw/2-2,y,4.6,0,7);
+ ctx.fillStyle=open?"#35d05a":"#ff3b30";ctx.fill();
+ ctx.strokeStyle="#ffffff";ctx.lineWidth=1.4;ctx.stroke();
+ ctx.fillStyle="#ffffff";ctx.fillText(txt,cx+7,y+1);}
 const WIND_LINES={chu:["Getting sleepy… almost bedtime. 🌙","*yawn* Time to wind down… 💙","Bedtime soon — cozy time. 🌙"],
  mochi:["Mrrp… winding down for bed. 🌙","Oven off, paws up, bedtime soon…"],
  clover:["*yawn* Even bunnies wind down… 🌙","One last hop, then bed!"],
@@ -3653,7 +3659,7 @@ function drawRoom(){
        for(let i=0;i<6;i++){ctx.fillStyle=i%2?"#fff":"#c94f6d";
          ctx.beginPath();ctx.moveTo(dx-8+i*10,dy-8);ctx.lineTo(dx+2+i*10,dy-8);
          ctx.lineTo(dx+6+i*10,dy+8);ctx.lineTo(dx-4+i*10,dy+8);ctx.fill();}
-       drawBizSign("shop",cx,dy+26,88);}} // OPEN/CLOSED + hours on the door
+       drawBizSign("shop",cx,b.y+61,88);}} // OPEN/CLOSED just below the Paw Shop sign, above the awning
    // stone path from the crosswalk to the Town Sell Stall
    pathStones(210,504,210,640);
    // mailbox on the grass lot beside the stall (not in the street, off the doors)
@@ -3777,14 +3783,12 @@ function drawRoom(){
      ctx.strokeRect(cx-18,by+150,15,32);ctx.strokeRect(cx+3,by+150,15,32);
      ctx.fillStyle="#f5c542";ctx.beginPath();ctx.arc(cx-4,by+148,3.4,0,7);
      ctx.arc(cx+4,by+148,3.4,0,7);ctx.fill();}
-   drawBizSign("bank",cx,by+118,96); // OPEN/CLOSED + hours on the grand door
+   drawBizSign("bank",cx,by+82,88); // OPEN/CLOSED just below the PAW BANK sign, above the grand door
    rr(cx-44,by+bh-4,88,8,3,"#b8ab90");rr(cx-56,by+bh+3,112,8,3,"#a89a7e");
    // coin sign by the bench lot + hours board
    rr(368,632,10,34,3,"#5a4632");rr(348,606,52,30,8,"#17365e");
    ctx.fillStyle="#ffe9a8";ctx.font="bold 11px sans-serif";
-   ctx.fillText("🪙 Loans",374,617);ctx.fillText("Savings",374,630);
-   ctx.fillStyle="#17365e";ctx.font="bold 12px sans-serif";
-   ctx.fillText("← Town",44,470);}
+   ctx.fillText("🪙 Loans",374,617);ctx.fillText("Savings",374,630);}
  else if(r==="bank"){wallRoom("#e8dfca","#8a7a5c");
    rr(60,420,300,120,24,"#17365e33"); // rug
    ctx.strokeStyle="#f5c54266";ctx.lineWidth=3;
@@ -3984,6 +3988,16 @@ function drawRoom(){
  // doors to neighbouring rooms, labelled; the one in use swings open
  if(r!=="town"&&DOOR_POINTS[r])for(const[next,[dx,dy]]of Object.entries(DOOR_POINTS[r])){
    const open=doorIsOpen(r,next)||doorIsOpen(next,r);
+   if(r==="easttown"&&(next==="bank"||next==="friend-penny"))continue; // real building doors already drawn; no duplicate edge door/label (nick)
+   if(r==="easttown"&&next==="town"){ // smaller town door, label down beside it (nick)
+     rr(0,dy-28,24,56,7,open?"#241a12":"#8a5a33");
+     if(open)rr(15,dy-24,12,48,5,"#a9744f");
+     else{ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(17,dy,3,0,7);ctx.fill();}
+     rr(28,dy-12,64,24,12,"#fff8ece6");
+     ctx.strokeStyle="#8a5a33";ctx.lineWidth=1.5;
+     ctx.beginPath();ctx.roundRect(28,dy-12,64,24,12);ctx.stroke();
+     ctx.fillStyle="#17365e";ctx.font="bold 11.5px sans-serif";
+     ctx.fillText("🏘️ Town",60,dy+1);continue;}
    const sub=friendSubOf(next);
    const label=sub?({kitchen:"🍳 Kitchen",bath:"🛁 Bathroom",bed:"🛏️ Bedroom",grow:"🌱 Growing Room"}[sub])
      :isFriendLiving(next)?"🛋️ Living Room":DOOR_LABELS[next]||ROOMNAMES[next]||next;
@@ -7207,7 +7221,7 @@ const TAPZONES={
        {r:[314,482,100,30],info:true,fn:()=>browseRoom("easttown")}],
  easttown:[{r:[56,199,308,224],info:true,fn:()=>browseRoom("bank")},
        {r:[14,516,170,176],info:true,fn:()=>browseRoom("friend-penny")},
-       {r:[0,440,90,80],info:true,fn:()=>browseRoom("town")}],
+       {r:[28,480,64,24],info:true,fn:()=>browseRoom("town")}],
  bank:[{r:[44,292,332,72],info:true,fn:()=>toast("🏦 Paw Bank ("+bizStatus("bank")+") — "+
         ["chu",...NPCS.map(n=>n.id)].map(w=>bankName(w)+" owes 🪙"+bankAcct(w).debt+
         " · saved 🪙"+bankAcct(w).savings).join(" · "))},
@@ -7260,7 +7274,10 @@ cv.addEventListener("pointerdown",e=>{
  // tap a labelled door: nick's camera goes through it (camera only)
  if(viewRoom!=="town"&&DOOR_POINTS[viewRoom])
    for(const[next,[dx,dy]]of Object.entries(DOOR_POINTS[viewRoom])){
-     const hit=dy>=700?(Math.abs(p.x-dx)<=26&&p.y>=640)
+     if(viewRoom==="easttown"&&next!=="town")continue; // tap the bank / Penny's house itself
+     const hit=viewRoom==="easttown"
+       ?((p.x<=28&&Math.abs(p.y-dy)<=28)||(p.x>=28&&p.x<=92&&Math.abs(p.y-dy)<=12))
+       :dy>=700?(Math.abs(p.x-dx)<=26&&p.y>=640)
        :((dx<100?p.x<=40:p.x>=W-40)&&Math.abs(p.y-dy)<=58);
      if(hit){browseRoom(next);return;}}
  // tap furniture / buildings (exact drawn rects): info + camera only.
