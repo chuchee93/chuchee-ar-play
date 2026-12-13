@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.31.8";
+const W=420,H=760,VERSION="1.31.9";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -3885,10 +3885,7 @@ function drawRoom(){
    rr(60,420,300,120,24,"#17365e33"); // rug
    ctx.strokeStyle="#f5c54266";ctx.lineWidth=3;
    ctx.beginPath();ctx.roundRect(72,432,276,96,20);ctx.stroke();
-   ctx.fillStyle="#17365e";ctx.font="bold 20px sans-serif";
-   ctx.fillText("🏦 Paw Bank",210,248);
-   ctx.font="12px sans-serif";ctx.fillStyle="#5a4632";
-   ctx.fillText("Loans · Savings · 10% loan interest · half of earnings repay",210,272);
+   // no interior title/subtitle/open sign (nick) — exterior signs only
    // teller counter: marble top, wood front, brass grille, bell, coins
    rr(50,300,320,64,10,"#7a5a38");
    rr(44,292,332,18,8,"#f4ecd8");
@@ -3896,9 +3893,6 @@ function drawRoom(){
    for(let xx=76;xx<360;xx+=44)ctx.fillRect(xx,318,26,36);
    ctx.strokeStyle="#c9a44a";ctx.lineWidth=2;
    for(let xx=66;xx<366;xx+=18){ctx.beginPath();ctx.moveTo(xx,296);ctx.lineTo(xx,310);ctx.stroke();}
-   ctx.font="12px sans-serif";ctx.fillStyle="#5a4632";
-   ctx.fillText(bizOpen("bank")?"Penny the owl teller is in! 🦉":"Penny opens the bank 9 AM–3 PM 🦉",210,286);
-   drawBizSign("bank",210,386,104);
    ctx.font="17px serif";ctx.fillText("🛎️",262,306);ctx.fillText("🪙🪙",140,306);
    ctx.fillText("📒",300,306);
    ctx.fillStyle="#ffe9a8";ctx.font="bold 12px sans-serif";
@@ -3936,11 +3930,7 @@ function drawRoom(){
  else if(r==="shop"){wallRoom("#f7e3c8","#b98a5e");
    rr(30,180,80,90,8,"#a9744f");rr(310,180,80,90,8,"#a9744f");
    ctx.font="26px serif";ctx.fillText("🌱🧁",70,225);ctx.fillText("🎾🧼",350,225);
-   drawShopCounter(40,288,340,72,"bramble");
-   ctx.fillStyle="#17365e";ctx.font="bold 20px sans-serif";ctx.fillText("🐾 Paw Shop",210,140);
-   ctx.font="12px sans-serif";ctx.fillStyle="#5a4632";
-   ctx.fillText("Bramble runs the counter · 8 AM–3 PM",210,162);
-   drawBizSign("shop",210,190,104);}
+   drawShopCounter(40,288,340,72,"bramble");} // no interior title/subtitle/open sign (nick)
  else if(r==="park"){drawSky(r);ground();tree(70,330,1.1);tree(350,330,1.1);
    tree(210,300,.8);
    beehive(98,338,FORAGE_NODES.find(n=>n.id==="park-hive1")); // under canopy, behind fence
