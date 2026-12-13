@@ -87,7 +87,12 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.29.6";
+const W=420,H=760,VERSION="1.29.7";
+/* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
+   starts at <=40% energy and she wakes at 70%. Scheduled bedtime
+   (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
+   energy at 0.35%/min = 21%/hour, so 40% -> 70% takes ~86 minutes. */
+const POWER_NAP_AT=40,POWER_NAP_WAKE_AT=70,SLEEP_ENERGY_PER_MIN=0.35;
 /* AI chat endpoint (Cloudflare Workers AI worker). Empty =
    scripted dialogue only. Set after the chuchee-chat worker is deployed and
    the worker in worker/chat-worker.js is deployed. */
@@ -660,13 +665,13 @@ function applyDecay(){
      else n.happiness=Math.min(cap,n.happiness+awakeM*0.02);}
    n.cleanliness=clamp(n.cleanliness-eff*0.06,5,100);
    n.bathroom=clamp(n.bathroom+eff*0.16,0,100);
-   n.energy=clamp(n.energy-awakeM*0.09+asleepM*0.35,5,100);
+   n.energy=clamp(n.energy-awakeM*0.09+asleepM*SLEEP_ENERGY_PER_MIN,5,100);
    if(offline&&!asleep){ // ~50% thresholds fire their scripts, zero AI tokens
      if(n.bathroom>=50){n.bathroom=0;n.happiness=clamp(n.happiness+4,0,50);away.toilet++;}
      if(n.hunger<=50&&scriptedEat())away.eat++;
      if(n.cleanliness<=50){n.cleanliness=100;n.happiness=clamp(n.happiness+10,0,50);
        S.counts.bath++;away.bath++;}
-     if(n.energy<=50){n.energy=85;away.rest++;} // nap/rest script
+     if(n.energy<=POWER_NAP_AT){n.energy=POWER_NAP_WAKE_AT;away.rest++;} // offline power nap: 40% -> 70%
      if(n.happiness<40){n.happiness=clamp(n.happiness+20,0,50);away.play++;}}
    if(offline&&cursor-lastGarden>=864e5){lastGarden=cursor; // daily garden round
      const g=scriptedGarden(1,cursor);
@@ -678,7 +683,8 @@ function applyDecay(){
    gTotal.harvested+=g.harvested;gTotal.planted+=g.planted;gTotal.baked+=g.baked;
    if(mins>360)log("While you were away Chu ate ×"+away.eat+", bathed ×"+away.bath+
      ", harvested ×"+gTotal.harvested+", planted ×"+gTotal.planted+" 🌻");
-   if(mins>120)S.sleeping=scheduledSleep(etHourAt(t));}
+   if(mins>120){const hh=etHourAt(t);S.sleeping=scheduledSleep(hh);
+     S.sleepKind=hh>=22||hh<6?"bedtime":hh>=12&&hh<14?"noon":undefined;}}
  // garden moisture / rain watering (villager plots; Chu's tended above offline)
  for(const p of[...(offline?[]:S.plots),...NPCS.flatMap(n=>S.villagers[n.id].plots)]){
    if(!p)continue;ensureWaterDay(p);
@@ -3603,12 +3609,13 @@ function actToilet(){convince("toilet",()=>{
   chuGo("bathroom",[tx,ty],()=>{chu.x=345;chu.y=402;setPose("toilet",2.6);say("Privacy please! 🚪");
     setTimeout(()=>{S.needs.bathroom=0;say("Ahh, much better! 💙");toast("🚽 Flush!");
       gainHappy(4);afterCare();},2400);});});}
-function actSleep(where){convince("sleep",()=>{
+function actSleep(where,kind="rest"){convince("sleep",()=>{
   // she sleeps IN HER BED (nap and night alike), walking there herself
   chuGo("bedroom",ROOMS.bedroom.spots.bed,()=>{
-    S.sleeping=true;ensureChuInBed();say("Night night… 💤");afterCare();});});}
+    say(kind==="power"?"Power nap… wake me at 70% 💤":"Night night… 💤");
+    S.sleeping=true;S.sleepKind=kind;ensureChuInBed();afterCare();});});}
 function wake(grumpy=true){if(!S.sleeping&&chu.pose!=="sleep")return false;
- S.sleeping=false;chu.pose=null;
+ S.sleeping=false;S.sleepKind=undefined;chu.pose=null;
  if(chu.room==="bedroom"&&chu.y<440){chu.x=255;chu.y=520;} // step out of bed
  setPose("stretch",1.8);
  chu.awakeGraceUntil=now()+10*60*1000; // tap-woken: groggy grace, no instant re-sleep
@@ -5511,14 +5518,22 @@ function villagerCoffeeTick(dt){
 function selfCare(){
  if(chu.travel)return true; // mid-journey: finish the trip first
  const n=S.needs;
- if(S.sleeping){ // wake herself: 6 AM morning, nap over at 2, or rested
+ if(S.sleeping){ // wake herself by sleep kind; schedules unchanged
    const h=etParts().hour;
-   if(isBedtime()&&!isNapTime())return true; // 10 PM-6 AM: stay asleep
-   if(!isNapTime()&&(h>=6&&h<12||phase()!=="night"&&(n.energy>=92||h>=7))){
-     S.sleeping=false;chu.pose=null;
+   if(isBedtime()&&!isNapTime()){S.sleepKind="bedtime";return true;} // 10 PM-6 AM: stay asleep
+   if(isNapTime())return true; // noon-2 nap: stay asleep until 2
+   // legacy saves (no kind) asleep outside the schedules = power nap
+   const kind=S.sleepKind||"power";
+   const rested=kind==="power"?n.energy>=POWER_NAP_WAKE_AT
+     :kind==="noon"?true // nap window over (2 PM)
+     :kind==="bedtime"?(h>=6&&h<12) // morning after bedtime
+     :n.energy>=92; // voluntary rest: wake fully rested
+   if(rested){
+     S.sleeping=false;S.sleepKind=undefined;chu.pose=null;
      if(chu.room==="bedroom"&&chu.y<440){chu.x=255;chu.y=520;}
      setPose("stretch",1.8);
-     say(h<9?"Morning! ☀️ Garden time! 🌻":"All rested! ☀️💙");afterCare();
+     say(kind==="power"?"Power nap done — 70% and ready! ⚡💙"
+       :h<9?"Morning! ☀️ Garden time! 🌻":"All rested! ☀️💙");afterCare();
      if(h>=6&&h<9)setTimeout(()=>{if(!S.sleeping)gardenAuto();},2500);}
    return true;}
  if(isWindDown()&&windDownDay!==etDay()&&chu.room!=="ar"){
@@ -5528,7 +5543,7 @@ function selfCare(){
  if(isBedtime()&&chu.room!=="ar"&&now()>(chu.awakeGraceUntil||0)
     &&careReady("bedtime",600)){
    say(pick(["Bedtime… night night, town. 🌙💤","10 o'clock — I have to sleep. 💤"]),3.4);
-   chu.pose=null;busy(3);actSleep("bed");return true;}
+   chu.pose=null;busy(3);actSleep("bed","bedtime");return true;}
  if(chu.pose||now()<chu.busyUntil||chu.bakingUntil>now())return false;
  if(chu.path.length&&n.bathroom<85&&n.hunger>25)return false;
  if(n.bathroom>=50&&careReady("toilet",600)){
@@ -5540,9 +5555,9 @@ function selfCare(){
  const bSlot=brushSlot();
  if(bSlot&&!brushDone("chu",bSlot)&&chu.room!=="ar"){chuBrush(bSlot);return true;}
  if(chuCoffee())return true; // evening dip + before 8 PM: coffee, not a nap
- if((n.energy<=50||(phase()==="night"&&n.energy<75))&&careReady("sleep",1800)){
-   say(pick(["I have to rest… 💤","So sleepy… nap time. 😴"]),3.2);
-   busy(3);actSleep(phase()==="night"?"bed":"couch");return true;}
+ if(n.energy<=POWER_NAP_AT&&careReady("sleep",1800)){
+   say(pick(["Energy's at 40%… power nap time. 💤","So sleepy… quick power nap. 😴"]),3.2);
+   busy(3);actSleep("bed","power");return true;}
  if(careReady("garden",45)&&gardenAuto())return true;
  // foraging: ripe berries/honey nearby -> walk over and pick herself
  if(!isStorm()&&phase()!=="night"&&careReady("forage",3*3600)){
@@ -5642,7 +5657,7 @@ function autonomy(dt){
  // nap window
  if(isNapTime()&&!S.sleeping){say("Nap time… noon already? 💤");
    chuGo("bedroom",ROOMS.bedroom.spots.bed,()=>{if(isNapTime()){
-     S.sleeping=true;ensureChuInBed();save();}});return;}
+     S.sleeping=true;S.sleepKind="noon";ensureChuInBed();save();}});return;}
  autoT-=dt;wanderT-=dt;
  if(wanderT<=0){wanderT=rnd(45,90);
    // wander between areas on her own
@@ -6001,7 +6016,8 @@ async function checkUpdate(){try{
  await Promise.all(SPRITES.map(loadImg));
  if(chu.room==="ar")chu.room="living";
  viewRoom=chu.room;followChu=true;
- if(isNapTime()||S.sleeping){S.sleeping=true;ensureChuInBed();viewRoom="bedroom";}
+ if(isNapTime()||S.sleeping){if(isNapTime()&&!S.sleeping)S.sleepKind="noon";
+   S.sleeping=true;ensureChuInBed();viewRoom="bedroom";}
  updateHUD();buildDrawer();checkMatureCrops();updateARBadge();
  if(isNapTime()||S.sleeping){hushChu();} // asleep: zzz only, no bubble
  else say(pick(["Hi nick! 💙","You're here! 💙","I missed you!"]),3.4);
