@@ -89,7 +89,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.32.0";
+const W=420,H=760,VERSION="1.33.0";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -4254,6 +4254,13 @@ function drawChu(){
  else if(chu.pose==="sleep"&&!name.startsWith("chu-sleep"))sy=1+Math.sin(t*1.6)*0.006; // chu-sleep frames breathe via blanket rise
  const AS=(chu.room==="ar"&&typeof xr!=="undefined"&&xr.active)?xr.scale:1; // real-world size in tracked AR
  const fh=sprH(name)*AS;
+ // occlusion: real furniture between camera and Chu clips her sprite —
+ // she renders BEHIND it, never over the top (nick)
+ const occl=(chu.room==="ar"&&typeof xr!=="undefined"&&xr.active&&xr.occlPolys.length)?xr.occlPolys:null;
+ if(occl){ctx.save();ctx.beginPath();ctx.rect(-60,-60,W+120,H+120);
+   for(const poly of occl){poly.forEach(([px,py],i)=>i?ctx.lineTo(px,py):ctx.moveTo(px,py));
+     ctx.closePath();}
+   ctx.clip("evenodd");}
  ctx.globalAlpha=chu.doorFade??1; // stepping through a door
  // shadow anchored under her feet; shrinks when airborne, widens when laying
  const shW=(chu.pose==="lay"||chu.pose==="sleep"?32:21)*AS;
@@ -4293,6 +4300,7 @@ function drawChu(){
      ctx.beginPath();ctx.arc(dx,dy,2.2,0,7);ctx.fill();}
    ctx.beginPath();ctx.ellipse(tx,ty+3,13+Math.sin(t*9)*2,4,0,0,7);
    ctx.strokeStyle="#bfe9ffcc";ctx.lineWidth=2;ctx.stroke();}
+ if(occl)ctx.restore();
  // need icon anchored above her actual head
  const n=S.needs;let icon=null;
  if(!S.sleeping){if(n.bathroom>85)icon="🚽";else if(n.hunger<25)icon="🍽️";
@@ -7229,7 +7237,8 @@ function npcLife(dt){
 let arStream=null,arContext="living",followMode=false,stepCount=0,lastStep=0;
 const xr={active:false,starting:false,modulesAdded:false,pose:null,proj:null,
  anchor:null,placing:false,scale:1,behind:0,lastReality:0,startedAt:0,
- wx:0,wz:0,tx:0,tz:0,pauseUntil:0,moving:false,moveDir:null,failed:false};
+ wx:0,wz:0,tx:0,tz:0,pauseUntil:0,moving:false,moveDir:null,failed:false,
+ points:[],obstacles:[],occlPolys:[],baseY:null,act:null,lastScan:0,nextClimb:0};
 const XR_ENGINE_URL="https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1/dist/xr.js";
 function xrQuatRot(q,v){ // rotate vector v by quaternion q
  const[x,y,z]=v,{x:qx,y:qy,z:qz,w:qw}=q;
@@ -7329,6 +7338,7 @@ function xrFail(why){
   .catch(()=>updateARBar());}
 function xrStop(){
  xr.active=false;xr.placing=false;xr.anchor=null;xr.behind=0;xr.moving=false;
+ xr.points=[];xr.obstacles=[];xr.occlPolys=[];xr.act=null;xr.baseY=null;
  $("xrcanvas").style.display="none";
  try{window.XR8&&XR8.stop&&XR8.stop();}catch(e){}}
 function exitAR(){xrStop();
@@ -7343,7 +7353,8 @@ function xrHitFloor(nx,ny){
   pool.sort((a,b)=>Math.abs(a.distance-1.9)-Math.abs(b.distance-1.9));
   return{pos:pool[0].position,type:pool[0].type};}catch(e){return null;}}
 function xrSetAnchor(pos,announce=true){
- xr.anchor={x:pos.x,y:pos.y,z:pos.z};xr.wx=xr.wz=xr.tx=xr.tz=0;
+ xr.anchor={x:pos.x,y:pos.y,z:pos.z};xr.wx=xr.wz=xr.tx=xr.tz=0;xr.baseY=pos.y;xr.act=null;
+ xr.nextClimb=now()+25000;
  xr.pauseUntil=now()+2500;xr.placing=false;
  if(announce){say(pick(["Planted! This is my spot in your room 💙",
    "Ooh, solid floor! I live here now 💗","Found the floor! Watch me walk! 🐾"]),3.6);
@@ -7363,10 +7374,148 @@ function xrPlaceAt(nx,ny){
  const hit=xrHitFloor(nx,ny);
  if(hit){xrSetAnchor(hit.pos);say("New spot! 💙",2.6);}
  else toast("Couldn't find floor there — tap open ground 📍");}
-function xrChuWorld(){return[xr.anchor.x+xr.wx,xr.anchor.y,xr.anchor.z+xr.wz];}
+function xrChuWorld(){return[xr.anchor.x+xr.wx,xr.baseY??xr.anchor.y,xr.anchor.z+xr.wz];}
+
+/* Real-object colliders + occlusion (nick, Dec 13): 8th Wall SLAM has
+   no object segmentation / depth mesh in the binary, so we build
+   collider volumes from hit-test surface points: a periodic grid scan
+   clusters raised points (table/couch/bed tops) into AABB obstacles
+   with a top height. Chu pathing slides around them, she can climb /
+   sit / jump down / flop on flat tops, the fetch ball bounces off
+   them, and when an obstacle is between camera and Chu her sprite is
+   clipped by its screen polygon so she renders BEHIND it, never over
+   the top — until she walks around to the front side. Honest limit:
+   boxes, not exact object silhouettes; thin/soft/dark objects may be
+   missed by hit-testing. */
+function xrScanSurfaces(){
+ if(!xr.pose||now()-xr.lastScan<2600)return;
+ xr.lastScan=now();
+ for(let gy=0;gy<7;gy++)for(let gx=0;gx<5;gx++){
+   const nx=0.12+gx*0.19,ny=0.3+gy*0.105;
+   try{const hits=XR8.XrController.hitTest(nx,ny,["FEATURE_POINT"])||[];
+     for(const h of hits){if(!h.position||h.distance<0.35||h.distance>5)continue;
+       xr.points.push({x:h.position.x,y:h.position.y,z:h.position.z,t:now()});}
+   }catch(e){}}
+ xr.points=xr.points.filter(pt=>now()-pt.t<22000).slice(-500);
+ xrBuildObstacles();}
+function xrBuildObstacles(){
+ const floorY=xr.anchor.y,raised=xr.points.filter(pt=>
+   pt.y>floorY+0.16&&pt.y<floorY+1.15);
+ const clusters=[];
+ for(const pt of raised){
+   let c=clusters.find(c=>Math.hypot(pt.x-c.cx,pt.z-c.cz)<0.42&&
+     Math.abs(pt.y-c.topY)<0.22);
+   if(!c){c={pts:[],cx:pt.x,cz:pt.z,topY:pt.y};clusters.push(c);}
+   c.pts.push(pt);c.cx=c.pts.reduce((a,q)=>a+q.x,0)/c.pts.length;
+   c.cz=c.pts.reduce((a,q)=>a+q.z,0)/c.pts.length;
+   const ys=c.pts.map(q=>q.y).sort((a,b)=>a-b);
+   c.topY=ys[Math.floor(ys.length/2)];}
+ xr.obstacles=clusters.filter(c=>c.pts.length>=4).map(c=>{
+   const xs=c.pts.map(q=>q.x),zs=c.pts.map(q=>q.z);
+   return{minX:Math.min(...xs)-0.06,maxX:Math.max(...xs)+0.06,
+     minZ:Math.min(...zs)-0.06,maxZ:Math.max(...zs)+0.06,
+     topY:c.topY,cx:c.cx,cz:c.cz,n:c.pts.length};})
+  .filter(o=>(o.maxX-o.minX)>0.14||(o.maxZ-o.minZ)>0.14);
+ // merge adjacent boxes at the same height (one wide couch = one collider)
+ let merged=true;
+ while(merged){merged=false;
+  outer:for(let i=0;i<xr.obstacles.length;i++)for(let j=i+1;j<xr.obstacles.length;j++){
+   const A=xr.obstacles[i],B=xr.obstacles[j];
+   if(Math.abs(A.topY-B.topY)<0.15&&A.minX<B.maxX+0.12&&B.minX<A.maxX+0.12&&
+      A.minZ<B.maxZ+0.12&&B.minZ<A.maxZ+0.12){
+     A.minX=Math.min(A.minX,B.minX);A.maxX=Math.max(A.maxX,B.maxX);
+     A.minZ=Math.min(A.minZ,B.minZ);A.maxZ=Math.max(A.maxZ,B.maxZ);
+     A.cx=(A.minX+A.maxX)/2;A.cz=(A.minZ+A.maxZ)/2;A.n+=B.n;
+     xr.obstacles.splice(j,1);merged=true;break outer;}}}
+ xr.obstacles=xr.obstacles.slice(0,12);}
+function xrHull(pts){ // convex hull for occlusion polygon
+ pts=[...new Map(pts.map(p=>[p[0].toFixed(1)+","+p[1].toFixed(1),p])).values()]
+   .sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+ if(pts.length<3)return pts;
+ const cross=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
+ const lo=[],hi=[];
+ for(const p of pts){while(lo.length>=2&&cross(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p);}
+ for(let i=pts.length-1;i>=0;i--){const p=pts[i];
+   while(hi.length>=2&&cross(hi[hi.length-2],hi[hi.length-1],p)<=0)hi.pop();hi.push(p);}
+ return lo.slice(0,-1).concat(hi.slice(0,-1));}
+function xrComputeOcclusion(chuDist){
+ xr.occlPolys=[];
+ const baseY=xr.baseY??xr.anchor.y;
+ for(const o of xr.obstacles){
+   if(baseY>o.topY-0.12)continue; // she's ON it / above it: no occlusion
+   const c=xrProjectPoint(xr.pose,xr.proj,[o.cx,o.topY,o.cz]);
+   if(!c||c.behind||c.dist>chuDist-0.12)continue; // behind her or same depth
+   const corners=[];
+   for(const[x,z]of[[o.minX,o.minZ],[o.maxX,o.minZ],[o.maxX,o.maxZ],[o.minX,o.maxZ]])
+     for(const y of[o.topY,xr.anchor.y]){
+       const q=xrProjectPoint(xr.pose,xr.proj,[x,y,z]);
+       if(q&&!q.behind)corners.push([q.x,q.y]);}
+   if(corners.length>=4)xr.occlPolys.push(xrHull(corners));}}
+function xrBlockedAt(wx,wz){ // world xz inside a collider taller than her base
+ const x=xr.anchor.x+wx,z=xr.anchor.z+wz,baseY=xr.baseY??xr.anchor.y;
+ return xr.obstacles.find(o=>baseY<o.topY-0.22&&
+   x>o.minX-0.16&&x<o.maxX+0.16&&z>o.minZ-0.16&&z<o.maxZ+0.16)||null;}
+function xrTryClimb(force=false){
+ if(xr.act||S.sleeping||chu.pose||!xr.obstacles.length)return false;
+ const cx=xr.anchor.x+xr.wx,cz=xr.anchor.z+xr.wz;
+ const near=xr.obstacles.filter(o=>o.topY-xr.anchor.y>0.2&&
+   o.topY-xr.anchor.y<1.0&&Math.hypot(o.cx-cx,o.cz-cz)<2.6)
+   .sort((a,b)=>Math.hypot(a.cx-cx,a.cz-cz)-Math.hypot(b.cx-cx,b.cz-cz))[0];
+ if(!near)return false;
+ if(!force&&Math.random()<0.35)return false; // she decides
+ // approach point: nearest spot just outside the box
+ const ax=clamp(cx,near.minX-0.34,near.maxX+0.34),
+       az=clamp(cz,near.minZ-0.34,near.maxZ+0.34);
+ xr.act={kind:"climb",phase:"approach",o:near,
+   ax:ax-xr.anchor.x,az:az-xr.anchor.z,t:now()};
+ say(pick(["Ooh, can I climb that? 🧗💙","Up I go! 🐾","That looks sit-able! 💗"]),3);
+ return true;}
+function xrActTick(dt){
+ const a=xr.act;if(!a)return false;
+ const o=a.o;
+ if(a.phase==="approach"){
+   const dx=a.ax-xr.wx,dz=a.az-xr.wz,d=Math.hypot(dx,dz);
+   if(d>0.07){xr.wx+=dx/d*Math.min(d,0.7*dt);xr.wz+=dz/d*Math.min(d,0.7*dt);
+     xr.moving=true;xr.moveDir=[dx/d,dz/d];}
+   else{a.phase="jumpup";a.t=now();a.fromY=xr.baseY??xr.anchor.y;
+     a.fromX=xr.wx;a.fromZ=xr.wz;startHop(46);try{sfx("hop");}catch(e){}}
+   return true;}
+ if(a.phase==="jumpup"){
+   const f=clamp((now()-a.t)/620,0,1);
+   xr.wx=a.fromX+(o.cx-xr.anchor.x-a.fromX)*f;
+   xr.wz=a.fromZ+(o.cz-xr.anchor.z-a.fromZ)*f;
+   xr.baseY=a.fromY+(o.topY-a.fromY)*f+Math.sin(f*Math.PI)*0.16;
+   if(f>=1){xr.baseY=o.topY;
+     const flat=(o.maxX-o.minX)*(o.maxZ-o.minZ)>0.32;
+     a.phase="rest";a.until=now()+rnd(7000,14000);
+     setPose(flat&&Math.random()<0.5?"lay":"sit",14);
+     say(flat?pick(["Flop! Best spot in your room 💙","So comfy up here… 💤💗"])
+             :pick(["I can see everything from here! 👀💙","King of the furniture! 👑🐾"]),3.6);
+     hearts(chu.x,chu.y-120*xr.scale,6);}
+   return true;}
+ if(a.phase==="rest"){
+   if(now()>a.until||(ball&&ball.state==="thrown")){
+     chu.pose=null;a.phase="jumpdown";a.t=now();
+     a.fromY=xr.baseY;a.fromX=xr.wx;a.fromZ=xr.wz;
+     const ang=rnd(0,Math.PI*2);
+     a.toX=xr.wx+Math.cos(ang)*0.55;a.toZ=xr.wz+Math.sin(ang)*0.55;
+     startHop(42);say(pick(["Down I go! 🐾","Wheee! 💙"]),2.4);}
+   return true;}
+ if(a.phase==="jumpdown"){
+   const f=clamp((now()-a.t)/580,0,1);
+   xr.wx=a.fromX+(a.toX-a.fromX)*f;xr.wz=a.fromZ+(a.toZ-a.fromZ)*f;
+   xr.baseY=a.fromY+(xr.anchor.y-a.fromY)*(f*f);
+   if(f>=1){xr.baseY=xr.anchor.y;xr.act=null;xr.pauseUntil=now()+3000;
+     xr.nextClimb=now()+rnd(40000,80000);
+     logChu("ar-climb","Chu climbed the furniture in nick's room 🧗💙",240);}
+   return true;}
+ return false;}
 function xrTick(dt){
  if(!xr.active||chu.room!=="ar"||!xr.pose||!xr.proj)return;
  if(!xr.anchor)return;
+ xrScanSurfaces();
+ if(!xr.act&&now()>xr.nextClimb&&!(ball&&ball.state==="thrown")){
+   xr.nextClimb=now()+rnd(30000,60000);xrTryClimb();}
  // --- movement in meters around the anchor (her own autonomy) ---
  const ballChase=ball&&ball.room==="ar"&&ball.state==="thrown";
  let target=null,speed=0.45;
@@ -7383,24 +7532,33 @@ function xrTick(dt){
        xr.tx=Math.cos(a)*r;xr.tz=Math.sin(a)*r;}}
    target=[xr.tx,xr.tz];}
  xr.moving=false;
- if(target&&!S.sleeping){
+ if(xrActTick(dt)){/* climbing/sitting/jumping: act owns movement */}
+ else if(target&&!S.sleeping){
   const dx=target[0]-xr.wx,dz=target[1]-xr.wz,d=Math.hypot(dx,dz);
   if(d>0.06){const step=Math.min(d,speed*dt);
-    xr.wx+=dx/d*step;xr.wz+=dz/d*step;xr.moving=true;
-    xr.moveDir=[dx/d,dz/d];}}
+    let nx=xr.wx+dx/d*step,nz=xr.wz+dz/d*step;
+    if(xrBlockedAt(nx,nz)){ // physical collider: slide around, never through
+      if(!xrBlockedAt(nx,xr.wz))nz=xr.wz;
+      else if(!xrBlockedAt(xr.wx,nz))nx=xr.wx;
+      else{nx=xr.wx;nz=xr.wz;xr.tx=xr.wx+rnd(-0.7,0.7);xr.tz=xr.wz+rnd(-0.7,0.7);}}
+    xr.moveDir=[dx/d,dz/d];
+    xr.moving=Math.hypot(nx-xr.wx,nz-xr.wz)>0.0005;
+    xr.wx=nx;xr.wz=nz;}}
  // --- project feet + head for screen pos and real-world scale ---
  const feet=xrProjectPoint(xr.pose,xr.proj,xrChuWorld());
- if(!feet||feet.behind){xr.behind=feet&&feet.cam?Math.sign(feet.cam[0])||1:1;
+ if(!feet||feet.behind){xr.occlPolys=[];
+   xr.behind=feet&&feet.cam?Math.sign(feet.cam[0])||1:1;
    chu.x=clamp(chu.x,-80,W+80);return;}
  xr.behind=0;
  const head=xrProjectPoint(xr.pose,xr.proj,
-   [xr.anchor.x+xr.wx,xr.anchor.y+0.85,xr.anchor.z+xr.wz]);
+   [xr.anchor.x+xr.wx,(xr.baseY??xr.anchor.y)+0.85,xr.anchor.z+xr.wz]);
  if(head&&!head.behind)xr.scale=clamp(Math.abs(feet.y-head.y)/FIGH,0.3,2.8);
  chu.x=feet.x;chu.y=feet.y;
+ xrComputeOcclusion(feet.dist);
  // walk-cycle sprite from screen-space movement direction
  if(xr.moving&&xr.moveDir){
    const ahead=xrProjectPoint(xr.pose,xr.proj,
-     [xr.anchor.x+xr.wx+xr.moveDir[0]*0.3,xr.anchor.y,
+     [xr.anchor.x+xr.wx+xr.moveDir[0]*0.3,xr.baseY??xr.anchor.y,
       xr.anchor.z+xr.wz+xr.moveDir[1]*0.3]);
    if(ahead&&!ahead.behind)chu.path=[[ahead.x,ahead.y]];
    chu.speed=170;}
@@ -7461,11 +7619,25 @@ function xrStepBall(dt){
        ball.player?"Chu played fetch with nick 🎾💙":"Chu played fetch 🎾",90);
      S.stars+=1;afterCare();}
    xrProjectBall();return;}
- // gravity + bounce on the real floor plane
+ // gravity + bounce on the real floor plane and furniture tops
  ball.wvy-=4.6*dt; // gentler than earth: readable arcs indoors
  ball.wx+=ball.wvx*dt;ball.wy+=ball.wvy*dt;ball.wz+=ball.wvz*dt;
  ball.roll+=(ball.wvx+ball.wvz)*dt*2;
- const floorY=xr.anchor.y+0.035;
+ let floorY=xr.anchor.y+0.035;
+ for(const o of xr.obstacles){ // physical colliders (nick)
+   const inX=ball.wx>o.minX-0.03&&ball.wx<o.maxX+0.03,
+         inZ=ball.wz>o.minZ-0.03&&ball.wz<o.maxZ+0.03;
+   if(inX&&inZ&&ball.wy>=o.topY-0.06&&ball.wvy<=0.4)
+     floorY=Math.max(floorY,o.topY+0.035); // lands/bounces on top
+   else if(inX&&inZ&&ball.wy<o.topY-0.06&&ball.wy>xr.anchor.y+0.02){
+     // side hit: push out the shallow side and reflect
+     const l=ball.wx-o.minX,r=o.maxX-ball.wx,b=ball.wz-o.minZ,f=o.maxZ-ball.wz;
+     const m=Math.min(l,r,b,f);
+     if(m===l){ball.wx=o.minX-0.04;ball.wvx=-Math.abs(ball.wvx)*0.55;}
+     else if(m===r){ball.wx=o.maxX+0.04;ball.wvx=Math.abs(ball.wvx)*0.55;}
+     else if(m===b){ball.wz=o.minZ-0.04;ball.wvz=-Math.abs(ball.wvz)*0.55;}
+     else{ball.wz=o.maxZ+0.04;ball.wvz=Math.abs(ball.wvz)*0.55;}
+     try{sfx("bounce");}catch(e){}}}
  if(ball.wy<=floorY){ball.wy=floorY;
    if(ball.wvy<-0.55){ball.wvy=-ball.wvy*0.55;ball.wvx*=0.74;ball.wvz*=0.74;
      ball.bounces++;try{sfx("bounce");}catch(e){}}
@@ -7478,7 +7650,7 @@ function xrStepBall(dt){
        "It got away from me! 🎾💙","Okay, that one wins. Throw again? 🎾"]),3.6);
      chu.carryBall=false;ball.state="drop";xrBallDrop(ball);return;}
    const d=Math.hypot((xr.anchor.x+xr.wx)-ball.wx,(xr.anchor.z+xr.wz)-ball.wz);
-   if(!ball.grabbed&&d<0.3&&ball.wy<xr.anchor.y+0.4&&spd<1.6){
+   if(!ball.grabbed&&d<0.3&&Math.abs(ball.wy-(xr.baseY??xr.anchor.y))<0.45&&spd<1.6){
      ball.grabbed=true;ball.state="return";chu.carryBall=true;
      ball.wvx=ball.wvz=0;setPose("grab",0.95);say("Got it! 🎾💙",2.2);}}
  xrProjectBall();}
@@ -7501,11 +7673,14 @@ function updateARBar(){
      updateARBar();},xr.placing?"pink":"ghost");
    mk("↺ Recenter",()=>{try{XR8.XrController.recenter();}catch(e){}
      xr.anchor=null;xr.startedAt=now()-2000;toast("Recentering… 📷");});}
+ if(xr.active)mk("🧗 Climb & sit",()=>{
+     if(!xrTryClimb(true))say(xr.obstacles.length?
+       "Hmm, nothing climbable near me… 🐾":"I haven't spotted furniture yet — walk me around! 👀💙",3.4);});
  mk("📷 Photo",photoAR);
  const note=document.createElement("div");note.className="small";
  note.style.cssText="width:100%;background:#10233fb8;border-radius:10px;padding:4px 8px";
  note.textContent=xr.active
-  ?(xr.anchor?"Real tracking on: she's planted on your floor. Walk around her! 💙"
+  ?(xr.anchor?"Real tracking on: planted on your floor, furniture is solid — she climbs, sits, and hides behind it. Walk around her! 💙"
              :"Finding your floor… point at the ground and move slowly. 📷")
   :"Screen-anchored AR: she's on your screen, not locked to the room. Tell her which room you're in above. 💙";
  bar.appendChild(note);}
