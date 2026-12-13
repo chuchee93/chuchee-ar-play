@@ -38,6 +38,8 @@ canvas#xrcanvas{position:absolute;inset:0;width:100%;height:100%;display:none;ba
 #bubble:after{content:"";position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);border:9px solid transparent;border-top-color:#fff;border-bottom:0}
 #pawBtn{position:absolute;right:14px;bottom:calc(6px + env(safe-area-inset-bottom));width:66px;height:66px;border-radius:50%;border:3px solid #fff;background:linear-gradient(145deg,#3f8cff,#1b4f9e);color:#fff;font-size:32px;z-index:9;box-shadow:0 6px 18px #0007;cursor:pointer}
 #pawBtn:active{transform:scale(.94)}
+#unfollowBtn{position:absolute;right:14px;bottom:calc(82px + env(safe-area-inset-bottom));z-index:9;background:linear-gradient(145deg,#ff7eb6,#d84f92);color:#fff;border:2.5px solid #fff;border-radius:999px;padding:8px 14px;font:inherit;font-weight:900;font-size:14px;box-shadow:0 4px 12px #0008;cursor:pointer;display:none}
+#unfollowBtn:active{transform:scale(.94)}
 #arBadge{position:absolute;right:6px;bottom:calc(62px + env(safe-area-inset-bottom));z-index:10;background:linear-gradient(145deg,#ff7eb6,#d84f92);color:#fff;border:2.5px solid #fff;border-radius:999px;padding:3px 9px;font-size:13px;font-weight:900;display:none;box-shadow:0 4px 12px #0008;pointer-events:none;animation:arPulse 1.6s ease-in-out infinite}
 @keyframes arPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
 #drawer{position:absolute;left:0;right:0;bottom:0;z-index:8;background:#10233ff2;border-top:3px solid #3f8cff;border-radius:22px 22px 0 0;padding:12px 12px calc(86px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .32s cubic-bezier(.2,1.4,.4,1);max-height:72%;overflow-y:auto}
@@ -83,13 +85,14 @@ button.act.ghost{background:#ffffff1c}
 <div id="cropBanner"></div>
 <div id="toast"></div>
 <button id="pawBtn" aria-label="Menu">🐾</button>
+<button id="unfollowBtn">✋ Unfollow</button>
 <div id="arBadge">📷💙</div>
 <div id="drawer"></div>
 <div class="panel" id="panel"><button class="act ghost close" id="panelClose">✕ Close</button><h2 id="panelTitle"></h2><div class="tabs" id="panelTabs"></div><div class="scroll" id="panelBody"></div></div>
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.34.6";
+const W=420,H=760,VERSION="1.34.7";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -5180,8 +5183,43 @@ function checkMatureCrops(){
  say("Harvest time! 🌟🌻",3.4);
  save();updateHUD();}
 /* ---------- HUD & drawer ---------- */
+function villagerActivity(id){const st=npcState[id];if(!st)return"";
+ if(!isConscious(id))return"💤 sleeping";
+ if(onDuty(id))return id==="bramble"?"🛒 running the Paw Shop":id==="penny"?"🏦 at the bank counter":"📚 at the library counter";
+ if(st.travel)return"🚶 "+(st.travel.purpose||"walking");
+ if(st.cookUntil>now())return"🍳 cooking";
+ if(st.eatUntil>now())return"🍽️ eating";
+ if(st.cakeFrame!=null)return"🎂 birthday cake";
+ if(st.bandFrame!=null)return"🎶 playing music";
+ if(st.brushUntil>now())return"🪥 brushing teeth";
+ if(st.coffeeUntil>now())return"☕ coffee";
+ if(st.path&&st.path.length)return"🚶 walking";
+ if(st.anim&&now()<st.animUntil)return"✨ "+st.anim;
+ return"🌿 hanging out";}
 function updateHUD(){
- const n=S.needs,p=phase(),sea=season();
+ const p=phase(),sea=season();
+ const uf=$("unfollowBtn");
+ if(uf)uf.style.display=(followTarget&&followTarget!=="chu")?"block":"none";
+ if(followTarget&&followTarget!=="chu"){ // followed villager HUD, like Chu's
+  const id=followTarget,npc=NPCS.find(n=>n.id===id),v=S.villagers[id],st=npcState[id];
+  const acct=bankAcct(id),bk=borrowedBook(id),book=bk?bookById(bk.bookId):null;
+  const ready=v.plots.filter(pl=>pl&&growthStage(pl)>=3).length;
+  const m=(icon,val)=>{const bad=val<28,crit=val<15;
+   return `<span class="meter ${crit?"crit":bad?"low":""}">${icon}<span class="bar"><span class="fill" style="display:block;width:${clamp(val,0,100)}%"></span></span></span>`;};
+  $("hud").innerHTML=
+   `<span class="pill">${{morning:"🌅",day:"☀️",dusk:"🌇",night:"🌙"}[p]} ${p} · ${sea}</span>`+
+   `<span class="pill">${WX.icon} ${WX.temp!=null?WX.temp+"°F":""} ${WX.label}</span>`+
+   `<span class="pill">📍 ${npc.emoji} ${npc.name}: ${ROOMNAMES[st.room]||st.room}</span>`+
+   `<span class="pill">🪙 ${v.coins}</span>`+
+   `<span class="pill">${villagerActivity(id)}</span>`+
+   `<span class="pill">💗 friendship ${Math.round((S.friends[id]||0)*10)/10}</span>`+
+   (ready?`<span class="pill" style="background:#d18a12dd;border-color:#ffe9a8">🌟 ${ready} garden ready</span>`:"")+
+   (acct.debt?`<span class="pill">🏦 owes 🪙${acct.debt}</span>`:"")+
+   (acct.savings?`<span class="pill">🏦 saved 🪙${acct.savings}</span>`:"")+
+   (book?`<span class="pill">📚 "${book.title}"</span>`:"")+
+   `<span id="meters">${m("🍽️",v.hunger??70)}</span>`;
+  return;}
+ const n=S.needs;
  const m=(icon,v,invert)=>{const bad=invert?v>75:v<28,crit=invert?v>90:v<15;
    return `<span class="meter ${crit?"crit":bad?"low":""}">${icon}<span class="bar"><span class="fill" style="display:block;width:${invert?v:v}%"></span></span></span>`;};
  $("hud").innerHTML=
@@ -5359,7 +5397,7 @@ function buildDrawer(){
    $("dFollow").appendChild(b);};
  followBtn("chu","Chuchee","assets/dir-front.png");
  for(const npc of NPCS)followBtn(npc.id,npc.name,"assets/npc-"+npc.id+".png");
- add("dFollow","✋ Stop following",()=>{followTarget=null;followChu=false;closeDrawer();
+ add("dFollow","✋ Stop following",()=>{followTarget=null;followChu=false;updateHUD();closeDrawer();
    toast("📍 Follow off — camera stays here");},"ghost");
  add("dTown",AU.muted?"🔇 Sound off":"🔊 Sound on",()=>{audioInit();audioToggleMute();});
  add("dTown","🔉 Quieter",()=>{audioInit();audioSetVol(AU.vol-0.2);});
@@ -5373,6 +5411,8 @@ function buildDrawer(){
  add("dTown","🎉 Events"+(_ev?" · "+_ev.icon+" today!":""),()=>openPanel("events"),_ev?"pink":"");}
 function closeDrawer(){$("drawer").classList.remove("open");}
 $("pawBtn").onclick=()=>{buildDrawer();$("drawer").classList.toggle("open");};
+$("unfollowBtn").onclick=()=>{followTarget=null;followChu=false;updateHUD();
+ toast("📍 Unfollowed — camera stays here");};
 /* ---------- panels ---------- */
 let panelKind=null,panelTab="buy";
 function closePanel(){$("panel").classList.remove("open");panelKind=null;}
