@@ -1,0 +1,5 @@
+# Source sprite sheets are build inputs only — the game never loads
+# them (index.html references assets/ only). Excluding them keeps
+# the Pages artifact small enough to deploy reliably.
+exclude:
+  - "assets-src-*"
