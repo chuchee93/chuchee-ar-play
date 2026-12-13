@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.29.22";
+const W=420,H=760,VERSION="1.29.23";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -5104,7 +5104,9 @@ function xmasTick(dt){
    Winter Feast is the separate Dec 20 town feast.
    Offline catch-up: events missed while away are summarized in
    the log/Care Book with a small keepsake, never silently lost. */
-const BIRTHDAYS={chu:[9,15],mochi:[3,14],clover:[4,4],pip:[6,21],bramble:[10,2]};
+/* Birthdays (nick, Dec 12): Chu Dec 12, Mochi Mar 14, Clover Apr 4,
+   Pip Jun 21, Bramble Oct 2. Single source for calendar + events. */
+const BIRTHDAYS={chu:[12,12],mochi:[3,14],clover:[4,4],pip:[6,21],bramble:[10,2]};
 function easterSunday(y){ // Computus (Gregorian)
  const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,
   f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),
