@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.29.16";
+const W=420,H=760,VERSION="1.29.17";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -725,7 +725,7 @@ const SPRITES=["dir-front","dir-back","dir-left","dir-right","dir-se","dir-sw","
 // collider: [x,y,w,h,label]
 const ROOMS={
  living:{indoor:true,colliders:[[30,282,180,88,"couch"],[300,250,90,120,"bookshelf"],[20,520,70,50,"coffee table"],[150,540,120,86,"fireplace"],[382,592,18,52,"floor lamp"],[38,622,92,36,"dog bed"],[338,540,44,44,"flower pot"]],
-   spots:{couch:[120,385],read:[345,400],flower:[320,600],window:[252,300]}},
+   spots:{couch:[120,385],read:[345,400],flower:[250,645],window:[252,300]}},
  kitchen:{indoor:true,colliders:[[20,240,90,150,"fridge"],[150,288,140,72,"stove counter"],[300,480,90,70,"table"],[38,569,84,32,"food bowl"]],
    spots:{fridge:[132,420],table:[345,580],bowl:[142,592],oven:[220,398]}},
  bathroom:{indoor:true,colliders:[[30,282,170,90,"tub"],[314,292,62,92,"toilet"],[300,480,90,60,"sink"]],
@@ -752,10 +752,10 @@ const ROOMS={
    [52,490,130,34,"bandstand front rail"],[238,490,130,34,"bandstand front rail"],
    [228,486,12,6,"music stand"],[176,486,12,6,"music stand"],[122,486,12,6,"music stand"],[280,486,12,6,"music stand"],[334,486,12,6,"music stand"]],
    spots:{bench:[210,620],pond:[250,620],grass:[210,610],bandstand:[210,545]}},
- "friend-mochi":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"shop counter"]],spots:{couch:[120,385],counter:[322,420]}},
- "friend-clover":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"shop counter"]],spots:{couch:[120,385],counter:[322,420]}},
- "friend-pip":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"shop counter"]],spots:{couch:[120,385],counter:[322,420]}},
- "friend-bramble":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"shop counter"]],spots:{couch:[120,385],counter:[322,420]}},
+ "friend-mochi":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"shop counter"],[18,536,80,104,"bookshelf"]],spots:{couch:[120,385],counter:[322,420]}},
+ "friend-clover":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"shop counter"],[18,536,80,104,"bookshelf"]],spots:{couch:[120,385],counter:[322,420]}},
+ "friend-pip":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"shop counter"],[18,536,80,104,"bookshelf"]],spots:{couch:[120,385],counter:[322,420]}},
+ "friend-bramble":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"shop counter"],[18,536,80,104,"bookshelf"]],spots:{couch:[120,385],counter:[322,420]}},
  ar:{indoor:false,colliders:[],spots:{}}};
 const PLOTPOS=Array.from({length:12},(_,i)=>[55+(i%4)*85,330+Math.floor(i/4)*105]);
 const VPLOTPOS=Array.from({length:6},(_,i)=>[75+(i%3)*135,370+Math.floor(i/3)*155]); // plots in the dedicated growing room
@@ -792,7 +792,10 @@ function collidersFor(room){
  /* Garden plots are the ONE walk-through exception (nick, Dec 12):
     she tends them standing in the soil. Everything else is solid. */
  try{if(xmasTreeUp()&&XMAS_TREE_SPOT[room]){const[tx,ty]=XMAS_TREE_SPOT[room];
-   c.push(room==="living"?[300,478,120,44,"christmas tree"]:[312,486,108,56,"christmas tree"]);}}catch(e){}
+   // tree footprint collider (nick, Dec 12): solid trunk/skirt base,
+   // clear of every doorway; the flower pot it replaces stops colliding
+   for(let i=c.length-1;i>=0;i--)if(c[i][4]==="flower pot")c.splice(i,1);
+   c.push([tx-52,ty-63,104,69,"christmas tree"]);}}catch(e){}
  try{for(const sm of Object.values(ensureSnowmen().built))
    if(sm.room===room)c.push([sm.x-13,sm.y-10,26,18,"snowman"]);}catch(e){}
  _collCache.map[room]=c;return c;}
@@ -1026,8 +1029,8 @@ function routeRooms(from,to){
  return[from,to];}
 function roomHomeSpot(room){
  return{garden:[210,680],park:[210,610],town:[210,492],shop:[210,410],
-  "friend-mochi":[240,470],"friend-clover":[240,470],
-  "friend-pip":[240,470],"friend-bramble":[240,470]}[room]||
+  "friend-mochi":[205,470],"friend-clover":[205,470],
+  "friend-pip":[205,470],"friend-bramble":[205,470]}[room]||
   (friendSubOf(room)==="grow"?[210,620]:friendSubOf(room)==="bed"?[240,520]:
    friendSubOf(room)==="bath"?[210,600]:friendSubOf(room)==="kitchen"?[210,620]:[210,560]);}
 function actorWalk(actor,x,y,speed){
@@ -2541,7 +2544,7 @@ function drawLightingOverlay(room){
      drawGlow(210,592,150*fl,"255,140,50",.55*fl);
      drawLightPool(210,636,110,"255,150,60",.4*fl);}
    if(L.lampsOn)lamp(390,569,100,.48,71); // floor-lamp shade center, pool at its base
-   if(L.lampsOn&&xmasTreeUp())drawGlow(362,428,110,"255,190,120",.34+.1*Math.sin(t*2.6));
+   if(L.lampsOn&&xmasTreeUp())drawGlow(320,515,110,"255,190,120",.34+.1*Math.sin(t*2.6));
  }else if(room==="bedroom"){
    if(L.lampsOn)lamp(349,517,112,.52,71); // floor-lamp shade center, pool at its base
  }else if(room==="kitchen"){
@@ -2558,7 +2561,7 @@ function drawLightingOverlay(room){
      else if(sub==="kitchen")lamp(210,430,110,.46);
      else if(sub==="grow")lamp(210,250,150,.40);
      else{lamp(372,300,92,.46); // counter lantern
-       if(xmasTreeUp())drawGlow(362,428,110,"255,190,120",.34+.1*Math.sin(t*2.6));}}
+       if(xmasTreeUp())drawGlow(292,497,110,"255,190,120",.34+.1*Math.sin(t*2.6));}}
  }else if(room==="town"){
    for(const[x,y]of[[31,426],[389,426],[31,520],[389,520]])lamp(x,y-64,92,.5);
    lamp(SELL_STALL.x+34,548,84,.5*fl); // sell-stall lantern
@@ -2898,6 +2901,11 @@ function foregroundDecor(room){
  if(room==="garden"){
    for(const nd of FORAGE_NODES.filter(n=>n.room==="garden"&&n.kind==="wildberry"))
      add(nd.y+16,()=>berryBush(nd.x,nd.y,nd));}
+ /* Christmas tree depth-sorted by its base (nick, Dec 12): anyone
+    behind it (feet above the base) is hidden behind the tree,
+    anyone in front renders over it — never flat over everyone. */
+ if((room==="living"||isFriendLiving(room))&&xmasTreeUp()&&XMAS_TREE_SPOT[room])
+   add(XMAS_TREE_SPOT[room][1],()=>drawXmasTree(room));
  if(["park","garden","town"].includes(room)){
    for(const[who,sm]of Object.entries(ensureSnowmen().built))
      if(sm.room===room)add(sm.y+10,()=>drawSnowman({...sm,who}));
@@ -2991,10 +2999,12 @@ function drawRoom(){
      ctx.fillStyle="#17365e";ctx.font="bold 15px sans-serif";
      ctx.fillText(SHOPS[fid].title,322,272);
      ctx.font="bold 13px sans-serif";ctx.fillText("🪙 "+v.coins,322,380);
-     drawBookshelf(300,440,90,110);
+     // bookshelf on the left wall below the bedroom door — separated
+     // from the Christmas tree, clear of every doorway (nick, Dec 12)
+     drawBookshelf(18,536,80,104);
      ctx.font="26px serif";ctx.fillText(npc.emoji,70,500);
      ctx.fillStyle="#17365e";ctx.font="bold 13px sans-serif";
-     ctx.fillText(npc.name+"'s living room",120,535);}}
+     ctx.fillText(npc.name+"'s living room",165,535);}}
  else if(friendSubOf(r)){const fid=friendIdOf(r),sub=friendSubOf(r);
    const npc=NPCS.find(n=>n.id===fid),v=S.villagers[fid];
    const wall={mochi:"#f7e3c8",clover:"#dff3e2",pip:"#d9ecf7",bramble:"#f3ddc8"}[fid];
@@ -3244,7 +3254,6 @@ function drawRoom(){
      for(let i=0;i<26;i++){const gx=14+srand(i*5+40)*392,gy=408+srand(i*5+41)*320;
        ctx.globalAlpha=.5+.5*srand(i*7+3);ctx.beginPath();ctx.arc(gx,gy,2,0,7);ctx.fill();}
      ctx.globalAlpha=1;}}
- if(r==="living"||isFriendLiving(r))drawXmasTree(r); // Dec 1-26, every living room
  // interior detail pass: trim, pictures, curtains, themed touches
  if(ROOMS[r]?.indoor){
    // (skirting/ceiling trim are drawn in wallRoom, behind the furniture)
@@ -4722,9 +4731,13 @@ function xmasState(){const p=etParts();
  return S.xmas;}
 function xmasTreeUp(p){p=p||etParts();
  return p.month===12&&p.day>=1&&p.day<=26;} // up Dec 1, down Dec 27
-const XMAS_TREE_SPOT={living:[362,514],
- "friend-mochi":[374,530],"friend-clover":[374,530],
- "friend-pip":[374,530],"friend-bramble":[374,530]};
+/* Tree spots (nick, Dec 12): separated from the bookshelf and clear
+   of every doorway — Chu's bottom-right (bedroom door at x386+,
+   bookshelf ends y370), villagers' centre-right (growing-room door
+   at x386+, bookshelf on the left wall). */
+const XMAS_TREE_SPOT={living:[320,610],
+ "friend-mochi":[292,592],"friend-clover":[292,592],
+ "friend-pip":[292,592],"friend-bramble":[292,592]};
 function xmasGiftFor(id){
  if(id==="chu")return (S.inv.ball||0)<=0?"tennis-balls":"starlight-ball";
  return{mochi:"golden-whisk",clover:"rare-seeds",
@@ -4788,7 +4801,7 @@ function startSantaVisit(){
    const door=TOWN_BUILDINGS[npc.home].door;
    santaWalk("town",door[0],door[1]+16);
    santaDo(()=>{santa.room=npc.home;santa.x=210;santa.y=690;});
-   santaWalk(npc.home,330,556);
+   santaWalk(npc.home,218,600);
    santaWait(2.2,"santa-place");
    santaDo(()=>{xmasPlaceGift(npc.id);
      log("🎁 Santa left a gift under "+npc.name+"'s tree");});
@@ -4810,7 +4823,7 @@ function startSantaVisit(){
  santaWait(1.0,"santa-wave");
  santaWalk("garden",64,700);
  santaDo(()=>{santa.room="living";santa.x=64;santa.y=690;});
- santaWalk("living",314,552);
+ santaWalk("living",252,612);
  santaWait(2.4,"santa-place");
  santaDo(()=>{xmasPlaceGift("chu");
    log("🎁 Santa left a gift under Chu's tree — last stop, as always 💙");});
