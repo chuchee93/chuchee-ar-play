@@ -10,10 +10,10 @@
 <meta name="apple-mobile-web-app-title" content="Chuchee">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" as="image" href="assets/loading-bg.jpg">
-<link rel="icon" href="favicon.ico?v=1.35.1" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.35.1">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=1.35.1">
-<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=1.35.1">
+<link rel="icon" href="favicon.ico?v=1.35.2" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.35.2">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=1.35.2">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=1.35.2">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#10233f;font-family:"Baloo 2","Comic Sans MS",system-ui,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -104,7 +104,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.1";
+const W=420,H=760,VERSION="1.35.2";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -898,7 +898,7 @@ function npcBankTrip(npc,kind){
   st.face="back";npcAnim(st,"flavor",2.6);
   setTimeout(()=>{const msg=bankTransact(npc.id,kind);
    if(st.room===chu.room&&msg){npcSay(npc.id,msg,3.6);
-     hearts(st.x,st.y-110,7,"🪙");}
+     hearts(st.x,st.y-110,7,"🪙",st.room);}
    st.bankTrip=false;save();updateHUD();
    const home=npc.id==="bramble"&&bizOpen("shop")?"shop":
      npc.id==="juniper"&&bizOpen("library")?"library":npc.home;
@@ -995,7 +995,7 @@ function libraryVisitScene(id,done){
  }else if(!held&&Math.random()<0.8){
    sayAs(id,pick(LIBRARY_LINES.borrow));
    const res=borrowBook(id);action=res?"borrow":"read";
-   if(res){hearts(actor.x,actor.y-116,7,"📚");
+   if(res){hearts(actor.x,actor.y-116,7,"📚",actor.room);
      if(juniperHere)setTimeout(()=>{
        if(isConscious("juniper"))sayAs("juniper",
          pick(LIBRARY_LINES.juniperPick)+" \""+res.book.title+"\" "+res.book.icon);
@@ -1015,7 +1015,7 @@ function libraryVisitScene(id,done){
      else{actor.readUntil=now()+8000;npcAnim(actor,"sit",8);
        actor.visitUntil=Math.max(actor.visitUntil||0,now()+30000);}
      if(Math.random()<0.7)sayAs(id,pick(LIBRARY_LINES.read));
-     hearts(actor.x,actor.y-116,5,"📖");
+     hearts(actor.x,actor.y-116,5,"📖",actor.room);
      logAct(id,"library-read",CHARNAME[id]+" read at a table in the Paw Library 📖📚",720);
      if(lines.length>=2&&allConscious([...new Set(lines.map(l=>l.who))]))
        logConversation(lines,"Paw Library",false,"the library");
@@ -1274,7 +1274,7 @@ const BDAY_BIN_SPOT=[331,440];
 /* ---------- rooms & colliders ---------- */
 // collider: [x,y,w,h,label]
 const ROOMS={
- living:{indoor:true,colliders:[[30,282,180,88,"couch"],[300,250,90,120,"bookshelf"],[20,520,70,50,"coffee table"],[150,540,120,86,"fireplace"],[382,592,18,52,"floor lamp"],[38,622,92,36,"dog bed"],[338,540,44,44,"flower pot"]],
+ living:{indoor:true,colliders:[[30,282,180,88,"couch"],[300,250,90,120,"bookshelf"],[20,520,70,50,"coffee table"],[143,500,134,126,"fireplace"] /* incl. mantel shelf + decor: nobody stands on the mantel (nick, Dec 13) */,[382,592,18,52,"floor lamp"],[38,622,92,36,"dog bed"],[338,540,44,44,"flower pot"]],
    spots:{couch:[120,388],read:[345,400],flower:[250,645],window:[252,300]}},
  kitchen:{indoor:true,colliders:[[20,240,90,150,"fridge"],[150,288,140,72,"stove counter"],[300,480,90,70,"table"],[38,569,84,32,"food bowl"]],
    spots:{fridge:[132,420],table:[345,580],bowl:[142,592],oven:[220,398]}},
@@ -1694,7 +1694,12 @@ function say(text,secs=3){
 let toastT=null;
 function toast(t){const el=$("toast");el.textContent=t;el.style.display="block";
  clearTimeout(toastT);toastT=setTimeout(()=>el.style.display="none",2600);}
-function hearts(x,y,n=6,emoji="💙"){for(let i=0;i<n;i++)particles.push({x:x+rnd(-24,24),y:y+rnd(-10,10),vy:rnd(-46,-26),vx:rnd(-12,12),life:1.4,emoji,room:chu.room});}
+/* Emoji particles belong to the room where the moment happens
+   (nick, Dec 13): tagging every burst with Chu's room made villager
+   couch/visit/coffee moments in other houses pop up over Chu's couch
+   as orphan icons. Callers pass the actor's/event's room; Chu's own
+   moments default to her room. */
+function hearts(x,y,n=6,emoji="💙",room){for(let i=0;i<n;i++)particles.push({x:x+rnd(-24,24),y:y+rnd(-10,10),vy:rnd(-46,-26),vx:rnd(-12,12),life:1.4,emoji,room:room||chu.room});}
 function goTo(x,y,speed=120){chu._dest=[x,y];chu.path=findPath(chu.room,chu.x,chu.y,x,y);chu.speed=speed;chu.pose=null;}
 function goRoom(room,x=210,y=560){cancelTravel(chu);chu.room=room;S.room=room;chu.x=x;chu.y=y;chu.path=[];chu.pose=null;ball=null;
  viewRoom=room;followTarget="chu";followChu=true;updateARBar();save();}
@@ -2185,7 +2190,7 @@ function snowFightTick(dt){
    if(ball.t>=1&&!ball.done){ball.done=true;
      try{sfx("splatsnow");}catch(e){}setSnowFrame(ball.target,5,1.1); // hit reaction / splat
      charSay(ball.target,pick(["Eep! Cold! 😆❄️","*splat* Hehehe! ☃️","You got me! 😄"]),2.6);
-     hearts(ball.x1,ball.y1-90,6,"❄️");
+     hearts(ball.x1,ball.y1-90,6,"❄️","park");
      if(ball.target==="chu"||ball.from==="chu")gainHappy(3);}}
  snowBalls=snowBalls.filter(b=>!b.done);
  if(!snowFight)return;
@@ -2528,7 +2533,7 @@ function bandTick(dt){
          if(id==="chu")setPose("bandfinale",3.2);
          else npcState[id].bandFrame=3;}
        charSay(f.performers[0],"Thank you, Paw Park! 🎶💙",3.4);
-       hearts(210,430,10,"🎵");}
+       hearts(210,430,10,"🎵","park");}
    }else if(f.stage==="finale"&&now()>=f.until)bandFinish();
    return;}
  // decisions (scripted, zero tokens)
@@ -4881,8 +4886,8 @@ function drawNPCs(){
    if(st.couchUntil>now()&&st.couchKind==="read"&&!st.path.length){
      ctx.font="30px serif";ctx.fillText("📖",st.x,st.y-52*ns);}
    if(st.couchUntil>now()&&st.couchKind==="cuddle"&&!st.path.length
-      &&Math.floor(performance.now()/1600)%2===0)
-     hearts(st.x,st.y-104*ns,1,"💗");
+      &&now()>(st._cuddleHeartAt||0)){st._cuddleHeartAt=now()+900;
+     hearts(st.x,st.y-104*ns,1,"💗",st.room);}
    drawBasket(st.x,st.y-lift,st.face,st.carryBasket,ns*0.5);
    if(st.coffeeUntil>now())drawCoffeeMug(st.x,st.y-lift,FIGH*ns/101);
    if(st.brushUntil>now())drawToothbrush(st.x,st.y-lift,FIGH*ns/101,st.brushStart);
@@ -5213,7 +5218,7 @@ function stepBallVillager(dt){
      ball={x:210,y:640,room:st.room,z:56,vx:0,vy:0,vz:0,roll:0,state:"drop",player:true,actor:id,bounces:0,chaseT:0,grabbed:false};
      npcHop(st,42);
      if(isConscious(id))npcSay(id,"Again again! Throw it again! 🎾💗",3.4);
-     hearts(st.x,st.y-130,7,"💗");
+     hearts(st.x,st.y-130,7,"💗",st.room);
      S.friends[id]=clamp((S.friends[id]||0)+0.3,0,10);
      logAct(id,"fetch-nick",npc.name+" played fetch with nick 🎾💗",90);
      save();updateHUD();}}}
@@ -5273,7 +5278,7 @@ function actHarvest(plotIdx){const p=S.plots[plotIdx];if(!p)return;
  chuGo("garden",[x,y+52],()=>{setPose("grab",1);S.plots[plotIdx]=null;
    S.inv.produce[p.id]=(S.inv.produce[p.id]||0)+1;
    S.grown[p.id]=(S.grown[p.id]||0)+1;S.counts.harvest++;award("first-harvest");
-   sfx("harvest");say("Harvested "+pl.icon+" "+pl.name+"!");log("Chu harvested "+pl.name+" "+pl.icon,"chu");hearts(x,y-40,6,"✨");afterCare();});}
+   sfx("harvest");say("Harvested "+pl.icon+" "+pl.name+"!");log("Chu harvested "+pl.name+" "+pl.icon,"chu");hearts(x,y-40,6,"✨","garden");afterCare();});}
 /* ---------- mature-crop notifications ---------- */
 // In-app notification system: banner + garden badge + Care Book log.
 // (True push while the app is closed isn't possible from the GitHub Pages
@@ -5447,7 +5452,7 @@ function villagerAffection(id,kind){
  st.face="front";npcHop(st,kind==="boop"?26:32);
  npcAnim(st,kind==="rubs"?"cheer":"wave",1.6);
  npcSay(id,pick(lines),3.2);
- hearts(st.x,st.y-120,6,"💗");
+ hearts(st.x,st.y-120,6,"💗",st.room);
  S.friends[id]=clamp((S.friends[id]||0)+0.2,0,10);
  logAct(id,kind==="pats"?"pats":kind==="rubs"?"rubs":"boop",
    "nick gave "+npc.name+" "+(kind==="pats"?"head pats 🤚💗":kind==="rubs"?"belly rubs 💗":"a nose boop 👃💗"),180);
@@ -5462,7 +5467,7 @@ function bringVillagerToAR(id){
  enterAR(); // Chu + camera into Your Room too
  setTimeout(()=>{if(st.room==="ar"&&isConscious(id)){
    npcHop(st,36);npcSay(id,"Wow, your room, nick! 📷💗",3.6);
-   hearts(st.x,st.y-120,7,"💗");
+   hearts(st.x,st.y-120,7,"💗",st.room);
    logAct(id,"ar-visit",npc.name+" hung out in nick's room (AR) 📷💗",240);
    S.friends[id]=clamp((S.friends[id]||0)+0.3,0,10);save();updateHUD();}},900);}
 function sendGuestHome(){if(!arGuest)return;const st=npcState[arGuest],npc=NPCS.find(n=>n.id===arGuest);
@@ -5809,7 +5814,7 @@ function stormRoll(){
      if(gid==="chu"){
        showCropBanner("⚡ Lightning struck your "+plantById(plots[i].id).name+"! Tap the withered plot to retill 🌩️");
        say("Oh no, lightning! ⚡🥀",3.6);log("⚡ Lightning withered Chu's "+plantById(plots[i].id).name,"chu");
-       if(chu.room==="garden"){const[x,y]=PLOTPOS[i];hearts(x,y-40,10,"⚡");}}
+       if(chu.room==="garden"){const[x,y]=PLOTPOS[i];hearts(x,y-40,10,"⚡","garden");}}
      else log("⚡ Lightning withered a crop in "+NPCS.find(n=>n.id===gid).name+"'s garden",gid);}}
  save();return struck;}
 // catch up villager gardens for time away, then tend once for today
@@ -5858,10 +5863,10 @@ function npcCook(npc,secs=25,line){
  if(st.room===chu.room)npcSay(npc.id,line||pick(COOK_LINES[npc.id]),3.4);
  // ingredient icons into the pot
  Object.keys(st.cookDish.ing).forEach((id,i)=>
-   setTimeout(()=>{if(st.room===chu.room)hearts(st.x-24+i*26,st.y-92,1,plantById(id)?.icon||"🌱");},500+i*800));
+   setTimeout(()=>{if(st.room===chu.room)hearts(st.x-24+i*26,st.y-92,1,plantById(id)?.icon||"🌱",st.room);},500+i*800));
  setTimeout(()=>{if(st.room===chu.room){
    npcSay(npc.id,"Ding! "+st.cookDish.icon+" "+st.cookDish.name+" ready!",3.2);
-   hearts(st.x,st.y-130,6,"✨");}},secs*1000);
+   hearts(st.x,st.y-130,6,"✨",st.room);}},secs*1000);
  v.hunger=clamp((v.hunger??70)+45,0,100);
  log(npc.name+" cooked "+st.cookDish.name+" 🍳",npc.id);
  logAct(npc.id,"eat",npc.name+" ate "+st.cookDish.name+" "+st.cookDish.icon,45);save();
@@ -5892,7 +5897,7 @@ function sharedMeal(aId,bId,room,dish){
  const talk=(l,delay)=>setTimeout(()=>{
    if(chu.room!==room)return;
    if(l.who==="chu")say(l.text,3.4);else npcSay(l.who,l.text,3.4);
-   hearts(210,400,4,"💗");},delay);
+   const sp=l.who==="chu"?chu:npcState[l.who];hearts(sp.x,sp.y-120,4,"💗",room);},delay);
  talk(mealLines[0],3200);talk(mealLines[1],6600);
  talk(mealLines[2],10000);talk(mealLines[3],13200);
  for(const id of[aId,bId])if(id!=="chu")
@@ -6054,7 +6059,7 @@ function startCouch(aId,bId,hostId,kind,mins=COUCH_MINS){
    setTimeout(()=>{if(lines.length&&allConscious(ids))
      logConversation(lines,ROOMNAMES[room]||"Living Room",false,"couch");},
      bId?5600:800);
-   hearts(120,300,9,kind==="cuddle"?"💗":kind==="read"?"📖":"🛋️");
+   ids.forEach(id=>{const a=actorOf(id);hearts(a.x,a.y-116,5,kind==="cuddle"?"💗":kind==="read"?"📖":"🛋️",room);});
    const label=kind==="cuddle"?"cuddled on the couch 💗🛋️"
      :kind==="read"?"read together on the couch 📖🛋️"
      :"relaxed together on the couch 🛋️💗";
@@ -6116,13 +6121,13 @@ function friendshipEvent(){
      // into the host's growing room to help water the plots there
      npcGo(visitor,friendSub(host.id,"grow"),[x,y+52],()=>{
        if(waterPlot(hv.plots[need[0]])){
-         npcAnim(vs,"flavor",1.8);hearts(x,y-30,6,"💧");
+         npcAnim(vs,"flavor",1.8);hearts(x,y-30,6,"💧",friendSub(host.id,"grow"));
          log(visitor.name+" helped water "+host.name+"'s garden 💧🌱",[visitor.id,host.id]);
          save();}},
        {purpose:"help water in growing room"});}
    else vs.path=findPath(vs.room,vs.x,vs.y,240,470);
    setTimeout(()=>{npcAnim(vs,"cheer",1.8);npcAnim(hs,"cheer",1.8);
-     npcHop(vs,40);npcHop(hs,40);hearts(210,380,8,"💗");},2400);
+     npcHop(vs,40);npcHop(hs,40);hearts(hs.x,hs.y-120,8,"💗",host.home);},2400);
    S.bonds[bondKey(a.id,b.id)]=clamp(bondOf(a.id,b.id)+0.3,0,10);
    log(visitor.name+" visited "+host.name+" 💗",[visitor.id,host.id]);
    if(chu.room===host.home)say(visitor.name+" came to help "+host.name+"! 💗",3.6);
@@ -7517,14 +7522,14 @@ function npcSellTrip(npc){
  npcGo(npc,dest.room,dest.spot,()=>{
    st.face=dest.where==="stall"?"back":"front";npcAnim(st,"flavor",2.4);
    items.forEach((it,i)=>setTimeout(()=>{
-     if(st.room===chu.room)hearts(st.x+(i%3-1)*20,st.y-96,1,it.icon);},350+i*320));
+     if(st.room===chu.room)hearts(st.x+(i%3-1)*20,st.y-96,1,it.icon,st.room);},350+i*320));
    setTimeout(()=>{
      if(st.room!==dest.room){st.carryBasket=null;st.sellTrip=false;return;} // ushered out at closing
      const res=executeSale(npc.id,items,v.produce,v.products,dest.label);
      st.carryBasket=null;st.sellTrip=false;
      if(res.sold){if(st.room===chu.room){
          npcSay(npc.id,pick(SELL_LINES[npc.id])+" +🪙"+res.total,3.6);
-         hearts(st.x,st.y-116,7,"🪙");}
+         hearts(st.x,st.y-116,7,"🪙",st.room);}
        npcHop(st,34);
        log(npc.name+" sold "+res.sold+" items at "+dest.label+" for 🪙"+res.total+" 🧺");}
      save();updateHUD();
@@ -7642,7 +7647,7 @@ function foodAskScene(askerId,helperId,room,done){
        charSay(askerId,thanks,4);lines.push({who:askerId,text:thanks});
        if(askerId==="chu"){startHop(38);hearts(chu.x,chu.y-126,9,"💗");}
        else{const st=npcState[askerId];npcHop(st,36);
-         if(st.room===chu.room)hearts(st.x,st.y-116,8,"💗");}
+         if(st.room===chu.room)hearts(st.x,st.y-116,8,"💗",st.room);}
        logConversation(lines,ROOMNAMES[room]||"Town",false,"emergency food");
        if(done)done(true);
      },1900);
@@ -7854,7 +7859,7 @@ function villagerCoffeeTick(dt){
    const sip=()=>{st.coffeeUntil=now()+6500;npcAnim(st,"flavor",6.5);
      v.energy=clamp(v.energy+COFFEE_ENERGY,0,100);
      if(st.room===chu.room){npcSay(npc.id,pick(["Coffee! ☕⚡","Mmm, that's the stuff ☕","Sip… awake again! ☕💙"]),3.4);
-       hearts(st.x,st.y-110,5,"☕");}
+       hearts(st.x,st.y-110,5,"☕",st.room);}
      log(npc.name+" had coffee ☕");save();};
    if(npc.id==="mochi"){ // brews her own at the bakery/home
      npcGo(npc,friendSub(npc.id,"kitchen"),[220,430],()=>{if(st.room===chu.room)
@@ -8147,7 +8152,7 @@ function npcLife(dt){
            if(got){const v=S.villagers[npc.id];
              v.produce[got]=(v.produce[got]||0)+1;
              if(st.room===chu.room){npcSay(npc.id,"Got "+ing.icon+" "+ing.name+"!",3.2);
-               hearts(st.x,st.y-110,6,ing.icon);}
+               hearts(st.x,st.y-110,6,ing.icon,st.room);}
              log(npc.name+" foraged "+ing.name+" "+ing.icon);save();}
          },2600);
        },{purpose:"forage "+node.kind});}}}
@@ -8722,7 +8727,7 @@ function stagePos(e){const r=$("stage").getBoundingClientRect();
 const TAPZONES={
  living:[{r:[30,282,180,88],info:true,fn:()=>toast("Chu's couch 🛋️")},
          {r:[300,250,90,120],info:true,fn:()=>toast("Her bookshelf 📖")},
-         {r:[330,520,60,64],info:true,fn:()=>{say("My flower! 🌸");hearts(360,540,5,"🌸");}}],
+         {r:[330,520,60,64],info:true,fn:()=>{say("My flower! 🌸");hearts(360,540,5,"🌸","living");}}],
  kitchen:[{r:[150,288,140,72],info:true,fn:()=>openPanel("recipes")},
           {r:[20,240,90,150],info:true,fn:()=>say("Snacks live here! I'll eat when I'm hungry 🍽️")},
           {r:[38,564,84,36],info:true,fn:()=>say("My bowl! 🥣")}],
@@ -8756,8 +8761,8 @@ const TAPZONES={
         "🎶 Paw Park Bandstand — Chu 🎸 Mochi 🎻 Clover 🪈 Pip 🎺 · skill: "+bandSkillLabel()+" · concert Saturdays 🎵"
         :"🎶 Paw Park Bandstand — Chu wished for this! 💙")},
        {r:[150,556,120,42],info:true,fn:()=>toast("Park bench 🌳")},
-       {r:[279,601,112,68],info:true,fn:()=>{if(season()==="winter"){say("The pond is frozen! ❄️");hearts(335,610,5,"❄️");}
-         else{say("Hi ducky! 🦆");hearts(335,610,5);}}}]};
+       {r:[279,601,112,68],info:true,fn:()=>{if(season()==="winter"){say("The pond is frozen! ❄️");hearts(335,610,5,"❄️","park");}
+         else{say("Hi ducky! 🦆");hearts(335,610,5,"💙","park");}}}]};
 cv.addEventListener("pointerdown",e=>{
  const p=stagePos(e);
  if(typeof xr!=="undefined"&&xr.active&&xr.placing&&viewRoom==="ar"){xrPlaceAt(p.x/W,p.y/H);return;}
