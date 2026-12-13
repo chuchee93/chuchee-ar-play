@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.29.14";
+const W=420,H=760,VERSION="1.29.15";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -710,7 +710,7 @@ const SPRITES=["dir-front","dir-back","dir-left","dir-right","dir-se","dir-sw","
  ...ALLPLANTS.flatMap(pl=>[0,1,2,3].map(st=>"crop-"+pl.id+"-"+st)),
  ...NPCS.flatMap(n=>["npc-"+n.id,...["front","back","left","right","sw","se","nw","ne"].map(d=>"npc-"+n.id+"-"+d),
  ...["side","front","back"].flatMap(k=>[0,1,2,3].map(i=>"npc-"+n.id+"-walk-"+k+"-"+i)),
- ...["hop-crouch","hop-air","wave","cheer","sit","blink","talk","flavor"].map(a=>"npc-"+n.id+"-"+a),
+ ...["hop-crouch","hop-air","wave","cheer","sit","blink","talk","flavor","sleep-0","sleep-1"].map(a=>"npc-"+n.id+"-"+a),
  ...["cook","eat"].flatMap(k=>[0,1,2,3].map(i=>"npc-"+n.id+"-"+k+"-"+i))]),
  ...["cook","eat"].flatMap(k=>[0,1,2,3].map(i=>"chu-"+k+"-"+i)),
  ...Array.from({length:6},(_,i)=>"chu-snow-"+i),
@@ -862,6 +862,9 @@ function npcAnim(st,name,secs=1.6){st.anim=name;st.animUntil=now()+secs*1000;}
 // 420px figure height / feet anchor, so villagers match her size and mass.
 function npcSprite(npc,st){
  const id=npc.id,frontish=["front","se","sw"].includes(st.face);
+ // proper sleep: lying in own bed under blanket, eyes closed, breathing
+ // (two-frame blanket rise/fall) — never sitting awake (nick, Dec 12)
+ if(npcAsleep(id))return{name:"npc-"+id+"-sleep-"+(Math.floor(performance.now()/2800)%2)};
  if(st.path.length){const i=Math.floor(st.step*0.85)%4;
    if(st.face==="right")return{name:`npc-${id}-walk-side-${i}`};
    if(st.face==="left")return{name:`npc-${id}-walk-side-${i}`,flip:true};
@@ -3496,13 +3499,13 @@ function drawNPCs(){
  for(const npc of NPCS){const st=npcState[npc.id];
    if(st.room!==viewRoom)continue;
    const walking=st.path.length>0;
-   if(isBedtime()&&st.room===npc.home&&!walking){ctx.font="bold 20px sans-serif";
+   if(npcAsleep(npc.id)){ctx.font="bold 20px sans-serif";
      ctx.fillStyle="#cfe6ff";const zz=Math.floor(performance.now()/900)%3;
-     ctx.fillText("z".repeat(zz+1),st.x+24,st.y-62);}
+     ctx.fillText("z".repeat(zz+1),st.x-34,st.y-58);}
    const lift=st.airY||0;
    const ns=NPC_SCALE[npc.id]||0.85;
    ctx.globalAlpha=st.doorFade??1; // stepping through a door
-   drawActorShadow(st.x,st.y,17*ns,lift);
+   if(!npcAsleep(npc.id))drawActorShadow(st.x,st.y,17*ns,lift);
    // villager 8-direction sprite, same canvas/feet anchor/scale as Chuchee.
    // Walking: grounded step cycle - alternating squash + slight tilt around
    // the feet anchor, feet never leave the ground. Idle: planted still.
@@ -4124,7 +4127,7 @@ const MEAL_LINES={
  clover:["Crunch crunch — perfect! 🥕","My garden grew this! Proud!","Hop-worthy delicious!","Friends + food = best day!"],
  pip:["It sings on my tongue~ 🎵","A picnic in every bite!","Thank you for this meal, friend.","Cocoa after? Please say cocoa."],
  bramble:["Now THAT is a fine meal. 🦊","Worth every coin — and it's free!","Good food, good company.","Bramble approved. Five stars."]};
-function npcCook(npc,secs=8,line){
+function npcCook(npc,secs=8,line){if(isBedtime())return false;
  const st=npcState[npc.id],v=S.villagers[npc.id];
  if(st.travel)return null; // still walking there: cook on arrival
  st.cookStart=now();st.cookSecs=secs;st.cookUntil=now()+secs*1000;
@@ -4183,7 +4186,7 @@ function sharedMeal(aId,bId,room,dish){
  else{S.bonds[bondKey(aId,bId)]=clamp(bondOf(aId,bId)+0.5,0,10);
    log(CHARNAME[aId]+" & "+CHARNAME[bId]+" shared a meal 🍽️💗");}
  afterCare();return{room,secs,dish:dish?.name||null};}
-function cookTogether(aId,bId,room){
+function cookTogether(aId,bId,room){if(isBedtime())return false;
  // side by side at the counter: alternating stir/taste, chat, then eat.
  // Nobody teleports: both walk there (through town + doors if needed)
  // and cooking starts only once both have actually arrived.
@@ -4285,40 +4288,59 @@ function friendshipEvent(){
  return{visitor:visitor.id,host:host.id,traveling:true};}
 // daily routines: sleep night at home, morning garden, shop hours,
 // afternoon town/park wander, evening visit/home
-let routineT=8;
+let routineT=0.5,wasBedtime=null;
+/* HARD 10 PM bedtime (nick, Dec 12): at 22:00 every meal/activity/visit
+   is cancelled outright — no eating, cooking, visiting, band, snow or
+   wandering after 22:00. Everyone walks home to their OWN bed and sleeps
+   lying under the blanket. Event-waiver nights (Firefly/NYE) are the
+   only exception, via isBedtime() itself. */
+function cancelNpcActivity(st){
+ st.cookUntil=0;st.eatUntil=0;st.visitUntil=0;st.bandFrame=null;
+ st.eventSprite=null;st.snowUntil=0;st.coffeeUntil=0;st.brushUntil=0;
+ st.anim=null;st.animUntil=0;st.talkUntil=0;st.carryBasket=null;
+ st.sellTrip=false;st.hopping=false;st.airY=0;hushNpc(st.id||"");}
+function enforceBedtime(){
+ for(const npc of NPCS){const st=npcState[npc.id];st.id=npc.id;
+   cancelNpcActivity(st);
+   if(st.room===npc.home){
+     if(st.travel){cancelTravel(st);st.path=[];}
+     if(Math.hypot(st.x-120,st.y-468)>6){
+       if(!st.path.length)st.path=findPath(st.room,st.x,st.y,120,520);
+       if(Math.hypot(st.x-120,st.y-520)<26||!st.path.length){
+         st.x=120;st.y=468;st.path=[];st.face="front";}}
+   }else if(!st.travel||st.travel.dest!==npc.home){
+     if(st.travel){cancelTravel(st);st.path=[];}
+     if(st.room===chu.room)npcSay(npc.id,"I have to sleep… 💤");
+     npcGo(npc,npc.home,[120,520],()=>{
+       st.x=120;st.y=468;st.path=[];st.face="front";},
+       {purpose:"bedtime"});}}}
 function villagerRoutine(){
  const h=etParts().hour;
+ if(isBedtime()){enforceBedtime();return;}
  if(isStorm()){ // thunderstorm: everyone walks home and stays inside
    for(const npc of NPCS){const st=npcState[npc.id];
      if(st.room!==npc.home&&!st.travel)
        npcGo(npc,npc.home,[240,470],null,{purpose:"home from storm"});}
    return;}
  for(const npc of NPCS){const st=npcState[npc.id];
-   if(st.travel)continue; // already walking somewhere
-   if(now()<st.visitUntil)continue; // mid-visit/hangout
+   if(st.travel)continue;
+   if(now()<st.visitUntil)continue;
    let room;
-   if(isBedtime()||isWindDown())room=npc.home;        // wind down + sleep at home
-   else if(h<9)room=npc.home;                         // morning garden tending
-   else if(h<17)room=npc.id==="bramble"?"shop":npc.home; // shop hours
-   else if(h<20)room=pick(["town","park",npc.home]);  // afternoon/evening wander
+   if(isWindDown())room=npc.home;
+   else if(h<9)room=npc.home;
+   else if(h<17)room=npc.id==="bramble"?"shop":npc.home;
+   else if(h<20)room=pick(["town","park",npc.home]);
    else room=npc.home;
    if(st.room!==room){
-     // physically walk there: out their door, through town, in the door
      if(st.room===chu.room)npcSay(npc.id,
-       isBedtime()?"I have to sleep… 💤":isWindDown()?pick(WIND_LINES[npc.id]):
+       isWindDown()?pick(WIND_LINES[npc.id]):
        h<9?"Morning! I have to tend my garden! 🌻":
        h<17?"I have to open my shop! 🛒":"Time to wander! 💙");
      const target=room==="shop"?[300,410]
-       :room===npc.home?(isBedtime()?[120,475]:[240,470])
-       :room==="park"?[210,610]:[rnd(90,330),492]; // park wander spot is audience grass, never on stage
-     npcGo(npc,room,target,()=>{
-       if(isBedtime()&&st.room===npc.home){st.x=120;st.y=468;
-         st.face="front";npcAnim(st,"sit",30);}},
-       {purpose:isBedtime()?"bedtime":isWindDown()?"wind down":"routine"});}
-   else if(isBedtime()){ // home already: get into bed and sleep
-     if(Math.hypot(st.x-120,st.y-468)>24&&!st.path.length)
-       st.path=findPath(st.room,st.x,st.y,120,492);
-     else{st.x=120;st.y=468;st.face="front";npcAnim(st,"sit",30);}}
+       :room===npc.home?[240,470]
+       :room==="park"?[210,610]:[rnd(90,330),492];
+     npcGo(npc,room,target,null,
+       {purpose:isWindDown()?"wind down":"routine"});}
    else if(isWindDown()&&st.windDay!==etDay()){st.windDay=etDay();
      if(st.room===chu.room)npcSay(npc.id,pick(WIND_LINES[npc.id]));}
    else if(h>=6&&h<9&&st.mornDay!==etDay()){st.mornDay=etDay();
@@ -5728,13 +5750,17 @@ function npcLife(dt){
    st.t-=dt;
    if(st.travel){/* walking somewhere on purpose: no random detours */}
    else if(st.cookUntil>now()||st.eatUntil>now()||st.snowUntil>now()){st.path=[];}
-   else if(isBedtime()&&st.room===npc.home){st.path=[];npcAnim(st,"sit",30);}
+   else if(isBedtime()){/* hard bedtime: no wander/hop/anim; routine walks them home */}
    else if(st.t<=0){st.t=rnd(5,11);const roll=Math.random();
      if(roll<0.62)st.path=findPath(st.room,st.x,st.y,rnd(60,W-60),rnd(400,H-90));
      else if(roll<0.78)npcHop(st,rnd(22,40));
      else if(roll<0.9)npcAnim(st,pick(["flavor","wave","cheer"]),1.8);
      else npcAnim(st,"sit",4);}}
- routineT-=dt;if(routineT<=0){routineT=25;villagerRoutine();}
+ const bt=isBedtime();
+ if(wasBedtime===null)wasBedtime=bt;
+ if(bt&&!wasBedtime){villagerRoutine();routineT=5;} // 22:00 sharp: cancel + go home now
+ wasBedtime=bt;
+ routineT-=dt;if(routineT<=0){routineT=bt?5:25;villagerRoutine();}
  forageT-=dt;
  if(forageT<=0){forageT=rnd(70,130);
    if(!isStorm()&&!isBedtime()&&!isWindDown()){
