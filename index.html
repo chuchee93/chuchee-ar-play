@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.31.5";
+const W=420,H=760,VERSION="1.31.6";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -1073,7 +1073,7 @@ const ROOMS={
  garden:{indoor:false,colliders:[[0,672,56,32,"bush"],[364,672,56,32,"bush"],[40,252,10,38,"tree trunk"],[370,250,12,48,"tree trunk"],[4,300,412,14,"fence"],[192,262,36,44,"scarecrow"],[304,586,28,84,"garden lantern"],[84,700,36,16,"flower bed"],[160,700,70,16,"flower bed"],[270,700,66,16,"flower bed"]],spots:{gate:[210,680]}},
  town:{indoor:false,colliders:[[14,225,104,150,"shop"],[158,225,104,150,"mochi house"],[302,225,104,150,"clover house"],[20,520,104,150,"pip house"],[296,520,104,150,"bramble house"],
    [26,366,10,60,"lamp"],[384,366,10,60,"lamp"],[26,460,10,60,"lamp"],[384,460,10,60,"lamp"],
-   [114,360,62,40,"bush"],[244,360,62,40,"bush"],[147,536,126,78,"sell stall"],[133,662,104,34,"bench"],[21,660,30,40,"mailbox"],
+   [114,360,62,40,"bush"],[244,360,62,40,"bush"],[162,550,96,62,"sell stall"] /* counter body only: slip spaces either side stay passable lanes (nick, Dec 13) */,[133,662,104,34,"bench"],[21,660,30,40,"mailbox"],
    [6,362,128,20,"fence"],[292,362,116,20,"fence"],[170,362,80,16,"flower bed"],
    [136,318,10,34,"tree trunk"],[280,318,10,34,"tree trunk"]],
    spots:{shop:[66,392],street:[210,490]}},
