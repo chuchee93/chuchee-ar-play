@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.31.6";
+const W=420,H=760,VERSION="1.31.7";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -2258,35 +2258,32 @@ function drawBandstandBack(){
    ctx.moveTo(x,452);ctx.lineTo(x,478);ctx.stroke();}
  // posts (back + front corners) with capitals
  for(const px of[66,354]){
-   rr(px-6,384,12,96,4,vgrad(384,96,"#fff8ec","#e8d9bd"));
-   rr(px-9,378,18,10,3,"#c94f6d");rr(px-9,472,18,9,3,"#c94f6d");}
- // roof: shingled cone-ish cap, finial, snow in winter
- ctx.beginPath();ctx.moveTo(38,392);ctx.lineTo(210,306);ctx.lineTo(382,392);
- ctx.lineTo(360,392);ctx.lineTo(210,326);ctx.lineTo(60,392);ctx.closePath();
- ctx.fillStyle=vgrad(306,86,"#d96a86","#a83a58");ctx.fill();
+   rr(px-6,316,12,164,4,vgrad(316,164,"#fff8ec","#e8d9bd"));
+   rr(px-9,310,18,10,3,"#c94f6d");rr(px-9,472,18,9,3,"#c94f6d");}
+ // roof raised (nick, Dec 13): opaque cap with eaves at y316, clear
+ // above performers' heads (~349) so nobody renders through the roof
+ // or floats at the roofline — they stand on the stage under it.
+ ctx.beginPath();ctx.moveTo(38,316);ctx.lineTo(210,230);ctx.lineTo(382,316);
+ ctx.lineTo(360,316);ctx.lineTo(210,250);ctx.lineTo(60,316);ctx.closePath();
+ ctx.fillStyle=vgrad(230,86,"#d96a86","#a83a58");ctx.fill();
  ctx.strokeStyle="rgba(90,20,40,.45)";ctx.lineWidth=2;
- for(let i=1;i<4;i++){const y=392-i*21,w=172-i*40;
+ for(let i=1;i<4;i++){const y=316-i*21,w=172-i*40;
    ctx.beginPath();ctx.moveTo(210-w,y);ctx.lineTo(210+w,y);ctx.stroke();}
  if(sea==="winter"){ctx.fillStyle="#ffffffdd";ctx.beginPath();
-   ctx.moveTo(120,350);ctx.lineTo(210,306);ctx.lineTo(300,350);
-   ctx.lineTo(282,352);ctx.lineTo(210,320);ctx.lineTo(138,352);
+   ctx.moveTo(120,274);ctx.lineTo(210,230);ctx.lineTo(300,274);
+   ctx.lineTo(282,276);ctx.lineTo(210,244);ctx.lineTo(138,276);
    ctx.closePath();ctx.fill();}
  ctx.strokeStyle="#8a5a33";ctx.lineWidth=3;
- ctx.beginPath();ctx.moveTo(210,306);ctx.lineTo(210,288);ctx.stroke();
- ctx.beginPath();ctx.arc(210,284,6,0,7);ctx.fillStyle="#ffd94d";ctx.fill();
- ctx.font="17px serif";ctx.fillText("🎵",210,268);
- // sign under the eaves
- rr(128,392,164,24,9,"#fff8ec");ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;
- ctx.strokeRect(128,392,164,24);
+ ctx.beginPath();ctx.moveTo(210,230);ctx.lineTo(210,212);ctx.stroke();
+ ctx.beginPath();ctx.arc(210,208,6,0,7);ctx.fillStyle="#ffd94d";ctx.fill();
+ ctx.font="17px serif";ctx.fillText("🎵",210,192);
+ // sign under the eaves, above every performer's head
+ rr(128,316,164,24,9,"#fff8ec");ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;
+ ctx.strokeRect(128,316,164,24);
  ctx.fillStyle="#17365e";ctx.font="bold 13px sans-serif";
- ctx.fillText("🎶 Paw Park Bandstand",210,405);
- // bunting under the roof edge
- const cols=["#ff9ec6","#ffd94d","#8fd0ff","#9fe8a8","#c9a8ff"];
- for(let i=0;i<9;i++){const x=84+i*31.5,y=424+Math.sin(i/8*Math.PI)*10;
-   ctx.fillStyle=cols[i%5];ctx.beginPath();
-   ctx.moveTo(x-9,y);ctx.lineTo(x+9,y);ctx.lineTo(x,y+15);ctx.closePath();ctx.fill();}
- // string lights: swags post-to-post, glow when lamps are on
- drawBandStringLights(72,392,210,418);drawBandStringLights(210,418,348,392);
+ ctx.fillText("🎶 Paw Park Bandstand",210,329);
+ // bunting + string lights live on the front railing now (front
+ // layer), never hanging across performers' faces under the roof
  if(lit)drawLightPool(210,524,150,"255,205,120",.30);}
 function drawBandStringLights(x1,y1,x2,y2){
  const lit=lampsOn(),t=performance.now()/1000;
@@ -2330,6 +2327,12 @@ function drawBandstandFront(){
    for(let i=0;i<3;i++){ctx.beginPath();
      ctx.moveTo(x+14,y-38+i*6);ctx.lineTo(x+35,y-38+i*6);ctx.stroke();}
    ctx.font="10px serif";ctx.fillText("♪",x+24,y-33);}
+ // bunting along the front railing, clear of performers
+ const bcols=["#ff9ec6","#ffd94d","#8fd0ff","#9fe8a8","#c9a8ff"];
+ for(let i=0;i<9;i++){const x=84+i*31.5,y=498+Math.sin(i/8*Math.PI)*6;
+   if(x>178&&x<242)continue; // keep the center steps clear
+   ctx.fillStyle=bcols[i%5];ctx.beginPath();
+   ctx.moveTo(x-9,y);ctx.lineTo(x+9,y);ctx.lineTo(x,y+14);ctx.closePath();ctx.fill();}
  // front string-light swags between the front posts
  drawBandStringLights(66,486,186,506);drawBandStringLights(234,506,354,486);
  // audience critters at concerts: little town folk on the grass, clapping
@@ -7314,7 +7317,7 @@ const TAPZONES={
         " · saved 🪙"+bankAcct(w).savings).join(" · "))},
        {r:[302,470,88,104],info:true,fn:()=>toast("🔐 The vault — everyone's savings sleep here")}],
  shop:[{r:[40,288,340,72],info:true,fn:()=>toast("🐾 Paw Shop ("+bizStatus("shop")+") — Bramble runs the counter; Chu does her own shopping 🛒")}],
- park:[{r:[44,300,332,232],info:true,fn:()=>toast(bandState().formed?
+ park:[{r:[44,222,332,310],info:true,fn:()=>toast(bandState().formed?
         "🎶 Paw Park Bandstand — Chu 🎸 Mochi 🎻 Clover 🪈 Pip 🎺 · skill: "+bandSkillLabel()+" · concert Saturdays 🎵"
         :"🎶 Paw Park Bandstand — Chu wished for this! 💙")},
        {r:[150,556,120,42],info:true,fn:()=>toast("Park bench 🌳")},
