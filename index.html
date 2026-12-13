@@ -89,7 +89,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.34.1";
+const W=420,H=760,VERSION="1.34.2";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -1578,10 +1578,41 @@ function hushNpc(id){const st=npcState[id];if(!st)return;
  const nb=$("npcBubble");if(nb&&nb.dataset.who===id)nb.style.display="none";}
 function hushSleepers(){
  chu.conscious=isConscious("chu");
- if(!chu.conscious)hushChu();
+ if(!chu.conscious&&now()>=(chu.sleepyUntil||0))hushChu();
  for(const n of NPCS){const st=npcState[n.id];if(!st)continue;
   st.conscious=isConscious(n.id);
-  if(!st.conscious)hushNpc(n.id);}}
+  if(!st.conscious&&now()>=(st.sleepyUntil||0))hushNpc(n.id);}}
+/* Sleepy exception (nick, Dec 13) — the SOLE exception to the
+   conscious rule: only when an awake NPC physically enters a
+   sleeping character's space and tries to talk, 1% chance the
+   sleeper mumbles "not right now, five more minutes" and the
+   visitor answers "okay, I will come back later". No chat log,
+   no memory, no waking — a mumble, not communication. */
+const sleepyCd={};
+function sleepyCheck(){
+ const sleepers=[];
+ if(!isConscious("chu"))sleepers.push({id:"chu",room:chu.room,x:chu.x,y:chu.y});
+ for(const n of NPCS){const st=npcState[n.id];
+  if(st&&!isConscious(n.id))sleepers.push({id:n.id,room:st.room,x:st.x,y:st.y});}
+ for(const sl of sleepers)for(const n of NPCS){
+  if(n.id===sl.id||!isConscious(n.id))continue;
+  const st=npcState[n.id];
+  if(!st||st.travel||st.room!==sl.room)continue;
+  if(Math.hypot(st.x-sl.x,st.y-sl.y)>170)continue; // entered their space
+  const key=n.id+">"+sl.id;
+  if(now()-(sleepyCd[key]||0)<30*60*1000)continue;
+  sleepyCd[key]=now();
+  if(Math.random()>=0.01)continue; // 1% only
+  const line="Not right now… five more minutes… 💤";
+  if(sl.id==="chu"){chu.sleepyUntil=now()+3200;
+   const b=$("bubble");b.textContent=line;
+   b.style.display=chu.room===viewRoom?"block":"none";
+   chu.sayUntil=now()+3200;}
+  else{const sst=npcState[sl.id];sst.sleepyUntil=now()+3200;
+   sst.bubble=line;sst.bubbleUntil=now()+3200;}
+  setTimeout(()=>{if(isConscious(n.id))
+   npcSay(n.id,"Okay, I will come back later. 🤫",3.2);},3400);
+  return;}}
 function say(text,secs=3){
  if(chuAsleep()){hushChu();return false;} // zzz only while asleep
  const b=$("bubble");b.textContent=text;b.style.display=chu.room===viewRoom?"block":"none";
@@ -5973,6 +6004,17 @@ juniper:{
  gift:["For me? Oh, how thoughtful! 💗","*happy ear flick* Thank you!","I'll press a flower in it to remember.","You remembered a quiet deer.","Best page in my book."],
  play:["Tag? A deer can dash!","Ha! Nearly had you!","One chapter, then chase. 📖","Whee! Break time!","Again! The shelves can wait."],
  idle:["*soft hum, shelving books*","Chapter twelve already…","Bookmarks straight, day is good.","Wonder who'll visit the library today.","A fine town, this."]}};
+const REACTIONS={
+ chu:["That makes me happy, {name}! 💙","Ooh, tell me more!","We should do that together!","*happy tail wag*"],
+ mochi:["Mrrp, that sounds lovely, {name}.","Come by the bakery after, I'll feed you.","That deserves a tart to celebrate.","*slow blink* I agree completely."],
+ clover:["Yes yes yes, {name}! Hop hop!","Race you there, {name}!","That makes my ears wiggle with joy!","Flowers for that idea! 🌸"],
+ pip:["Tweet! I love that, {name}.","That deserves a song, {name}. 🎵","The sky agrees with you.","Let's tell the whole flock!"],
+ bramble:["Well said, {name} — fair and true.","The Paw Shop approves, {name}. 🐾","That's good for the whole town.","Come by the counter, we'll sort it."],
+ penny:["Precisely right, {name}. Counted and agreed. 🦉","The ledger approves, {name}.","Save a little, plan a little — wise.","Hoo, a sound idea indeed."],
+ juniper:["What a thoughtful idea, {name}. 📚","That belongs in a story, {name}.","The library agrees — quietly, of course.","Come read about it with me later?"]};
+function reactionLine(charId,partnerId,ctx){
+ const pool=REACTIONS[charId]||REACTIONS.chu;
+ return pick(pool).replace("{name}",CHARNAME[partnerId]||"friend");}
 function lineCtx(charId,ctx){
  const pool=(DIALOGUE[charId]&&DIALOGUE[charId][ctx])||DIALOGUE[charId].idle;
  S.recentLines=S.recentLines||[];
@@ -6098,7 +6140,7 @@ function wishTick(dt){
      vy:rnd(-46,-26),vx:rnd(-12,12),life:1.5,emoji:pick(["💗","💙","✨"]),room:a.room});
    if(i===lines.length-1){wishCelebrating=false;save();updateHUD();}
  },i*3000));}
-// the Library wish, fulfilled with v1.34.1: celebrated once, on the
+// the Library wish, fulfilled with v1.34.2: celebrated once, on the
 // first open/visit after the update when everyone is awake
 registerWishFulfilled("library","the Paw Library 📚");
 let exchangeBusy=false;
@@ -6178,9 +6220,15 @@ async function playExchange(aId,bId,ctx="greeting",opts={}){
  if(!lines){
    aiTopic=null;aiWish=false;
    const c2=ctx==="greeting"?contextNow(aId):ctx;
-   lines=[{who:aId,text:lineCtx(aId,c2)},{who:bId,text:lineCtx(bId,c2)},
-          {who:aId,text:lineCtx(aId,pick(["friendship","play","idle"]))},
-          {who:bId,text:lineCtx(bId,pick(["friendship","idle","greeting"]))}];
+   // planned reactions (nick): each line answers the one before and
+   // fits the place/business — never random filler
+   const place=(npcState[aId]||{}).room;
+   const reactCtx=place==="library"?"shop":place==="bank"?"shop":
+     place==="shop"?"shop":c2;
+   lines=[{who:aId,text:lineCtx(aId,c2)},
+          {who:bId,text:reactionLine(bId,aId,reactCtx)},
+          {who:aId,text:reactionLine(aId,bId,"friendship")},
+          {who:bId,text:lineCtx(bId,reactCtx)}];
    if(isConscious("chu")&&chu.room===(npcState[aId]||{}).room&&aId!=="chu"&&bId!=="chu")
      lines.splice(2,0,{who:"chu",text:lineCtx("chu","friendship")});}
  // scripted/AI lines from anyone now non-conscious are dropped outright
@@ -7756,7 +7804,7 @@ function npcLife(dt){
      if(needy.length){const npc=pick(needy);
        npcBankTrip(npc,bankNeeds(npc.id));}}}
  villagerMealTick(dt);villagerHungerTick(dt);villagerCoffeeTick(dt);
- meetT-=dt;if(meetT<=0){meetT=20;meetCheck();}
+ meetT-=dt;if(meetT<=0){meetT=20;meetCheck();sleepyCheck();}
  friendEventT-=dt;
  if(friendEventT<=0){friendEventT=rnd(70,130);friendshipEvent();}
  npcT-=dt;
