@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.31.2";
+const W=420,H=760,VERSION="1.31.3";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -599,6 +599,24 @@ function bizStatus(kind){const b=BUSINESS_HOURS[kind];
 const brambleOnDuty=()=>bizOpen("shop");
 const pennyOnDuty=()=>bizOpen("bank"); // Penny staffs the teller counter 9 AM-3 PM
 const onDuty=id=>(id==="bramble"&&brambleOnDuty())||(id==="penny"&&pennyOnDuty());
+/* Closed means closed (nick, Dec 13): outside hours NOBODY goes inside
+   the Paw Shop or Paw Bank — not Chu, not any NPC, not nick's camera.
+   Customers are ushered out 10 minutes before close and no new customer
+   entry after that; staff stay to close, then leave at close. Arrivals
+   after the cutoff are turned away at the door. */
+const BIZ_ROOMS={shop:{staff:"bramble",outside:"town",outsideSpot:[66,440]},
+ bank:{staff:"penny",outside:"easttown",outsideSpot:[210,492]}};
+function bizMins(){const q=etParts();return q.hour*60+q.minute;}
+function bizClosingSoon(kind){const b=BUSINESS_HOURS[kind],m=bizMins();
+ return m>=b.close*60-10&&m<b.close*60;}
+function bizCustomerEntry(kind){return bizOpen(kind)&&!bizClosingSoon(kind);}
+function actorBizId(actor){try{if(actor===chu)return"chu";
+ for(const n of NPCS)if(npcState[n.id]===actor)return n.id;}catch(e){}return null;}
+function bizCanEnter(room,actor){const b=BIZ_ROOMS[room];if(!b)return true;
+ if(!bizOpen(room))return false;
+ return actorBizId(actor)===b.staff||!bizClosingSoon(room);}
+function bizClosedToast(room){toast("🔴 "+BUSINESS_HOURS[room].name+
+ " is closed — hours "+BUSINESS_HOURS[room].label);}
 const SHOP_COUNTER_SPOT=[300,386]; // Bramble's staffed spot at the counter
 const BANK_COUNTER_SPOT=[210,386]; // Penny's staffed spot at the teller counter
 function drawBizSign(kind,cx,y,w=92){const open=bizOpen(kind),b=BUSINESS_HOURS[kind];
@@ -773,6 +791,8 @@ function bankNeeds(who){ // what would they do at the counter?
  return null;}
 function bankTransact(who,kind){ // executes at the teller counter
  if(!bizOpen("bank"))return ""; // teller gone: no transactions after hours
+ const _room=who==="chu"?chu.room:npcState[who]?.room;
+ if(_room!=="bank")return ""; // ushered out at closing: no counter, no deal
  const a=bankAcct(who),coins=coinsOf(who);let msg="";
  if(kind==="withdraw"&&a.savings>0){
   const amt=Math.min(a.savings,BANK_LOAN_TO-coins);
@@ -807,7 +827,7 @@ const BANK_LINES={
  repay:["Extra coins — paying down my loan! 🏦","Off to repay the bank! 🏦🪙"],
  deposit:["Purse is heavy — saving the extra! 🏦💰","Deposit time at Paw Bank! 🏦"]};
 function chuBankTrip(kind){
- if(!bizOpen("bank"))return false; // deferred until the teller is in (9 AM-3 PM)
+ if(!bizCustomerEntry("bank"))return false; // closed / closing: no entry (nick)
  if(S.sleeping||isBedtime()||isStorm()||chu.travel||chu.bankTrip)return false;
  const origin=["bank","easttown","ar"].includes(chu.room)?"living":chu.room;
  chu.bankTrip=true;busy(4);say(pick(BANK_LINES[kind]),3.6);
@@ -824,8 +844,9 @@ function chuBankTrip(kind){
  return true;}
 function npcBankTrip(npc,kind){
  const st=npcState[npc.id];
- if(!bizOpen("bank"))return false; // deferred until opening
+ if(npc.id!=="penny"&&!bizCustomerEntry("bank"))return false; // closed / closing: no entry
  if(npc.id==="penny"){ // teller banks her own account at her counter, on duty
+   if(!bizOpen("bank"))return false;
    if(st.room!=="bank"||st.travel)return false;
    const msg=bankTransact("penny",kind);
    if(msg&&st.room===chu.room)npcSay("penny",msg+" (teller's own account! 🦉)",3.6);
@@ -863,7 +884,8 @@ function sellDestination(who,items){ // premium trip only when worth it
  for(const i of items){stallTotal+=stallPrice(i.id);
    if(i.where!=="stall")prem[i.where]=(prem[i.where]||0)+i.price-stallPrice(i.id);}
  const best=Object.entries(prem).sort((a,b)=>b[1]-a[1])[0];
- if(best&&best[1]>=8)return{where:best[0],
+ if(best&&best[1]>=8&&!(best[0]==="bramble"&&!bizCustomerEntry("shop")))
+  return{where:best[0],
    room:best[0]==="bramble"?"shop":"friend-"+best[0],spot:[210,470],
    label:SHOPS[best[0]].title};
  return{where:"stall",room:"town",spot:SELL_STALL.spot,label:"Town Sell Stall"};}
@@ -1358,6 +1380,7 @@ function goRoom(room,x=210,y=560){cancelTravel(chu);chu.room=room;S.room=room;ch
  viewRoom=room;followChu=true;updateARBar();save();}
 // nick browsing: camera ONLY. Chu and every villager stay exactly put.
 function browseRoom(room){
+ if(BIZ_ROOMS[room]&&!bizOpen(room)){bizClosedToast(room);return;} // camera stays out when closed (nick)
  exitAR();
  if(chu.room==="ar"){ // leaving AR hangout: she heads back home
    cancelTravel(chu);chu.room="living";S.room="living";chu.x=210;chu.y=560;
@@ -1365,7 +1388,9 @@ function browseRoom(room){
  viewRoom=room;
  followChu=(room===chu.room); // viewing her area = follow; elsewhere = stay
  updateARBar();updateHUD();save();}
-function viewChu(){viewRoom=chu.room;followChu=true;updateHUD();}
+function viewChu(){if(BIZ_ROOMS[chu.room]&&!bizOpen(chu.room)){
+  bizClosedToast(chu.room);viewRoom=BIZ_ROOMS[chu.room].outside;followChu=false;updateHUD();return;}
+ viewRoom=chu.room;followChu=true;updateHUD();}
 // asleep means IN BED with the sleeping pose — never standing around
 function ensureChuInBed(){
  if(!S.sleeping||chu.room==="ar")return;
@@ -1459,6 +1484,18 @@ function actorWalk(actor,x,y,speed){
  actor.path=findPath(actor.room,actor.x,actor.y,x,y);
  if(speed)actor.speed=speed;}
 function startTravel(actor,dest,target,onArrive,opts={}){
+ if(BIZ_ROOMS[dest]&&actor.room!==dest&&!bizCanEnter(dest,actor)){
+  // turned away at a closed / closing business — nobody goes in (nick)
+  actor.travel=null;actor.path=[];actor.bankTrip=false;
+  if(actor===chu){chu.sellTrip=false;chu.carryBasket=null;
+   say(bizOpen(dest)?"They're closing soon — customers are heading out. 🥺"
+    :"It's closed — hours "+BUSINESS_HOURS[dest].label+". 🥺",3.6);}
+  else{actor.sellTrip=false;actor.carryBasket=null;
+   const id=actorBizId(actor);
+   if(id&&actor.room===chu.room)npcSay(id,bizOpen(dest)
+    ?"Closing soon — I'll come back tomorrow. 🥺"
+    :"Closed! I'll come back when it opens. 🥺",3.4);}
+  return null;}
  if(actor===chu&&chu.room==="ar"){exitAR();chu.room="living";S.room="living";chu.x=210;chu.y=560;
    if(viewRoom==="ar")viewRoom="living";}
  const from=actor.room,route=routeRooms(from,dest);
@@ -1495,6 +1532,15 @@ function travelTick(actor,dt,isChu){
  if(t.stage==="door-out"){
    t.wait-=dt;actor.doorFade=clamp(t.wait/0.55,0,1);
    if(t.wait>0)return;
+   if(BIZ_ROOMS[t.doorTo]&&!bizCanEnter(t.doorTo,actor)){
+     // reached the door after the cutoff: turned away, stays outside
+     const dest=t.doorTo;actor.travel=null;actor.path=[];actor.doorFade=1;
+     actor.bankTrip=false;actor.sellTrip=false;actor.carryBasket=null;
+     if(isChu)say(bizOpen(dest)?"Closing soon — turned away at the door. 🥺"
+       :"Closed — turned away at the door. 🥺",3.6);
+     else{const id=actorBizId(actor);
+       if(id&&actor.room===chu.room)npcSay(id,"Closed — turned away! 🥺",3.4);}
+     return;}
    const prev=actor.room;actor.room=t.doorTo;t.leg++;
    t.visited.push(actor.room);
    const[dx,dy]=doorPoint(actor.room,prev);
@@ -1522,6 +1568,37 @@ function npcGo(npc,dest,target,cb,opts){
  const st=npcState[npc.id];
  st.visitUntil=Math.max(st.visitUntil||0,now()+45000);
  return startTravel(st,dest,target,cb,opts);}
+/* Closing sweep (nick): customers out 10 min before close, staff out at
+   close, camera out at close. Runs every second; anyone found inside a
+   closed business (e.g. save reopened after hours) walks out. */
+let bizSweepT=0;const bizAnnounced={};
+function bizExitActor(id,room){const b=BIZ_ROOMS[room];
+ if(id==="chu"){if(S.sleeping)return; // bed logic already moves her
+  chu.bankTrip=false;chu.sellTrip=false;chu.carryBasket=null;
+  say(bizOpen(room)?"Closing soon — out I go! 💙":"It's closed — out I go! 💙",3.4);
+  chuGo(b.outside,b.outsideSpot,null,{purpose:"leaving "+room+" at close"});return;}
+ const npc=NPCS.find(n=>n.id===id),st=npcState[id];
+ st.bankTrip=false;st.sellTrip=false;st.carryBasket=null;
+ if(st.room===chu.room)npcSay(id,id===b.staff
+  ?BUSINESS_HOURS[room].name+"'s closed for today! 🌙"
+  :"Closing time — heading out! 💙",3.4);
+ npcGo(npc,npc.home,[240,470],null,{purpose:"leaving "+room+" at close"});}
+function bizCloseTick(dt){bizSweepT-=dt;if(bizSweepT>0)return;bizSweepT=1;
+ for(const room of["shop","bank"]){const b=BIZ_ROOMS[room],
+   open=bizOpen(room),soon=bizClosingSoon(room);
+  if(soon&&bizAnnounced[room]!==etDay()){bizAnnounced[room]=etDay();
+   const staff=npcState[b.staff];
+   if(staff.room===room&&(viewRoom===room||chu.room===room))
+    npcSay(b.staff,"Closing in ten minutes, everyone! 🔔",3.8);}
+  if(!open&&viewRoom===room){viewRoom=b.outside;bizClosedToast(room);updateHUD();}
+  const inside=[];
+  if(chu.room===room)inside.push("chu");
+  for(const n of NPCS)if(npcState[n.id].room===room)inside.push(n.id);
+  for(const id of inside){const isStaff=id===b.staff;
+   if(open&&!(soon&&!isStaff))continue; // staff stay to close
+   const actor=id==="chu"?chu:npcState[id];
+   if(actor.travel&&actor.travel.dest!==room)continue; // already leaving
+   bizExitActor(id,room);}}}
 
 function emotion(){
  const n=S.needs;
@@ -4893,14 +4970,14 @@ function renderPanel(){
      (maturePlots().length?`<h3 style="color:#ffe9a8">🌟 Ready to harvest</h3>`+
        maturePlots().map(i=>`<div class="card" style="margin-bottom:6px">🌟 ${plantById(S.plots[i].id).icon} <b>${plantById(S.plots[i].id).name}</b> is ready in the garden!</div>`).join(""):"")+
      `<h3 style="color:#ffe9a8">🧺 Town Sell Stall & Ledger</h3>
-      <div class="card" style="margin-bottom:6px">🐾 <b>Paw Shop</b> is open <b>8 AM–3 PM</b> (${bizStatus("shop")}) with Bramble at the counter; outside hours Chu waits to shop. The stall in the town square <b>always buys</b> — Chu and every villager sell there, so nobody depends on a neighbour having coins. Mochi & Clover still pay premium bonuses for their favourites.<br>
+      <div class="card" style="margin-bottom:6px">🐾 <b>Paw Shop</b> is open <b>8 AM–3 PM</b> (${bizStatus("shop")}) with Bramble at the counter; outside hours nobody goes inside — customers leave before close, Bramble leaves at close, and even your camera is turned away. The stall in the town square <b>always buys</b> — Chu and every villager sell there, so nobody depends on a neighbour having coins. Mochi & Clover still pay premium bonuses for their favourites.<br>
       <b>Today's prices:</b> ${Object.entries(SELL_CATS).map(([c,n])=>n+" "+Math.round(stallWobble(c)*100)+"%").join(" · ")}</div>
       <div class="grid2">
        <div class="card">💙 <b>Chuchee</b><br>🪙 ${S.coins} coins<br>Earned 🪙${ledgerOf("chu").earned} · Spent 🪙${ledgerOf("chu").spent}</div>
        ${NPCS.map(n=>`<div class="card">${n.emoji} <b>${n.name}</b><br>🪙 ${S.villagers[n.id].coins} coins<br>Earned 🪙${ledgerOf(n.id).earned} · Spent 🪙${ledgerOf(n.id).spent}</div>`).join("")}
       </div>`+
      `<h3 style="color:#ffe9a8">🏦 Paw Bank (Bank Row, east of town)</h3>
-      <div class="card" style="margin-bottom:6px">Open <b>9 AM–3 PM</b> with Penny the owl teller at the counter (${bizStatus("bank")}). Low on coin? Chu and the villagers walk to the Paw Bank for a loan (10% interest, +2%/day while it stands). Half of every earning repays it automatically. Surplus coins get deposited as savings (+1%/day) and withdrawn before borrowing. Outside hours the bank is closed and trips wait until it opens.</div>
+      <div class="card" style="margin-bottom:6px">Open <b>9 AM–3 PM</b> with Penny the owl teller at the counter (${bizStatus("bank")}). Low on coin? Chu and the villagers walk to the Paw Bank for a loan (10% interest, +2%/day while it stands). Half of every earning repays it automatically. Surplus coins get deposited as savings (+1%/day) and withdrawn before borrowing. Outside hours nobody goes inside — customers leave before close, Penny leaves at close, and even your camera is turned away.</div>
       <div class="grid2">
        <div class="card">💙 <b>Chuchee</b><br>🏦 Owes 🪙${bankAcct("chu").debt} · Saved 🪙${bankAcct("chu").savings}<br>Loans ×${bankAcct("chu").loans} · Repaid 🪙${bankAcct("chu").repaid}</div>
        ${NPCS.map(n=>`<div class="card">${n.emoji} <b>${n.name}</b><br>🏦 Owes 🪙${bankAcct(n.id).debt} · Saved 🪙${bankAcct(n.id).savings}<br>Loans ×${bankAcct(n.id).loans} · Repaid 🪙${bankAcct(n.id).repaid}</div>`).join("")}
@@ -6393,8 +6470,9 @@ function shopTrip(line,buyFn,after,returnRoom){
  // door, buys at the counter, walks out and back home. No teleporting.
  // Paw Shop hours 8 AM-3 PM: outside them Bramble is not there and
  // the trip defers until opening — no buying from an empty shop.
- if(!bizOpen("shop")){
-   say("The Paw Shop is closed — Bramble opens it 8 AM to 3 PM. 🐾🥺",3.8);
+ if(!bizCustomerEntry("shop")){
+   say(bizOpen("shop")?"The Paw Shop is closing soon — customers are heading out. 🐾🥺"
+    :"The Paw Shop is closed — Bramble opens it 8 AM to 3 PM. 🐾🥺",3.8);
    return false;}
  const origin=returnRoom||(["shop","ar"].includes(chu.room)?"living":chu.room);
  say(line,3.6);busy(3.2);
@@ -6404,7 +6482,7 @@ function shopTrip(line,buyFn,after,returnRoom){
      chuGo(origin,roomHomeSpot(origin),null,{purpose:"home from closed shop"});
      return;}
    say("Hi Bramble! 🦊",2.6);busy(2.4);
-   setTimeout(()=>{if(bizOpen("shop"))buyFn();save();updateHUD();
+   setTimeout(()=>{if(bizOpen("shop")&&chu.room==="shop")buyFn();save();updateHUD();
      setTimeout(()=>{say("Thanks, Bramble! 💙",2.4);
        chuGo(origin,roomHomeSpot(origin),()=>{if(after)after();},
          {purpose:"home from shopping"});
@@ -6434,6 +6512,7 @@ function chuSellTrip(){
    items.forEach((it,i)=>setTimeout(()=>{
      if(chu.room===dest.room)hearts(chu.x+(i%3-1)*22,chu.y-104,1,it.icon);},350+i*320));
    setTimeout(()=>{
+     if(chu.room!==dest.room){chu.carryBasket=null;chu.sellTrip=false;return;} // ushered out at closing
      const res=executeSale("chu",items,S.inv.produce,S.inv.products,dest.label);
      chu.carryBasket=null;chu.sellTrip=false;
      if(res.sold){say(pick(SELL_LINES.chu)+" +🪙"+res.total,3.8);
@@ -6462,6 +6541,7 @@ function npcSellTrip(npc){
    items.forEach((it,i)=>setTimeout(()=>{
      if(st.room===chu.room)hearts(st.x+(i%3-1)*20,st.y-96,1,it.icon);},350+i*320));
    setTimeout(()=>{
+     if(st.room!==dest.room){st.carryBasket=null;st.sellTrip=false;return;} // ushered out at closing
      const res=executeSale(npc.id,items,v.produce,v.products,dest.label);
      st.carryBasket=null;st.sellTrip=false;
      if(res.sold){if(st.room===chu.room){
@@ -6678,7 +6758,7 @@ function eatAuto(){
  if(food)return actEat(food.id);
  // hungry + no food + can't buy: ask a friend for emergency food.
  // Paw Shop closed counts too: friends feed friends until it opens.
- if(!bizOpen("shop")){
+ if(!bizCustomerEntry("shop")){
    if(chuAskForFood())return;
    say("Paw Shop's closed and I'm hungry… 🥺🐾",3.6);return;}
  if(!chuCanBuyFood()&&chuAskForFood())return;
@@ -6714,7 +6794,7 @@ function gardenAuto(){
    const pool=seasonalPlants().filter(pl=>pl.kind==="crop")
      .sort((a,b)=>(b.sell-b.seed)/b.days-(a.sell-a.seed)/a.days);
    const pl=pool.find(pl=>S.coins>=pl.seed+100)||pool[pool.length-1];
-   if(pl&&bizOpen("shop")&&careReady("seedshop",3600)){
+   if(pl&&bizCustomerEntry("shop")&&careReady("seedshop",3600)){
      shopTrip("Empty plots — I have to buy seeds! 🌱🛒",()=>{
        sellSurplus(pl.seed+100);
        let bought=0;
@@ -6765,7 +6845,7 @@ function chuCoffee(){
      npcSay("mochi","One coffee, coming up! ☕🐱",3);
      setTimeout(()=>sipCoffeeChu("Thanks, Mochi! ☕💙"),1400);
    },{purpose:"coffee at Mochi's"});return true;}
- if(S.coins>=12&&bizOpen("shop")){ // buy beans from Bramble, brew at home
+ if(S.coins>=12&&bizCustomerEntry("shop")){ // buy beans from Bramble, brew at home
    shopTrip("Need coffee beans from Bramble! 🫘🛒",()=>{
      spendCoins("chu",12,"Bought coffee beans ×2");
      S.inv.produce.coffeebeans=(S.inv.produce.coffeebeans||0)+2;
@@ -6857,7 +6937,7 @@ function selfCare(){
  // Paw Bank: low coin -> loan/withdraw; flush -> repay/deposit
  if(phase()!=="night"&&!isStorm()){
    const bk=bankNeeds("chu");
-   if(bk&&bizOpen("bank")&&careReady("bank",6*3600)&&chuBankTrip(bk))return true;}
+   if(bk&&bizCustomerEntry("bank")&&careReady("bank",6*3600)&&chuBankTrip(bk))return true;}
  // foraging: ripe berries/honey nearby -> walk over and pick herself
  if(!isStorm()&&phase()!=="night"&&careReady("forage",3*3600)){
    const node=pick(ripeNodes());
@@ -6877,13 +6957,13 @@ function selfCare(){
      },{purpose:"forage "+node.kind});
      return true;}}
  if(phase()!=="night"&&careReady("sell",7200)&&chuSellTrip())return true;
- if(foodStock()===0&&S.coins>=27&&bizOpen("shop")&&careReady("stockup",7200)){
+ if(foodStock()===0&&S.coins>=27&&bizCustomerEntry("shop")&&careReady("stockup",7200)){
    shopTrip("Food stock is low — I have to stock up! 🛒",()=>{
      spendCoins("chu",20,"Bought a Cozy Meal");S.inv.food.meal=(S.inv.food.meal||0)+1;
      spendCoins("chu",7,"Bought a Berry Snack");S.inv.food.snack=(S.inv.food.snack||0)+1;
      say("Bramble: Meal + snack, stocked! 🍲🍓");log("Chu stocked up on food 🛒");});
    return true;}
- if((S.inv.ball||0)<=0&&bizOpen("shop")&&careReady("ballshop",900)){
+ if((S.inv.ball||0)<=0&&bizCustomerEntry("shop")&&careReady("ballshop",900)){
    shopTrip("I have to buy a new tennis ball! 🎾🛒",()=>{
      sellSurplus(15);
      if(S.coins>=15){spendCoins("chu",15,"Bought a tennis ball");S.inv.ball=(S.inv.ball||0)+1;chu.sadUntil=0;
@@ -7081,8 +7161,9 @@ function npcLife(dt){
  bankT-=dt;bankDaily();
  if(bankT<=0){bankT=rnd(60,120);
    if(!isStorm()&&!isBedtime()&&!isWindDown()&&bizOpen("bank")){
-     const needy=NPCS.filter(n=>bankNeeds(n.id)&&!onDuty(n.id)
-       ||(n.id==="penny"&&bankNeeds(n.id)&&npcState.penny.room==="bank"));
+     const needy=NPCS.filter(n=>bankNeeds(n.id)&&
+       (bizCustomerEntry("bank")&&!onDuty(n.id)
+       ||(n.id==="penny"&&npcState.penny.room==="bank")));
      if(needy.length){const npc=pick(needy);
        npcBankTrip(npc,bankNeeds(npc.id));}}}
  villagerMealTick(dt);villagerHungerTick(dt);villagerCoffeeTick(dt);
@@ -7319,7 +7400,7 @@ function loop(t){
  if(chu.path.length&&chu.room===viewRoom&&!S.sleeping)sfx("step");
  stepPhysics(dt);stepBall(dt);
  travelTick(chu,dt,true);
- autonomy(dt);npcLife(dt);brushTick(dt);arDesireTick(dt);snowPlayTick(dt);xmasTick(dt);eventsTick(dt);bandTick(dt);partyTick(dt);
+ bizCloseTick(dt);autonomy(dt);npcLife(dt);brushTick(dt);arDesireTick(dt);snowPlayTick(dt);xmasTick(dt);eventsTick(dt);bandTick(dt);partyTick(dt);
  decayT+=dt;if(decayT>20){decayT=0;applyDecay();stormRoll();}
  hudT+=dt;if(hudT>2){hudT=0;updateHUD();checkMatureCrops();}
  // draw
