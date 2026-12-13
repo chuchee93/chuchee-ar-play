@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.29.15";
+const W=420,H=760,VERSION="1.29.16";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -752,15 +752,37 @@ const ROOMS={
    [52,490,130,34,"bandstand front rail"],[238,490,130,34,"bandstand front rail"],
    [228,486,12,6,"music stand"],[176,486,12,6,"music stand"],[122,486,12,6,"music stand"],[280,486,12,6,"music stand"],[334,486,12,6,"music stand"]],
    spots:{bench:[210,620],pond:[250,620],grass:[210,610],bandstand:[210,545]}},
- "friend-mochi":{indoor:true,colliders:[[30,282,180,88,"couch"],[35,435,170,62,"bed"],[252,288,140,66,"shop counter"],[252,360,70,54,"sink"]],spots:{couch:[120,385],bed:[120,520],sink:[287,452]}},
- "friend-clover":{indoor:true,colliders:[[30,282,180,88,"couch"],[35,435,170,62,"bed"],[252,288,140,66,"shop counter"],[252,360,70,54,"sink"]],spots:{couch:[120,385],bed:[120,520],sink:[287,452]}},
- "friend-pip":{indoor:true,colliders:[[30,282,180,88,"couch"],[35,435,170,62,"bed"],[252,288,140,66,"shop counter"],[252,360,70,54,"sink"]],spots:{couch:[120,385],bed:[120,520],sink:[287,452]}},
- "friend-bramble":{indoor:true,colliders:[[30,282,180,88,"couch"],[35,435,170,62,"bed"],[252,288,140,66,"shop counter"],[252,360,70,54,"sink"]],spots:{couch:[120,385],bed:[120,520],sink:[287,452]}},
+ "friend-mochi":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"shop counter"]],spots:{couch:[120,385],counter:[322,420]}},
+ "friend-clover":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"shop counter"]],spots:{couch:[120,385],counter:[322,420]}},
+ "friend-pip":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"shop counter"]],spots:{couch:[120,385],counter:[322,420]}},
+ "friend-bramble":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"shop counter"]],spots:{couch:[120,385],counter:[322,420]}},
  ar:{indoor:false,colliders:[],spots:{}}};
 const PLOTPOS=Array.from({length:12},(_,i)=>[55+(i%4)*85,330+Math.floor(i/4)*105]);
-const VPLOTPOS=Array.from({length:6},(_,i)=>[62+(i%3)*105,565+Math.floor(i/3)*92]); // villager garden corner
-const isFriendRoom=r=>r.startsWith("friend-");
-const friendIdOf=r=>r.slice(7);
+const VPLOTPOS=Array.from({length:6},(_,i)=>[75+(i%3)*135,370+Math.floor(i/3)*155]); // plots in the dedicated growing room
+/* Villager houses are real multi-room homes (nick, Dec 12): living/shop
+   front room + kitchen + bathroom (sink/vanity/toilet/tub) + bedroom +
+   dedicated greenhouse growing room holding their garden plots. Doors
+   connect them; everyone travels physically room to room. */
+const FRIEND_SUBS=["kitchen","bath","bed","grow"];
+const friendSub=(id,sub)=>"friend-"+id+"-"+sub;
+const isFriendRoom=r=>typeof r==="string"&&r.startsWith("friend-");
+const friendIdOf=r=>{const m=/^friend-(mochi|clover|pip|bramble)/.exec(r||"");return m?m[1]:null;};
+const friendSubOf=r=>{const m=/^friend-(?:mochi|clover|pip|bramble)-(.+)$/.exec(r||"");return m?m[1]:null;};
+const isFriendLiving=r=>isFriendRoom(r)&&!friendSubOf(r);
+for(const n of NPCS){
+ ROOMS[friendSub(n.id,"kitchen")]={indoor:true,colliders:[[20,240,90,150,"fridge"],[150,288,140,72,"stove counter"],[145,455,130,62,"table"]],
+   spots:{fridge:[132,420],oven:[220,430],table:[210,590],counter:[220,430]}};
+ ROOMS[friendSub(n.id,"bath")]={indoor:true,colliders:[[30,282,170,90,"tub"],[314,292,62,92,"toilet"],[300,480,90,60,"sink"]],
+   spots:{tub:[115,395],toilet:[345,410],sink:[345,565]}};
+ ROOMS[friendSub(n.id,"bed")]={indoor:true,colliders:[[35,330,190,100,"bed"],[320,280,70,90,"dresser"],[333,540,32,52,"floor lamp"]],
+   spots:{bed:[130,480],sleep:[130,405],lamp:[300,600]}};
+ ROOMS[friendSub(n.id,"grow")]={indoor:true,colliders:[[24,250,372,34,"seed shelf"]],
+   spots:{plots:[210,455],shelf:[210,330]}};
+ ROOMNAMES[friendSub(n.id,"kitchen")]=n.name+"'s Kitchen";
+ ROOMNAMES[friendSub(n.id,"bath")]=n.name+"'s Bathroom";
+ ROOMNAMES[friendSub(n.id,"bed")]=n.name+"'s Bedroom";
+ ROOMNAMES[friendSub(n.id,"grow")]=n.name+"'s Growing Room";
+}
 let _collCache={t:0,map:{}};
 function collidersFor(room){
  const t=now();
@@ -899,7 +921,7 @@ function npcSprite(npc,st){
 function chuAsleep(){return !!S.sleeping||chu.pose==="sleep";}
 function npcAsleep(id){const st=npcState[id];if(!st)return false;
  const npc=NPCS.find(n=>n.id===id);
- return !!(npc&&isBedtime()&&st.room===npc.home&&!st.travel&&!st.path.length);}
+ return !!(npc&&isBedtime()&&st.room===friendSub(npc.id,"bed")&&!st.travel&&!st.path.length);}
 function charAsleep(id){return id==="chu"?chuAsleep():npcAsleep(id);}
 function hushChu(){chu.sayUntil=0;chu.talkUntil=0;chu.wagUntil=0;
  const b=$("bubble");if(b)b.style.display="none";}
@@ -970,6 +992,9 @@ const WORLD_GRAPH={
  park:["town","garden"],shop:["town"],
  "friend-mochi":["town"],"friend-clover":["town"],
  "friend-pip":["town"],"friend-bramble":["town"]};
+for(const n of NPCS){ // house layout: living hub, doors to every room
+ WORLD_GRAPH[n.home]=["town",...FRIEND_SUBS.map(k=>friendSub(n.id,k))];
+ for(const k of FRIEND_SUBS)WORLD_GRAPH[friendSub(n.id,k)]=[n.home];}
 const DOOR_POINTS={
  living:{town:[210,716],garden:[64,716],kitchen:[356,716],bedroom:[392,470],bathroom:[28,470]},
  kitchen:{living:[64,716],garden:[356,716]},
@@ -982,7 +1007,11 @@ const DOOR_POINTS={
    "friend-pip":TOWN_BUILDINGS["friend-pip"].door,
    "friend-bramble":TOWN_BUILDINGS["friend-bramble"].door},
  shop:{town:[210,716]}};
-for(const n of NPCS)DOOR_POINTS[n.home]={town:[210,716]};
+for(const n of NPCS){
+ DOOR_POINTS[n.home]={town:[210,716],
+   [friendSub(n.id,"kitchen")]:[64,716],[friendSub(n.id,"bath")]:[356,716],
+   [friendSub(n.id,"bed")]:[28,470],[friendSub(n.id,"grow")]:[392,470]};
+ for(const k of FRIEND_SUBS)DOOR_POINTS[friendSub(n.id,k)]={[n.home]:[210,716]};}
 const DOOR_LABELS={living:"🏠 Home",kitchen:"🍳 Kitchen",bedroom:"🛏️ Bedroom",
  bathroom:"🛁 Bathroom",garden:"🌻 Garden",town:"🏘️ Town",park:"🌳 Park",shop:"🐾 Paw Shop"};
 function doorPoint(room,next){return DOOR_POINTS[room]?.[next]||[210,716];}
@@ -998,7 +1027,9 @@ function routeRooms(from,to){
 function roomHomeSpot(room){
  return{garden:[210,680],park:[210,610],town:[210,492],shop:[210,410],
   "friend-mochi":[240,470],"friend-clover":[240,470],
-  "friend-pip":[240,470],"friend-bramble":[240,470]}[room]||[210,560];}
+  "friend-pip":[240,470],"friend-bramble":[240,470]}[room]||
+  (friendSubOf(room)==="grow"?[210,620]:friendSubOf(room)==="bed"?[240,520]:
+   friendSubOf(room)==="bath"?[210,600]:friendSubOf(room)==="kitchen"?[210,620]:[210,560]);}
 function actorWalk(actor,x,y,speed){
  actor.path=findPath(actor.room,actor.x,actor.y,x,y);
  if(speed)actor.speed=speed;}
@@ -2521,8 +2552,13 @@ function drawLightingOverlay(room){
  }else if(room==="shop"){
    if(L.lampsOn)lamp(210,300,150,.46);
  }else if(isFriendRoom(room)){
-   if(L.lampsOn){lamp(372,300,92,.46); // counter lantern
-     if(xmasTreeUp())drawGlow(362,428,110,"255,190,120",.34+.1*Math.sin(t*2.6));}
+   if(L.lampsOn){const sub=friendSubOf(room);
+     if(sub==="bath")lamp(345,196,96,.44);
+     else if(sub==="bed")lamp(349,517,112,.52,71);
+     else if(sub==="kitchen")lamp(210,430,110,.46);
+     else if(sub==="grow")lamp(210,250,150,.40);
+     else{lamp(372,300,92,.46); // counter lantern
+       if(xmasTreeUp())drawGlow(362,428,110,"255,190,120",.34+.1*Math.sin(t*2.6));}}
  }else if(room==="town"){
    for(const[x,y]of[[31,426],[389,426],[31,520],[389,520]])lamp(x,y-64,92,.5);
    lamp(SELL_STALL.x+34,548,84,.5*fl); // sell-stall lantern
@@ -2936,7 +2972,7 @@ function drawRoom(){
  ctx.textAlign="center";ctx.textBaseline="middle";
  const r=viewRoom;
  if(r==="ar"){ctx.clearRect(0,0,W,H);return;}
- if(r==="living"||isFriendRoom(r)){
+ if(r==="living"||isFriendLiving(r)){
    const fid=isFriendRoom(r)?friendIdOf(r):null;
    const wall={mochi:"#f7e3c8",clover:"#dff3e2",pip:"#d9ecf7",bramble:"#f3ddc8"}[fid]||"#f3d9c8";
    wallRoom(r==="living"?"#f3d9c8":wall,"#b98a5e");
@@ -2949,33 +2985,65 @@ function drawRoom(){
      if(!xmasTreeUp()){rr(338,540,44,44,8,"#c96f4a");ctx.font="34px serif";ctx.fillText("🌸",360,560);}
      drawCoffeeTable(20,520,70,50);}
    else{const npc=NPCS.find(n=>n.id===fid),v=S.villagers[fid];
-     drawBed(35,435,170,62,
-       {mochi:"#ffb35e",clover:"#8fe0a8",pip:"#8fc9f5",bramble:"#e8a87a"}[fid],
-       {mochi:"#e08a30",clover:"#4fae72",pip:"#4a90d8",bramble:"#c47a48"}[fid]);
-     ctx.font="18px serif";ctx.fillText("🌙",182,448);
-     // their shop stand / counter, detailed with lantern
+     // living/shop front room: couch + their shop stand/counter.
+     // Bedroom, bathroom, kitchen and growing room are through doors.
      drawShopCounter(252,288,140,66,fid);
-     drawSinkVanity(252,360,70,54); // their bathroom sink (teeth brushing)
      ctx.fillStyle="#17365e";ctx.font="bold 15px sans-serif";
      ctx.fillText(SHOPS[fid].title,322,272);
-     ctx.font="bold 13px sans-serif";ctx.fillText("🪙 "+v.coins,322,368);
-     // their own garden plots (visible stages, soil moisture, stars)
-     ctx.fillStyle="#17365e";ctx.font="bold 14px sans-serif";
-     ctx.fillText("🌻 "+npc.name+"'s garden",210,522);
+     ctx.font="bold 13px sans-serif";ctx.fillText("🪙 "+v.coins,322,380);
+     drawBookshelf(300,440,90,110);
+     ctx.font="26px serif";ctx.fillText(npc.emoji,70,500);
+     ctx.fillStyle="#17365e";ctx.font="bold 13px sans-serif";
+     ctx.fillText(npc.name+"'s living room",120,535);}}
+ else if(friendSubOf(r)){const fid=friendIdOf(r),sub=friendSubOf(r);
+   const npc=NPCS.find(n=>n.id===fid),v=S.villagers[fid];
+   const wall={mochi:"#f7e3c8",clover:"#dff3e2",pip:"#d9ecf7",bramble:"#f3ddc8"}[fid];
+   if(sub==="kitchen"){wallRoom("#f7ecd2","#cbb28a");
+     drawFridge(20,240,90,150);drawStoveCounter(150,288,140,72,false);
+     drawKitchenTable(145,455,130,62);
+     ctx.fillStyle="#17365e";ctx.font="bold 15px sans-serif";
+     ctx.fillText("🍳 "+npc.name+"'s kitchen",210,255);}
+   else if(sub==="bath"){wallRoom("#cfeef5","#a8d4e0");
+     ctx.strokeStyle="#ffffff66";for(let i=0;i<7;i++){ctx.beginPath();ctx.moveTo(i*64,0);ctx.lineTo(i*64,330);ctx.stroke();}
+     drawBathtub(30,282,170,88);drawToilet(314,292,62,92);drawSinkVanity(300,480,90,60);
+     ctx.fillStyle="#17365e";ctx.font="bold 15px sans-serif";
+     ctx.fillText("🛁 "+npc.name+"'s bathroom",210,255);}
+   else if(sub==="bed"){wallRoom(wall,"#9a7ab8");
+     drawBed(35,330,190,100,
+       {mochi:"#ffb35e",clover:"#8fe0a8",pip:"#8fc9f5",bramble:"#e8a87a"}[fid],
+       {mochi:"#e08a30",clover:"#4fae72",pip:"#4a90d8",bramble:"#c47a48"}[fid]);
+     ctx.font="18px serif";ctx.fillText("🌙",205,352);
+     drawDresser(320,280,70,90);drawFloorLamp(349,588);
+     rr(70,560,280,96,30,"#7a5ac855");
+     ctx.fillStyle="#17365e";ctx.font="bold 15px sans-serif";
+     ctx.fillText("🛏️ "+npc.name+"'s bedroom",210,255);}
+   else if(sub==="grow"){ // dedicated greenhouse growing room
+     wallRoom("#dff3e2","#8a6a4a");
+     // glass roof panes + sun shafts over the plots
+     ctx.fillStyle="#bfe9ff88";ctx.fillRect(14,196,392,86);
+     ctx.strokeStyle="#5aa469";ctx.lineWidth=4;
+     for(let i=0;i<=6;i++){ctx.beginPath();ctx.moveTo(14+i*65,196);ctx.lineTo(14+i*65,282);ctx.stroke();}
+     ctx.beginPath();ctx.moveTo(14,196);ctx.lineTo(406,196);ctx.moveTo(14,282);ctx.lineTo(406,282);ctx.stroke();
+     ctx.font="30px serif";ctx.fillText("☀️",368,228);
+     // seed shelf along the top of the plots
+     rr(24,250,372,34,8,"#a9744f");ctx.font="20px serif";
+     ctx.fillText("🌱 🪴 🌻 🫘 🌷 🪣",210,268);
+     ctx.fillStyle="#17365e";ctx.font="bold 15px sans-serif";
+     ctx.fillText("🌱 "+npc.name+"'s growing room",210,238);
      for(let i=0;i<6;i++){const[x,y]=VPLOTPOS[i];const pl=v.plots[i];
        const moist=pl?clamp(pl.moisture??70,0,100):35;
-       rr(x-36,y-26,72,52,10,soilColor(moist));
+       rr(x-48,y-30,96,60,10,soilColor(moist));
        ctx.fillStyle=moist>55?"#00000044":"#00000022";
-       for(let k=0;k<3;k++)ctx.fillRect(x-30,y-16+k*15,60,4);
+       for(let k=0;k<3;k++)ctx.fillRect(x-40,y-18+k*17,80,4);
        if(pl){const st=growthStage(pl),im=IMG["crop-"+pl.id+"-"+st];
-         if(im)ctx.drawImage(im,x-40,y-60,80,80);
+         if(im)ctx.drawImage(im,x-44,y-72,88,88);
          if(st>=3){const t=performance.now()/1000;
            for(let k=0;k<3;k++){ctx.globalAlpha=.55+.45*Math.sin(t*3.4+k*2.4);
-             ctx.font="13px serif";ctx.fillText("⭐",x-24+k*24,y-62+Math.sin(t*2.2+k*2.1)*3);}
+             ctx.font="13px serif";ctx.fillText("⭐",x-24+k*24,y-74+Math.sin(t*2.2+k*2.1)*3);}
            ctx.globalAlpha=1;}
-         if(pl.withered){rr(x-36,y-26,72,52,10,"#1a1a1a66");
+         if(pl.withered){rr(x-48,y-30,96,60,10,"#1a1a1a66");
            ctx.font="22px serif";ctx.fillText("🥀⚡",x,y-14);}
-         else if(canWater(pl)&&pl.moisture<35&&st<3){ctx.font="13px serif";ctx.fillText("💧?",x-28,y-32);}}}}}
+         else if(canWater(pl)&&pl.moisture<35&&st<3){ctx.font="13px serif";ctx.fillText("💧?",x-34,y-38);}}}}}
  else if(r==="kitchen"){wallRoom("#f7ecd2","#cbb28a");
    drawFridge(20,240,90,150);
    // stove + counter with oven (glows while baking)
@@ -3176,7 +3244,7 @@ function drawRoom(){
      for(let i=0;i<26;i++){const gx=14+srand(i*5+40)*392,gy=408+srand(i*5+41)*320;
        ctx.globalAlpha=.5+.5*srand(i*7+3);ctx.beginPath();ctx.arc(gx,gy,2,0,7);ctx.fill();}
      ctx.globalAlpha=1;}}
- if(r==="living"||isFriendRoom(r))drawXmasTree(r); // Dec 1-26, every living room
+ if(r==="living"||isFriendLiving(r))drawXmasTree(r); // Dec 1-26, every living room
  // interior detail pass: trim, pictures, curtains, themed touches
  if(ROOMS[r]?.indoor){
    // (skirting/ceiling trim are drawn in wallRoom, behind the furniture)
@@ -3187,7 +3255,8 @@ function drawRoom(){
    const pics={living:["🌻","🐾"],kitchen:["🧁","🍓"],bathroom:["🫧","🦆"],
      bedroom:["🌙","⭐"],shop:["🐾","🪙"],
      "friend-mochi":["🥐","🐱"],"friend-clover":["🌸","🐰"],
-     "friend-pip":["🪁","🎵"],"friend-bramble":["🦊","🌱"]}[r]||["🌼","💙"];
+     "friend-pip":["🪁","🎵"],"friend-bramble":["🦊","🌱"]}[r]||
+     ({kitchen:["🧁","🍓"],bath:["🫧","🦆"],bed:["🌙","⭐"],grow:["🌱","🌻"]}[friendSubOf(r)]||["🌼","💙"]);
    for(const[px,ic]of[[52,pics[0]],[336,pics[1]]]){
      rr(px,86,56,66,6,"#8a5a33");rr(px+5,91,46,56,4,"#fff8ec");
      ctx.font="30px serif";ctx.fillText(ic,px+28,120);}
@@ -3274,7 +3343,9 @@ function drawRoom(){
  // doors to neighbouring rooms, labelled; the one in use swings open
  if(r!=="town"&&DOOR_POINTS[r])for(const[next,[dx,dy]]of Object.entries(DOOR_POINTS[r])){
    const open=doorIsOpen(r,next)||doorIsOpen(next,r);
-   const label=DOOR_LABELS[next]||ROOMNAMES[next]||next;
+   const sub=friendSubOf(next);
+   const label=sub?({kitchen:"🍳 Kitchen",bath:"🛁 Bathroom",bed:"🛏️ Bedroom",grow:"🌱 Growing Room"}[sub])
+     :isFriendLiving(next)?"🛋️ Living Room":DOOR_LABELS[next]||ROOMNAMES[next]||next;
    if(dy>=700){rr(dx-23,668,46,92,8,open?"#241a12":"#8a5a33");
      if(open)rr(dx+16,672,15,88,5,"#a9744f");
      else{ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(dx+15,716,3.2,0,7);ctx.fill();}
@@ -3806,6 +3877,13 @@ function roomActions(){
      ()=>{browseRoom("shop");closeDrawer();});
    for(const n of NPCS)B("🏠 Look inside "+n.name+"'s house",
      ()=>{lookInsideFriend(n.id);closeDrawer();});}
+ if(isFriendRoom(r)){const fid=friendIdOf(r),npc=NPCS.find(n=>n.id===fid);
+   B("🛋️ Living room",()=>{browseRoom(npc.home);closeDrawer();});
+   B("🍳 Kitchen",()=>{browseRoom(friendSub(fid,"kitchen"));closeDrawer();});
+   B("🛁 Bathroom",()=>{browseRoom(friendSub(fid,"bath"));closeDrawer();});
+   B("🛏️ Bedroom",()=>{browseRoom(friendSub(fid,"bed"));closeDrawer();});
+   B("🌱 Growing room",()=>{browseRoom(friendSub(fid,"grow"));closeDrawer();});
+   B("🏘️ Back to town",()=>{browseRoom("town");closeDrawer();});}
  if(r!==chu.room){ // nick is just looking around: nothing here moves her
    if(r==="kitchen")B("🧑‍🍳 Recipe Book",()=>openPanel("recipes"),"gold");
    B("💙 Go to Chu ("+ROOMNAMES[chu.room]+")",()=>{viewChu();closeDrawer();},"pink");
@@ -4151,6 +4229,7 @@ function npcCook(npc,secs=8,line){if(isBedtime())return false;
  return st.cookDish;}
 function seatFor(room,side){ // [x,y] seats + table centre per room
  if(room==="kitchen")return side?{seat:[388,605],table:[345,500]}:{seat:[300,605],table:[345,500]};
+ if(friendSubOf(room)==="kitchen")return side?{seat:[282,600],table:[210,500]}:{seat:[138,600],table:[210,500]};
  return side?{seat:[282,545],table:[210,472]}:{seat:[138,545],table:[210,472]};}
 function sharedMeal(aId,bId,room,dish){
  // both sit at the table, eat with offset bite/chew/talk cycles,
@@ -4190,7 +4269,7 @@ function cookTogether(aId,bId,room){if(isBedtime())return false;
  // side by side at the counter: alternating stir/taste, chat, then eat.
  // Nobody teleports: both walk there (through town + doors if needed)
  // and cooking starts only once both have actually arrived.
- const spots=room==="kitchen"?[[185,430],[262,430]]:[[238,440],[322,440]];
+ const spots=(room==="kitchen"||friendSubOf(room)==="kitchen")?[[185,430],[262,430]]:[[238,440],[322,440]];
  const actors=[aId,bId].map(id=>id==="chu"?chu:npcState[id]);
  if(actors.some(a=>a.travel))return{room,pending:true};
  let arrived=0;
@@ -4241,14 +4320,14 @@ function villagerMealTick(dt){
      .sort((x,y)=>bondOf(cook.id,y.id)-bondOf(cook.id,x.id));
    const friend=others[0],fs=npcState[friend.id];
    if(!fs.travel&&fs.cookUntil<=now()&&fs.eatUntil<=now()){
-     cookTogether(cook.id,friend.id,cook.home);return;}}
+     cookTogether(cook.id,friend.id,friendSub(cook.id,"kitchen"));return;}}
  // walk home through town + their own front door, then cook
- npcGo(cook,cook.home,[322,432],()=>{
-   st.x=322;st.y=432;npcCook(cook,9);
-   // Chu is visiting their house: she gets invited to the table
-   if(chu.room===cook.home&&(S.friends[cook.id]||0)>=1)
-     setTimeout(()=>{if(chu.room===cook.home)
-       sharedMeal("chu",cook.id,cook.home,st.cookDish);},9800);},
+ npcGo(cook,friendSub(cook.id,"kitchen"),[220,430],()=>{
+   st.x=220;st.y=430;npcCook(cook,9);
+   // Chu is visiting their kitchen: she gets invited to the table
+   if(chu.room===friendSub(cook.id,"kitchen")&&(S.friends[cook.id]||0)>=1)
+     setTimeout(()=>{if(chu.room===friendSub(cook.id,"kitchen"))
+       sharedMeal("chu",cook.id,friendSub(cook.id,"kitchen"),st.cookDish);},9800);},
    {purpose:"home to cook"});}
 function friendshipEvent(){
  if(isStorm())return null; // no visiting during a thunderstorm
@@ -4269,9 +4348,11 @@ function friendshipEvent(){
    // help water host plots that still need one of today's two waterings
    const need=plotsNeedingWater(hv.plots);
    if(need.length){const[x,y]=VPLOTPOS[need[0]];
-     vs.path=findPath(vs.room,vs.x,vs.y,x+38,y+44);
-     setTimeout(()=>{if(waterPlot(hv.plots[need[0]])){
-       npcAnim(vs,"flavor",1.8);hearts(x,y-30,6,"💧");save();}},2600);}
+     // into the host's growing room to help water the plots there
+     npcGo(visitor,friendSub(host.id,"grow"),[x,y+52],()=>{
+       if(waterPlot(hv.plots[need[0]])){
+         npcAnim(vs,"flavor",1.8);hearts(x,y-30,6,"💧");save();}},
+       {purpose:"help water in growing room"});}
    else vs.path=findPath(vs.room,vs.x,vs.y,240,470);
    setTimeout(()=>{npcAnim(vs,"cheer",1.8);npcAnim(hs,"cheer",1.8);
      npcHop(vs,40);npcHop(hs,40);hearts(210,380,8,"💗");},2400);
@@ -4279,7 +4360,7 @@ function friendshipEvent(){
    log(visitor.name+" visited "+host.name+" 💗");
    if(chu.room===host.home)say(visitor.name+" came to help "+host.name+"! 💗",3.6);
    if(Math.random()<0.5&&!need.length){
-     setTimeout(()=>cookTogether(visitor.id,host.id,host.home),3500);}
+     setTimeout(()=>cookTogether(visitor.id,host.id,friendSub(host.id,"kitchen")),3500);}
    else setTimeout(()=>playExchange(visitor.id,host.id,
      need.length?"garden":"play"),3000);
    save();};
@@ -4302,24 +4383,26 @@ function cancelNpcActivity(st){
 function enforceBedtime(){
  for(const npc of NPCS){const st=npcState[npc.id];st.id=npc.id;
    cancelNpcActivity(st);
-   if(st.room===npc.home){
+   const bed=friendSub(npc.id,"bed");
+   if(st.room===bed){
      if(st.travel){cancelTravel(st);st.path=[];}
-     if(Math.hypot(st.x-120,st.y-468)>6){
-       if(!st.path.length)st.path=findPath(st.room,st.x,st.y,120,520);
-       if(Math.hypot(st.x-120,st.y-520)<26||!st.path.length){
-         st.x=120;st.y=468;st.path=[];st.face="front";}}
-   }else if(!st.travel||st.travel.dest!==npc.home){
+     if(Math.hypot(st.x-130,st.y-405)>6){
+       if(!st.path.length)st.path=findPath(st.room,st.x,st.y,130,480);
+       if(Math.hypot(st.x-130,st.y-480)<26||!st.path.length){
+         st.x=130;st.y=405;st.path=[];st.face="front";}}
+   }else if(!st.travel||st.travel.dest!==bed){
      if(st.travel){cancelTravel(st);st.path=[];}
      if(st.room===chu.room)npcSay(npc.id,"I have to sleep… 💤");
-     npcGo(npc,npc.home,[120,520],()=>{
-       st.x=120;st.y=468;st.path=[];st.face="front";},
+     // walk home, through the living room door, into their bedroom
+     npcGo(npc,bed,[130,480],()=>{
+       st.x=130;st.y=405;st.path=[];st.face="front";},
        {purpose:"bedtime"});}}}
 function villagerRoutine(){
  const h=etParts().hour;
  if(isBedtime()){enforceBedtime();return;}
  if(isStorm()){ // thunderstorm: everyone walks home and stays inside
    for(const npc of NPCS){const st=npcState[npc.id];
-     if(st.room!==npc.home&&!st.travel)
+     if(friendIdOf(st.room)!==npc.id&&!st.travel)
        npcGo(npc,npc.home,[240,470],null,{purpose:"home from storm"});}
    return;}
  for(const npc of NPCS){const st=npcState[npc.id];
@@ -4327,7 +4410,7 @@ function villagerRoutine(){
    if(now()<st.visitUntil)continue;
    let room;
    if(isWindDown())room=npc.home;
-   else if(h<9)room=npc.home;
+   else if(h<9)room=friendSub(npc.id,"grow"); // morning: tend the growing room
    else if(h<17)room=npc.id==="bramble"?"shop":npc.home;
    else if(h<20)room=pick(["town","park",npc.home]);
    else room=npc.home;
@@ -4337,6 +4420,7 @@ function villagerRoutine(){
        h<9?"Morning! I have to tend my garden! 🌻":
        h<17?"I have to open my shop! 🛒":"Time to wander! 💙");
      const target=room==="shop"?[300,410]
+       :friendSubOf(room)==="grow"?[210,620]
        :room===npc.home?[240,470]
        :room==="park"?[210,610]:[rnd(90,330),492];
      npcGo(npc,room,target,null,
@@ -5527,7 +5611,7 @@ function villagerCoffeeTick(dt){
        hearts(st.x,st.y-110,5,"☕");}
      log(npc.name+" had coffee ☕");save();};
    if(npc.id==="mochi"){ // brews her own at the bakery/home
-     npcGo(npc,npc.home,[322,432],()=>{if(st.room===chu.room)
+     npcGo(npc,friendSub(npc.id,"kitchen"),[220,430],()=>{if(st.room===chu.room)
        npcSay("mochi","Brewing myself a coffee ☕🐱",3);setTimeout(sip,1800);},
        {purpose:"brew coffee"});}
    else if(v.coins>=COFFEE_PRICE){ // buy at Mochi's bakery
@@ -5536,7 +5620,7 @@ function villagerCoffeeTick(dt){
        if(v.coins>=COFFEE_PRICE)spendCoins(npc.id,COFFEE_PRICE,"Bought coffee at Mochi's Bakery");
        setTimeout(sip,1200);},{purpose:"coffee at Mochi's"});}
    else{ // home-brew at their own counter
-     npcGo(npc,npc.home,[322,432],()=>setTimeout(sip,1800),
+     npcGo(npc,friendSub(npc.id,"kitchen"),[220,430],()=>setTimeout(sip,1800),
        {purpose:"home-brew coffee"});}
    return;}}
 function selfCare(){
@@ -5623,7 +5707,7 @@ function selfCare(){
  return false;}
 
 /* ---------- hygiene: brush teeth 7 AM + 8 PM daily, everyone ----------
-   Scripted: walk to the bathroom sink (villagers: their own sink),
+   Scripted: walk to the bathroom sink (villagers: their own bathroom),
    scrub with foam, spit, rinse, sparkly line. Once per slot per day;
    a missed slot is caught up within the hour, never while asleep. */
 const BRUSH_LINES={chu:["Brush brush brush! 🪥💙","Minty fresh! 🦷✨","Two minutes of scrubbing! 🪥"],
@@ -5651,7 +5735,7 @@ function npcBrush(npc,slot){
  const st=npcState[npc.id];brushMark(npc.id,slot);
  st.visitUntil=now()+120000;
  if(st.room===chu.room)npcSay(npc.id,slot==="am"?"Teeth time! 🪥":"Brush before bed! 🪥",3);
- npcGo(npc,npc.home,ROOMS[npc.home].spots.sink,()=>{
+ npcGo(npc,friendSub(npc.id,"bath"),ROOMS[friendSub(npc.id,"bath")].spots.sink,()=>{
    st.face="front";st.path=[];st.brushStart=now();st.brushUntil=now()+6200;
    npcAnim(st,"flavor",6.2);
    if(st.room===chu.room){sfx("brush");
@@ -5947,9 +6031,9 @@ cv.addEventListener("pointerdown",e=>{
      else toast("🌱 Empty plot — Chu plants her own garden (buy her seeds at the Paw Shop!)");
      return;}}}
  // tap a villager's garden plot: info (they tend it themselves)
- if(isFriendRoom(viewRoom)){const fid=friendIdOf(viewRoom),v=S.villagers[fid];
+ if(friendSubOf(viewRoom)==="grow"){const fid=friendIdOf(viewRoom),v=S.villagers[fid];
    for(let i=0;i<6;i++){const[px,py]=VPLOTPOS[i];
-     if(Math.abs(p.x-px)<=36&&Math.abs(p.y-py)<=26){const pl=v.plots[i];
+     if(Math.abs(p.x-px)<=48&&Math.abs(p.y-py)<=30){const pl=v.plots[i];
        toast(pl?(pl.withered?"🥀 Withered — "+NPCS.find(n=>n.id===fid).name+" will retill it"
          :plantById(pl.id).icon+" "+plantById(pl.id).name+" · stage "+(growthStage(pl)+1)+"/4 · watered "+(pl.waterCount||0)+"/2 today")
          :"Empty plot 🌱");return;}}}
@@ -5957,6 +6041,12 @@ cv.addEventListener("pointerdown",e=>{
  for(const npc of NPCS){const st=npcState[npc.id],ns=NPC_SCALE[npc.id]||0.85;
    if(st.room===viewRoom&&Math.abs(p.x-st.x)<=22*ns+6&&p.y>st.y-(FIGH*ns+12)&&p.y<st.y+30){
      chatNPC(npc.id);return;}}
+ // tap a labelled door: nick's camera goes through it (camera only)
+ if(viewRoom!=="town"&&DOOR_POINTS[viewRoom])
+   for(const[next,[dx,dy]]of Object.entries(DOOR_POINTS[viewRoom])){
+     const hit=dy>=700?(Math.abs(p.x-dx)<=26&&p.y>=640)
+       :((dx<100?p.x<=40:p.x>=W-40)&&Math.abs(p.y-dy)<=58);
+     if(hit){browseRoom(next);return;}}
  // tap furniture / buildings (exact drawn rects): info + camera only.
  // Town buildings take nick's camera inside, even while Chu sleeps.
  for(const z of TAPZONES[viewRoom]||[]){const[x,y,w,h]=z.r;
