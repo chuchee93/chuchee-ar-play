@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.29.23";
+const W=420,H=760,VERSION="1.29.24";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -358,6 +358,29 @@ function save(){S.last=now();try{if(chu.room!=="ar"){S.room=chu.room;S.x=chu.x;S
    fabricated time. Prune: newest 2,000 kept, nothing older than
    3 years — recent memories are never dropped by the age rule. */
 const MEM_CAP=2000,MEM_MAX_AGE=3*365*864e5;
+/* Memories are categorized per villager (nick, Dec 12): every entry
+   carries who[] participant ids; a shared memory appears under each
+   participant. No participant = Town. log(msg, who) tags explicitly;
+   otherwise participants are inferred from the names in the message. */
+const MEM_WHO=[["chu","💙","Chuchee"],["mochi","🐱","Mochi"],
+ ["clover","🐰","Clover"],["pip","🐦","Pip"],["bramble","🦊","Bramble"],
+ ["town","🏘️","Town"]];
+const MEM_IDS=new Set(MEM_WHO.map(w=>w[0]));
+function memInferWho(msg){
+ const m=String(msg),who=[];
+ if(/\bChu\b|Chuchee/.test(m))who.push("chu");
+ for(const[id,,name]of MEM_WHO.slice(1,5))
+   if(new RegExp("\\b"+name+"\\b").test(m))who.push(id);
+ if(/Paw Park Band is formed/.test(m))return["chu","mochi","clover","pip","bramble"];
+ if(/^Shared a meal with /.test(m)&&who.length&&!who.includes("chu"))who.unshift("chu");
+ if(/ visited$/.test(m)&&who.length===1&&who[0]!=="chu")who.push("chu");
+ if(who.length)return who;
+ /* Chu's own doings that don't name her */
+ if(/^(Baked|Planted|Harvested|Achievement:|Day \d+ with|🌟 .*ready to harvest|The tennis ball was lost)/.test(m))return["chu"];
+ return["town"];}
+function memWhoOf(e){
+ const w=Array.isArray(e.who)?[...new Set(e.who.filter(id=>MEM_IDS.has(id)))]:[];
+ return w.length?w:memInferWho(e.msg);}
 function pruneMemories(){
  const cutoff=now()-MEM_MAX_AGE;
  S.log=S.log.filter((e,i)=>i<100||e.t>=cutoff).slice(0,MEM_CAP);}
@@ -366,13 +389,15 @@ function normalizeMemories(){
  const t0=now();
  S.log=S.log.map((e,i)=>{
    if(e&&typeof e==="object"&&typeof e.msg==="string"&&+e.t>0)
-     return{t:+e.t,msg:e.msg,...(e.legacy?{legacy:true}:{})};
+     return{t:+e.t,msg:e.msg,who:memWhoOf(e),...(e.legacy?{legacy:true}:{})};
    const msg=String(e&&e.msg!==undefined?e.msg:e);
    const t=/moved in/i.test(msg)&&S.born?S.born:t0-i*60e3;
-   return{t,msg,legacy:true};});
+   return{t,msg,who:memInferWho(msg),legacy:true};});
  S.log.sort((a,b)=>b.t-a.t);
  pruneMemories();}
-function log(msg){S.log.unshift({t:now(),msg});pruneMemories();}
+function log(msg,who){
+ const w=who?(Array.isArray(who)?who:[who]).filter(id=>MEM_IDS.has(id)):[];
+ S.log.unshift({t:now(),msg,who:w.length?w:memInferWho(msg)});pruneMemories();}
 normalizeMemories();
 function award(id){if(S.ach[id])return;S.ach[id]=now();const a=ACH.find(x=>x.id===id);if(a){toast("🏆 "+a.name+"!");log("Achievement: "+a.name);S.stars+=5;}}
 /* ---------- Eastern time / seasons ---------- */
@@ -4102,38 +4127,50 @@ const memDayKey=p=>p.year+"-"+String(p.month).padStart(2,"0")+"-"+String(p.day).
 function memoriesHTML(){
  if(!S.log.length)return `<div class="card">No memories yet 💙</div>`;
  const MONTHS=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
- const years=new Map();
+ /* villager > year > day; shared memories appear under each participant */
+ const cats=new Map(MEM_WHO.map(([id])=>[id,new Map()]));
  for(const e of S.log){const p=memParts(e.t),dk=memDayKey(p);
-   if(!years.has(p.year))years.set(p.year,new Map());
-   const days=years.get(p.year);
-   if(!days.has(dk))days.set(dk,{p,entries:[]});
-   days.get(dk).entries.push({e,p});}
+   for(const id of memWhoOf(e)){
+     const years=cats.get(id);
+     if(!years.has(p.year))years.set(p.year,new Map());
+     const days=years.get(p.year);
+     if(!days.has(dk))days.set(dk,{p,entries:[]});
+     days.get(dk).entries.push({e,p});}}
  const todayKey=memDayKey(memParts(now()));
  const yestDate=new Date(now()-864e5),yestKey=memDayKey(memParts(yestDate.getTime()));
  if(!memOpenInit){memOpenInit=true;
-   const latestYear=Math.max(...years.keys());
-   memOpen.add("y"+latestYear);
-   let openDay=null;
-   for(const[yr,days]of years)if(days.has(todayKey))openDay=todayKey;
-   if(!openDay)openDay=[...years.get(latestYear).keys()].sort().pop();
-   if(openDay)memOpen.add("d"+openDay);}
- const hdr=(key,label,count,indent,big)=>{
+   memOpen.add("vchu");
+   const years=cats.get("chu");
+   if(years.size){const latestYear=Math.max(...years.keys());
+     memOpen.add("vchu:y"+latestYear);
+     const openDay=years.get(latestYear).has(todayKey)?todayKey
+       :[...years.get(latestYear).keys()].sort().pop();
+     if(openDay)memOpen.add("vchu:d"+openDay);}}
+ const hdr=(key,label,count,indent,size)=>{
    const open=memOpen.has(key);
-   return `<button data-mem-toggle="${key}" style="display:flex;justify-content:space-between;align-items:center;width:calc(100% - ${indent}px);margin:0 0 6px ${indent}px;text-align:left;background:#ffffff1c;border:1.5px solid #ffffff3d;border-radius:14px;padding:${big?"12px":"10px"};color:#fff;font-size:${big?"17px":"15px"};font-weight:700;cursor:pointer">
+   return `<button data-mem-toggle="${key}" style="display:flex;justify-content:space-between;align-items:center;width:calc(100% - ${indent}px);margin:0 0 6px ${indent}px;text-align:left;background:#ffffff1c;border:1.5px solid #ffffff3d;border-radius:14px;padding:${size>1?"12px":"10px"};color:#fff;font-size:${size>1?"17px":size?"15px":"14px"};font-weight:700;cursor:pointer">
      <span>${open?"▾":"▸"} ${label}</span><span style="font-size:12px;opacity:.75;font-weight:600">${count} ${count===1?"memory":"memories"}</span></button>`;};
  let h="";
- for(const yr of[...years.keys()].sort((a,b)=>b-a)){
-   const days=years.get(yr);
-   const yCount=[...days.values()].reduce((n,d)=>n+d.entries.length,0);
-   h+=hdr("y"+yr,String(yr),yCount,0,true);
-   if(!memOpen.has("y"+yr))continue;
-   for(const dk of[...days.keys()].sort().reverse()){
-     const d=days.get(dk),p=d.p;
-     const rel=dk===todayKey?" · Today":dk===yestKey?" · Yesterday":"";
-     h+=hdr("d"+dk,`${p.weekday}, ${MONTHS[p.month-1]} ${p.day}${rel}`,d.entries.length,14,false);
-     if(!memOpen.has("d"+dk))continue;
-     h+=d.entries.map(({e,p:ep})=>
-       `<div class="card" style="margin:0 0 6px 28px">${e.legacy?"":`<span class="ds">🕐 ${ep.time}</span><br>`}${escHtml(e.msg)}</div>`).join("");
+ for(const[id,icon,name]of MEM_WHO){
+   const years=cats.get(id);
+   const total=[...years.values()].reduce((n,days)=>
+     n+[...days.values()].reduce((m,d)=>m+d.entries.length,0),0);
+   h+=hdr("v"+id,`${icon} ${name}`,total,0,2);
+   if(!memOpen.has("v"+id))continue;
+   if(!total){h+=`<div class="card" style="margin:0 0 6px 14px">No memories yet 💙</div>`;continue;}
+   for(const yr of[...years.keys()].sort((a,b)=>b-a)){
+     const days=years.get(yr);
+     const yCount=[...days.values()].reduce((n,d)=>n+d.entries.length,0);
+     h+=hdr(`v${id}:y${yr}`,String(yr),yCount,14,1);
+     if(!memOpen.has(`v${id}:y${yr}`))continue;
+     for(const dk of[...days.keys()].sort().reverse()){
+       const d=days.get(dk),p=d.p;
+       const rel=dk===todayKey?" · Today":dk===yestKey?" · Yesterday":"";
+       h+=hdr(`v${id}:d${dk}`,`${p.weekday}, ${MONTHS[p.month-1]} ${p.day}${rel}`,d.entries.length,28,0);
+       if(!memOpen.has(`v${id}:d${dk}`))continue;
+       h+=d.entries.map(({e,p:ep})=>
+         `<div class="card" style="margin:0 0 6px 42px">${e.legacy?"":`<span class="ds">🕐 ${ep.time}</span><br>`}${escHtml(e.msg)}</div>`).join("");
+     }
    }
  }
  return h;}
@@ -4190,7 +4227,7 @@ function renderPanel(){
      ACH.map(a=>`<div class="shopitem"><div class="ic">${S.ach[a.id]?"🏆":"🔒"}</div>
        <div class="inf"><div class="nm">${a.name}</div><div class="ds">${a.desc}</div></div></div>`).join("")+
      `<h3 style="color:#9fd0ff">📝 Memories (${S.log.length})</h3>`+memoriesHTML()+
-     `<p class="small">Newest 2,000 memories kept, up to 3 years. Tap a year or day to open or close it. 💙</p>`;
+     `<p class="small">Newest 2,000 memories kept, up to 3 years. Shared memories appear under everyone in them. Tap a villager, year, or day to open or close it. 💙</p>`;
    body.querySelectorAll("[data-mem-toggle]").forEach(b=>b.onclick=()=>{
      const k=b.dataset.memToggle,sc=body.scrollTop;
      if(memOpen.has(k))memOpen.delete(k);else memOpen.add(k);
