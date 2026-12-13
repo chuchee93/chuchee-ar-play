@@ -89,7 +89,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.33.0";
+const W=420,H=760,VERSION="1.33.1";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -338,7 +338,14 @@ const FORAGE_NODES=[
  {id:"park-hive1",kind:"honey",room:"park",x:98,y:338,max:2,spot:[110,436]},
  {id:"park-hive2",kind:"honey",room:"park",x:322,y:338,max:2,spot:[322,428]},
  {id:"garden-hive",kind:"honey",room:"garden",x:348,y:262,max:2,spot:[348,374]}];
-const forageInSeason=node=>plantById(node.kind).seasons.includes(season());
+/* Honey is spring+summer ONLY (nick, Dec 13): never collected in
+   fall or winter, whatever the data table says. Every collection
+   path funnels through here — ripeNodes (Chu + villager forage
+   triggers), pickForage (the actual pick), regrow, hive bees/
+   sparkle — and offline villager foraging checks the same rule. */
+const forageInSeason=node=>node.kind==="honey"
+ ?["spring","summer"].includes(season())
+ :plantById(node.kind).seasons.includes(season());
 function forageState(node){
  S.forage=S.forage||{};
  if(!S.forage[node.id])S.forage[node.id]={n:node.max,regrowAt:0};
@@ -1093,8 +1100,13 @@ const ROOMS={
    [150,560,120,40,"queue bench"],[34,600,36,44,"plant"],[352,600,36,44,"plant"]],
    spots:{counter:[210,425],vault:[262,540]}},
  park:{indoor:false,colliders:[[63,330,14,58,"tree trunk"],[343,330,14,58,"tree trunk"],[205,300,10,42,"tree trunk"],[158,558,104,37,"bench"],[279,601,112,68,"pond"],
-   [36,442,56,40,"bush"],[328,442,56,40,"bush"],[178,670,64,44,"bush"],[43,514,10,60,"lamp"],[367,514,10,60,"lamp"],
-   [8,376,112,20,"fence"],[300,376,106,20,"fence"],[120,404,180,16,"flower bed"],[98,564,8,34,"park sign post"],[84,638,28,28,"picnic basket"],
+   /* Corner bushes collide at their core only, and the park fences
+      stop short at both ends: the lanes around the OUTSIDE of the
+      bandstand pillars stay passable, so everyone can walk behind
+      the pillars (depth layer y=458 draws pillars/roof over them)
+      to the beehives hanging under the eaves (nick, Dec 13). */
+   [52,452,24,28,"bush"],[344,452,24,28,"bush"],[178,670,64,44,"bush"],[43,514,10,60,"lamp"],[367,514,10,60,"lamp"],
+   [56,376,64,20,"fence"],[300,376,64,20,"fence"],[120,404,180,16,"flower bed"],[98,564,8,34,"park sign post"],[84,638,28,28,"picnic basket"],
    [58,440,16,84,"bandstand post"],[346,440,16,84,"bandstand post"],
    // stage railing colliders are FULL: back + both sides + front,
    // with the center steps as the only way on or off the stage (nick)
@@ -3438,7 +3450,9 @@ function foregroundDecor(room){
       but in front of anyone behind the stage; the front railing sits
       in front of performers' lower bodies only, and behind anyone
       standing south of the stage. */
-   add(398,()=>{fenceRun(8,120,392);fenceRun(300,406,392);});
+   // fences stop short at both ends: side lanes around the outside
+   // of the bandstand pillars to the beehives stay open (nick)
+   add(398,()=>{fenceRun(56,120,392);fenceRun(300,364,392);});
    add(458,()=>drawBandstandBack()); // platform/back rail/roof
    add(520,()=>drawBandstandFront()); // front+side rails/steps/stands
    add(598,()=>drawParkSign()); // lower-left open spot, clear of the bandstand (nick)
@@ -3935,7 +3949,7 @@ function drawRoom(){
    drawShopCounter(40,288,340,72,"bramble");} // no interior title/subtitle/open sign (nick)
  else if(r==="park"){drawSky(r);ground();tree(70,330,1.1);tree(350,330,1.1);
    tree(210,300,.8);
-   beehive(98,338,FORAGE_NODES.find(n=>n.id==="park-hive1")); // under canopy, behind fence
+   beehive(98,338,FORAGE_NODES.find(n=>n.id==="park-hive1")); // under the eaves; collect spot reached behind the pillar
    beehive(322,338,FORAGE_NODES.find(n=>n.id==="park-hive2"));
    pathStones(64,716,150,620);pathStones(150,620,210,560);
    pathStones(210,560,300,600);pathStones(356,716,300,620);
@@ -5062,8 +5076,10 @@ function villagerTendDay(id,at=now()){const v=S.villagers[id];
        did.plant++;v.plots[i]={id:plant.id,plantedAt:at,moisture:100,notified:true,
          waterDay:etDay(),waterCount:2,dryPenalty:0};}}
    else{ensureWaterDay(pl);pl.waterCount=2;pl.moisture=100;}} // both waterings done
- // offline foraging: berries spring-fall, honey spring+summer
- for(const f of FORAGE)if(f.seasons.includes(season())&&Math.random()<0.5){
+ // offline foraging: berries spring-fall, honey spring+summer ONLY
+ // (nick, Dec 13) — never fall/winter, same hard gate as live picks
+ for(const f of FORAGE)if((f.id==="honey"?["spring","summer"]:f.seasons)
+   .includes(season())&&Math.random()<0.5){
    v.produce[f.id]=(v.produce[f.id]||0)+1;did.forage++;}
  // offline stall sale: surplus goes to the universal Town Sell Stall,
  // which always buys — income never depends on a neighbour's coins
