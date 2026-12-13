@@ -87,7 +87,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.31.4";
+const W=420,H=760,VERSION="1.31.5";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -1453,6 +1453,22 @@ for(const n of NPCS){
  for(const k of FRIEND_SUBS)DOOR_POINTS[friendSub(n.id,k)]={[n.home]:[210,716]};}
 const DOOR_LABELS={living:"🏠 Home",kitchen:"🍳 Kitchen",bedroom:"🛏️ Bedroom",
  bathroom:"🛁 Bathroom",garden:"🌻 Garden",town:"🏘️ Town",park:"🌳 Park",shop:"🐾 Paw Shop",easttown:"🏦 Bank Row",bank:"🏦 Paw Bank"};
+/* Slim labelled door pills (nick, Dec 13): the old generic overlay drew
+   huge 46x92 brown door slabs along every room's bottom (four across
+   the garden) and 34x104 side doors, burying the labels. Now every
+   generic door is a slim pill like the town shortcuts — bottom doors
+   are pills only, side doors keep a small 24x56 slab (Bank Row town
+   door size) with the label pill beside it. One shared rect drives
+   both the drawing and the tap test, so labels are never overlapped
+   and what nick sees is exactly what he can tap. Character door
+   points/routes are unchanged. */
+function doorLabel(next){const sub=friendSubOf(next);
+ return sub?({kitchen:"🍳 Kitchen",bath:"🛁 Bathroom",bed:"🛏️ Bedroom",grow:"🌱 Growing Room"}[sub])
+  :isFriendLiving(next)?"🛋️ Living Room":DOOR_LABELS[next]||ROOMNAMES[next]||next;}
+function doorPillRect(next,dx,dy){
+ const w=clamp([...doorLabel(next)].length*6+22,62,124);
+ if(dy>=700)return[clamp(dx-w/2,4,W-w-4),716,w,32];
+ return dx<100?[28,dy-12,w,24]:[W-28-w,dy-12,w,24];}
 function doorPoint(room,next){return DOOR_POINTS[room]?.[next]||[210,716];}
 /* Town bottom quick-access shortcuts (nick): slim camera tap pills.
    One shared rect list drives BOTH the drawn pills and the tap test, so
@@ -4068,19 +4084,16 @@ function drawRoom(){
      ctx.beginPath();ctx.roundRect(28,dy-12,64,24,12);ctx.stroke();
      ctx.fillStyle="#17365e";ctx.font="bold 11.5px sans-serif";
      ctx.fillText("🏘️ Town",60,dy+1);continue;}
-   const sub=friendSubOf(next);
-   const label=sub?({kitchen:"🍳 Kitchen",bath:"🛁 Bathroom",bed:"🛏️ Bedroom",grow:"🌱 Growing Room"}[sub])
-     :isFriendLiving(next)?"🛋️ Living Room":DOOR_LABELS[next]||ROOMNAMES[next]||next;
-   if(dy>=700){rr(dx-23,668,46,92,8,open?"#241a12":"#8a5a33");
-     if(open)rr(dx+16,672,15,88,5,"#a9744f");
-     else{ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(dx+15,716,3.2,0,7);ctx.fill();}
-     ctx.fillStyle="#17365e";ctx.font="bold 11px sans-serif";
-     ctx.fillText(label,dx,656);}
-   else{const sideX=dx<100?0:W-34;
-     rr(sideX,dy-52,34,104,8,open?"#241a12":"#8a5a33");
-     if(open)rr(sideX+(dx<100?26:-8),dy-48,14,96,5,"#a9744f");
-     ctx.fillStyle="#17365e";ctx.font="bold 11px sans-serif";
-     ctx.fillText(label,clamp(dx,62,W-62),dy-64);}}
+   const label=doorLabel(next),[px,py,pw,ph]=doorPillRect(next,dx,dy);
+   if(dy<700){const sideX=dx<100?0:W-24; // small side door slab, Bank Row size
+     rr(sideX,dy-28,24,56,7,open?"#241a12":"#8a5a33");
+     if(open)rr(sideX+(dx<100?15:-3),dy-24,12,48,5,"#a9744f");
+     else{ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(sideX+(dx<100?17:7),dy,3,0,7);ctx.fill();}}
+   rr(px,py,pw,ph,ph/2,open?"#241a12":"#fff8ece6");
+   ctx.strokeStyle="#8a5a33";ctx.lineWidth=1.5;
+   ctx.beginPath();ctx.roundRect(px,py,pw,ph,ph/2);ctx.stroke();
+   ctx.fillStyle=open?"#ffd98a":"#17365e";ctx.font="bold 11.5px sans-serif";
+   ctx.fillText(label,px+pw/2,py+ph/2+1);}
  // ambient + light sources are applied by drawLightingOverlay
  // after the actors, so lamps/fireplace/sun wash over everyone
  try{drawEventDecor(r);}catch(e){}
@@ -7332,7 +7345,7 @@ cv.addEventListener("pointerdown",e=>{
      const pl=S.plots[i];
      if(pl&&pl.withered)toast("🥀 Withered — Chu will retill and replant it herself");
      else if(pl)toast(plantById(pl.id).icon+" "+plantById(pl.id).name+" · stage "+(growthStage(pl)+1)+"/4 · watered "+(pl.waterCount||0)+"/2 today"+(growth(pl)>=1?" · 🌟 Chu will harvest it!":""));
-     else toast("🌱 Empty plot — Chu plants her own garden (buy her seeds at the Paw Shop!)");
+     else toast("🌱 Empty plot — Chu buys her own seeds and plants them herself 🌱");
      return;}}}
  // tap a villager's garden plot: info (they tend it themselves)
  if(friendSubOf(viewRoom)==="grow"){const fid=friendIdOf(viewRoom),v=S.villagers[fid];
@@ -7349,10 +7362,11 @@ cv.addEventListener("pointerdown",e=>{
  if(viewRoom!=="town"&&DOOR_POINTS[viewRoom])
    for(const[next,[dx,dy]]of Object.entries(DOOR_POINTS[viewRoom])){
      if(viewRoom==="easttown"&&next!=="town")continue; // tap the bank / Penny's house itself
+     const[px,py,pw,ph]=doorPillRect(next,dx,dy);
      const hit=viewRoom==="easttown"
        ?((p.x<=28&&Math.abs(p.y-dy)<=28)||(p.x>=28&&p.x<=92&&Math.abs(p.y-dy)<=12))
-       :dy>=700?(Math.abs(p.x-dx)<=26&&p.y>=640)
-       :((dx<100?p.x<=40:p.x>=W-40)&&Math.abs(p.y-dy)<=58);
+       :(p.x>=px&&p.x<=px+pw&&p.y>=py&&p.y<=py+ph)
+        ||(dy<700&&(dx<100?p.x<=24:p.x>=W-24)&&Math.abs(p.y-dy)<=28);
      if(hit){browseRoom(next);return;}}
  // tap furniture / buildings (exact drawn rects): info + camera only.
  // Town buildings take nick's camera inside, even while Chu sleeps.
