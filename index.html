@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.6";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.7";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -22,17 +22,17 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chuchee">
-<link rel="manifest" href="manifest.webmanifest?v=1.35.6">
-<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.6" fetchpriority="high">
-<link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.6" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.6" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.6" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-1170x2532.jpg?v=1.35.6" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-1290x2796.jpg?v=1.35.6" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="icon" href="favicon.ico?v=1.35.6" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.35.6">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=1.35.6">
-<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=1.35.6">
+<link rel="manifest" href="manifest.webmanifest?v=1.35.7">
+<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.7" fetchpriority="high">
+<link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.7" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.7" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.7" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-1170x2532.jpg?v=1.35.7" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-1290x2796.jpg?v=1.35.7" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="icon" href="favicon.ico?v=1.35.7" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.35.7">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=1.35.7">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=1.35.7">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#10233f;font-family:"Baloo 2","Comic Sans MS",system-ui,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -92,6 +92,8 @@ button.act.ghost{background:#ffffff1c}
 #toast{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);background:#10233fe8;border:2px solid #3f8cff;border-radius:14px;padding:8px 14px;font-weight:800;z-index:11;display:none;max-width:88%;text-align:center}
 #arbar{position:absolute;left:8px;right:92px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:7;display:none;flex-wrap:wrap;gap:6px}
 #arbar button{font-size:13px;padding:8px 10px}
+#arbar.collapsed{right:auto}
+#arbar .arToggle{opacity:.92;padding:7px 12px;border-radius:999px}
 .small{font-size:12.5px;color:#c6dcff;line-height:1.45}
 /* Startup loading screen (nick, Dec 13): full Chu AR artwork cover,
    never a blank blue stage while sprites load. Fades to the game
@@ -123,7 +125,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.6";
+const W=420,H=760,VERSION="1.35.7";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -780,7 +782,7 @@ function ledgerAdd(who,kind,amount,label){
  L.entries.unshift({day:etDay(),kind,amount,label});
  L.entries=L.entries.slice(0,24);}
 function earnCoins(who,amount,label){
- if(amount>0)try{sfx("coins");}catch(e){}
+ if(amount>0)try{sfx("coins",soundRoomOf(who));}catch(e){}
  if(who==="chu")S.coins+=amount;else S.villagers[who].coins+=amount;
  ledgerAdd(who,"earn",amount,label);
  bankAutoRepay(who,amount); // half of every earning pays down a loan
@@ -871,7 +873,7 @@ function bankTransact(who,kind){ // executes at the teller counter
   ledgerAdd(who,"save",amt,"Deposited savings at Paw Bank");
   msg="Saved 🪙"+amt+"! 🏦💰";
   log(bankName(who)+" deposited 🪙"+amt+" savings at Paw Bank 🏦",who);}
- if(msg){try{sfx("coins");}catch(e){}save();updateHUD();}
+ if(msg){try{sfx("coins",_room);}catch(e){}save();updateHUD();}
  return msg;}
 const BANK_LINES={
  loan:["Coins are low… I have to visit the Paw Bank. 🏦","Time for a little loan to get by. 🏦🥺"],
@@ -1896,8 +1898,8 @@ function travelTick(actor,dt,isChu){
    if(t.stage==="walk-target"){actor.travel=null;actor.doorFade=1;
      if(t.onArrive)t.onArrive();return;}
    // reached the door: it opens, she steps through
-   t.stage="door-out";t.wait=0.55;try{sfx("door");}catch(e){}
-   t.doorFrom=actor.room;t.doorTo=t.route[t.leg+1];
+   t.stage="door-out";t.wait=0.55;t.doorFrom=actor.room;t.doorTo=t.route[t.leg+1];
+   try{sfx("door",[t.doorFrom,t.doorTo]);}catch(e){}
    const[dx,dy]=doorPoint(actor.room,t.doorTo);
    actor.face=dir8(dx-actor.x,dy-actor.y)||"front";
    if(Math.abs(dy-actor.y)<8&&Math.abs(dx-actor.x)<8)actor.face="front";
@@ -2215,7 +2217,7 @@ function snowFightTick(dt){
    ball.x=ball.x0+(ball.x1-ball.x0)*ball.t;
    ball.y=ball.y0+(ball.y1-ball.y0)*ball.t-Math.sin(Math.PI*Math.min(1,ball.t))*86;
    if(ball.t>=1&&!ball.done){ball.done=true;
-     try{sfx("splatsnow");}catch(e){}setSnowFrame(ball.target,5,1.1); // hit reaction / splat
+     try{sfx("splatsnow","park");}catch(e){}setSnowFrame(ball.target,5,1.1); // hit reaction / splat
      charSay(ball.target,pick(["Eep! Cold! 😆❄️","*splat* Hehehe! ☃️","You got me! 😄"]),2.6);
      hearts(ball.x1,ball.y1-90,6,"❄️","park");
      if(ball.target==="chu"||ball.from==="chu")gainHappy(3);}}
@@ -2231,7 +2233,7 @@ function snowFightTick(dt){
  else if(f.stage==="windup"){
    setSnowFrame(thrower,3,0.7);
    const from=actorPos(thrower),to=actorPos(target);
-   try{sfx("snowthrow");}catch(e){}snowBalls.push({from:thrower,target,x0:from.x+(to.x>from.x?34:-34),y0:from.y-108,
+   try{sfx("snowthrow","park");}catch(e){}snowBalls.push({from:thrower,target,x0:from.x+(to.x>from.x?34:-34),y0:from.y-108,
      x1:to.x,y1:to.y-96,x:from.x,y:from.y-108,t:0,dur:0.72,done:false});
    f.throws++;f.stage="laugh";f.stageUntil=now()+1250;}
  else if(f.stage==="laugh"){
@@ -2519,7 +2521,7 @@ function bandTick(dt){
          else{const st=npcState[id];st.x=BAND_SPOTS[id][0];st.y=BAND_SPOTS[id][1];
            st.face="front";st.path=[];st.bandFrame=0;
            st.visitUntil=now()+(f.playSecs+10)*1000;}}
-       try{if(f.kind==="concert"||f.kind==="event")stinger("concert");}catch(e){}
+       try{if(f.kind==="concert"||f.kind==="event")stinger("concert","park");}catch(e){}
        charSay(f.performers[0],
          f.kind==="concert"?"Good evening, Paw Park! We're the Paw Park Band! 🎶"
          :f.kind==="practice"?"From the top, everyone! 🎵":"One, two, three… 🎸",4);
@@ -2728,12 +2730,32 @@ function drawBandAudience(){
    sounds, the band playing in tune, event stingers. Starts on first
    tap (iOS unlock), mute/volume in the drawer, bedtime = quiet. */
 const AUDIO_KEY="chuchee-audio-v1";
-let AU={ctx:null,master:null,music:null,sfx:null,noise:null,started:false,
+let AU={ctx:null,master:null,music:null,sfx:null,band:null,weather:null,activeSfx:[],noise:null,started:false,
  muted:false,vol:0.8,step:0,nextNote:0,bar:0,rainGain:null,lastStepSfx:0};
 try{const a=JSON.parse(localStorage.getItem(AUDIO_KEY)||"{}");
  if(typeof a.vol==="number")AU.vol=clamp(a.vol,0,1);AU.muted=!!a.muted;}catch(e){}
 function audioSave(){try{localStorage.setItem(AUDIO_KEY,
  JSON.stringify({vol:AU.vol,muted:AU.muted}));}catch(e){}}
+/* Area-trapped sound (nick, Dec 13): every performed sound is tagged
+   with the room/area it happens in and is audible ONLY while the
+   camera (viewRoom) is in that area. Untagged = silent (fail closed),
+   so a future sound can never leak globally by omission. Active
+   sounds carry their own gain node, re-gated by the scheduler, so
+   moving the camera away mid-sound stops hearing it. */
+const OUTDOOR_ROOMS=["garden","town","park","easttown","libraryrow"];
+const soundRooms=room=>Array.isArray(room)?room.filter(Boolean):room?[room]:[];
+const soundAudible=room=>soundRooms(room).includes(viewRoom);
+function soundRoomOf(who){try{return who==="chu"?chu.room:npcState[who]?.room;}catch(e){return null;}}
+function soundDest(room,secs=3){if(!AU.ctx||!soundAudible(room))return null;
+ const g=AU.ctx.createGain();g.gain.value=1;g.connect(AU.sfx);
+ AU.activeSfx.push({rooms:soundRooms(room),gain:g,until:AU.ctx.currentTime+secs});
+ return g;}
+function audioGateTick(){if(!AU.ctx)return;const t=AU.ctx.currentTime;
+ AU.activeSfx=AU.activeSfx.filter(a=>{if(t>a.until){try{a.gain.disconnect();}catch(e){}return false;}
+  a.gain.gain.setTargetAtTime(a.rooms.includes(viewRoom)?1:0,t,0.03);return true;});
+ if(AU.band)AU.band.gain.setTargetAtTime(viewRoom==="park"?1:0,t,0.08);
+ if(AU.weather)AU.weather.gain.setTargetAtTime(
+  OUTDOOR_ROOMS.includes(viewRoom)?1:0,t,0.15);}
 function audioInit(){
  if(AU.started){if(AU.ctx&&AU.ctx.state==="suspended")AU.ctx.resume();return;}
  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
@@ -2741,6 +2763,8 @@ function audioInit(){
  AU.master=ctx.createGain();AU.master.connect(ctx.destination);
  AU.music=ctx.createGain();AU.music.connect(AU.master);
  AU.sfx=ctx.createGain();AU.sfx.connect(AU.master);
+ AU.band=ctx.createGain();AU.band.gain.value=0;AU.band.connect(AU.music);
+ AU.weather=ctx.createGain();AU.weather.gain.value=0;AU.weather.connect(AU.master);
  const len=ctx.sampleRate*2,buf=ctx.createBuffer(1,len,ctx.sampleRate),
   d=buf.getChannelData(0);
  for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
@@ -2814,8 +2838,10 @@ function audioScheduler(){
  if(!AU.ctx||AU.muted)return;
  const ctx=AU.ctx;
  // rain bed follows real weather; bedtime keeps everything hushed
- const rainT=isStorm()?0.10:isRaining()?0.055:0;
+ const rainT=(isStorm()?0.10:isRaining()?0.055:0)*
+  (OUTDOOR_ROOMS.includes(viewRoom)?1:0); // rain only outdoors (nick)
  AU.rainGain.gain.setTargetAtTime(rainT,ctx.currentTime,1.2);
+ audioGateTick(); // mid-sound camera moves mute off-area sound
  audioApplyVol();
  const ph=phase(),night=ph==="night"||isBedtime(),sea=season(),storm=isStorm();
  const bandPlaying=bandPerf&&bandPerf.stage==="play";
@@ -2824,7 +2850,8 @@ function audioScheduler(){
    const t=AU.nextNote,step=AU.step%16,bar=Math.floor(AU.step/16)%4;
    const chord=(night?PROG_NIGHT:PROG_DAY)[bar];
    const root=chord[0]-12;
-   if(!bandPlaying){ // soundtrack steps aside while the band plays
+   if(bandPlaying)bandPlayStep(t,step,bar,chord); // band bus gated to park camera
+   if(!(bandPlaying&&viewRoom==="park")){ // soundtrack steps aside only at the park
      if(step===0){ // soft pad chord each bar
        for(const n of chord)tone(mf(n),t,stepDur*15,"triangle",night?0.028:0.04,AU.music);
        tone(mf(root),t,stepDur*8,"sine",0.07,AU.music);}
@@ -2838,10 +2865,10 @@ function audioScheduler(){
        if(sea==="winter")tone(mf(note+12),t,1.1,"sine",0.02,AU.music);} // bell shimmer
      if(sea==="spring"&&ph==="day"&&Math.random()<0.05){ // bird chirp
        const f0=rnd(2400,3400);
-       tone(f0,t,0.09,"sine",0.03,AU.music);
-       tone(f0*1.25,t+0.11,0.08,"sine",0.025,AU.music);}
-     if(storm&&Math.random()<0.02)noiseHit(t,1.6,110,0.16,"lowpass",AU.music); // thunder
-   }else bandPlayStep(t,step,bar,chord);
+       tone(f0,t,0.09,"sine",0.03,AU.weather);
+       tone(f0*1.25,t+0.11,0.08,"sine",0.025,AU.weather);}
+     if(storm&&Math.random()<0.02)noiseHit(t,1.6,110,0.16,"lowpass",AU.weather); // thunder, outdoors only
+   }
    AU.step++;AU.nextNote+=stepDur;}}
 /* the band, in tune together: same progression, each instrument its own
    voice. Skill = tighter timing + fewer fluffed notes. */
@@ -2852,25 +2879,26 @@ function bandPlayStep(t,step,bar,chord){
  const fluff=()=>Math.random()<Math.max(0,0.10-skill*0.008)?1:0;
  const has=id=>f.performers.includes(id);
  if(has("chu")&&step%2===0){ // guitar strum across the chord
-   chord.forEach((n,i)=>tone(mf(n+fluff()),t+i*0.018+jitter(),0.5,"triangle",0.055,AU.music));}
+   chord.forEach((n,i)=>tone(mf(n+fluff()),t+i*0.018+jitter(),0.5,"triangle",0.055,AU.band));}
  if(has("mochi")&&step%8===0){ // violin long bowed note
    const n=chord[step===0?1:2]+12+fluff();
-   tone(mf(n),t+jitter(),1.7,"sawtooth",0.020,AU.music,1);}
+   tone(mf(n),t+jitter(),1.7,"sawtooth",0.020,AU.band,1);}
  if(has("clover")&&step%2===1&&Math.random()<0.8){ // flute melody
    const n=chord[0]+24+PENTA[(step+bar*2)%PENTA.length]+fluff();
-   tone(mf(n),t+jitter(),0.34,"sine",0.05,AU.music,1);}
+   tone(mf(n),t+jitter(),0.34,"sine",0.05,AU.band,1);}
  if(has("pip")&&(step===0||step===6||step===10)){ // trumpet fanfare notes
    const n=chord[(step/2)%3]+12+fluff();
-   tone(mf(n),t+jitter(),0.42,"square",0.026,AU.music);}}
+   tone(mf(n),t+jitter(),0.42,"square",0.026,AU.band);}}
 /* action sounds, all synthesized */
-function sfx(name){
- if(!AU.ctx||AU.muted)return;
+function sfx(name,room){
+ if(!AU.ctx||AU.muted||!soundAudible(room))return; // untagged/off-area: silent
+ const dest=soundDest(room,3);if(!dest)return;
  if(name==="coins"||name==="step"){const n2=Date.now();
    if(n2-(AU._throttle?.[name]||0)<(name==="step"?330:350))return;
    AU._throttle=AU._throttle||{};AU._throttle[name]=n2;}
  const t=AU.ctx.currentTime+0.01,soft=isBedtime()?0.5:1;
- const T=(fr,dur,type,vol,dt=0)=>tone(fr,t+dt,dur,type,vol*soft);
- const N=(dur,freq,vol,dt=0,type="bandpass")=>noiseHit(t+dt,dur,freq,vol*soft,type);
+ const T=(fr,dur,type,vol,dt=0)=>tone(fr,t+dt,dur,type,vol*soft,dest);
+ const N=(dur,freq,vol,dt=0,type="bandpass")=>noiseHit(t+dt,dur,freq,vol*soft,type,dest);
  switch(name){
   case"plant":N(0.14,500,0.10,0,"lowpass");T(196,0.16,"sine",0.10,0.03);break;
   case"water":N(0.7,2400,0.06,0,"highpass");
@@ -2898,18 +2926,19 @@ function sfx(name){
   case"rinse":N(0.5,1800,0.045,0,"highpass");T(700,0.2,"sine",0.04,0.3);break;
  }}
 /* event stingers */
-function stinger(kind){
- if(!AU.ctx||AU.muted)return;
+function stinger(kind,room){
+ if(!AU.ctx||AU.muted||!soundAudible(room))return;
+ const dest=soundDest(room,4);if(!dest)return;
  const t=AU.ctx.currentTime+0.02;
  const seq=(notes,type="triangle",vol=0.11,gap=0.16,dur=0.5)=>
-   notes.forEach((n,i)=>tone(mf(n),t+i*gap,dur,type,vol,AU.sfx));
+   notes.forEach((n,i)=>tone(mf(n),t+i*gap,dur,type,vol,dest));
  if(kind==="festival")seq([60,64,67,72,76,79,84]);
  else if(kind==="halloween")seq([57,60,63,57,55,51,57],"sawtooth",0.045,0.34,0.9);
  else if(kind==="christmas")seq([76,79,84,79,81,84,88,84],"sine",0.10,0.22,0.9);
  else if(kind==="birthday")seq([67,67,69,67,72,71,67,67,69,67,74,72],"triangle",0.10,0.21,0.45);
  else if(kind==="fireworks"){for(let i=0;i<4;i++){
-   noiseHit(t+i*0.45,0.5,300,0.16,"lowpass",AU.sfx);
-   noiseHit(t+i*0.45+0.06,0.7,4000,0.05,"highpass",AU.sfx);}}
+   noiseHit(t+i*0.45,0.5,300,0.16,"lowpass",dest);
+   noiseHit(t+i*0.45+0.06,0.7,4000,0.05,"highpass",dest);}}
  else if(kind==="concert")seq([60,64,67,72],"triangle",0.10,0.13,0.6);}
 
 /* ---------- drawing ---------- */
@@ -4813,6 +4842,14 @@ function drawToothbrush(x,y,scale,startedAt){
    ctx.font=Math.round(17*scale)+"px serif";
    ctx.fillText("✨",mouthX+13*scale,mouthY-6*scale);
    ctx.fillText("🦷",mouthX-14*scale,mouthY-4*scale);}}
+/* Speech bubbles: clamp by MEASURED size so they never clip off any
+   edge (nick, Dec 13 AR video: bubbles ran offscreen). */
+function placeBubble(el,x,y){
+ const st=$("stage").getBoundingClientRect();
+ el.style.display="block";
+ const hw=el.offsetWidth/2+6,hh=el.offsetHeight+14;
+ el.style.left=clamp(x/W*st.width,hw,Math.max(hw,st.width-hw))+"px";
+ el.style.top=clamp(y/H*st.height,hh,Math.max(hh,st.height-8))+"px";}
 function drawChu(){
  const t=performance.now()/1000;
  const moving=chu.path.length>0;
@@ -4830,6 +4867,8 @@ function drawChu(){
  const fh=sprH(name)*AS;
  // occlusion: real furniture between camera and Chu clips her sprite —
  // she renders BEHIND it, never over the top (nick)
+ if(chu.room==="ar"&&typeof xr!=="undefined"&&xr.active&&xr.occlHide){
+   $("bubble").style.display="none";ctx.globalAlpha=1;return;} // fully behind tall furniture
  const occl=(chu.room==="ar"&&typeof xr!=="undefined"&&xr.active&&xr.occlPolys.length)?xr.occlPolys:null;
  if(occl){ctx.save();ctx.beginPath();ctx.rect(-60,-60,W+120,H+120);
    for(const poly of occl){poly.forEach(([px,py],i)=>i?ctx.lineTo(px,py):ctx.moveTo(px,py));
@@ -4883,9 +4922,9 @@ function drawChu(){
  // speech bubble anchored above her head, clamped inside the stage
  const b=$("bubble");
  if(chuAsleep()){hushChu();} // zzz only
- else if(chu.sayUntil>now()){const st=$("stage").getBoundingClientRect();
-   const bx=clamp(chu.x,86,W-86),by=Math.max(96,chu.y-fh-24);
-   b.style.left=(bx/W*st.width)+"px";b.style.top=(by/H*st.height)+"px";}
+ else if(chu.sayUntil>now()&&chu.x>-30&&chu.x<W+30&&
+   !(chu.room==="ar"&&typeof xr!=="undefined"&&xr.occlHide))
+   placeBubble(b,chu.x,chu.y-fh-24);
  else b.style.display="none";
  ctx.globalAlpha=1;}
 function drawNPCs(){
@@ -4934,10 +4973,9 @@ function drawNPCs(){
    // villager speech bubble anchored above their head
    const nb=$("npcBubble");
    if(npcAsleep(npc.id)){hushNpc(npc.id);} // zzz only
-   else if(st.bubbleUntil>now()&&st.bubble){const stage=$("stage").getBoundingClientRect();
-     nb.textContent=npc.name+": "+st.bubble;nb.style.display="block";
-     const bx=clamp(st.x,86,W-86),by=Math.max(96,st.y-FIGH*ns-24);
-     nb.style.left=(bx/W*stage.width)+"px";nb.style.top=(by/H*stage.height)+"px";}
+   else if(st.bubbleUntil>now()&&st.bubble&&st.x>-30&&st.x<W+30){
+     nb.textContent=npc.name+": "+st.bubble;
+     placeBubble(nb,st.x,st.y-FIGH*ns-24);}
    else if(nb.dataset.who===npc.id)nb.style.display="none";
    if(st.bubbleUntil>now()&&!npcAsleep(npc.id))nb.dataset.who=npc.id;
    ctx.globalAlpha=1;}}
@@ -4970,7 +5008,7 @@ function actEat(foodId){
    busy(1);
    chuGo("kitchen",[300,605],()=>{chu.x=300;chu.y=605;setPose("eatmeal",4.2);
      mealState={room:"kitchen",table:[345,500],until:now()+4200};
-     sfx("eat");say("Nom nom nom! "+food.icon);
+     sfx("eat","kitchen");say("Nom nom nom! "+food.icon);
      S.inv.food[food.id]--;S.needs.hunger=clamp(S.needs.hunger+food.hunger,0,100);
      if(food.energy)S.needs.energy=clamp(S.needs.energy+food.energy,0,100);
      gainHappy(food.happy);
@@ -4990,7 +5028,7 @@ function actBake(recipeId){
    chuGo("kitchen",[ox,oy],()=>{if(!canBake(r))return;
      for(const[id,n]of Object.entries(r.ing))S.inv.produce[id]-=n;
      chu.face="front";chu.bakingUntil=now()+5200;setPose("cook",5.2);
-     sfx("cook");say("Cooking "+r.name+"… stir stir! ♨️",3.6);
+     sfx("cook","kitchen");say("Cooking "+r.name+"… stir stir! ♨️",3.6);
      // ingredient crop icons hop into the pot
      Object.keys(r.ing).forEach((id,i)=>{for(let k=0;k<r.ing[id];k++)
        setTimeout(()=>hearts(chu.x-30+k*28,chu.y-96,1,plantById(id)?.icon||"🌱"),400+i*700+k*350);});
@@ -4998,7 +5036,7 @@ function actBake(recipeId){
      setTimeout(()=>{chu.bakingUntil=0;chu.face="front";
        S.inv.products[r.id]=(S.inv.products[r.id]||0)+1;
        S.counts.bake++;award("first-bake");startHop(34);
-       sfx("ding");say("Ding! "+r.icon+" "+r.name+" ready!");toast("♨️ Baked "+r.icon+" "+r.name);
+       sfx("ding","kitchen");say("Ding! "+r.icon+" "+r.name+" ready!");toast("♨️ Baked "+r.icon+" "+r.name);
        log("Baked "+r.name,"chu");hearts(chu.x,chu.y-140,8,"✨");afterCare();
        maybeCookTogether(r);},5300);
    });});}
@@ -5008,7 +5046,7 @@ function actEatProduct(id){const r=recipeById(id);if(!r||(S.inv.products[id]||0)
    busy(1);
    chuGo("kitchen",[300,605],()=>{chu.x=300;chu.y=605;setPose("eatmeal",4.2);
      mealState={room:"kitchen",table:[345,500],until:now()+4200};
-     sfx("eat");say("Mmm! "+r.icon+" "+r.name+"!");
+     sfx("eat","kitchen");say("Mmm! "+r.icon+" "+r.name+"!");
      S.inv.products[id]--;S.needs.hunger=clamp(S.needs.hunger+r.hunger,0,100);
      if(r.energy)S.needs.energy=clamp(S.needs.energy+r.energy,0,100);
      gainHappy(r.happy);
@@ -5016,7 +5054,7 @@ function actEatProduct(id){const r=recipeById(id);if(!r||(S.inv.products[id]||0)
      logChu("eat","Chu ate her "+r.name+" "+r.icon,45);afterCare();});});}
 function actBath(){convince("bath",()=>{
   const[tx,ty]=ROOMS.bathroom.spots.tub;busy(1);
-  chuGo("bathroom",[tx,ty],()=>{chu.x=115;chu.y=368;chu.bathUntil=now()+20000;setPose("bath",20);busy(20);sfx("bath");say("Splash splash! 🫧");
+  chuGo("bathroom",[tx,ty],()=>{chu.x=115;chu.y=368;chu.bathUntil=now()+20000;setPose("bath",20);busy(20);sfx("bath","bathroom");say("Splash splash! 🫧");
     S.needs.cleanliness=100;gainHappy(10);
     S.counts.bath++;award("first-bath");hearts(chu.x,chu.y-130,7,"🫧");
     logChu("bath","Chu took a bubble bath 🛁🫧",120);afterCare();});});}
@@ -5142,7 +5180,7 @@ function collideBall(){
      ball.y=clamp(cy+ny*(r+2)+8+ball.z,300,H-44);
      if(!ball.treeBounced){ball.treeBounced=true;
        say("It bounced out of the tree! 🎾🌳",2.6);}
-     try{sfx("bounce");}catch(e){}
+     try{sfx("bounce",ball.room);}catch(e){}
      return;}}
  // solid objects at ground level: push out the shallow side, reflect
  if(ball.z>78)return; // sailing over benches/fences/bushes is fine
@@ -5156,7 +5194,7 @@ function collideBall(){
    else if(m===top){ball.y=cy-5;ball.vy=-Math.abs(ball.vy)*0.55;}
    else{ball.y=cy+ch+9;ball.vy=Math.abs(ball.vy)*0.55;}
    if(ball.vz===0&&Math.hypot(ball.vx,ball.vy)>40)ball.vz=90; // little hop out
-   try{sfx("bounce");}catch(e){}
+   try{sfx("bounce",ball.room);}catch(e){}
    return;}}
 function stepBall(dt){
  if(!ball)return;
@@ -5167,7 +5205,7 @@ function stepBall(dt){
  ball.vz-=GRAV*dt;ball.z+=ball.vz*dt;
  ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;ball.roll+=ball.vx*dt/16;
  if(ball.z<=0){ball.z=0;
-   if(ball.vz<-170){ball.vz=-ball.vz*0.55;ball.vx*=0.74;ball.vy*=0.74;ball.bounces++;try{sfx("bounce");}catch(e){}}
+   if(ball.vz<-170){ball.vz=-ball.vz*0.55;ball.vx*=0.74;ball.vy*=0.74;ball.bounces++;try{sfx("bounce",ball.room);}catch(e){}}
    else{ball.vz=0;const f=Math.max(0,1-2.6*dt);ball.vx*=f;ball.vy*=f;}}
  if(ball.state==="lost"){
    if(ball.x<-60||ball.x>W+60||ball.y<80||ball.y>H+60)loseBall();
@@ -5223,7 +5261,7 @@ function stepBallVillager(dt){
  ball.vz-=GRAV*dt;ball.z+=ball.vz*dt;
  ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;ball.roll+=ball.vx*dt/16;
  if(ball.z<=0){ball.z=0;
-   if(ball.vz<-170){ball.vz=-ball.vz*0.55;ball.vx*=0.74;ball.vy*=0.74;ball.bounces++;try{sfx("bounce");}catch(e){}}
+   if(ball.vz<-170){ball.vz=-ball.vz*0.55;ball.vx*=0.74;ball.vy*=0.74;ball.bounces++;try{sfx("bounce",ball.room);}catch(e){}}
    else{ball.vz=0;const f=Math.max(0,1-2.6*dt);ball.vx*=f;ball.vy*=f;}}
  if(ball.state==="lost"){if(ball.x<-60||ball.x>W+60||ball.y<80||ball.y>H+60){
    ball=null;S.inv.ball=Math.max(0,(S.inv.ball||0)-1);
@@ -5297,7 +5335,7 @@ function actWater(plotIdx){
      const w=setInterval(()=>{if(chu.path.length===0){clearInterval(w);
        chu.x=x+34;chu.y=y+58;chu.face="left";
        chu.waterTarget={x,y:y+12};
-       setPose("water",1.6);sfx("water");const p=S.plots[targets[i]];if(p)waterPlot(p);
+       setPose("water",1.6);sfx("water","garden");const p=S.plots[targets[i]];if(p)waterPlot(p);
        save();updateHUD();
        i++;setTimeout(()=>{chu.waterTarget=null;next();},1700);}},180);};
    next();});}
@@ -5308,7 +5346,7 @@ function actPlant(plotIdx,seedId){
  if(!pl.seasons.includes(season())){toast(pl.name+" can't grow in "+season()+"!");return;}
  if((S.inv.seeds[seedId]||0)<=0){toast("No "+pl.name+" seeds!");return;}
  S.inv.seeds[seedId]--;S.plots[plotIdx]={id:seedId,plantedAt:now(),moisture:80,notified:false,waterDay:etDay(),waterCount:0,dryPenalty:0};
- sfx("plant");say("Grow big and strong! "+pl.icon);log("Chu planted "+pl.name+" "+pl.icon,"chu");afterCare();closePanel();}
+ sfx("plant","garden");say("Grow big and strong! "+pl.icon);log("Chu planted "+pl.name+" "+pl.icon,"chu");afterCare();closePanel();}
 function actHarvest(plotIdx){const p=S.plots[plotIdx];if(!p)return;
  const pl=plantById(p.id);
  if(growth(p)<1){toast(pl.name+" needs "+Math.ceil(pl.days-(now()-p.plantedAt)/864e5)+" more day(s)");return;}
@@ -5316,7 +5354,7 @@ function actHarvest(plotIdx){const p=S.plots[plotIdx];if(!p)return;
  chuGo("garden",[x,y+52],()=>{setPose("grab",1);S.plots[plotIdx]=null;
    S.inv.produce[p.id]=(S.inv.produce[p.id]||0)+1;
    S.grown[p.id]=(S.grown[p.id]||0)+1;S.counts.harvest++;award("first-harvest");
-   sfx("harvest");say("Harvested "+pl.icon+" "+pl.name+"!");log("Chu harvested "+pl.name+" "+pl.icon,"chu");hearts(x,y-40,6,"✨","garden");afterCare();});}
+   sfx("harvest","garden");say("Harvested "+pl.icon+" "+pl.name+"!");log("Chu harvested "+pl.name+" "+pl.icon,"chu");hearts(x,y-40,6,"✨","garden");afterCare();});}
 /* ---------- mature-crop notifications ---------- */
 // In-app notification system: banner + garden badge + Care Book log.
 // (True push while the app is closed isn't possible from the GitHub Pages
@@ -5466,17 +5504,17 @@ function chatNPC(id){const npc=NPCS.find(n=>n.id===id);const st=npcState[id];
  st.face=dir8(chu.x-st.x,chu.y-st.y);npcAnim(st,"wave",1.3);npcHop(st,26);
  npcSay(id,lineCtx(id,contextNow(id)),3.6);
  S.friends[id]=clamp((S.friends[id]||0)+0.2,0,10);afterCare();}
-function petHer(){if(S.sleeping){wake();return;}addAttention(1);sfx("pet");
+function petHer(){if(S.sleeping){wake();return;}addAttention(1);sfx("pet",chu.room);
  chu.wagUntil=now()+2400; // happy moment: tail wags after the hop lands
  startHop(30);say(pick(["Hehe! 💙","That tickles!","More pets please!"]));
  gainHappy(3);hearts(chu.x,chu.y-140,6);
  logChu("pats","nick gave Chu head pats 🤚💙",180);afterCare();}
-function bellyRub(){if(S.sleeping){wake();return;}addAttention(1);
+function bellyRub(){if(S.sleeping){wake();return;}addAttention(1);sfx("pet",chu.room);
  if(chu.pose==="lay"||chu.pose==="dangle"){say("Hehehe! Belly rubs! 💙");startHop(26);}
  else say("Hehe! 💙");
  chu.wagUntil=now()+2200;hearts(chu.x,chu.y-90,7,"💗");
  gainHappy(3);logChu("rubs","nick gave Chu belly rubs 💗",180);afterCare();}
-function boop(){if(S.sleeping){wake();return;}addAttention(1);sfx("boop");
+function boop(){if(S.sleeping){wake();return;}addAttention(1);sfx("boop",chu.room);
  say("Boop! 👃💙");hearts(chu.x,chu.y-150,5,"💗");
  gainHappy(2);logChu("boop","nick booped Chu's nose 👃💙",180);afterCare();}
 /* Followed-villager affection (nick Dec 13): head pats / belly rubs /
@@ -5488,7 +5526,7 @@ function villagerAffection(id,kind){
  const lines={pats:["Hehe! Head pats! 💗","Ooh, right there! ✨","Pats make everything better!"],
   rubs:["Hehehe! Belly rubs! 💗","That tickles in the best way!","More rubs, please! ✨"],
   boop:["Boop! 👃💗","Hey! My nose! Hehe!","Booped! Right back at you!"]}[kind];
- st.face="front";npcHop(st,kind==="boop"?26:32);
+ st.face="front";sfx(kind==="boop"?"boop":"pet",st.room);npcHop(st,kind==="boop"?26:32);
  npcAnim(st,kind==="rubs"?"cheer":"wave",1.6);
  npcSay(id,pick(lines),3.2);
  hearts(st.x,st.y-120,6,"💗",st.room);
@@ -6736,7 +6774,7 @@ function xmasGiftFor(id){
 function xmasPlaceGift(id){
  const x=xmasState();
  if(x.gifts[id]&&x.gifts[id].placed)return false;
- x.gifts[id]={gift:xmasGiftFor(id),placed:true,opened:false,at:now()};try{stinger("christmas");}catch(e){}
+ x.gifts[id]={gift:xmasGiftFor(id),placed:true,opened:false,at:now()};try{stinger("christmas",id==="chu"?"living":NPCS.find(n=>n.id===id)?.home);}catch(e){}
  save();return true;}
 function xmasGrant(id,giftId){
  if(id==="chu"){
@@ -7126,7 +7164,7 @@ function startEvent(ev){
  if(es.done[key]||eventGathered===key)return;
  eventGathered=key;
  try{stinger(ev.id==="halloween"?"halloween":ev.id==="newyear"?"fireworks":
-   ev.id.startsWith("birthday")?"birthday":"festival");}catch(e){}
+   ev.id.startsWith("birthday")?"birthday":"festival",ev.room);}catch(e){}
  toast(ev.icon+" "+ev.name+" today! "+ev.desc);
  log(ev.icon+" "+ev.name+" — everyone gathers in the "+ROOMNAMES[ev.room],ALL_IDS);
  const ids=ALL_IDS.filter(id=>isConscious(id));
@@ -7219,7 +7257,7 @@ function startBirthdayParty(ev){
      spot:i===0?BDAY_SPOTS.host:BDAY_SPOTS.guests[i-1],
      stage:"coming",stageAt:now(),stagger:i*4200,lastGo:0,nextSliceAt:0}))};
  eventGathered=key;
- try{stinger("birthday");}catch(e){}
+ try{stinger("birthday",room);}catch(e){}
  toast("🎂 "+ev.name+"! Party at "+(host==="chu"?"Chu's house":CHARNAME[host]+"'s house")+" — cake's on the table! 🍰");
  log("🎂 "+ALL_IDS.map(id=>CHARNAME[id]).join(", ")+" celebrated "+
    CHARNAME[host]+"'s birthday with cake at the party table 🍰🎈");
@@ -7261,7 +7299,7 @@ function partyGrabPlate(g){
  partySparkle(a.x,a.y-86,bp.room,"🍰");
  if(Math.random()<0.6)partySay(g.id,g.id===bp.host
    ?"My birthday slice! 🎂🍰":pick(["Got my slice! 🍰","Cake cake cake! 🎂","Plate grabbed — digging in! 🍰"]));
- setTimeout(()=>{if(birthdayParty===bp&&g.stage==="eat")sfx("eat");},2200);}
+ setTimeout(()=>{if(birthdayParty===bp&&g.stage==="eat")sfx("eat",bp.room);},2200);}
 function partyWalkTrash(g){
  const bp=birthdayParty,a=partyActor(g.id);
  g.stage="trash";g.stageAt=now();a.cakeFrame=5;a.eventSprite=null;
@@ -7314,7 +7352,7 @@ function partyTick(dt){
      if(a.room===bp.room&&!a.travel&&!a.path.length
         &&Math.hypot(a.x-BDAY_BIN_SPOT[0],a.y-BDAY_BIN_SPOT[1])<16){
        g.stage="toss";g.stageAt=now();a.cakeFrame=6;a.face="front";
-       sfx("bounce");}}
+       sfx("bounce",bp.room);}}
    else if(g.stage==="toss"){
      if(e>0.95){g.stage="done";g.stageAt=now();a.cakeFrame=7;
        partySparkle(BDAY_BIN[0]+13,BDAY_BIN[1]+8,bp.room,"✨");}}
@@ -7845,7 +7883,7 @@ const COFFEE_PRICE=9,COFFEE_ENERGY=25;
 const coffeeHourOK=()=>{const h=etParts().hour;return h>=14&&h<20;};
 function sipCoffeeChu(line){
  chu.coffeeUntil=now()+6500;setPose("eatmeal",6.5);busy(7);
- sfx("eat");say(line||pick(["Coffee time! ☕💙","Mmm, warm mug… ☕","Sip sip… energy coming back! ⚡☕"]),3.6);
+ sfx("eat",chu.room);say(line||pick(["Coffee time! ☕💙","Mmm, warm mug… ☕","Sip sip… energy coming back! ⚡☕"]),3.6);
  S.needs.energy=clamp(S.needs.energy+COFFEE_ENERGY,0,100);
  S.needs.bathroom=clamp(S.needs.bathroom+12,0,100);gainHappy(8);
  S.counts.coffee=(S.counts.coffee||0)+1;
@@ -8030,8 +8068,8 @@ function chuBrush(slot){
  brushMark("chu",slot);busy(8);
  say(slot==="am"?"Morning teeth time! 🪥":"Bedtime teeth time! 🪥",3.2);
  chuGo("bathroom",ROOMS.bathroom.spots.sink,()=>{
-   chu.face="front";setPose("brush",6.2);busy(6.5);sfx("brush");
-   setTimeout(()=>sfx("spit"),3700);setTimeout(()=>sfx("rinse"),4500);
+   chu.face="front";setPose("brush",6.2);busy(6.5);sfx("brush","bathroom");
+   setTimeout(()=>sfx("spit","bathroom"),3700);setTimeout(()=>sfx("rinse","bathroom"),4500);
    setTimeout(()=>{say(pick(BRUSH_LINES.chu),3.4);
      S.needs.cleanliness=clamp(S.needs.cleanliness+4,0,100);gainHappy(2);
      hearts(chu.x,chu.y-120,5,"🦷");log("Chu brushed her teeth 🪥🦷");
@@ -8043,8 +8081,8 @@ function npcBrush(npc,slot){
  npcGo(npc,friendSub(npc.id,"bath"),ROOMS[friendSub(npc.id,"bath")].spots.sink,()=>{
    st.face="front";st.path=[];st.brushStart=now();st.brushUntil=now()+6200;
    npcAnim(st,"flavor",6.2);
-   if(st.room===chu.room){sfx("brush");
-     setTimeout(()=>sfx("spit"),3700);setTimeout(()=>sfx("rinse"),4500);}
+   sfx("brush",st.room);
+     setTimeout(()=>sfx("spit",st.room),3700);setTimeout(()=>sfx("rinse",st.room),4500);
    setTimeout(()=>{if(st.room===chu.room)npcSay(npc.id,pick(BRUSH_LINES[npc.id]),3.4);
      log(npc.name+" brushed their teeth 🪥🦷");save();},6300);},
    {purpose:"brush teeth"});}
@@ -8075,7 +8113,7 @@ function bathTick(dt){bathT-=dt;if(bathT>0)return;bathT=25;
   npcGo(npc,friendSub(npc.id,"bath"),ROOMS[friendSub(npc.id,"bath")].spots.tub,()=>{
     st.x=115;st.y=368;st.face="front";st.path=[];st.bathUntil=now()+90000;
     st.activityUntil=st.bathUntil;
-    if(st.room===chu.room){sfx("bath");npcSay(npc.id,BATH_LINES[npc.id],3.4);}
+    sfx("bath",st.room);if(st.room===viewRoom)npcSay(npc.id,BATH_LINES[npc.id],3.4);
     hearts(115,240,6,"🫧",st.room);
     log(npc.name+" took a bubble bath 🛁🫧");
     setTimeout(()=>{st.bathUntil=0;},90500);
@@ -8388,7 +8426,7 @@ function xrFail(why){
   .catch(()=>updateARBar());}
 function xrStop(){
  xr.active=false;xr.placing=false;xr.anchor=null;xr.behind=0;xr.moving=false;
- xr.points=[];xr.obstacles=[];xr.occlPolys=[];xr.act=null;xr.baseY=null;
+ xr.points=[];xr.obstacles=[];xr.occlPolys=[];xr.occlHide=false;xr.act=null;xr.baseY=null;
  $("xrcanvas").style.display="none";
  try{window.XR8&&XR8.stop&&XR8.stop();}catch(e){}}
 function exitAR(){xrStop();
@@ -8488,19 +8526,39 @@ function xrHull(pts){ // convex hull for occlusion polygon
  for(let i=pts.length-1;i>=0;i--){const p=pts[i];
    while(hi.length>=2&&cross(hi[hi.length-2],hi[hi.length-1],p)<=0)hi.pop();hi.push(p);}
  return lo.slice(0,-1).concat(hi.slice(0,-1));}
-function xrComputeOcclusion(chuDist){
- xr.occlPolys=[];
+function xrComputeOcclusion(chuDist,feet){
+ /* Conservative occlusion (nick, Dec 13 AR video): the old hull clip
+    sliced her mid-body, left detached legs floating, hid her behind
+    a suitcase, and left head-only behind the couch. Now: only TALL
+    (>=0.48m), wide, well-sampled obstacles clearly in front occlude;
+    low objects (suitcase) never do. Clip is one inset rectangle from
+    the furniture top edge to below the screen, so nothing reappears
+    underneath (no detached legs). If it covers nearly all of her,
+    hide the whole sprite instead of slicing. */
+ xr.occlPolys=[];xr.occlHide=false;
+ if(!feet)return;
  const baseY=xr.baseY??xr.anchor.y;
+ const fh=FIGH*xr.scale,sw=fh*0.62,sTop=feet.y-fh;
  for(const o of xr.obstacles){
-   if(baseY>o.topY-0.12)continue; // she's ON it / above it: no occlusion
+   const height=o.topY-xr.anchor.y;
+   if(height<0.48||o.n<8)continue; // low/small: never occludes
+   if(Math.max(o.maxX-o.minX,o.maxZ-o.minZ)<0.38)continue;
+   if(baseY>o.topY-0.25)continue; // she's ON it / above it
    const c=xrProjectPoint(xr.pose,xr.proj,[o.cx,o.topY,o.cz]);
-   if(!c||c.behind||c.dist>chuDist-0.12)continue; // behind her or same depth
-   const corners=[];
-   for(const[x,z]of[[o.minX,o.minZ],[o.maxX,o.minZ],[o.maxX,o.maxZ],[o.minX,o.maxZ]])
-     for(const y of[o.topY,xr.anchor.y]){
-       const q=xrProjectPoint(xr.pose,xr.proj,[x,y,z]);
-       if(q&&!q.behind)corners.push([q.x,q.y]);}
-   if(corners.length>=4)xr.occlPolys.push(xrHull(corners));}}
+   if(!c||c.behind||c.dist>chuDist-0.35)continue; // not clearly in front
+   const tops=[],xs=[];
+   for(const[x,z]of[[o.minX,o.minZ],[o.maxX,o.minZ],[o.maxX,o.maxZ],[o.minX,o.maxZ]]){
+     const q=xrProjectPoint(xr.pose,xr.proj,[x,o.topY,z]);
+     if(q&&!q.behind){tops.push(q.y);xs.push(q.x);}}
+   if(tops.length<3)continue;
+   const topY=tops.reduce((a,b)=>a+b,0)/tops.length;
+   let x1=Math.min(...xs),x2=Math.max(...xs);
+   const inset=(x2-x1)*0.10;x1+=inset;x2-=inset; // soft-ish inset edge
+   const overlap=Math.min(x2,feet.x+sw/2)-Math.max(x1,feet.x-sw/2);
+   if(overlap<sw*0.30)continue; // barely in front of her: show whole
+   if(topY>feet.y-fh*0.28)continue; // top below her knees: low object
+   if(topY<sTop+fh*0.12&&overlap>sw*0.75){xr.occlHide=true;xr.occlPolys=[];return;}
+   xr.occlPolys.push([[x1,topY],[x2,topY],[x2,H+80],[x1,H+80]]);}}
 function xrBlockedAt(wx,wz){ // world xz inside a collider taller than her base
  const x=xr.anchor.x+wx,z=xr.anchor.z+wz,baseY=xr.baseY??xr.anchor.y;
  return xr.obstacles.find(o=>baseY<o.topY-0.22&&
@@ -8528,7 +8586,7 @@ function xrActTick(dt){
    if(d>0.07){xr.wx+=dx/d*Math.min(d,0.7*dt);xr.wz+=dz/d*Math.min(d,0.7*dt);
      xr.moving=true;xr.moveDir=[dx/d,dz/d];}
    else{a.phase="jumpup";a.t=now();a.fromY=xr.baseY??xr.anchor.y;
-     a.fromX=xr.wx;a.fromZ=xr.wz;startHop(46);try{sfx("hop");}catch(e){}}
+     a.fromX=xr.wx;a.fromZ=xr.wz;startHop(46);try{sfx("hop","ar");}catch(e){}}
    return true;}
  if(a.phase==="jumpup"){
    const f=clamp((now()-a.t)/620,0,1);
@@ -8596,15 +8654,18 @@ function xrTick(dt){
     xr.wx=nx;xr.wz=nz;}}
  // --- project feet + head for screen pos and real-world scale ---
  const feet=xrProjectPoint(xr.pose,xr.proj,xrChuWorld());
- if(!feet||feet.behind){xr.occlPolys=[];
+ if(!feet||feet.behind){xr.occlPolys=[];xr.occlHide=false;
    xr.behind=feet&&feet.cam?Math.sign(feet.cam[0])||1:1;
    chu.x=clamp(chu.x,-80,W+80);return;}
  xr.behind=0;
  const head=xrProjectPoint(xr.pose,xr.proj,
    [xr.anchor.x+xr.wx,(xr.baseY??xr.anchor.y)+0.85,xr.anchor.z+xr.wz]);
- if(head&&!head.behind)xr.scale=clamp(Math.abs(feet.y-head.y)/FIGH,0.3,2.8);
- chu.x=feet.x;chu.y=feet.y;
- xrComputeOcclusion(feet.dist);
+ if(head&&!head.behind){const target=clamp(Math.abs(feet.y-head.y)/FIGH,0.3,2.8);
+   // smoothed scale: tracking noise must not make her size jump (nick)
+   xr.scale+=(target-xr.scale)*Math.min(1,Math.max(0.08,dt*3.5));}
+ chu.x+=(feet.x-chu.x)*0.65;chu.y+=(feet.y-chu.y)*0.65;
+ if(Math.abs(feet.x-chu.x)>240){chu.x=feet.x;chu.y=feet.y;} // real teleport only
+ xrComputeOcclusion(feet.dist,feet);
  // walk-cycle sprite from screen-space movement direction
  if(xr.moving&&xr.moveDir){
    const ahead=xrProjectPoint(xr.pose,xr.proj,
@@ -8687,10 +8748,10 @@ function xrStepBall(dt){
      else if(m===r){ball.wx=o.maxX+0.04;ball.wvx=Math.abs(ball.wvx)*0.55;}
      else if(m===b){ball.wz=o.minZ-0.04;ball.wvz=-Math.abs(ball.wvz)*0.55;}
      else{ball.wz=o.maxZ+0.04;ball.wvz=Math.abs(ball.wvz)*0.55;}
-     try{sfx("bounce");}catch(e){}}}
+     try{sfx("bounce","ar");}catch(e){}}}
  if(ball.wy<=floorY){ball.wy=floorY;
    if(ball.wvy<-0.55){ball.wvy=-ball.wvy*0.55;ball.wvx*=0.74;ball.wvz*=0.74;
-     ball.bounces++;try{sfx("bounce");}catch(e){}}
+     ball.bounces++;try{sfx("bounce","ar");}catch(e){}}
    else{ball.wvy=0;const f=Math.max(0,1-2.2*dt);ball.wvx*=f;ball.wvz*=f;}}
  const spd=Math.hypot(ball.wvx,ball.wvz);
  if(ball.state==="drop"&&ball.wy<=floorY+0.001&&spd<0.12){
@@ -8704,12 +8765,24 @@ function xrStepBall(dt){
      ball.grabbed=true;ball.state="return";chu.carryBall=true;
      ball.wvx=ball.wvz=0;setPose("grab",0.95);say("Got it! 🎾💙",2.2);}}
  xrProjectBall();}
+let arBarOpen=false,arBarTimer=null;
+function arBarArmHide(){clearTimeout(arBarTimer);
+ arBarTimer=setTimeout(()=>{if(arBarOpen){arBarOpen=false;updateARBar();}},6000);}
 function updateARBar(){
  const bar=$("arbar");
- if(chu.room!=="ar"){bar.style.display="none";return;}
+ if(chu.room!=="ar"){bar.style.display="none";arBarOpen=false;clearTimeout(arBarTimer);return;}
  bar.style.display="flex";bar.innerHTML="";
+ bar.classList.toggle("collapsed",!arBarOpen);
+ if(!arBarOpen){ // one small toggle; tap to show, auto-hides (nick)
+   const t=document.createElement("button");t.className="act ghost arToggle";
+   t.textContent="📷 AR ▾";t.setAttribute("aria-label","Show AR controls");
+   t.onclick=()=>{arBarOpen=true;updateARBar();arBarArmHide();};
+   bar.appendChild(t);return;}
+ arBarArmHide();
  const mk=(label,fn,cls="ghost")=>{const b=document.createElement("button");
-   b.className="act "+cls;b.textContent=label;b.onclick=fn;bar.appendChild(b);};
+   b.className="act "+cls;b.textContent=label;
+   b.onclick=()=>{arBarArmHide();fn();};bar.appendChild(b);};
+ mk("▾ Hide",()=>{arBarOpen=false;clearTimeout(arBarTimer);updateARBar();});
  // manual room context (static hosting has no server room recognition)
  for(const r of["living","kitchen","bathroom","bedroom"])
    mk((arContext===r?"📍 ":"")+ROOMNAMES[r],()=>{arContext=r;
@@ -8918,7 +8991,7 @@ function loop(t){
  // blink
  chu.blinkT-=dt;if(chu.blinkT<=0){chu.blink=0.14;chu.blinkT=rnd(1.8,4.6);}
  if(chu.blink>0)chu.blink-=dt;
- if(chu.path.length&&chu.room===viewRoom&&!S.sleeping)sfx("step");
+ if(chu.path.length&&!S.sleeping)sfx("step",chu.room);
  stepPhysics(dt);stepBall(dt);
  travelTick(chu,dt,true);
  bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);arDesireTick(dt);snowPlayTick(dt);xmasTick(dt);eventsTick(dt);bandTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);
