@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.23";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.24";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -34,8 +34,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chuchee">
-<link rel="manifest" href="manifest.webmanifest?v=1.35.23">
-<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.23" fetchpriority="high">
+<link rel="manifest" href="manifest.webmanifest?v=1.35.24">
+<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.24" fetchpriority="high">
 <link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.17" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.17" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.17" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
@@ -137,7 +137,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.23";
+const W=420,H=760,VERSION="1.35.24";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -3721,6 +3721,107 @@ function vgrad(y,h,c1,c2){
  return _gradCache[key];}
 function groundShadow(x,y,rx){ctx.beginPath();
  ctx.ellipse(x,y,rx,rx*.16,0,0,7);ctx.fillStyle="rgba(30,18,8,.28)";ctx.fill();}
+/* ---------- real-colored decor (nick, Dec 14) ----------
+   The 🪴/🕯️ emoji rendered as flat brown silhouettes on iOS canvas
+   — fake-looking. These are drawn properly instead: green shaded
+   leaves, terracotta pot with rim + soil; cream wax, wick, warm
+   flickering flame + glow, brass holder. Used everywhere plants
+   and candles appear. (cx, baseY) = centre / surface it sits on. */
+function drawPottedPlant(cx,baseY,s=1,pot="#c96f4a"){
+ const u=s; // unit scale: plant ~26u tall, pot ~15u wide
+ // leaves: layered ellipses, dark back row to bright front row
+ const leaf=(dx,dy,len,wid,ang,col)=>{ctx.save();ctx.translate(cx+dx*u,baseY+dy*u);
+   ctx.rotate(ang);ctx.beginPath();ctx.ellipse(0,-len*u/2,wid*u,len*u/2,0,0,7);
+   ctx.fillStyle=col;ctx.fill();
+   ctx.strokeStyle="rgba(20,70,30,.45)";ctx.lineWidth=1*u;
+   ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(0,-len*u+2*u);ctx.stroke();ctx.restore();};
+ leaf(-6,-9,15,3.6,-.62,"#2e7d46");leaf(6,-9,15,3.6,.62,"#2e7d46");
+ leaf(-3.4,-10,18,4,-.3,"#3da35d");leaf(3.4,-10,18,4,.3,"#3da35d");
+ leaf(0,-10,20,4.4,0,"#57c278");
+ leaf(-1.6,-11,13,2.6,-.16,"#7ed492");leaf(2,-11,11,2.4,.2,"#7ed492");
+ // soil + terracotta pot with rim and highlight
+ ctx.beginPath();ctx.ellipse(cx,baseY-9*u,7.6*u,2.2*u,0,0,7);
+ ctx.fillStyle="#4a3220";ctx.fill();
+ ctx.beginPath();ctx.moveTo(cx-7*u,baseY-8.6*u);ctx.lineTo(cx+7*u,baseY-8.6*u);
+ ctx.lineTo(cx+5.2*u,baseY);ctx.lineTo(cx-5.2*u,baseY);ctx.closePath();
+ ctx.fillStyle=vgrad(baseY-9*u,9*u,pot,"#9c4f30");ctx.fill();
+ rr(cx-8*u,baseY-11.4*u,16*u,3.4*u,1.6*u,vgrad(baseY-11.4*u,3.4*u,"#e08a5e",pot));
+ ctx.fillStyle="rgba(255,255,255,.28)";
+ ctx.fillRect(cx-5.4*u,baseY-7.6*u,2.2*u,6.4*u);}
+function drawCandle(cx,baseY,s=1,lit=true){
+ const u=s,t=performance.now()/1000;
+ if(lit)drawGlow(cx,baseY-17*u,26*u,"255,196,96",.38*flicker(cx*.13));
+ // brass holder dish + stem
+ ctx.beginPath();ctx.ellipse(cx,baseY-1*u,7.4*u,2.4*u,0,0,7);
+ ctx.fillStyle=vgrad(baseY-3.4*u,3.4*u,"#e8c268","#a87c2e");ctx.fill();
+ rr(cx-2.2*u,baseY-5*u,4.4*u,3.6*u,1.4*u,"#c9a44a");
+ // cream wax body with shading + drips
+ rr(cx-4.4*u,baseY-16*u,8.8*u,11.4*u,2.2*u,
+   vgrad(baseY-16*u,11.4*u,"#fff6e0","#ecd9ae"));
+ ctx.fillStyle="rgba(190,150,90,.35)";
+ ctx.fillRect(cx+2.2*u,baseY-15*u,2*u,9.6*u);
+ ctx.fillStyle="#fffaf0";
+ ctx.beginPath();ctx.ellipse(cx,baseY-16*u,4.4*u,1.7*u,0,0,7);ctx.fill();
+ for(const[dx,len]of[[-3.6,4.6],[3.4,3.2]]){
+   ctx.beginPath();ctx.ellipse(cx+dx*u,baseY-(16-len/2)*u,1.15*u,len*u/2,0,0,7);
+   ctx.fillStyle="#f7ead0";ctx.fill();}
+ // wick + flame
+ ctx.strokeStyle="#3a2a18";ctx.lineWidth=1.3*u;ctx.lineCap="round";
+ ctx.beginPath();ctx.moveTo(cx,baseY-16.4*u);ctx.lineTo(cx+.5*u,baseY-18.6*u);ctx.stroke();
+ if(lit){const fl=flicker(cx*.29),fh=8.6*u*fl,sw=Math.sin(t*9+cx)*.8*u;
+   ctx.beginPath();ctx.moveTo(cx+sw,baseY-18.4*u-fh);
+   ctx.quadraticCurveTo(cx+3.4*u,baseY-20.6*u,cx,baseY-18.2*u);
+   ctx.quadraticCurveTo(cx-3.4*u,baseY-20.6*u,cx+sw,baseY-18.4*u-fh);
+   ctx.fillStyle="rgba(255,166,48,.92)";ctx.fill();
+   ctx.beginPath();ctx.ellipse(cx+sw*.6,baseY-20.4*u,1.7*u,2.9*u*fl,0,0,7);
+   ctx.fillStyle="#ffe9a8";ctx.fill();
+   ctx.beginPath();ctx.ellipse(cx,baseY-18.9*u,1*u,1.3*u,0,0,7);
+   ctx.fillStyle="#7ab8ff";ctx.fill();}}
+function drawJar(cx,baseY,s=1,fill="#f7c948"){const u=s;
+ rr(cx-6*u,baseY-15*u,12*u,15*u,3*u,"rgba(190,230,250,.55)");
+ rr(cx-5*u,baseY-10*u,10*u,9*u,2.4*u,fill);
+ rr(cx-6.6*u,baseY-17.4*u,13.2*u,3.2*u,1.6*u,"#c94f6d");
+ ctx.fillStyle="rgba(255,255,255,.55)";ctx.fillRect(cx-4.2*u,baseY-13*u,2*u,10*u);}
+function drawBucket(cx,baseY,s=1){const u=s;
+ ctx.strokeStyle="#7d8896";ctx.lineWidth=1.8*u;
+ ctx.beginPath();ctx.arc(cx,baseY-13*u,8.4*u,Math.PI,0);ctx.stroke();
+ ctx.beginPath();ctx.moveTo(cx-9*u,baseY-14*u);ctx.lineTo(cx+9*u,baseY-14*u);
+ ctx.lineTo(cx+7*u,baseY);ctx.lineTo(cx-7*u,baseY);ctx.closePath();
+ ctx.fillStyle=vgrad(baseY-14*u,14*u,"#7ec3f5","#3f74b8");ctx.fill();
+ ctx.beginPath();ctx.ellipse(cx,baseY-14*u,9*u,2.4*u,0,0,7);
+ ctx.fillStyle="#a8dcff";ctx.fill();
+ ctx.fillStyle="rgba(255,255,255,.4)";ctx.fillRect(cx-6*u,baseY-11*u,2.4*u,9*u);}
+function drawVase(cx,baseY,s=1){const u=s;
+ ctx.beginPath();ctx.moveTo(cx-2.6*u,baseY-13*u);
+ ctx.bezierCurveTo(cx-6.4*u,baseY-9*u,cx-6*u,baseY-3*u,cx-3.4*u,baseY);
+ ctx.lineTo(cx+3.4*u,baseY);
+ ctx.bezierCurveTo(cx+6*u,baseY-3*u,cx+6.4*u,baseY-9*u,cx+2.6*u,baseY-13*u);
+ ctx.closePath();ctx.fillStyle=vgrad(baseY-13*u,13*u,"#7ab8e8","#3f74b8");ctx.fill();
+ ctx.fillStyle="rgba(255,255,255,.4)";ctx.fillRect(cx-3.8*u,baseY-10*u,1.8*u,7*u);
+ rr(cx-3.2*u,baseY-14.6*u,6.4*u,2.4*u,1.2*u,"#5a94d4");
+ for(const[dx,col]of[[-4,"#ff8fb8"],[0,"#ffd94d"],[4,"#ff6b9d"]]){
+   ctx.strokeStyle="#3da35d";ctx.lineWidth=1.2*u;
+   ctx.beginPath();ctx.moveTo(cx,baseY-13*u);
+   ctx.quadraticCurveTo(cx+dx*.6*u,baseY-17*u,cx+dx*u,baseY-19*u);ctx.stroke();
+   ctx.beginPath();ctx.arc(cx+dx*u,baseY-20*u,2.7*u,0,7);
+   ctx.fillStyle=col;ctx.fill();
+   ctx.beginPath();ctx.arc(cx+dx*u,baseY-20*u,1.1*u,0,7);
+   ctx.fillStyle="#fff3c8";ctx.fill();}}
+function drawTeapot(cx,baseY,s=1){const u=s;
+ ctx.beginPath();ctx.ellipse(cx,baseY-6*u,8.4*u,6.2*u,0,0,7);
+ ctx.fillStyle=vgrad(baseY-12*u,12*u,"#ffb3c8","#e87aa8");ctx.fill();
+ ctx.beginPath();ctx.moveTo(cx+7*u,baseY-8*u);
+ ctx.quadraticCurveTo(cx+13*u,baseY-11*u,cx+12.4*u,baseY-5*u);
+ ctx.quadraticCurveTo(cx+10*u,baseY-6.4*u,cx+7.6*u,baseY-5*u);ctx.closePath();
+ ctx.fillStyle="#e87aa8";ctx.fill();
+ ctx.strokeStyle="#c94f7d";ctx.lineWidth=2*u;
+ ctx.beginPath();ctx.arc(cx-8.6*u,baseY-6.4*u,3.6*u,Math.PI*.55,Math.PI*1.5);ctx.stroke();
+ ctx.beginPath();ctx.ellipse(cx,baseY-12*u,4.4*u,1.8*u,0,0,7);
+ ctx.fillStyle="#ffd0e0";ctx.fill();
+ ctx.beginPath();ctx.arc(cx,baseY-13.6*u,1.7*u,0,7);
+ ctx.fillStyle="#c94f7d";ctx.fill();
+ ctx.fillStyle="rgba(255,255,255,.45)";
+ ctx.beginPath();ctx.ellipse(cx-3.4*u,baseY-8.6*u,2.2*u,3.4*u,-.4,0,7);ctx.fill();}
 function woodPanel(x,y,w,h,base="#8a5a33",dark="#6e4525",light="#a9744f"){
  rr(x,y,w,h,6,vgrad(y,h,light,base));
  ctx.strokeStyle="rgba(60,36,14,.35)";ctx.lineWidth=1.4;
@@ -3857,7 +3958,7 @@ function drawStoveCounter(x,y,w,h,baking){
    ctx.strokeStyle="#5a6474";ctx.lineWidth=2;
    ctx.beginPath();ctx.moveTo(bx-br,by);ctx.lineTo(bx+br,by);
    ctx.moveTo(bx,by-br);ctx.lineTo(bx,by+br);ctx.stroke();}
- ctx.font="21px serif";ctx.fillText("🫖",sx+sw/2,y-22);
+ drawTeapot(sx+sw/2,y-12,1.05);
  // oven front: window (glows while baking), handle, knobs
  const ox=x+w*.27,ow=w*.50;
  rr(ox,y+22,ow,h-32,8,vgrad(y+22,h,"#3d434f","#1e232c"));
@@ -3935,8 +4036,7 @@ function drawBookshelf(x,y,w,h){
      ctx.fillRect(-bw/2+1.5,-8,bw-3,2.4);
      ctx.restore();bx+=bw+2.4;}
    rr(x+4,sy+sh-6,w-8,6,3,vgrad(sy+sh-6,6,"#b07f4e","#7a4a28"));}
- ctx.font="19px serif";ctx.fillText("🪴",x+w-16,y-18);
- ctx.fillText("🕯️",x+15,y-17);}
+ drawPottedPlant(x+w-16,y-8,.92);drawCandle(x+15,y-8,.92);}
 function drawCoffeeTable(x,y,w,h){
  groundShadow(x+w/2,y+h+7,w*.6);
  woodPanel(x,y+10,w,h-10,"#96633a","#6e4525","#b07f4e");
@@ -3970,8 +4070,7 @@ function drawFireplace(x,y,w,h){
      ctx.beginPath();ctx.moveTo(bx,ry-13);ctx.lineTo(bx,ry);ctx.stroke();}}
  // mantel shelf + decor (candles, framed paw, garland in December)
  rr(x-7,y-11,w+14,15,6,vgrad(y-11,15,"#c99a68","#8a5a33"));
- ctx.font="19px serif";
- ctx.fillText(lit?"🕯️":"🕯️",x+17,y-22);ctx.fillText("🕯️",x+w-17,y-22);
+ drawCandle(x+17,y-11,.95,lit);drawCandle(x+w-17,y-11,.95,lit);
  rr(x+w/2-17,y-38,34,28,4,"#8a5a33");rr(x+w/2-13,y-34,26,20,3,"#fff8ec");
  ctx.font="16px serif";ctx.fillText("🐾",x+w/2,y-23);
  if(etParts().month===12){ctx.font="17px serif";
@@ -4846,7 +4945,7 @@ function drawInteriorWindow(x,y,w,h){
  ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(x+w/2,y);ctx.lineTo(x+w/2,y+h);
  ctx.moveTo(x,y+h/2);ctx.lineTo(x+w,y+h/2);ctx.stroke();
  rr(x-8,y+h-2,w+16,11,5,vgrad(y+h-2,11,"#c99a68","#8a5a33"));
- ctx.font="19px serif";ctx.fillText("🪴",x+w-22,y+h-8);
+ drawPottedPlant(x+w-22,y+h+1,.9);
 }
 function drawSteam(x,y){const t=performance.now()/1000;
  ctx.save();ctx.strokeStyle="#ffffffcc";ctx.lineWidth=3;ctx.lineCap="round";
@@ -4899,7 +4998,12 @@ function drawRoom(){
    {const decor=decorOf(fid||"chu"); // bought decor/gifts on the wall shelf
     if(decor.length){rr(36,258,150,8,4,"#8a5a3b");
       ctx.font="22px serif";
-      decor.slice(-6).forEach((d,i)=>ctx.fillText(d.icon,58+i*24,244));}}
+      decor.slice(-6).forEach((d,i)=>{const dx=58+i*24;
+        if(d.icon==="🪴")drawPottedPlant(dx,256,.95);
+        else if(d.icon==="🕯️")drawCandle(dx,256,.95);
+        else if(d.icon==="🏺")drawVase(dx,256,.95);
+        else if(d.icon==="🫖")drawTeapot(dx,256,.9);
+        else ctx.fillText(d.icon,dx,244);});}}
    if(r==="living"){drawBookshelf(300,250,90,120);
      if(!xmasTreeUp())depthObj(584,()=>{rr(338,540,44,44,8,"#c96f4a");ctx.font="34px serif";ctx.fillText("🌸",360,560);});
      drawCoffeeTable(20,520,70,50);}
@@ -4948,7 +5052,7 @@ function drawRoom(){
      ctx.font="30px serif";ctx.fillText("☀️",368,228);
      // seed shelf along the top of the plots
      depthObj(284,()=>{rr(24,250,372,34,8,"#a9744f");ctx.font="20px serif";
-     ctx.fillText("🌱 🪴 🌻 🫘 🌷 🪣",210,268);});
+     ctx.fillText("🌱    🌻    🌷",210,268);drawPottedPlant(168,276,.8);drawPottedPlant(252,276,.8,"#5a94d4");});
      ctx.fillStyle="#17365e";ctx.font="bold 15px sans-serif";
      ctx.fillText("🌱 "+npc.name+"'s growing room",210,238);
      for(let i=0;i<6;i++){const[x,y]=VPLOTPOS[i];const pl=v.plots[i];
@@ -5033,7 +5137,7 @@ function drawRoom(){
    rr(308,592,16,17,4,lampsOn()?"#ffe6a3":"#cfdde8");
    if(lampsOn()){ctx.beginPath();ctx.arc(316,600,4,0,7);
      ctx.fillStyle="#fff6d8";ctx.fill();}
-   ctx.font="26px serif";ctx.fillText("🪣",316,664);});}
+   drawBucket(316,678,1.5);});}
  else if(r==="town"){drawSky(r);ground();
    const sea=season();
    // lots: mowed stripes behind each row of houses
@@ -5281,9 +5385,9 @@ function drawRoom(){
    ctx.fillText("VAULT",346,486);});
    // desk with ledger + lamp, queue bench, plants, clock, savings board
    depthObj(538,()=>{rr(30,480,96,58,8,"#7a5a38");rr(26,472,104,14,6,"#a9744f");
-   ctx.font="19px serif";ctx.fillText("📒",62,478);ctx.fillText("🪔",102,476);});
+   ctx.font="19px serif";ctx.fillText("📒",62,478);drawCandle(102,484,.85);});
    depthObj(600,()=>{rr(150,560,120,40,10,"#5a7ac8");rr(150,560,120,14,7,"#7a9ae8");});
-   depthObj(644,()=>{ctx.font="26px serif";ctx.fillText("🪴",52,626);ctx.fillText("🪴",370,626);});
+   depthObj(644,()=>{drawPottedPlant(52,640,1.55);drawPottedPlant(370,640,1.55,"#7a5ac8");});
    // rate board + clock shifted up (nick): clear of the Paw Bank
    // title/subtitle and the teller counter, below the framed pictures
    ctx.beginPath();ctx.arc(356,192,20,0,7);ctx.fillStyle="#fff8ec";ctx.fill();
@@ -5453,7 +5557,7 @@ function drawRoom(){
      rr(ax,612,70,54,16,"#5a7a4a");rr(ax+6,622,58,36,12,"#6e9459");
      rr(ax-4,634,18,32,9,"#4a6a3e");rr(ax+56,634,18,32,9,"#4a6a3e");
      ctx.font="18px serif";ctx.fillText("📖",ax+35,642);});
-   depthObj(606,()=>{ctx.font="26px serif";ctx.fillText("🪴",49,588);ctx.fillText("🪴",371,588);});
+   depthObj(606,()=>{drawPottedPlant(49,602,1.55);drawPottedPlant(371,602,1.55,"#4fae72");});
    // wall clock (no text)
    ctx.beginPath();ctx.arc(64,192,20,0,7);ctx.fillStyle="#fff8ec";ctx.fill();
    ctx.strokeStyle="#7a6a4f";ctx.lineWidth=3;ctx.stroke();
@@ -5536,7 +5640,7 @@ function drawRoom(){
      ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;
      ctx.strokeRect(24,158,42,42);ctx.strokeRect(70,158,42,42);
      ctx.strokeRect(308,158,42,42);ctx.strokeRect(354,158,42,42);
-     ctx.font="22px serif";ctx.fillText("🍽️",45,180);ctx.fillText("🫙",91,180);
+     ctx.font="22px serif";ctx.fillText("🍽️",45,180);drawJar(91,192,1.05);
      ctx.fillText("☕",329,180);ctx.fillText("🍯",375,180);
      ctx.fillStyle="#bfe9ff55";ctx.fillRect(140,238,160,50); // backsplash ends at counter top
      ctx.font="20px serif";ctx.fillText("🍳",168,262);ctx.fillText("🥄",210,262);ctx.fillText("🔪",252,262);}
@@ -5548,7 +5652,7 @@ function drawRoom(){
      ctx.beginPath();ctx.roundRect(316,150,58,76,26);ctx.stroke();
      ctx.fillStyle="#ffffff88";ctx.beginPath();ctx.ellipse(336,176,10,20,-.5,0,7);ctx.fill();
      rr(36,150,20,64,8,"#ff9ec6");rr(62,150,20,54,8,"#9fd0ff");
-     ctx.font="24px serif";ctx.fillText("🪴",80,250);}
+     drawPottedPlant(80,262,1.35,"#5a94d4");}
    if(r==="bedroom"){ // rug + bunting + slippers
      rr(70,560,280,96,30,"#7a5ac855");rr(96,580,228,58,24,"#ff9ec655");
      ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;ctx.beginPath();
@@ -5569,7 +5673,7 @@ function drawRoom(){
      for(let i=0;i<10;i++){ctx.fillStyle=cols[i%4];ctx.beginPath();
        const bx=26+i*40;ctx.moveTo(bx,34);ctx.lineTo(bx+26,34);ctx.lineTo(bx+13,56);ctx.fill();}
      ctx.font="20px serif";
-     ctx.fillText("🫙🍯🫙",70,205);ctx.fillText("🌱🌻🌱",350,205);}}
+     drawJar(44,217,1);ctx.font="22px serif";ctx.fillText("🍯",70,205);drawJar(96,217,1,"#ff9ec6");ctx.fillText("🌱🌻🌱",350,205);}}
  // shared-meal table dressing: dishes + steam wherever a meal is live
  if(mealState&&mealState.room===r&&now()<mealState.until){
    const[tx,ty]=mealState.table;
@@ -8788,7 +8892,7 @@ function drawEventDecor(room){
    ctx.fillText("🦇",300+Math.cos(t*1.1)*16,246);
    ctx.font="22px serif";ctx.fillText("🍬🍭🍬",210,706);}
  else if(ev.id==="feast"){rr(96,600,228,54,12,"#8a5a33");rr(96,590,228,18,8,"#fff3e0");
-   ctx.font="28px serif";ctx.fillText("🍗🥧🍲🕯️",210,626);}
+   ctx.font="28px serif";ctx.fillText("🍗🥧🍲",196,626);drawCandle(252,638,1.15);}
  else if(ev.id==="newyear"){for(let i=0;i<5;i++){
    const fx=60+i*76,fy=250+((i*53)%70),ph=(t*.5+i*.37)%1;
    ctx.globalAlpha=1-ph;ctx.strokeStyle=cols[i%5];ctx.lineWidth=2.4;
@@ -11532,7 +11636,7 @@ function frameBody(t){
  // draw
  if(viewRoom==="ar"&&!arStream&&!xr.active){const[a,b]=skyColors();const g=ctx.createLinearGradient(0,0,0,H);
    g.addColorStop(0,a);g.addColorStop(1,b);ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
-   ctx.font="60px serif";ctx.fillText("🛋️",40,560);ctx.fillText("🪴",320,600);}
+   ctx.font="60px serif";ctx.fillText("🛋️",40,560);drawPottedPlant(320,628,3.2);}
  else{depthQueue=[];drawRoom();}
  drawBall();
  // only actors actually in the viewed room are drawn; Chu stays put
