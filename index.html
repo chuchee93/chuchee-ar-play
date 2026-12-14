@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.7";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.8";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -22,17 +22,17 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chuchee">
-<link rel="manifest" href="manifest.webmanifest?v=1.35.7">
-<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.7" fetchpriority="high">
-<link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.7" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.7" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.7" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-1170x2532.jpg?v=1.35.7" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-1290x2796.jpg?v=1.35.7" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="icon" href="favicon.ico?v=1.35.7" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.35.7">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=1.35.7">
-<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=1.35.7">
+<link rel="manifest" href="manifest.webmanifest?v=1.35.8">
+<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.8" fetchpriority="high">
+<link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.8" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.8" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.8" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-1170x2532.jpg?v=1.35.8" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-1290x2796.jpg?v=1.35.8" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="icon" href="favicon.ico?v=1.35.8" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.35.8">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=1.35.8">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=1.35.8">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#10233f;font-family:"Baloo 2","Comic Sans MS",system-ui,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -125,7 +125,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.7";
+const W=420,H=760,VERSION="1.35.8";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -1631,6 +1631,14 @@ function npcSprite(npc,st){
  // (two-frame blanket rise/fall) — never sitting awake (nick, Dec 12)
  if(npcAsleep(id))return{name:"npc-"+id+"-sleep-"+(Math.floor(performance.now()/2800)%2)};
  if(st.bathUntil>now()&&!st.path.length)return{name:"npc-"+id+"-bath-"+[0,1,2,1][Math.floor(performance.now()/450)%4]}; // splish-splash in own tub
+ if(st.room==="ar"&&st.ar){ // AR guest poses: furniture sit/cuddle, walk cycle
+   if(st.ar.pose==="cuddle")return{name:"npc-"+id+"-cuddle-"+(st.ar.cuddleSide||0)};
+   if(st.ar.pose==="sit")return{name:"npc-"+id+"-sit"};
+   if(st.ar.moving){const i=Math.floor(st.step*0.85)%4;
+     if(st.face==="right")return{name:`npc-${id}-walk-side-${i}`};
+     if(st.face==="left")return{name:`npc-${id}-walk-side-${i}`,flip:true};
+     if(["back","ne","nw"].includes(st.face))return{name:`npc-${id}-walk-back-${i}`};
+     return{name:`npc-${id}-walk-front-${i}`};}}
  if(st.cakeFrame!=null&&IMG["npc-"+id+"-cake-"+st.cakeFrame])
    return{name:"npc-"+id+"-cake-"+st.cakeFrame};
  if(st.path.length){const i=Math.floor(st.step*0.85)%4;
@@ -1736,7 +1744,7 @@ function goRoom(room,x=210,y=560){cancelTravel(chu);chu.room=room;S.room=room;ch
 function browseRoom(room){
  if(BIZ_ROOMS[room]&&!bizOpen(room)){bizClosedToast(room);return;} // camera stays out when closed (nick)
  followTarget=null;followChu=false; // browsing elsewhere stops FOLLOW
- sendGuestHome();exitAR();
+ sendAllGuestsHome();exitAR();
  if(chu.room==="ar"){ // leaving AR hangout: she heads back home
    cancelTravel(chu);chu.room="living";S.room="living";chu.x=210;chu.y=560;
    chu.path=[];chu.pose=null;ball=null;}
@@ -4935,7 +4943,15 @@ function drawNPCs(){
      ctx.fillStyle="#cfe6ff";const zz=Math.floor(performance.now()/900)%3;
      ctx.fillText("z".repeat(zz+1),st.x-34,st.y-58);}
    const lift=st.airY||0;
-   const ns=NPC_SCALE[npc.id]||0.85;
+   const ns=(NPC_SCALE[npc.id]||0.85)*(st.room==="ar"&&st.ar?st.ar.scale:1);
+   if(st.room==="ar"&&st.ar&&st.ar.occlHide){ // fully behind tall furniture
+     if($("npcBubble").dataset.who===npc.id)$("npcBubble").style.display="none";
+     continue;}
+   const gOccl=(st.room==="ar"&&st.ar&&st.ar.occlPolys&&st.ar.occlPolys.length)?st.ar.occlPolys:null;
+   if(gOccl){ctx.save();ctx.beginPath();ctx.rect(-60,-60,W+120,H+120);
+     for(const poly of gOccl){poly.forEach(([px,py],i)=>i?ctx.lineTo(px,py):ctx.moveTo(px,py));
+       ctx.closePath();}
+     ctx.clip("evenodd");}
    ctx.globalAlpha=st.doorFade??1; // stepping through a door
    if(!npcAsleep(npc.id))drawActorShadow(st.x,st.y,17*ns,lift);
    // villager 8-direction sprite, same canvas/feet anchor/scale as Chuchee.
@@ -4968,6 +4984,9 @@ function drawNPCs(){
    drawBasket(st.x,st.y-lift,st.face,st.carryBasket,ns*0.5);
    if(st.coffeeUntil>now())drawCoffeeMug(st.x,st.y-lift,FIGH*ns/101);
    if(st.brushUntil>now())drawToothbrush(st.x,st.y-lift,FIGH*ns/101,st.brushStart);
+   if(st.carryBall){ctx.font=Math.round(15*ns)+"px serif";ctx.textAlign="center";
+     ctx.textBaseline="middle";ctx.fillText("🎾",st.x+20*ns,st.y-52*ns);}
+   if(gOccl)ctx.restore();
    ctx.font="bold 11px sans-serif";ctx.fillStyle="#fff";
    ctx.strokeStyle="#00000066";ctx.lineWidth=3;ctx.strokeText(npc.name,st.x,st.y+14);ctx.fillText(npc.name,st.x,st.y+14);
    // villager speech bubble anchored above their head
@@ -5110,12 +5129,13 @@ function actFetchVillager(id){
  if((S.inv.ball||0)<=0){toast("No tennis ball — Chu will buy one herself 🎾");return;}
  if(ball&&["thrown","return"].includes(ball.state))return;
  ball={x:210,y:648,room:st.room,z:190,vx:0,vy:0,vz:0,roll:0,state:"drop",
-   player:true,actor:id,bounces:0,chaseT:0,grabbed:false};
- npcSay(id,"Hold the ball and toss it for me! 🎾",3.4);}
+   player:true,actor:st.room==="ar"?null:id,bounces:0,chaseT:0,grabbed:false};
+ if(st.room==="ar"&&typeof xr!=="undefined"&&xr.active&&xr.anchor)xrBallDrop(ball);
+ npcSay(id,st.room==="ar"?"Group fetch! Toss it for all of us! 🎾💗":"Hold the ball and toss it for me! 🎾",3.4);}
 function throwBall(vx,vy){
  if(!ball)return;
  const speed=Math.hypot(vx,vy);
- if(!ball.actor&&typeof xr!=="undefined"&&xr.active&&xr.anchor&&ball.room==="ar"&&speed<=LOST_SPEED){
+ if(typeof xr!=="undefined"&&xr.active&&xr.anchor&&ball.room==="ar"&&speed<=LOST_SPEED){
    xrThrowBall(vx,vy,speed);return;}
  ball.vx=vx;ball.vy=vy;ball.vz=clamp(speed*0.5,130,540);
  ball.state=speed>LOST_SPEED?"lost":"thrown";ball.grabbed=false;ball.chaseT=0;
@@ -5201,7 +5221,7 @@ function stepBall(dt){
  if(ball.actor){stepBallVillager(dt);return;}
  if(ball.room!==chu.room)return;
  if(typeof xr!=="undefined"&&xr.active&&xr.anchor&&ball.room==="ar"){xrStepBall(dt);return;}
- if(ball.state==="held"||ball.state==="carried")return;
+ if(ball.state==="held"||ball.state==="carried"||ball.state==="guestReturn")return;
  ball.vz-=GRAV*dt;ball.z+=ball.vz*dt;
  ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;ball.roll+=ball.vx*dt/16;
  if(ball.z<=0){ball.z=0;
@@ -5233,7 +5253,7 @@ function stepBall(dt){
      if(Math.hypot(chu.x-ball.x,chu.y-ball.y)<130&&Math.random()<0.4)startHop(26);}
    const d=Math.hypot(chu.x-ball.x,chu.y-(ball.y+14));
    if(!ball.grabbed&&d<44&&ball.z<46&&speed<330){
-     ball.grabbed=true;ball.state="return";chu.carryBall=true;ball.vx=ball.vy=0;
+     ball.grabbed=true;ball.passTo=null;ball.state="return";chu.carryBall=true;ball.vx=ball.vy=0;
      setPose("grab",0.95);say("Got it! 🎾💙",2.2);
      setTimeout(()=>{if(ball&&ball.state==="return")goTo(210,606,205);},600);}
    return;}
@@ -5382,6 +5402,8 @@ function checkMatureCrops(){
 function villagerActivity(id){const st=npcState[id];if(!st)return"";
  if(!isConscious(id))return"💤 sleeping";
  if(onDuty(id))return id==="bramble"?"🛒 running the Paw Shop":id==="penny"?"🏦 at the bank counter":"📚 at the library counter";
+ if(st.room==="ar")return st.ar&&st.ar.pose==="cuddle"?"💗 cuddling in your room (AR)"
+   :st.ar&&st.ar.act?"🧗 playing on your furniture (AR)":"📷 hanging out in your room (AR)";
  if(st.travel)return"🚶 "+(st.travel.purpose||"walking");
  if(st.couchUntil>now())return st.couchKind==="cuddle"?"💗 cuddling on the couch"
    :st.couchKind==="read"?"📖 reading on the couch":"🛋️ relaxing on the couch";
@@ -5429,6 +5451,7 @@ function updateHUD(){
   (viewRoom!==chu.room?`<span class="pill">👀 ${ROOMNAMES[viewRoom]}</span>`:"")+
   (maturePlots().length?`<span class="pill" style="background:#d18a12dd;border-color:#ffe9a8">🌟 ${maturePlots().length} ready 🌻</span>`:"")+
   (arDesire().active&&chu.room!=="ar"?`<span class="pill" style="background:#d84f92dd;border-color:#ffd3e8">📷💙 hang out?</span>`:"")+
+  (arWantingGuests().length&&chu.room!=="ar"?`<span class="pill" style="background:#d84f92dd;border-color:#ffd3e8">📷 ${arWantingGuests().map(arGuestName).join(" + ")} hang out?</span>`:"")+
   `<span id="meters">${m("🍽️",n.hunger)}${m("💙",n.happiness)}${m("⚡",n.energy)}${m("🫧",n.cleanliness)}${m("🚽",n.bathroom,true)}${m("❤️",n.health)}</span>`;}
 function roomActions(){
  const r=viewRoom,a=[];
@@ -5534,22 +5557,136 @@ function villagerAffection(id,kind){
  logAct(id,kind==="pats"?"pats":kind==="rubs"?"rubs":"boop",
    "nick gave "+npc.name+" "+(kind==="pats"?"head pats 🤚💗":kind==="rubs"?"belly rubs 💗":"a nose boop 👃💗"),180);
  save();updateHUD();}
-let arGuest=null; // villager brought into Your Room AR (nick Dec 13)
-function bringVillagerToAR(id){
- const npc=NPCS.find(n=>n.id===id),st=npcState[id];if(!npc||!st)return;
- if(!isConscious(id)){toast("💤 "+npc.name+" is sleeping — can't come to Your Room");return;}
- if(isBedtime()){toast("🌙 Bedtime — "+npc.name+" needs sleep");return;}
- cancelTravel(st);st.travel=null;st.path=[];st.room="ar";st.x=290;st.y=600;st.face="front";
- arGuest=id;followTarget=id;followChu=false;
- enterAR(); // Chu + camera into Your Room too
+/* ---------- AR guests: multiple villagers in Your Room (nick, Dec 13) ----------
+   Villagers WANT to hang out in AR too: bored / missing nick /
+   friendship-driven asks, conscious-gated, capped (1 ask/villager/day,
+   2 town-wide/day, 3h between asks), sometimes as a pair who want to
+   come together. Nick can also invite any/all awake villagers from the
+   drawer. Guests wander, climb/sit/cuddle/play on real furniture
+   colliders, chase/pass/return the fetch ball together with Chu, and
+   get the same conservative occlusion as Chu. */
+let arGuests=[]; // ids currently in Your Room
+const arGuestName=id=>(NPCS.find(n=>n.id===id)||{}).name||id;
+function arGuestDesireState(){
+ S.arGuestDesire=S.arGuestDesire||{day:etDay(),asksToday:0,lastAskAt:0,per:{}};
+ const d=S.arGuestDesire;
+ if(d.day!==etDay()){d.day=etDay();d.asksToday=0;
+   for(const k in d.per){d.per[k].asks=0;d.per[k].boredSec=0;}}
+ for(const n of NPCS)d.per[n.id]=d.per[n.id]||{asks:0,active:false,reason:null,
+   askedAt:0,lastFulfilled:0,hangouts:0,boredSec:0,withId:null};
+ return d;}
+const arWantingGuests=()=>{const d=arGuestDesireState();
+ return NPCS.filter(n=>d.per[n.id].active&&npcState[n.id].room!=="ar")
+   .map(n=>n.id);};
+const AR_GUEST_ASK={
+ bored:["I'm bored… can I hang out in your room, nick? 📷","Nothing's happening here — your world sounds fun! 📷💗","Take me to your room? I wanna explore! 👀📷"],
+ missing:["I miss you, nick… can I come hang out? 🥺📷","Wish I was in your room right now 📷💗","Come get me? I wanna be where you are 🥺"],
+ friend:["Chu told me your room is the best — my turn? 📷💗","I wanna play fetch in your world, nick! 🎾📷","Hang out with me in your room? 💗📷"]};
+function arGuestAsk(id,reason,withId){
+ const d=arGuestDesireState(),g=d.per[id],npc=NPCS.find(n=>n.id===id);
+ g.active=true;g.reason=reason;g.askedAt=now();g.asks++;g.withId=withId||null;
+ d.asksToday++;d.lastAskAt=now();
+ const line=pick(AR_GUEST_ASK[reason]||AR_GUEST_ASK.bored);
+ npcSay(id,line,4.5);
+ const lines=[{who:id,text:line}];
+ if(withId&&isConscious(withId)){const wg=d.per[withId];
+   wg.active=true;wg.reason="friend";wg.askedAt=now();wg.asks++;wg.withId=id;
+   const l2="Me too! We wanna come together! 📷💗";
+   setTimeout(()=>npcSay(withId,l2,4),1600);lines.push({who:withId,text:l2});}
+ logConversation(lines,"Town",false,"ar-hangout-wish");
+ toast("📷 "+npc.name+(withId?" + "+arGuestName(withId):"")+
+   " want"+(withId?"":"s")+" to hang out in your room! 🐾 → invite");
+ logAct(id,"ar-ask",npc.name+" asked to hang out in nick's room 📷💗",720,
+   withId?[id,withId]:id);
+ save();updateHUD();}
+let arGuestDesireT=0;
+function arGuestDesireTick(dt){
+ const d=arGuestDesireState();
+ // expire stale asks (~2h): wistful, no punishment
+ for(const n of NPCS){const g=d.per[n.id];
+   if(g.active&&now()-g.askedAt>2*3600e3){g.active=false;g.withId=null;}}
+ if(isBedtime()||isWindDown()||chu.room==="ar")return;
+ arGuestDesireT-=dt;if(arGuestDesireT>0)return;arGuestDesireT=5;
+ if(d.asksToday>=2||now()-d.lastAskAt<3*3600e3)return; // caps, no nagging
+ const cands=[];
+ for(const n of NPCS){const st=npcState[n.id],g=d.per[n.id];
+   if(g.active||g.asks>=1||st.room==="ar")continue;
+   if(!isConscious(n.id)||onDuty(n.id))continue; // conscious + off duty
+   if(now()-g.lastFulfilled<4*3600e3)continue;
+   const idle=!st.travel&&!st.path.length&&st.couchUntil<now()&&
+     st.cookUntil<now()&&st.eatUntil<now()&&st.bathUntil<now();
+   if(idle)g.boredSec+=5;else g.boredSec=Math.max(0,g.boredSec-15);
+   const friend=S.friends[n.id]||0;
+   const missing=attentionToday()===0||(S.attention.lastAt&&
+     now()-S.attention.lastAt>6*3600e3);
+   const score=g.boredSec/60+friend*1.6+(missing?6:0)+
+     (g.hangouts===0?3:0)+Math.random()*4;
+   if(g.boredSec>240||(missing&&g.boredSec>120)||
+      (friend>=4&&g.boredSec>150))
+     cands.push({id:n.id,score,reason:missing?"missing":
+       friend>=4?"friend":"bored"});}
+ if(!cands.length)return;
+ cands.sort((a,b)=>b.score-a.score);
+ const pickC=cands[0];
+ // sometimes they want to come TOGETHER: best-bond awake friend joins
+ let withId=null;
+ if(Math.random()<0.45){
+   const pals=NPCS.filter(n=>n.id!==pickC.id&&isConscious(n.id)&&
+     !onDuty(n.id)&&npcState[n.id].room!=="ar"&&
+     !d.per[n.id].active&&d.per[n.id].asks<1)
+     .sort((a,b)=>bondOf(pickC.id,b.id)-bondOf(pickC.id,a.id));
+   if(pals.length&&bondOf(pickC.id,pals[0].id)>=1)withId=pals[0].id;}
+ arGuestAsk(pickC.id,pickC.reason,withId);}
+function arGuestSpawn(id){
+ const st=npcState[id],i=arGuests.indexOf(id);
+ const ang=i*2.4+0.6,r=0.55+0.28*(i%3);
+ st.ar={wx:Math.cos(ang)*r,wz:Math.sin(ang)*r,tx:0,tz:0,baseY:null,
+   act:null,pose:null,pauseUntil:now()+rnd(1500,3500),
+   nextAct:now()+rnd(20000,50000),scale:1,occlPolys:[],occlHide:false,
+   moving:false,moveDir:null,play:null,carry:false,behind:0};
+ st.x=110+ (i%3)*100;st.y=560+Math.floor(i/3)*70;st.face="front";st.path=[];}
+function bringVillagerToAR(id,opts={}){
+ const npc=NPCS.find(n=>n.id===id),st=npcState[id];if(!npc||!st)return false;
+ if(st.room==="ar")return true;
+ if(!isConscious(id)){if(!opts.quiet)toast("💤 "+npc.name+" is sleeping — can't come to Your Room");return false;}
+ if(isBedtime()){if(!opts.quiet)toast("🌙 Bedtime — "+npc.name+" needs sleep");return false;}
+ if(onDuty(id)&&!opts.force){if(!opts.quiet)toast("🛎️ "+npc.name+" is on duty right now");return false;}
+ cancelTravel(st);st.travel=null;st.path=[];st.couchUntil=0;st.cookUntil=0;
+ st.room="ar";arGuests.push(id);arGuestSpawn(id);
+ const d=arGuestDesireState(),g=d.per[id];
+ const wanted=g.active;g.active=false;g.withId=null;
+ g.lastFulfilled=now();g.hangouts++;
+ if(chu.room!=="ar")enterAR();
+ if(!opts.keepFollow){followTarget=id;followChu=false;}
+ const delay=600+arGuests.indexOf(id)*700;
  setTimeout(()=>{if(st.room==="ar"&&isConscious(id)){
-   npcHop(st,36);npcSay(id,"Wow, your room, nick! 📷💗",3.6);
-   hearts(st.x,st.y-120,7,"💗",st.room);
+   npcHop(st,36);
+   npcSay(id,wanted?pick(["You came and got me!! 📷💗","I'm in your world, nick!! 💗","Best day — hanging out with you! 📷"])
+     :pick(["Wow, your room, nick! 📷💗","Ooh, real furniture! 🛋️💗","I'm really here! 📷"]),3.6);
+   hearts(st.x,st.y-120,7,"💗","ar");
    logAct(id,"ar-visit",npc.name+" hung out in nick's room (AR) 📷💗",240);
-   S.friends[id]=clamp((S.friends[id]||0)+0.3,0,10);save();updateHUD();}},900);}
-function sendGuestHome(){if(!arGuest)return;const st=npcState[arGuest],npc=NPCS.find(n=>n.id===arGuest);
- if(st&&st.room==="ar"){st.room=npc.home;st.x=240;st.y=470;st.path=[];st.travel=null;}
- arGuest=null;}
+   S.friends[id]=clamp((S.friends[id]||0)+0.3,0,10);save();updateHUD();}},delay);
+ save();updateHUD();return true;}
+function inviteARGuests(ids){
+ const ok=ids.filter(id=>bringVillagerToAR(id,{keepFollow:true,quiet:true}));
+ if(ok.length>1){const names=ok.map(arGuestName).join(", ");
+   log("📷 "+names+" hung out together in nick's room 💗",["chu",...ok]);
+   setTimeout(()=>{if(chu.room==="ar")say("Everyone's here!! Best hangout! 📷💙",4);},900);
+   for(const a of ok)for(const b of ok)if(a<b)
+     S.bonds[bondKey(a,b)]=clamp(bondOf(a,b)+0.2,0,10);}
+ else if(!ok.length)toast("💤 Nobody awake and off duty to invite right now");
+ save();updateHUD();return ok;}
+function sendGuestHome(id){
+ const ids=id?[id]:[...arGuests];
+ for(const gid of ids){const st=npcState[gid],npc=NPCS.find(n=>n.id===gid);
+   if(st&&st.room==="ar"){st.room=npc.home;st.x=240;st.y=470;st.path=[];
+     st.travel=null;st.ar=null;st.carryBall=false;}
+   arGuests=arGuests.filter(x=>x!==gid);
+   if(followTarget===gid&&chu.room==="ar"){followTarget="chu";followChu=true;}}
+ if(ball&&ball.state==="guestReturn"&&ids.includes(ball.actor)){
+   ball.state="drop";ball.actor=null;if(ball.wx!=null)ball.wy=(typeof xr!=="undefined"&&xr.anchor)?xr.anchor.y+0.4:ball.wy;}
+ updateHUD();}
+function sendAllGuestsHome(){sendGuestHome(null);}
 
 /* ---------- gentle suggestions (nick): influence, never control ----------
    Nick may SUGGEST bath/eat/sleep/garden/water/cook. Chu decides by
@@ -5617,7 +5754,13 @@ function buildDrawer(){
  add("dLove","💗 Belly rubs"+(fvName?" ("+fvName+")":""),()=>{if(fv)villagerAffection(fv,"rubs");else{viewChu();bellyRub();}closeDrawer();},"pink");
  add("dLove","👃 Boop nose"+(fvName?" ("+fvName+")":""),()=>{if(fv)villagerAffection(fv,"boop");else{viewChu();boop();}closeDrawer();},"pink");
  add("dLove","🎾 Play Fetch"+(fvName?" ("+fvName+")":""),()=>{if(fv)actFetchVillager(fv);else{viewChu();actFetch();}closeDrawer();},"green");
- if(fv)add("dLove","📷 Bring "+fvName+" to Your Room",()=>{bringVillagerToAR(fv);closeDrawer();},"pink");
+ if(fv&&npcState[fv].room!=="ar")add("dLove","📷 Bring "+fvName+" to Your Room",()=>{bringVillagerToAR(fv);closeDrawer();},"pink");
+ if(fv&&npcState[fv].room==="ar")add("dLove","🏠 Send "+fvName+" home",()=>{sendGuestHome(fv);closeDrawer();},"ghost");
+ const wanting=arWantingGuests();
+ if(wanting.length)add("dLove","📷 Invite "+wanting.map(arGuestName).join(" + ")+" (wanting!)",()=>{inviteARGuests(wanting);closeDrawer();},"pink");
+ const awakeOff=NPCS.filter(n=>isConscious(n.id)&&!onDuty(n.id)&&npcState[n.id].room!=="ar").map(n=>n.id);
+ if(awakeOff.length>1)add("dLove","📷 Invite everyone awake ("+awakeOff.length+")",()=>{inviteARGuests(awakeOff);closeDrawer();},"pink");
+ if(arGuests.length)add("dLove","🏠 Send AR guests home ("+arGuests.length+")",()=>{sendAllGuestsHome();closeDrawer();},"ghost");
  add("dLove","💬 Chat Log",()=>openPanel("chatlog"),"ghost");
  for(const a of roomActions())add("dActions",a.label,a.fn,a.cls);
  for(const[kind,sg]of Object.entries(SUGGESTIONS))
@@ -6235,7 +6378,7 @@ function cancelNpcActivity(st){
 function enforceBedtime(){
  for(const npc of NPCS){const st=npcState[npc.id];st.id=npc.id;
    if(st.room==="ar"){st.room=friendSub(npc.id,"bed");st.x=130;st.y=405;
-     st.path=[];st.travel=null;if(arGuest===npc.id)arGuest=null;
+     st.path=[];st.travel=null;arGuests=arGuests.filter(x=>x!==npc.id);st.ar=null;
      toast("🌙 "+npc.name+" went home to bed");}
    if(st.room===friendSub(npc.id,"bed")&&!st.travel&&!st.path.length
       &&Math.hypot(st.x-130,st.y-405)<=6)st.sleeping=true;
@@ -8526,26 +8669,24 @@ function xrHull(pts){ // convex hull for occlusion polygon
  for(let i=pts.length-1;i>=0;i--){const p=pts[i];
    while(hi.length>=2&&cross(hi[hi.length-2],hi[hi.length-1],p)<=0)hi.pop();hi.push(p);}
  return lo.slice(0,-1).concat(hi.slice(0,-1));}
-function xrComputeOcclusion(chuDist,feet){
- /* Conservative occlusion (nick, Dec 13 AR video): the old hull clip
-    sliced her mid-body, left detached legs floating, hid her behind
-    a suitcase, and left head-only behind the couch. Now: only TALL
+function xrOcclusionFor(dist,feet,baseY,scale){
+ /* Conservative occlusion (nick, Dec 13 AR video): only TALL
     (>=0.48m), wide, well-sampled obstacles clearly in front occlude;
     low objects (suitcase) never do. Clip is one inset rectangle from
     the furniture top edge to below the screen, so nothing reappears
-    underneath (no detached legs). If it covers nearly all of her,
-    hide the whole sprite instead of slicing. */
- xr.occlPolys=[];xr.occlHide=false;
- if(!feet)return;
- const baseY=xr.baseY??xr.anchor.y;
- const fh=FIGH*xr.scale,sw=fh*0.62,sTop=feet.y-fh;
+    underneath (no detached legs). If it covers nearly all of the
+    actor, hide the whole sprite instead of slicing. Same for Chu
+    and every AR guest. */
+ const polys=[];let hide=false;
+ if(!feet)return{polys,hide};
+ const fh=FIGH*scale,sw=fh*0.62,sTop=feet.y-fh;
  for(const o of xr.obstacles){
    const height=o.topY-xr.anchor.y;
-   if(height<0.48||o.n<8)continue; // low/small: never occludes
+   if(height<0.48||o.n<8)continue;
    if(Math.max(o.maxX-o.minX,o.maxZ-o.minZ)<0.38)continue;
-   if(baseY>o.topY-0.25)continue; // she's ON it / above it
+   if(baseY>o.topY-0.25)continue; // actor ON it / above it
    const c=xrProjectPoint(xr.pose,xr.proj,[o.cx,o.topY,o.cz]);
-   if(!c||c.behind||c.dist>chuDist-0.35)continue; // not clearly in front
+   if(!c||c.behind||c.dist>dist-0.35)continue;
    const tops=[],xs=[];
    for(const[x,z]of[[o.minX,o.minZ],[o.maxX,o.minZ],[o.maxX,o.maxZ],[o.minX,o.maxZ]]){
      const q=xrProjectPoint(xr.pose,xr.proj,[x,o.topY,z]);
@@ -8553,12 +8694,16 @@ function xrComputeOcclusion(chuDist,feet){
    if(tops.length<3)continue;
    const topY=tops.reduce((a,b)=>a+b,0)/tops.length;
    let x1=Math.min(...xs),x2=Math.max(...xs);
-   const inset=(x2-x1)*0.10;x1+=inset;x2-=inset; // soft-ish inset edge
+   const inset=(x2-x1)*0.10;x1+=inset;x2-=inset;
    const overlap=Math.min(x2,feet.x+sw/2)-Math.max(x1,feet.x-sw/2);
-   if(overlap<sw*0.30)continue; // barely in front of her: show whole
-   if(topY>feet.y-fh*0.28)continue; // top below her knees: low object
-   if(topY<sTop+fh*0.12&&overlap>sw*0.75){xr.occlHide=true;xr.occlPolys=[];return;}
-   xr.occlPolys.push([[x1,topY],[x2,topY],[x2,H+80],[x1,H+80]]);}}
+   if(overlap<sw*0.30)continue;
+   if(topY>feet.y-fh*0.28)continue;
+   if(topY<sTop+fh*0.12&&overlap>sw*0.75)return{polys:[],hide:true};
+   polys.push([[x1,topY],[x2,topY],[x2,H+80],[x1,H+80]]);}
+ return{polys,hide};}
+function xrComputeOcclusion(chuDist,feet){
+ const r=xrOcclusionFor(chuDist,feet,xr.baseY??xr.anchor.y,xr.scale);
+ xr.occlPolys=r.polys;xr.occlHide=r.hide;}
 function xrBlockedAt(wx,wz){ // world xz inside a collider taller than her base
  const x=xr.anchor.x+wx,z=xr.anchor.z+wz,baseY=xr.baseY??xr.anchor.y;
  return xr.obstacles.find(o=>baseY<o.topY-0.22&&
@@ -8708,6 +8853,9 @@ function xrStepBall(dt){
        if(t>0.3&&t<5){ball.wx=c.x+dw[0]*t;ball.wz=c.z+dw[2]*t;ball.wy=planeY;}}}
    xrProjectBall();return;}
  if(ball.state==="carried")return;
+ if(ball.state==="guestReturn"){const gst=npcState[ball.actor];
+   if(gst&&gst.ar){ball.wx=xr.anchor.x+gst.ar.wx;ball.wz=xr.anchor.z+gst.ar.wz;
+     ball.wy=(gst.ar.baseY??xr.anchor.y)+0.42;xrProjectBall();}return;}
  if(ball.wx==null)xrBallDrop(ball);
  if(ball.state==="return"){ball.wx=xr.anchor.x+xr.wx;ball.wz=xr.anchor.z+xr.wz;
    ball.wy=xr.anchor.y+0.42;
@@ -8762,9 +8910,239 @@ function xrStepBall(dt){
      chu.carryBall=false;ball.state="drop";xrBallDrop(ball);return;}
    const d=Math.hypot((xr.anchor.x+xr.wx)-ball.wx,(xr.anchor.z+xr.wz)-ball.wz);
    if(!ball.grabbed&&d<0.3&&Math.abs(ball.wy-(xr.baseY??xr.anchor.y))<0.45&&spd<1.6){
-     ball.grabbed=true;ball.state="return";chu.carryBall=true;
+     ball.grabbed=true;ball.passTo=null;ball.state="return";chu.carryBall=true;
      ball.wvx=ball.wvz=0;setPose("grab",0.95);say("Got it! 🎾💙",2.2);}}
  xrProjectBall();}
+
+/* AR guest life: wander / furniture play / pair play / group fetch.
+   Tracked AR: guests live in world meters around the anchor like Chu,
+   collide with furniture boxes, climb/sit/cuddle on tops, conservative
+   occlusion each. Fallback overlay: screen-space wander/play/fetch. */
+let arPlayT=20;
+const AR_GUEST_LINES=["Your furniture is so climbable! 🛋️💗","Best hangout ever, nick! 📷",
+ "I could live in your room! 💗","Throw the ball again! 🎾","Look at us, all together! 💗📷",
+ "Your room smells like snacks and friendship 💗"];
+let arGuestLineT=30;
+function arGuestBlocked(g,wx,wz){
+ const x=xr.anchor.x+wx,z=xr.anchor.z+wz,baseY=g.baseY??xr.anchor.y;
+ return xr.obstacles.find(o=>baseY<o.topY-0.22&&
+   x>o.minX-0.16&&x<o.maxX+0.16&&z>o.minZ-0.16&&z<o.maxZ+0.16)||null;}
+function arGuestTryClimb(id,force=false){
+ const st=npcState[id],g=st.ar;if(!g||g.act||!xr.obstacles.length)return false;
+ const cx=xr.anchor.x+g.wx,cz=xr.anchor.z+g.wz;
+ const near=xr.obstacles.filter(o=>o.topY-xr.anchor.y>0.2&&
+   o.topY-xr.anchor.y<1.0&&Math.hypot(o.cx-cx,o.cz-cz)<2.6)
+   .sort((a,b)=>Math.hypot(a.cx-cx,a.cz-cz)-Math.hypot(b.cx-cx,b.cz-cz))[0];
+ if(!near)return false;
+ if(!force&&Math.random()<0.4)return false;
+ const ax=clamp(cx,near.minX-0.34,near.maxX+0.34),
+       az=clamp(cz,near.minZ-0.34,near.maxZ+0.34);
+ g.act={kind:"climb",phase:"approach",o:near,
+   ax:ax-xr.anchor.x,az:az-xr.anchor.z,t:now()};
+ if(isConscious(id))npcSay(id,pick(["Ooh, can I climb that? 🧗💗","Up I go! 🐾","That looks sit-able! 🛋️"]),3);
+ return true;}
+function arGuestActTick(id,dt){
+ const st=npcState[id],g=st.ar,a=g.act;if(!a)return false;
+ const o=a.o;g.moving=false;
+ if(a.phase==="approach"){
+   const dx=a.ax-g.wx,dz=a.az-g.wz,d=Math.hypot(dx,dz);
+   if(d>0.07){g.wx+=dx/d*Math.min(d,0.7*dt);g.wz+=dz/d*Math.min(d,0.7*dt);
+     g.moving=true;g.moveDir=[dx/d,dz/d];}
+   else{a.phase="jumpup";a.t=now();a.fromY=g.baseY??xr.anchor.y;
+     a.fromX=g.wx;a.fromZ=g.wz;npcHop(st,44);try{sfx("hop","ar");}catch(e){}}
+   return true;}
+ if(a.phase==="jumpup"){
+   const f=clamp((now()-a.t)/620,0,1);
+   // land offset from centre so two guests can share one couch top
+   const slot=(arGuests.indexOf(id)%3-1)*0.22;
+   g.wx=a.fromX+(o.cx-xr.anchor.x+slot-a.fromX)*f;
+   g.wz=a.fromZ+(o.cz-xr.anchor.z-a.fromZ)*f;
+   g.baseY=a.fromY+(o.topY-a.fromY)*f+Math.sin(f*Math.PI)*0.16;
+   if(f>=1){g.baseY=o.topY;
+     const partner=arGuests.find(x=>x!==id&&npcState[x].ar&&
+       npcState[x].ar.act&&npcState[x].ar.act.phase==="rest"&&
+       npcState[x].ar.act.o===o);
+     g.pose=partner?"cuddle":"sit";g.cuddleSide=slot<0?0:1;
+     if(partner){const pst=npcState[partner];
+       pst.ar.pose="cuddle";pst.ar.cuddleSide=slot<0?1:0;
+       hearts(st.x,st.y-110,6,"💗","ar");
+       if(isConscious(id))npcSay(id,"Cuddle pile on nick's furniture! 💗🛋️",3.6);
+       S.bonds[bondKey(id,partner)]=clamp(bondOf(id,partner)+0.3,0,10);
+       logAct(id,"ar-cuddle",arGuestName(id)+" and "+arGuestName(partner)+
+         " cuddled on nick's furniture 💗🛋️",240,[id,partner]);}
+     else if(isConscious(id))npcSay(id,pick(["So comfy up here… 💗","I can see everything! 👀💗","King of the furniture! 👑"]),3.4);
+     a.phase="rest";a.until=now()+rnd(9000,18000);
+     hearts(st.x,st.y-110,5,"💗","ar");}
+   return true;}
+ if(a.phase==="rest"){
+   if(now()>a.until||(ball&&ball.state==="thrown")){
+     g.pose=null;a.phase="jumpdown";a.t=now();
+     a.fromY=g.baseY;a.fromX=g.wx;a.fromZ=g.wz;
+     const ang=rnd(0,Math.PI*2);
+     a.toX=g.wx+Math.cos(ang)*0.55;a.toZ=g.wz+Math.sin(ang)*0.55;
+     npcHop(st,40);if(isConscious(id))npcSay(id,"Down I go! 🐾",2.4);}
+   return true;}
+ if(a.phase==="jumpdown"){
+   const f=clamp((now()-a.t)/580,0,1);
+   g.wx=a.fromX+(a.toX-a.fromX)*f;g.wz=a.fromZ+(a.toZ-a.fromZ)*f;
+   g.baseY=a.fromY+(xr.anchor.y-a.fromY)*(f*f);
+   if(f>=1){g.baseY=xr.anchor.y;g.act=null;g.pauseUntil=now()+2500;
+     g.nextAct=now()+rnd(35000,75000);
+     logAct(id,"ar-climb",arGuestName(id)+" climbed nick's furniture 🧗💗",240);}
+   return true;}
+ return false;}
+function arGroupFetchGrab(id){
+ // guest caught it: pass to a friend sometimes, else bring it to nick
+ const st=npcState[id],g=st.ar;
+ ball.grabbed=true;st.carryBall=true;
+ const pals=arGuests.filter(x=>x!==id&&isConscious(x));
+ if(pals.length&&Math.random()<0.45&&typeof xr!=="undefined"&&xr.active&&xr.anchor){
+   const to=pick(pals),tg=npcState[to].ar;
+   ball.state="thrown";ball.actor=null;ball.passTo=to;ball.grabbed=false;
+   ball.chaseElapsed=0;st.carryBall=false;
+   ball.wx=xr.anchor.x+g.wx;ball.wz=xr.anchor.z+g.wz;
+   ball.wy=(g.baseY??xr.anchor.y)+0.5;
+   ball.wvx=(tg.wx-g.wx)*1.4;ball.wvz=(tg.wz-g.wz)*1.4;ball.wvy=1.5;
+   npcSay(id,"Passing to "+arGuestName(to)+"! 🎾💗",2.6);
+   S.bonds[bondKey(id,to)]=clamp(bondOf(id,to)+0.2,0,10);
+   logAct(id,"ar-fetch-pass",arGuestName(id)+" passed the ball to "+
+     arGuestName(to)+" in nick's room 🎾💗",180,[id,to]);return;}
+ ball.state="guestReturn";ball.actor=id;ball.wvx=ball.wvz=0;
+ npcAnim(st,"cheer",0.95);npcSay(id,"Got it! Bringing it back! 🎾💗",2.4);}
+function arGuestFetchDone(id){
+ const st=npcState[id],npc=NPCS.find(n=>n.id===id);
+ st.carryBall=false;
+ ball={x:210,y:640,room:"ar",z:56,vx:0,vy:0,vz:0,roll:0,state:"drop",
+   player:true,bounces:0,chaseT:0,grabbed:false};
+ if(typeof xr!=="undefined"&&xr.active&&xr.anchor)xrBallDrop(ball);
+ npcHop(st,42);npcSay(id,"Again again! Throw it for all of us! 🎾💗",3.4);
+ hearts(st.x,st.y-120,7,"💗","ar");
+ S.friends[id]=clamp((S.friends[id]||0)+0.3,0,10);
+ if(ball.player)addAttention(1);
+ S.counts.fetch++;logAct(id,"ar-fetch",npc.name+
+   " played group fetch in nick's room 🎾💗",90,["chu",...arGuests]);
+ save();updateHUD();}
+function arGuestsTick(dt){
+ arGuestDesireTick(dt);
+ if(!arGuests.length)return;
+ if(isBedtime()){sendAllGuestsHome();return;}
+ const tracked=typeof xr!=="undefined"&&xr.active&&xr.anchor&&chu.room==="ar";
+ // pair play: tag / chase each other around the furniture
+ arPlayT-=dt;
+ if(arPlayT<=0){arPlayT=rnd(25,50);
+   const awake=arGuests.filter(id=>isConscious(id)&&!npcState[id].ar.act);
+   if(awake.length>=2&&!(ball&&ball.state==="thrown")){
+     const a=pick(awake),b=pick(awake.filter(x=>x!==a));
+     const until=now()+rnd(9000,15000);
+     npcState[a].ar.play={partner:b,until,kind:"tag"};
+     npcState[b].ar.play={partner:a,until,kind:"tag"};
+     npcSay(a,"Tag! You're it, "+arGuestName(b)+"! 💨💗",3);
+     hearts(npcState[a].x,npcState[a].y-110,4,"💗","ar");
+     S.bonds[bondKey(a,b)]=clamp(bondOf(a,b)+0.2,0,10);
+     logAct(a,"ar-play",arGuestName(a)+" and "+arGuestName(b)+
+       " played tag in nick's room 💨💗",240,[a,b]);}}
+ arGuestLineT-=dt;
+ if(arGuestLineT<=0){arGuestLineT=rnd(40,80);
+   const awake=arGuests.filter(id=>isConscious(id));
+   if(awake.length&&chu.room==="ar")npcSay(pick(awake),pick(AR_GUEST_LINES),3.6);}
+ for(const id of [...arGuests]){
+  const st=npcState[id],g=st.ar;if(!g)continue;
+  if(!isConscious(id)){g.moving=false;continue;}
+  // hop physics (screen)
+  if(st.hopping){st.vy-=GRAV*dt;st.airY+=st.vy*dt;
+    if(st.airY<=0){st.airY=0;st.vy=0;st.hopping=false;st.squashUntil=now()+140;}}
+  const ballChase=ball&&ball.room==="ar"&&ball.state==="thrown"&&
+    (!ball.passTo||ball.passTo===id||Math.random()<0.3);
+  if(tracked){
+   if(g.baseY==null)g.baseY=xr.anchor.y;
+   let target=null,speed=0.45;
+   if(ball&&ball.state==="guestReturn"&&ball.actor===id){
+     const{fwd}=xrCamBasis(),fl=Math.hypot(fwd[0],fwd[2])||1;
+     target=[-fwd[0]/fl*0.55,-fwd[2]/fl*0.55];speed=0.95;
+     if(Math.hypot(g.wx-target[0],g.wz-target[1])<0.18){arGuestFetchDone(id);continue;}}
+   else if(ballChase&&ball.wx!=null){
+     target=[ball.wx-xr.anchor.x,ball.wz-xr.anchor.z];speed=1.05;
+     const d=Math.hypot((xr.anchor.x+g.wx)-ball.wx,(xr.anchor.z+g.wz)-ball.wz);
+     const spd=Math.hypot(ball.wvx||0,ball.wvz||0);
+     if(!ball.grabbed&&d<0.3&&Math.abs(ball.wy-g.baseY)<0.5&&spd<1.7&&!g.act){
+       arGroupFetchGrab(id);continue;}}
+   else if(g.play&&now()<g.play.until){
+     const pg=npcState[g.play.partner]&&npcState[g.play.partner].ar;
+     if(pg){target=[pg.wx+rnd(-0.3,0.3),pg.wz+rnd(-0.3,0.3)];speed=0.85;
+       if(Math.random()<dt*0.15)npcHop(st,30);}}
+   else if(now()>g.pauseUntil&&!g.act){
+     if(Math.hypot(g.tx-g.wx,g.tz-g.wz)<0.08&&Math.random()<dt*0.22){
+       const a=rnd(0,Math.PI*2),r=rnd(0.3,1.35);
+       g.tx=Math.cos(a)*r;g.tz=Math.sin(a)*r;}
+     target=[g.tx,g.tz];}
+   g.moving=false;
+   if(!g.act&&now()>g.nextAct&&!(ball&&ball.state==="thrown")){
+     g.nextAct=now()+rnd(30000,65000);arGuestTryClimb(id);}
+   if(arGuestActTick(id,dt)){/* furniture act owns movement */}
+   else if(target){
+     const dx=target[0]-g.wx,dz=target[1]-g.wz,d=Math.hypot(dx,dz);
+     if(d>0.06){const step=Math.min(d,speed*dt);
+       let nx=g.wx+dx/d*step,nz=g.wz+dz/d*step;
+       if(arGuestBlocked(g,nx,nz)){ // slide around furniture, never through
+         if(!arGuestBlocked(g,nx,g.wz))nz=g.wz;
+         else if(!arGuestBlocked(g,g.wx,nz))nx=g.wx;
+         else{nx=g.wx;nz=g.wz;g.tx=g.wx+rnd(-0.7,0.7);g.tz=g.wz+rnd(-0.7,0.7);}}
+       g.moveDir=[dx/d,dz/d];
+       g.moving=Math.hypot(nx-g.wx,nz-g.wz)>0.0005;
+       g.wx=nx;g.wz=nz;}}
+   // project + scale + occlusion (same conservative rules as Chu)
+   const feet=xrProjectPoint(xr.pose,xr.proj,
+     [xr.anchor.x+g.wx,g.baseY,xr.anchor.z+g.wz]);
+   if(!feet||feet.behind){g.occlPolys=[];g.occlHide=true;g.behind=1;continue;}
+   g.behind=0;
+   const head=xrProjectPoint(xr.pose,xr.proj,
+     [xr.anchor.x+g.wx,g.baseY+0.8,xr.anchor.z+g.wz]);
+   if(head&&!head.behind){const t=clamp(Math.abs(feet.y-head.y)/FIGH,0.3,2.8);
+     g.scale+=(t-g.scale)*Math.min(1,Math.max(0.08,dt*3.5));}
+   st.x+=(feet.x-st.x)*0.65;st.y+=(feet.y-st.y)*0.65;
+   if(Math.abs(feet.x-st.x)>240){st.x=feet.x;st.y=feet.y;}
+   const occ=xrOcclusionFor(feet.dist,feet,g.baseY,g.scale);
+   g.occlPolys=occ.polys;g.occlHide=occ.hide;
+   if(g.moving&&g.moveDir){
+     const ahead=xrProjectPoint(xr.pose,xr.proj,
+       [xr.anchor.x+g.wx+g.moveDir[0]*0.3,g.baseY,
+        xr.anchor.z+g.wz+g.moveDir[1]*0.3]);
+     if(ahead&&!ahead.behind)st.face=dir8(ahead.x-feet.x,ahead.y-feet.y);
+     st.step+=dt*7;}
+   else if(!g.pose)st.face="front";
+  }else{
+   // fallback overlay: screen-space wander / play / fetch
+   g.occlPolys=[];g.occlHide=false;g.scale=1;
+   let tx=null,ty=null,speed=85;
+   if(ball&&ball.state==="guestReturn"&&ball.actor===id){
+     tx=210;ty=606;speed=190;
+     ball.x=st.x+24;ball.y=st.y-64;ball.z=0;
+     if(Math.hypot(st.x-tx,st.y-ty)<26){arGuestFetchDone(id);continue;}}
+   else if(ballChase&&ball.room==="ar"){
+     tx=clamp(ball.x,36,W-36);ty=clamp(ball.y+14,330,H-40);speed=210;
+     if(Math.hypot(st.x-ball.x,st.y-(ball.y+14))<44&&ball.z<46&&!ball.grabbed){
+       arGroupFetchGrab(id);continue;}}
+   else if(g.play&&now()<g.play.until){
+     const pst=npcState[g.play.partner];
+     if(pst){tx=pst.x+rnd(-46,46);ty=pst.y+rnd(-20,20);speed=150;
+       if(Math.random()<dt*0.15)npcHop(st,30);}}
+   else if(now()>g.pauseUntil){
+     if(g.sx==null||Math.hypot(g.sx-st.x,g.sy-st.y)<10){
+       if(Math.random()<dt*0.2){g.sx=rnd(60,W-60);g.sy=rnd(430,660);
+         if(Math.random()<0.25){g.pose=Math.random()<0.5?"sit":"cuddle";
+           g.cuddleSide=arGuests.indexOf(id)%2;g.pauseUntil=now()+rnd(6000,12000);
+           const pal=arGuests.find(x=>x!==id&&npcState[x].ar&&
+             npcState[x].ar.pose==="cuddle");
+           if(pal&&g.pose==="cuddle")hearts(st.x,st.y-110,5,"💗","ar");}
+         else g.pose=null;}}
+     tx=g.sx;ty=g.sy;}
+   g.moving=false;
+   if(tx!=null&&!g.pose){
+     const dx=tx-st.x,dy=ty-st.y,d=Math.hypot(dx,dy);
+     if(d>6){st.x+=dx/d*Math.min(d,speed*dt);st.y+=dy/d*Math.min(d,speed*dt);
+       st.face=dir8(dx,dy);st.step+=dt*7;g.moving=true;}}
+   else if(!g.pose)st.face="front";
+  }}}
 let arBarOpen=false,arBarTimer=null;
 function arBarArmHide(){clearTimeout(arBarTimer);
  arBarTimer=setTimeout(()=>{if(arBarOpen){arBarOpen=false;updateARBar();}},6000);}
@@ -8997,7 +9375,7 @@ function loop(t){
  bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);arDesireTick(dt);snowPlayTick(dt);xmasTick(dt);eventsTick(dt);bandTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);
  decayT+=dt;if(decayT>20){decayT=0;applyDecay();stormRoll();}
  hudT+=dt;if(hudT>2){hudT=0;updateHUD();checkMatureCrops();}
- xrTick(dt); // tracked AR: project Chu/ball from real floor anchor
+ xrTick(dt);arGuestsTick(dt); // tracked AR + guests (desires/play/fetch)
  // draw
  if(viewRoom==="ar"&&!arStream&&!xr.active){const[a,b]=skyColors();const g=ctx.createLinearGradient(0,0,0,H);
    g.addColorStop(0,a);g.addColorStop(1,b);ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
