@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.18";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.19";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -18,12 +18,24 @@
   sessionStorage.setItem(k,String(Date.now()));
   location.replace(location.pathname+"?v="+encodeURIComponent(j.version));
  }).catch(function(){});}catch(e){}})();</script>
+<script>/* Loading watchdog (Dec 14): the loading screen must NEVER hang
+   forever. If the game hasn't booted in 15s (or a startup error hits),
+   say so plainly and offer tap-to-retry. Save is untouched either way. */
+(function(){function stuck(){try{var L=document.getElementById("loading");
+ if(!L||L.classList.contains("done"))return;
+ var pill=document.getElementById("loadPill");
+ if(pill)pill.textContent="⚠️ Taking too long — tap to try again";
+ L.style.pointerEvents="auto";L.style.cursor="pointer";
+ L.onclick=function(){location.replace(location.pathname+"?r="+Date.now())};
+ }catch(e){}}
+ window.addEventListener("error",function(){setTimeout(stuck,600)});
+ setTimeout(stuck,15000);})();</script>
 <meta name="theme-color" content="#1b3a6b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chuchee">
-<link rel="manifest" href="manifest.webmanifest?v=1.35.18">
-<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.18" fetchpriority="high">
+<link rel="manifest" href="manifest.webmanifest?v=1.35.19">
+<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.19" fetchpriority="high">
 <link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.17" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.17" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.17" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
@@ -125,7 +137,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.18";
+const W=420,H=760,VERSION="1.35.19";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -1789,7 +1801,7 @@ function applyDecay(){
       baseline instead of Chu's attention-gated cap. Asleep for a
       villager = bedtime hours or a power nap (no noon nap). */
    for(const npc of NPCS){const v=ensureVillagerNeeds(S.villagers[npc.id]);
-     const st=(typeof npcState!=="undefined")?npcState[npc.id]:null;
+     let st=null;try{st=npcState[npc.id];}catch(e){} // npcState is declared later (TDZ): typeof would throw on first load
      const vAsleep=(h>=22||h<6)||!!(st&&(st.powerNapUntil>now()||st.sleeping));
      const vAwake=vAsleep?0:step,vSleep=vAsleep?step:0;
      const vEff=vAwake+vSleep*0.08;
@@ -1828,7 +1840,7 @@ function applyDecay(){
    if(S.streak>=7)award("week");log("Day "+ageDays()+" with Chuchee 💙","chu");}
  S.last=t;save();}
 function ageDays(){return Math.max(1,Math.floor((now()-S.born)/864e5)+1);}
-applyDecay();
+try{applyDecay();}catch(e){console.error('applyDecay',e);} // a decay hiccup must never kill startup
 /* ---------- sprites (whole-frame only) ---------- */
 const IMG={};
 let _loadedSprites=0;
@@ -11512,6 +11524,7 @@ function sendCareSnapshot(force){
  }catch(e){}}
 /* ---------- init ---------- */
 (async()=>{
+ try{
  await Promise.all(SPRITES.map(loadImg)); // assets ready before reveal
  if(chu.room==="ar")chu.room="living";
  validateAllPositions(); // nobody inside/on furniture or the tree
@@ -11535,6 +11548,10 @@ function sendCareSnapshot(force){
  sendCareSnapshot(true);setInterval(()=>sendCareSnapshot(false),60000);
  document.addEventListener("visibilitychange",()=>{if(document.hidden){save();sendCareSnapshot(true);releaseWakeLock();}else{applyDecay();validateAllPositions();sendCareSnapshot(true);
    if(S.sleeping)ensureChuInBed();if(isBedtime())enforceBedtime();updateHUD();checkMatureCrops();checkUpdate();acquireWakeLock();}});
+ }catch(e){console.error('init',e); // reveal the game anyway — never trap nick on loading
+  try{requestAnimationFrame(loop);}catch(_){}
+  const L=$("loading");if(L){L.classList.add("done");setTimeout(()=>L.remove(),650);}
+  try{toast("⚠️ Startup hiccup — the village is still here 💙");}catch(_){}}
 })();
 </script>
 </body>
