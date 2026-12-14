@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.22";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.23";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -34,8 +34,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chuchee">
-<link rel="manifest" href="manifest.webmanifest?v=1.35.22">
-<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.22" fetchpriority="high">
+<link rel="manifest" href="manifest.webmanifest?v=1.35.23">
+<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.23" fetchpriority="high">
 <link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.17" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.17" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.17" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
@@ -137,7 +137,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.22";
+const W=420,H=760,VERSION="1.35.23";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -739,17 +739,45 @@ let windDownDay="";
 /* ---------- watering: twice a day, no more, no less ----------
    Soil dries out on a roughly half-day cycle, so crops MUST be watered
    twice daily (morning + later) to grow properly. Exactly two effective
-   waterings per plot per day; extra watering does nothing. Rain counts
-   as one watering. Missing waterings slows/pauses growth that day. */
+   waterings per plot per day; extra watering does nothing. Missing
+   waterings slows/pauses growth that day.
+   Rain rule (nick, Dec 14): Chu's garden is OUTDOORS — while it is
+   actually raining in Clinton, the rain waters it for her: moisture
+   full, BOTH daily waterings credited, no watering trip, no dry
+   penalty that day. Villagers' gardens are inside their greenhouses,
+   so rain does nothing for them; they still water twice daily
+   themselves. Snow/hail never water. */
+const isOutdoorPlot=p=>!!p&&S.plots.includes(p); // Chu's plots only
+function rainWateringNow(){ // actual rain falling now (storm rain counts)
+ const h=wxNow();
+ if(h)return h.precip>0.02&&(rainCode(h.code)||h.code>=95);
+ return (WX.precip||0)>0.02&&(rainCode(WX.code)||WX.code>=95);}
+function rainedOnDay(day){ // observed hourly rain that ET day (offline catch-up)
+ return (WX.hourly||[]).some(h=>h.t&&h.t.slice(0,10)===day&&h.precip>0.02&&(rainCode(h.code)||h.code>=95));}
 function ensureWaterDay(p){
  if(!p)return;
- const today=etDay();
+ const today=etDay(),outdoor=isOutdoorPlot(p);
  if(p.waterDay!==today){
-   // yesterday's missed waterings pause growth (0.25 day each)
-   if(p.waterDay&&(p.waterCount||0)<2)
-     p.dryPenalty=(p.dryPenalty||0)+(2-(p.waterCount||0))*0.25;
-   p.waterDay=today;p.waterCount=isRaining()?1:0;
-   if(isRaining())p.moisture=100;}}
+   // yesterday's missed waterings pause growth (0.25 day each) —
+   // never for Chu's outdoor plots on a day it rained
+   if(p.waterDay&&(p.waterCount||0)<2&&!(outdoor&&(p.rainDay===p.waterDay||rainedOnDay(p.waterDay)))){
+     const amt=(2-(p.waterCount||0))*0.25;
+     p.dryPenalty=(p.dryPenalty||0)+amt;
+     p.penaltyDay=p.waterDay;p.penaltyAmt=amt;} // refundable if rain data arrives late
+   p.waterDay=today;p.waterCount=0;}
+ if(outdoor&&rainWateringNow()){ // rain is watering her garden right now
+   p.waterCount=2;p.moisture=100;p.rainDay=today;}}
+function rainWaterTick(){ // after weather fetch + each decay tick
+ if(!S||!S.plots)return;
+ for(const p of S.plots){if(!p)continue;ensureWaterDay(p);
+   // weather data arrived after a penalty was charged for a rainy day: refund
+   if(p.penaltyDay&&rainedOnDay(p.penaltyDay)){
+     p.dryPenalty=Math.max(0,(p.dryPenalty||0)-(p.penaltyAmt||0));
+     p.penaltyDay=null;p.penaltyAmt=0;}}
+ if(rainWateringNow()&&S.rainWaterDay!==etDay()&&S.plots.some(Boolean)){
+   S.rainWaterDay=etDay();
+   try{if(!S.sleeping)say("Rain's watering my garden for me! 🌧️🌱",3.6);}catch(e){}
+   try{logChu("rainwater","Rain watered Chu's garden — no watering trip needed 🌧️🌱",720);}catch(e){}}}
 const canWater=p=>{ensureWaterDay(p);return p&&(p.waterCount||0)<2;};
 function waterPlot(p){ // returns true only for an effective watering
  if(!canWater(p))return false;
@@ -770,7 +798,7 @@ async function fetchWeather(){try{
  const hourly=(j.hourly?.time||[]).map((t,k)=>({t,precip:j.hourly.precipitation[k]||0,code:j.hourly.weather_code[k],prob:j.hourly.precipitation_probability?.[k]??null,snowfall:j.hourly.snowfall?.[k]||0,temp:j.hourly.temperature_2m?.[k]??null}));
  WX={temp:Math.round(j.current.temperature_2m),code:c,label:l,icon:i,
      precip:j.current.precipitation||0,snowfallNow:j.current.snowfall||0,currentKnown:true,hourly};
- try{snowCoverTick();}catch(e){}}catch(e){}}
+ try{snowCoverTick();}catch(e){}try{rainWaterTick();}catch(e){}}catch(e){}}
 fetchWeather();setInterval(fetchWeather,15*60*1000);
 function wxNow(){ // forecast entry for the current Eastern hour
  if(!WX.hourly?.length)return null;
@@ -1871,11 +1899,15 @@ function applyDecay(){
      ", harvested ×"+gTotal.harvested+", planted ×"+gTotal.planted+" 🌻");
    if(mins>120){const hh=etHourAt(t);S.sleeping=scheduledSleep(hh);
      S.sleepKind=hh>=22||hh<6?"bedtime":hh>=12&&hh<14?"noon":undefined;}}
- // garden moisture / rain watering (villager plots; Chu's tended above offline)
- for(const p of[...(offline?[]:S.plots),...NPCS.flatMap(n=>S.villagers[n.id].plots)]){
+ // garden moisture: rain waters Chu's OUTDOOR plots (both waterings);
+ // villager greenhouse plots get nothing from rain — they water themselves
+ try{rainWaterTick();}catch(e){}
+ for(const p of S.plots){if(!p)continue;ensureWaterDay(p);
+   if(rainWateringNow())p.moisture=100;
+   else if(!offline)p.moisture=clamp((p.moisture??70)-mins*0.14,0,100);}
+ for(const p of NPCS.flatMap(n=>S.villagers[n.id].plots)){
    if(!p)continue;ensureWaterDay(p);
-   if(isRaining()){p.moisture=100;if((p.waterCount||0)<1)p.waterCount=1;}
-   else p.moisture=clamp((p.moisture??70)-mins*0.14,0,100);}
+   p.moisture=clamp((p.moisture??70)-mins*0.14,0,100);}
  const today=etDay();
  if(S.lastDay!==today){const y=new Date(Date.now()-864e5);
    const yStr=new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York"}).format(y);
@@ -6258,7 +6290,8 @@ function actWater(plotIdx){
  let targets=plotIdx!=null?[plotIdx]:plotsNeedingWater(S.plots);
  targets=targets.filter(i=>S.plots[i]&&canWater(S.plots[i]));
  if(!targets.length){
-   say(S.plots.some(Boolean)?"Already watered twice today! 💧💧":"Nothing planted yet! 🌱");
+   say(rainWateringNow()&&S.plots.some(Boolean)?"Rain's watering my garden for me! 🌧️🌱":
+     S.plots.some(Boolean)?"Already watered twice today! 💧💧":"Nothing planted yet! 🌱");
    return;}
  convince("water",()=>{let i=0;
    const next=()=>{if(i>=targets.length){say("Watered! Twice a day keeps them growing 💧🌱");
@@ -6280,7 +6313,7 @@ function actPlant(plotIdx,seedId){
    chuGo("garden",[x,y+52],()=>actPlant(plotIdx,seedId));return;}
  if(!pl.seasons.includes(season())){toast(pl.name+" can't grow in "+season()+"!");return;}
  if((S.inv.seeds[seedId]||0)<=0){toast("No "+pl.name+" seeds!");return;}
- S.inv.seeds[seedId]--;S.plots[plotIdx]={id:seedId,plantedAt:now(),moisture:80,notified:false,waterDay:etDay(),waterCount:0,dryPenalty:0};
+ S.inv.seeds[seedId]--;S.plots[plotIdx]={id:seedId,plantedAt:now(),moisture:rainWateringNow()?100:80,notified:false,waterDay:etDay(),waterCount:rainWateringNow()?2:0,rainDay:rainWateringNow()?etDay():undefined,dryPenalty:0};
  sfx("plant","garden");say("Grow big and strong! "+pl.icon);log("Chu planted "+pl.name+" "+pl.icon,"chu");afterCare();closePanel();}
 function actHarvest(plotIdx){const p=S.plots[plotIdx];if(!p)return;
  const pl=plantById(p.id);
@@ -7528,7 +7561,7 @@ clover:{
  greeting:["Hop hop! Hi Chuchee! 🐰","Hiii! Race you to the garden!","Oh! A friend! Best day!","Bounce bounce, hello!","Hi hi hi! Smell my flowers?"],
  shop:["Flower stand's open! 🌸","Rare seeds today, even out of season!","I pay top coin for pretty flowers!","Daisies! Tulips! Snowdrops!","A bouquet fixes any day."],
  garden:["Watered twice, plants are HAPPY! 💧","My carrots are crunching along 🥕","Look look, a sprout!","Gardening is just playing in dirt.","Harvest race, me vs you!"],
- weather:["{weather}! Perfect hopping weather!","{season} flowers are my favorite!","Rain waters my garden for me!","Sunshine makes petals glow.","Wind tickles my ears!"],
+ weather:["{weather}! Perfect hopping weather!","{season} flowers are my favorite!","Rain on the greenhouse roof sounds so cozy!","Sunshine makes petals glow.","Wind tickles my ears!"],
  friendship:["Friends are like flowers, water them!","Mochi's cake + my flowers = perfect.","Pip and I watch clouds together.","Bramble always saves me seeds.","You're my favorite visitor!"],
  time:["{phase} hop time!","Morning dew on the petals!","Evening flowers smell sweetest.","Nap? Never heard of it. …maybe.","Another bouncy {phase}!"],
  storm:["Storm! Inside with my flowers 🌩️","My poor petals… stay strong!","No hopping in thunder, nope.","Blanket fort until it passes!","Hope the garden's okay…"],
@@ -7604,7 +7637,7 @@ function reactionLine(charId,partnerId,ctx){
 const WX_LINES={
  rain:{chu:["Rainy day… puddle paws later? 🌧️","Inside cozy day, I think. 🏠","My garden is drinking it up! 💧"],
   mochi:["Rain means cocoa sales go up. ☕","Good baking weather, mrrp.","Wet paws stay outside the bakery!"],
-  clover:["Rain waters my garden for me! 💧","Puddle hopping, but carefully!","My petals love a drink. 🌸"],
+  clover:["My greenhouse flowers still need me, rain or not! 💧","Puddle hopping, but carefully!","My petals love a drink. 🌸"],
   pip:["Rain makes puddle mirrors. 🌧️","Wings folded, songs inside today.","The clouds are singing low today."],
   bramble:["Rainy days, folks buy soup things.","Shop's dry, come on in. 🦊","Umbrellas by the door, friends."],
   penny:["Rainy days are for reconciling. 🦉","Ledger dry, tea warm, all tidy.","Mind the wet steps, friend."],
