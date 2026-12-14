@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.17";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.18";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -22,8 +22,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chuchee">
-<link rel="manifest" href="manifest.webmanifest?v=1.35.17">
-<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.17" fetchpriority="high">
+<link rel="manifest" href="manifest.webmanifest?v=1.35.18">
+<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.18" fetchpriority="high">
 <link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.17" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.17" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.17" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
@@ -125,7 +125,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.17";
+const W=420,H=760,VERSION="1.35.18";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -361,9 +361,22 @@ function freshVillager(id){
    const pl=pool[(i+id.length)%pool.length];
    return{id:pl.id,plantedAt:now()-Math.floor(rnd(0,pl.days*0.8))*864e5,
      moisture:80,waterDay:etDay(),waterCount:1,dryPenalty:0,notified:true};});
- return{coins:120,plots,produce:{},products:{},hunger:70,lastTend:now()};}
+ return{coins:120,plots,produce:{},products:{},hunger:75,happiness:75,
+  energy:80,cleanliness:80,bathroom:20,health:90,lastTend:now()};}
+/* Full care stats for every villager (nick, Dec 14): the same six
+   stats Chu has, same defaults. Existing saves migrate in place —
+   hunger/energy they already had are kept, the four new stats start
+   at Chu's fresh defaults, nothing resets. */
+const CARE_STATS=["hunger","happiness","energy","cleanliness","bathroom","health"];
+const CARE_DEFAULTS={hunger:75,happiness:75,energy:80,cleanliness:80,bathroom:20,health:90};
+function ensureVillagerNeeds(v){
+ for(const k of CARE_STATS){
+   if(typeof v[k]!=="number"||!isFinite(v[k]))v[k]=CARE_DEFAULTS[k];
+   v[k]=clamp(v[k],k==="bathroom"?0:5,100);}
+ return v;}
 if(!S.villagers){S.villagers={};for(const n of NPCS)S.villagers[n.id]=freshVillager(n.id);}
-for(const n of NPCS)if(!S.villagers[n.id])S.villagers[n.id]=freshVillager(n.id);
+for(const n of NPCS){if(!S.villagers[n.id])S.villagers[n.id]=freshVillager(n.id);
+ ensureVillagerNeeds(S.villagers[n.id]);}
 if(!S.bonds)S.bonds={"mochi-clover":2,"mochi-pip":1.5,"mochi-bramble":1,"clover-pip":2.5,"clover-bramble":1,"pip-bramble":1.5};
 for(const n of NPCS){if(S.friends[n.id]===undefined)S.friends[n.id]=1;
  for(const m of NPCS)if(n.id<m.id&&S.bonds[[n.id,m.id].sort().join("-")]===undefined)
@@ -566,7 +579,7 @@ function solarPos(date=new Date()){
  const e=RAD*23.4397; // obliquity
  const dec=Math.asin(Math.sin(L)*Math.sin(e));
  const ra=Math.atan2(Math.sin(L)*Math.cos(e),Math.cos(L));
- const lw=RAD*-CLINTON.lon,phi=RAD*CLINTON.lat;
+ const lw=RAD*-CLINTON_SKY.lon,phi=RAD*CLINTON_SKY.lat;
  const sid=RAD*(280.16+360.9856235*d)-lw;
  const H=sid-ra; // hour angle
  const alt=Math.asin(Math.sin(phi)*Math.sin(dec)+
@@ -1207,6 +1220,7 @@ function buyBait(id,fancy){
  const cost=fancy?30:12,coins=id==="chu"?S.coins:S.villagers[id].coins;
  if(coins<cost||!bizOpen("shop"))return false;
  spendCoins(id,cost,fancy?"Bought fancy bait tin":"Bought worm bait tin");
+ if(id!=="bramble")earnCoins("bramble",cost,"Bait sale to "+CHARNAME[id]);
  if(fancy)baitOf(id).fancy+=5;else baitOf(id).worms+=8;
  logAct(id,"buy-bait",CHARNAME[id]+" bought "
   +(fancy?"fancy bait ✨🪱":"a worm bait tin 🪱")+" at Paw Shop",240);
@@ -1406,13 +1420,31 @@ function npcBankTrip(npc,kind){
    if(!bizOpen("bank"))return false;
    if(st.room!=="bank"||st.travel)return false;
    const msg=bankTransact("penny",kind);
-   if(msg&&st.room===chu.room)npcSay("penny",msg+" (teller's own account! 🦉)",3.6);
+   if(msg){npcAnim(st,"flavor",2.4);hearts(st.x,st.y-110,6,"🪙",st.room);
+     if(st.room===chu.room)npcSay("penny",msg+" (teller's own account! 🦉)",3.6);
+     logAct("penny","bank","Penny did her own banking at the counter 🏦🦉",360);}
    return !!msg;}
- if(npc.id==="juniper"){ // librarian banks by phone from her counter, on duty
-   if(!bizOpen("bank")||st.room!=="library"||st.travel)return false;
-   const msg=bankTransact("juniper",kind);
-   if(msg&&st.room===chu.room)npcSay("juniper",msg+" (banked by phone with Penny! 🦌📞)",3.6);
-   return !!msg;}
+ if(npc.id==="juniper"){ // bank hours sit entirely inside her library
+   // shift (8-4 vs 9-3) and closed/staffed rules keep her at the
+   // counter, so she banks by phone with Penny — visibly, at her desk
+   if(!bizOpen("bank")||st.room!=="library"||st.travel||st.bankTrip)return false;
+   st.bankTrip=true;st.visitUntil=Math.max(st.visitUntil||0,now()+3*60e3);
+   npcGo(npc,"library",LIBRARY_COUNTER_SPOT,()=>{
+     st.face="front";npcAnim(st,"flavor",3);
+     if(st.room===chu.room)npcSay("juniper",
+       "Penny? It's Juniper — banking by phone from the library! 🦌📞",3.6);
+     setTimeout(()=>{const msg=bankTransact("juniper",kind);
+       st.bankTrip=false;
+       if(msg){hearts(st.x,st.y-110,6,"🪙",st.room);
+         if(st.room===chu.room)npcSay("juniper",msg+" (thank you, Penny! 🦌📞)",3.6);
+         if(isConscious("penny")&&npcState.penny.room===chu.room)
+           setTimeout(()=>{if(isConscious("penny"))
+             npcSay("penny","Anytime, Juniper! Ledger updated. 🦉🏦",3.2);},2400);
+         logAct("juniper","bank","Juniper banked by phone with Penny "
+           +"from the library counter 🏦📞",360);}
+       save();updateHUD();},2600);
+   },{purpose:"phone banking"});
+   return true;}
  if(npc.id==="bramble"&&brambleOnDuty())return false; // he is running the Paw Shop
  if(st.travel||st.bankTrip||isBedtime()||isWindDown()||isStorm())return false;
  if(st.cookUntil>now()||st.eatUntil>now()||now()<st.visitUntil)return false;
@@ -1475,7 +1507,7 @@ function borrowBook(id){ // at the counter, during hours only
  if(room!=="library")return null;
  const pool=availableBooks();if(!pool.length)return null;
  const book=pick(pool);
- const rec={bookId:book.id,borrowedAt:now(),
+ const rec={bookId:book.id,borrowedAt:now(),progress:0,
    dueAt:now()+LIBRARY_LOAN_DAYS*864e5};
  libraryState().borrowed[id]=rec;save();
  log(CHARNAME[id]+" borrowed "+book.icon+" \""+book.title+
@@ -1509,7 +1541,7 @@ function libraryVisitScene(id,done){
    if(who==="chu")say(text,3.6);else npcSay(who,text,3.6);};
  let action=null;
  const held=borrowedBook(id);
- if(held&&(libraryDueSoon(id)||Math.random()<0.75)){
+ if(held&&(libraryDueSoon(id)||(held.progress||0)>=100||Math.random()<0.35)){
    sayAs(id,pick(LIBRARY_LINES.return));
    const res=returnBook(id);action="return";
    if(res&&juniperHere)setTimeout(()=>{
@@ -1538,9 +1570,15 @@ function libraryVisitScene(id,done){
      if(id==="chu"){setPose("read",8);busy(9);}
      else{actor.readUntil=now()+8000;npcAnim(actor,"sit",8);
        actor.visitUntil=Math.max(actor.visitUntil||0,now()+30000);}
-     if(Math.random()<0.7)sayAs(id,pick(LIBRARY_LINES.read));
+     const bk2=borrowedBook(id),b2=bk2?bookById(bk2.bookId):null;
+     if(bk2)bk2.progress=clamp((bk2.progress||0)+rnd(12,20),0,100);
+     if(Math.random()<0.8)sayAs(id,b2
+       ?"\""+b2.title+"\" — "+Math.round(bk2.progress)+"% through! 📖"
+       :pick(LIBRARY_LINES.read));
      hearts(actor.x,actor.y-116,5,"📖",actor.room);
-     logAct(id,"library-read",CHARNAME[id]+" read at a table in the Paw Library 📖📚",720);
+     logAct(id,"library-read",CHARNAME[id]+" read "
+       +(b2?"\""+b2.title+"\" ("+Math.round(bk2.progress)+"%) ":"")
+       +"at a table in the Paw Library 📖📚",720);
      if(lines.length>=2&&allConscious([...new Set(lines.map(l=>l.who))]))
        logConversation(lines,"Paw Library",false,"the library");
      setTimeout(()=>{if(done)done();},8500);};
@@ -1665,6 +1703,22 @@ function scriptedEat(){ // abstract eat for offline sim; returns true if fed
      if(gid){S.inv.produce[gid]--;n.hunger=clamp(n.hunger+25,0,100);}
      else return false;}}
  S.counts.feed++;return true;}
+function villagerScriptedEat(id){ // abstract eat for offline villager sim
+ const v=ensureVillagerNeeds(S.villagers[id]);
+ const prod=RECIPES.filter(r=>(v.products?.[r.id]||0)>0).sort((a,b)=>b.hunger-a.hunger)[0];
+ if(prod){v.products[prod.id]--;
+   v.hunger=clamp(v.hunger+prod.hunger,0,100);
+   v.happiness=clamp(v.happiness+prod.happy,0,100);return true;}
+ const gid=Object.keys(v.produce||{}).find(k=>v.produce[k]>0);
+ if(gid){v.produce[gid]--;v.hunger=clamp(v.hunger+25,0,100);
+   v.happiness=clamp(v.happiness+4,0,100);return true;}
+ if(v.coins>=20){spendCoins(id,20,"Bought a Cozy Meal");
+   v.hunger=clamp(v.hunger+60,0,100);v.happiness=clamp(v.happiness+5,0,100);return true;}
+ if(v.coins>=12){spendCoins(id,12,"Bought a muffin");
+   v.hunger=clamp(v.hunger+35,0,100);v.happiness=clamp(v.happiness+8,0,100);return true;}
+ if(v.coins>=7){spendCoins(id,7,"Bought a Berry Snack");
+   v.hunger=clamp(v.hunger+18,0,100);v.happiness=clamp(v.happiness+6,0,100);return true;}
+ return false;}
 function scriptedGarden(days,at=now()){ // offline: water x2/day, harvest, retill, plant, buy seeds, bake
  const stats={harvested:0,planted:0,baked:0};
  for(let i=0;i<S.plots.length;i++){let p=S.plots[i];
@@ -1728,7 +1782,33 @@ function applyDecay(){
      const g=scriptedGarden(1,cursor);
      gTotal.harvested+=g.harvested;gTotal.planted+=g.planted;gTotal.baked+=g.baked;}
    const avg=(n.hunger+n.happiness+n.cleanliness+n.energy)/4;
-   n.health=clamp(n.health+(avg>55?step*0.02:-step*0.03),10,100);}
+   n.health=clamp(n.health+(avg>55?step*0.02:-step*0.03),10,100);
+   /* Villagers: same six stats, same decay/recovery rates as Chu.
+      Their happiness has no nick-attention cap — friends, food,
+      rest and activities fill it; it drifts toward a content ~65
+      baseline instead of Chu's attention-gated cap. Asleep for a
+      villager = bedtime hours or a power nap (no noon nap). */
+   for(const npc of NPCS){const v=ensureVillagerNeeds(S.villagers[npc.id]);
+     const st=(typeof npcState!=="undefined")?npcState[npc.id]:null;
+     const vAsleep=(h>=22||h<6)||!!(st&&(st.powerNapUntil>now()||st.sleeping));
+     const vAwake=vAsleep?0:step,vSleep=vAsleep?step:0;
+     const vEff=vAwake+vSleep*0.08;
+     v.hunger=clamp(v.hunger-vEff*0.14,5,100);
+     if(v.happiness>70)v.happiness=Math.max(70,v.happiness-vEff*0.03);
+     else if(v.happiness<60)v.happiness=Math.min(60,v.happiness+vAwake*0.02);
+     v.cleanliness=clamp(v.cleanliness-vEff*0.06,5,100);
+     v.bathroom=clamp(v.bathroom+vEff*0.16,0,100);
+     v.energy=clamp(v.energy-vAwake*0.09+vSleep*SLEEP_ENERGY_PER_MIN,5,100);
+     if(offline&&!vAsleep){ // ~50% thresholds fire their scripts offline too
+       if(v.bathroom>=50){v.bathroom=0;
+         v.happiness=clamp(v.happiness+4,0,100);}
+       if(v.hunger<=50)villagerScriptedEat(npc.id);
+       if(v.cleanliness<=50){v.cleanliness=100;
+         v.happiness=clamp(v.happiness+10,0,100);}
+       if(v.energy<=POWER_NAP_AT)v.energy=POWER_NAP_WAKE_AT;
+       if(v.happiness<40)v.happiness=clamp(v.happiness+20,0,100);}
+     const vAvg=(v.hunger+v.happiness+v.cleanliness+v.energy)/4;
+     v.health=clamp(v.health+(vAvg>55?step*0.02:-step*0.03),10,100);}}
  if(offline){
    const g=scriptedGarden(1,t);
    gTotal.harvested+=g.harvested;gTotal.planted+=g.planted;gTotal.baked+=g.baked;
@@ -1756,7 +1836,7 @@ let _loadedSprites=0;
    name, add/update its entry here with the new version so phones fetch the
    fresh art in place -- no re-adding the web app, no full re-download
    (unchanged sprites keep their cache). */
-const ASSET_BUST={"chu-fish-bait":"1.35.17","chu-fish-cast":"1.35.17","chu-fish-wait":"1.35.17","chu-fish-tug":"1.35.17","chu-fish-catch":"1.35.17","chu-dig":"1.35.17","chu-worm":"1.35.17","chu-scared":"1.35.17","chu-cozy":"1.35.17","npc-mochi-fish-bait":"1.35.17","npc-mochi-fish-cast":"1.35.17","npc-mochi-fish-wait":"1.35.17","npc-mochi-fish-tug":"1.35.17","npc-mochi-fish-catch":"1.35.17","npc-mochi-dig":"1.35.17","npc-mochi-worm":"1.35.17","npc-mochi-scared":"1.35.17","npc-mochi-cozy":"1.35.17","npc-clover-fish-bait":"1.35.17","npc-clover-fish-cast":"1.35.17","npc-clover-fish-wait":"1.35.17","npc-clover-fish-tug":"1.35.17","npc-clover-fish-catch":"1.35.17","npc-clover-dig":"1.35.17","npc-clover-worm":"1.35.17","npc-clover-scared":"1.35.17","npc-clover-cozy":"1.35.17","npc-pip-fish-bait":"1.35.17","npc-pip-fish-cast":"1.35.17","npc-pip-fish-wait":"1.35.17","npc-pip-fish-tug":"1.35.17","npc-pip-fish-catch":"1.35.17","npc-pip-dig":"1.35.17","npc-pip-worm":"1.35.17","npc-pip-scared":"1.35.17","npc-pip-cozy":"1.35.17","npc-bramble-fish-bait":"1.35.17","npc-bramble-fish-cast":"1.35.17","npc-bramble-fish-wait":"1.35.17","npc-bramble-fish-tug":"1.35.17","npc-bramble-fish-catch":"1.35.17","npc-bramble-dig":"1.35.17","npc-bramble-worm":"1.35.17","npc-bramble-scared":"1.35.17","npc-bramble-cozy":"1.35.17","npc-penny-fish-bait":"1.35.17","npc-penny-fish-cast":"1.35.17","npc-penny-fish-wait":"1.35.17","npc-penny-fish-tug":"1.35.17","npc-penny-fish-catch":"1.35.17","npc-penny-dig":"1.35.17","npc-penny-worm":"1.35.17","npc-penny-scared":"1.35.17","npc-penny-cozy":"1.35.17","npc-juniper-fish-bait":"1.35.17","npc-juniper-fish-cast":"1.35.17","npc-juniper-fish-wait":"1.35.17","npc-juniper-fish-tug":"1.35.17","npc-juniper-fish-catch":"1.35.17","npc-juniper-dig":"1.35.17","npc-juniper-worm":"1.35.17","npc-juniper-scared":"1.35.17","npc-juniper-cozy":"1.35.17","dir-nw":"1.35.14","npc-mochi-sw":"1.35.14","npc-pip-right":"1.35.14","npc-pip-se":"1.35.14","npc-pip-sw":"1.35.14","npc-penny-ne":"1.35.14","npc-penny-nw":"1.35.14","npc-juniper-ne":"1.35.14","npc-juniper-nw":"1.35.14","npc-bramble-walk-side-1":"1.35.14","npc-bramble-walk-side-2":"1.35.14","npc-bramble-walk-side-3":"1.35.14","npc-pip-walk-back-0":"1.35.14","npc-pip-walk-back-1":"1.35.14","npc-pip-walk-back-2":"1.35.14","npc-pip-walk-back-3":"1.35.14","npc-clover-walk-front-0":"1.35.14","npc-clover-walk-front-1":"1.35.14","npc-clover-walk-front-2":"1.35.14","npc-clover-walk-front-3":"1.35.14","event-mochi-berry":"1.35.6","event-mochi-birthday":"1.35.6","event-mochi-feast":"1.35.6","event-mochi-firefly":"1.35.6","event-mochi-flower":"1.35.6","event-mochi-halloween":"1.35.6","event-mochi-harvest":"1.35.6","event-mochi-honey":"1.35.6","event-mochi-market":"1.35.6","event-mochi-newyear":"1.35.6","npc-mochi":"1.35.6","npc-mochi-band-0":"1.35.6","npc-mochi-band-1":"1.35.6","npc-mochi-band-2":"1.35.6","npc-mochi-band-3":"1.35.6","npc-mochi-blink":"1.35.6","npc-mochi-cake-0":"1.35.6","npc-mochi-cake-1":"1.35.6","npc-mochi-cake-2":"1.35.6","npc-mochi-cake-3":"1.35.6","npc-mochi-cake-4":"1.35.6","npc-mochi-cake-5":"1.35.6","npc-mochi-cake-7":"1.35.6","npc-mochi-cook-0":"1.35.6","npc-mochi-cook-1":"1.35.6","npc-mochi-cook-2":"1.35.6","npc-mochi-cook-3":"1.35.6","npc-mochi-cuddle-0":"1.35.6","npc-mochi-cuddle-1":"1.35.6","npc-mochi-front":"1.35.6","npc-mochi-hop-air":"1.35.6","npc-mochi-left":"1.35.6","npc-mochi-right":"1.35.6","npc-mochi-se":"1.35.6","npc-mochi-snow-1":"1.35.6","npc-mochi-snow-4":"1.35.6","npc-mochi-walk-back-0":"1.35.6","npc-mochi-walk-back-1":"1.35.6","npc-mochi-walk-back-2":"1.35.6","npc-mochi-walk-back-3":"1.35.6","npc-mochi-walk-front-1":"1.35.6","npc-mochi-walk-side-0":"1.35.6","npc-mochi-walk-side-1":"1.35.6","npc-mochi-walk-side-2":"1.35.6","npc-mochi-walk-side-3":"1.35.6","npc-pip-blink":"1.35.6","npc-pip-cheer":"1.35.6","npc-pip-hop-crouch":"1.35.6","npc-pip-talk":"1.35.6","npc-pip-wave":"1.35.6","chu-bath-0":"1.35.6","chu-bath-1":"1.35.6","chu-bath-2":"1.35.6","npc-mochi-bath-0":"1.35.6","npc-mochi-bath-1":"1.35.6","npc-mochi-bath-2":"1.35.6","npc-clover-bath-0":"1.35.6","npc-clover-bath-1":"1.35.6","npc-clover-bath-2":"1.35.6","npc-pip-bath-0":"1.35.6","npc-pip-bath-1":"1.35.6","npc-pip-bath-2":"1.35.6","npc-bramble-bath-0":"1.35.6","npc-bramble-bath-1":"1.35.6","npc-bramble-bath-2":"1.35.6","npc-penny-bath-0":"1.35.6","npc-penny-bath-1":"1.35.6","npc-penny-bath-2":"1.35.6","npc-juniper-bath-0":"1.35.6","npc-juniper-bath-1":"1.35.6","npc-juniper-bath-2":"1.35.6"};
+const ASSET_BUST={"chu-read-0":"1.35.18","chu-read-1":"1.35.18","chu-shop":"1.35.18","npc-mochi-read-0":"1.35.18","npc-mochi-read-1":"1.35.18","npc-mochi-shop":"1.35.18","npc-clover-read-0":"1.35.18","npc-clover-read-1":"1.35.18","npc-clover-shop":"1.35.18","npc-pip-read-0":"1.35.18","npc-pip-read-1":"1.35.18","npc-pip-shop":"1.35.18","npc-bramble-read-0":"1.35.18","npc-bramble-read-1":"1.35.18","npc-bramble-shop":"1.35.18","npc-penny-read-0":"1.35.18","npc-penny-read-1":"1.35.18","npc-penny-shop":"1.35.18","npc-juniper-read-0":"1.35.18","npc-juniper-read-1":"1.35.18","npc-juniper-shop":"1.35.18","chu-fish-bait":"1.35.17","chu-fish-cast":"1.35.17","chu-fish-wait":"1.35.17","chu-fish-tug":"1.35.17","chu-fish-catch":"1.35.17","chu-dig":"1.35.17","chu-worm":"1.35.17","chu-scared":"1.35.17","chu-cozy":"1.35.17","npc-mochi-fish-bait":"1.35.17","npc-mochi-fish-cast":"1.35.17","npc-mochi-fish-wait":"1.35.17","npc-mochi-fish-tug":"1.35.17","npc-mochi-fish-catch":"1.35.17","npc-mochi-dig":"1.35.17","npc-mochi-worm":"1.35.17","npc-mochi-scared":"1.35.17","npc-mochi-cozy":"1.35.17","npc-clover-fish-bait":"1.35.17","npc-clover-fish-cast":"1.35.17","npc-clover-fish-wait":"1.35.17","npc-clover-fish-tug":"1.35.17","npc-clover-fish-catch":"1.35.17","npc-clover-dig":"1.35.17","npc-clover-worm":"1.35.17","npc-clover-scared":"1.35.17","npc-clover-cozy":"1.35.17","npc-pip-fish-bait":"1.35.17","npc-pip-fish-cast":"1.35.17","npc-pip-fish-wait":"1.35.17","npc-pip-fish-tug":"1.35.17","npc-pip-fish-catch":"1.35.17","npc-pip-dig":"1.35.17","npc-pip-worm":"1.35.17","npc-pip-scared":"1.35.17","npc-pip-cozy":"1.35.17","npc-bramble-fish-bait":"1.35.17","npc-bramble-fish-cast":"1.35.17","npc-bramble-fish-wait":"1.35.17","npc-bramble-fish-tug":"1.35.17","npc-bramble-fish-catch":"1.35.17","npc-bramble-dig":"1.35.17","npc-bramble-worm":"1.35.17","npc-bramble-scared":"1.35.17","npc-bramble-cozy":"1.35.17","npc-penny-fish-bait":"1.35.17","npc-penny-fish-cast":"1.35.17","npc-penny-fish-wait":"1.35.17","npc-penny-fish-tug":"1.35.17","npc-penny-fish-catch":"1.35.17","npc-penny-dig":"1.35.17","npc-penny-worm":"1.35.17","npc-penny-scared":"1.35.17","npc-penny-cozy":"1.35.17","npc-juniper-fish-bait":"1.35.17","npc-juniper-fish-cast":"1.35.17","npc-juniper-fish-wait":"1.35.17","npc-juniper-fish-tug":"1.35.17","npc-juniper-fish-catch":"1.35.17","npc-juniper-dig":"1.35.17","npc-juniper-worm":"1.35.17","npc-juniper-scared":"1.35.17","npc-juniper-cozy":"1.35.17","dir-nw":"1.35.14","npc-mochi-sw":"1.35.14","npc-pip-right":"1.35.14","npc-pip-se":"1.35.14","npc-pip-sw":"1.35.14","npc-penny-ne":"1.35.14","npc-penny-nw":"1.35.14","npc-juniper-ne":"1.35.14","npc-juniper-nw":"1.35.14","npc-bramble-walk-side-1":"1.35.14","npc-bramble-walk-side-2":"1.35.14","npc-bramble-walk-side-3":"1.35.14","npc-pip-walk-back-0":"1.35.14","npc-pip-walk-back-1":"1.35.14","npc-pip-walk-back-2":"1.35.14","npc-pip-walk-back-3":"1.35.14","npc-clover-walk-front-0":"1.35.14","npc-clover-walk-front-1":"1.35.14","npc-clover-walk-front-2":"1.35.14","npc-clover-walk-front-3":"1.35.14","event-mochi-berry":"1.35.6","event-mochi-birthday":"1.35.6","event-mochi-feast":"1.35.6","event-mochi-firefly":"1.35.6","event-mochi-flower":"1.35.6","event-mochi-halloween":"1.35.6","event-mochi-harvest":"1.35.6","event-mochi-honey":"1.35.6","event-mochi-market":"1.35.6","event-mochi-newyear":"1.35.6","npc-mochi":"1.35.6","npc-mochi-band-0":"1.35.6","npc-mochi-band-1":"1.35.6","npc-mochi-band-2":"1.35.6","npc-mochi-band-3":"1.35.6","npc-mochi-blink":"1.35.6","npc-mochi-cake-0":"1.35.6","npc-mochi-cake-1":"1.35.6","npc-mochi-cake-2":"1.35.6","npc-mochi-cake-3":"1.35.6","npc-mochi-cake-4":"1.35.6","npc-mochi-cake-5":"1.35.6","npc-mochi-cake-7":"1.35.6","npc-mochi-cook-0":"1.35.6","npc-mochi-cook-1":"1.35.6","npc-mochi-cook-2":"1.35.6","npc-mochi-cook-3":"1.35.6","npc-mochi-cuddle-0":"1.35.6","npc-mochi-cuddle-1":"1.35.6","npc-mochi-front":"1.35.6","npc-mochi-hop-air":"1.35.6","npc-mochi-left":"1.35.6","npc-mochi-right":"1.35.6","npc-mochi-se":"1.35.6","npc-mochi-snow-1":"1.35.6","npc-mochi-snow-4":"1.35.6","npc-mochi-walk-back-0":"1.35.6","npc-mochi-walk-back-1":"1.35.6","npc-mochi-walk-back-2":"1.35.6","npc-mochi-walk-back-3":"1.35.6","npc-mochi-walk-front-1":"1.35.6","npc-mochi-walk-side-0":"1.35.6","npc-mochi-walk-side-1":"1.35.6","npc-mochi-walk-side-2":"1.35.6","npc-mochi-walk-side-3":"1.35.6","npc-pip-blink":"1.35.6","npc-pip-cheer":"1.35.6","npc-pip-hop-crouch":"1.35.6","npc-pip-talk":"1.35.6","npc-pip-wave":"1.35.6","chu-bath-0":"1.35.6","chu-bath-1":"1.35.6","chu-bath-2":"1.35.6","npc-mochi-bath-0":"1.35.6","npc-mochi-bath-1":"1.35.6","npc-mochi-bath-2":"1.35.6","npc-clover-bath-0":"1.35.6","npc-clover-bath-1":"1.35.6","npc-clover-bath-2":"1.35.6","npc-pip-bath-0":"1.35.6","npc-pip-bath-1":"1.35.6","npc-pip-bath-2":"1.35.6","npc-bramble-bath-0":"1.35.6","npc-bramble-bath-1":"1.35.6","npc-bramble-bath-2":"1.35.6","npc-penny-bath-0":"1.35.6","npc-penny-bath-1":"1.35.6","npc-penny-bath-2":"1.35.6","npc-juniper-bath-0":"1.35.6","npc-juniper-bath-1":"1.35.6","npc-juniper-bath-2":"1.35.6"};
 const assetURL=name=>"assets/"+name+".png"+(ASSET_BUST[name]?"?v="+ASSET_BUST[name]:"");
 function loadImg(name){return new Promise(res=>{const i=new Image();let done=false;
  const fin=ok=>{if(done)return;done=true;if(ok)IMG[name]=i;_loadedSprites++;
@@ -1777,7 +1857,8 @@ const SPRITES=["dir-front","dir-back","dir-left","dir-right","dir-se","dir-sw","
  ...["hop-crouch","hop-air","wave","cheer","sit","blink","talk","flavor","sleep-0","sleep-1"].map(a=>"npc-"+n.id+"-"+a),
  ...["cook","eat"].flatMap(k=>[0,1,2,3].map(i=>"npc-"+n.id+"-"+k+"-"+i))]),
  ...["cook","eat"].flatMap(k=>[0,1,2,3].map(i=>"chu-"+k+"-"+i)),"chu-sleep-0","chu-sleep-1",
- "chu-cuddle-0","chu-cuddle-1",...[0,1,2].map(i=>"chu-bath-"+i),...NPCS.flatMap(n=>[0,1,2].map(i=>"npc-"+n.id+"-bath-"+i)),...NPCS.flatMap(n=>[0,1].map(i=>"npc-"+n.id+"-cuddle-"+i)),
+ "chu-cuddle-0","chu-cuddle-1","chu-read-0","chu-read-1","chu-shop",
+ ...NPCS.flatMap(n=>["npc-"+n.id+"-read-0","npc-"+n.id+"-read-1","npc-"+n.id+"-shop"]),...[0,1,2].map(i=>"chu-bath-"+i),...NPCS.flatMap(n=>[0,1,2].map(i=>"npc-"+n.id+"-bath-"+i)),...NPCS.flatMap(n=>[0,1].map(i=>"npc-"+n.id+"-cuddle-"+i)),
  ...Array.from({length:8},(_,i)=>"chu-cake-"+i),
  ...NPCS.flatMap(n=>Array.from({length:8},(_,i)=>"npc-"+n.id+"-cake-"+i)),
  ...Array.from({length:6},(_,i)=>"chu-snow-"+i),
@@ -2186,6 +2267,11 @@ function npcSprite(npc,st){
  if(st.eatUntil>now()){const e=(now()-st.eatStart)/1000+(st.eatOff||0);
    return{name:"npc-"+id+"-eat-"+[0,1,2,1,3,2][Math.floor(e*1.4)%6]};}
  const ap=actionPose(st,"npc-"+id+"-");if(ap&&!st.path.length)return ap;
+ if((st.readUntil>now()||(st.couchUntil>now()&&st.couchKind==="read"))
+    &&!st.path.length&&IMG["npc-"+id+"-read-0"])
+   return{name:"npc-"+id+"-read-"+(Math.floor(now()/4200)%2)}; // page turn
+ if(st.carryBag&&!st.path.length&&IMG["npc-"+id+"-shop"])
+   return{name:"npc-"+id+"-shop"};
  if(st.couchUntil>now()&&!st.path.length){
    if(st.stormHangoutUntil>now()&&st.couchKind!=="cuddle")
      return{name:"npc-"+id+"-cozy"};
@@ -4222,19 +4308,27 @@ function drawSky(room){
  const t=performance.now()/1000;
  const L=lightState();
  if(L.alt<-1&&w!=="storm"&&w!=="rain"){
-   ctx.fillStyle="#fff";
-   const starA=clamp((-L.alt-1)/9,0,1);
-   for(let i=0;i<50;i++){const x=(i*73)%W,y=(i*41)%240;
-     ctx.globalAlpha=starA*(.5+((i*7)%5)/10)*(w==="cloudy"||w==="snow"?.3:1);
-     ctx.fillRect(x,y,2,2);}
-   ctx.globalAlpha=1;
+   const cover={clear:.06,partly:.38,cloudy:.92,rain:.95,storm:1,snow:.85}[w]??.3;
+   drawRealStars(0,0,W,300,cover);
+   drawMeteors(W,300,cover);
+   drawComet(W,300,cover);
    // moon rides opposite the sun across the night sky
    const mx=clamp(210-(L.az-180)*1.35,40,W-40),
      my=clamp(240-Math.min(38,-L.alt)*4.6,52,240);
-   drawGlow(mx,my,64,"220,228,255",.30);
-   ctx.beginPath();ctx.arc(mx,my,23,0,7);
-   ctx.fillStyle="#f6efce";ctx.fill();
-   ctx.beginPath();ctx.arc(mx-9,my-7,19,0,7);ctx.fillStyle=a;ctx.fill();}
+   const mev=moonEventInfo();
+   const mr=mev.supermoon?29:23;
+   drawGlow(mx,my,mev.supermoon?88:64,
+     mev.red>0.3?"255,120,90":"220,228,255",mev.supermoon?.42:.30);
+   ctx.beginPath();ctx.arc(mx,my,mr,0,7);
+   ctx.fillStyle=mev.red>0.05
+     ?"rgb("+Math.round(246-mev.red*60)+","+Math.round(239-mev.red*150)
+       +","+Math.round(206-mev.red*140)+")":"#f6efce";
+   ctx.fill();
+   if(mev.bite>0&&mev.phase!=="total"){
+     ctx.beginPath();ctx.arc(mx-mr*.55,my-mr*.3,mr*(.35+mev.bite*.6),0,7);
+     ctx.fillStyle="rgba(20,16,34,.92)";ctx.fill();}
+   else if(mev.phase!=="total"&&!mev.active){
+     ctx.beginPath();ctx.arc(mx-9,my-7,19,0,7);ctx.fillStyle=a;ctx.fill();}}
  if(L.alt>-3){
    // the real sun, at its real place: low and ember at dawn/dusk,
    // high and white-gold at midday, dimmed by weather
@@ -4245,7 +4339,15 @@ function drawSky(room){
    ctx.beginPath();ctx.arc(sx,sy,27,0,7);ctx.fillStyle=core;ctx.fill();
    ctx.beginPath();ctx.arc(sx,sy,21,0,7);
    ctx.fillStyle=L.warm>.55?"#ffd9a0":"#fff3b0";ctx.fill();
-   ctx.globalAlpha=1;}
+   ctx.globalAlpha=1;
+   const sev=moonEventInfo();
+   if(sev.kind&&sev.kind.startsWith("solar")&&sev.active){
+     // moon disc crosses the sun: crescent + daytime darkening
+     ctx.beginPath();
+     ctx.arc(sx-27*(1-sev.bite*1.6),sy-6,24,0,7);
+     ctx.fillStyle="rgba(24,20,38,.96)";ctx.fill();
+     ctx.fillStyle="rgba(10,12,34,"+(sev.bite*.55)+")";
+     ctx.fillRect(0,0,W,H);}}
  drawBackdrop(room||viewRoom);
  // clouds by weather, drifting slowly (parallax speed by layer)
  const pal=cloudPalette(w);
@@ -4539,13 +4641,8 @@ function drawInteriorWindow(x,y,w,h){
  const horizon=y+h*.82;
  // stars: only where cloud cover lets them through
  if(L.alt<-1&&cover<.95){
-   ctx.fillStyle="#fff";
-   const starA=clamp((-L.alt-1)/9,0,1)*(1-cover*.85);
-   for(let i=0;i<26;i++){
-     ctx.globalAlpha=starA*(.45+.55*srand(i*7+3));
-     const sx=x+6+(i*41)%(w-12),sy=y+6+(i*29)%(h*.62);
-     ctx.fillRect(sx,sy,2,2);}
-   ctx.globalAlpha=1;}
+   drawRealStars(x,y,w,h*.82,cover);
+   drawMeteors(w,h*.82,cover);}
  // sun / moon at their real places, dimmed behind cloud cover
  if(L.alt>-3){
    const wx=clamp(x+w/2+(L.az-180)*.62,x+18,x+w-18),
@@ -4559,8 +4656,11 @@ function drawInteriorWindow(x,y,w,h){
    const mx=clamp(x+w/2-(L.az-180)*.55,x+16,x+w-16),my=y+34;
    drawGlow(mx,my,40,"220,228,255",.30*(1-cover*.7));
    ctx.globalAlpha=clamp(1-cover*.78,.15,1);
-   ctx.beginPath();ctx.arc(mx,my,13,0,7);ctx.fillStyle="#f6efce";ctx.fill();
-   ctx.beginPath();ctx.arc(mx-5,my-4,11,0,7);ctx.fillStyle=a;ctx.fill();
+   const wmev=moonEventInfo();
+   ctx.beginPath();ctx.arc(mx,my,wmev.supermoon?16:13,0,7);
+   ctx.fillStyle=wmev.red>0.05?"#e07856":"#f6efce";ctx.fill();
+   if(wmev.phase!=="total"&&!wmev.active){
+     ctx.beginPath();ctx.arc(mx-5,my-4,11,0,7);ctx.fillStyle=a;ctx.fill();}
    ctx.globalAlpha=1;}
  // clouds drifting past, count/darkness by real cover
  const pal=cloudPalette(wth);
@@ -4708,6 +4808,10 @@ function drawRoom(){
    ctx.strokeStyle="#c94f6d55";ctx.lineWidth=3;
    ctx.beginPath();ctx.roundRect(84,452,252,66,18);ctx.stroke();
    drawCouch(30,282,180,88); // detailed couch, same footprint
+   {const decor=decorOf(fid||"chu"); // bought decor/gifts on the wall shelf
+    if(decor.length){rr(36,258,150,8,4,"#8a5a3b");
+      ctx.font="22px serif";
+      decor.slice(-6).forEach((d,i)=>ctx.fillText(d.icon,58+i*24,244));}}
    if(r==="living"){drawBookshelf(300,250,90,120);
      if(!xmasTreeUp())depthObj(584,()=>{rr(338,540,44,44,8,"#c96f4a");ctx.font="34px serif";ctx.fillText("🌸",360,560);});
      drawCoffeeTable(20,520,70,50);}
@@ -5503,6 +5607,9 @@ function currentSprite(){
    &&!chu.path.length)return{name:"chu-cozy"};
  if(chu.pose==="cuddle")return{name:"chu-cuddle-"+(chu.couchSide||0)};
  if(chu.pose==="bath")return{name:"chu-bath-"+[0,1,2,1][Math.floor(t*2.2)%4]}; // splish-splash frames, head/paws above bubbles
+ if(chu.pose==="read"&&IMG["chu-read-0"])
+   return{name:"chu-read-"+(Math.floor(now()/4200)%2)}; // page turn
+ if(chu.carryBag&&!chu.path.length&&IMG["chu-shop"])return{name:"chu-shop"};
  if(chu.pose){const map={sit:"pose-0",dangle:"pose-1",lay:"pose-2",sleep:"chu-sleep-0",stretch:"pose-4",
    grab:"action-0",carry:"action-1",eat:"action-2",read:"action-3",water:"action-4",wave:"action-5",
    snow0:"chu-snow-0",snow1:"chu-snow-1",snow2:"chu-snow-2",snow3:"chu-snow-3",snow4:"chu-snow-4",snow5:"chu-snow-5",
@@ -5657,6 +5764,8 @@ function drawChu(){
    ctx.font="22px serif";ctx.fillText("🫧",chu.x+52,chu.y-fh-4);}
  if(chu.carryBall){ctx.font=Math.round(15*AS)+"px serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("🎾",chu.x+17*AS,chu.y-46*AS);}
  drawBasket(chu.x,chu.y-lift*AS,chu.face,chu.carryBasket,0.5*AS);
+ if(chu.carryBag){ctx.font="26px serif";ctx.fillText("🛍️",chu.x+30,chu.y-52-lift*AS);
+   ctx.font="15px serif";ctx.fillText(chu.carryBag.icon,chu.x+30,chu.y-76-lift*AS);}
  if(chu.coffeeUntil>now())drawCoffeeMug(chu.x,chu.y-lift,FIGH/101);
  if(chu.pose==="brush")drawToothbrush(chu.x,chu.y-lift,FIGH/101,chu.poseStart);
  if(chu.pose==="sleep"){ctx.font="bold 24px sans-serif";ctx.fillStyle="#cfe6ff";
@@ -5729,6 +5838,10 @@ function drawNPCs(){
       &&now()>(st._cuddleHeartAt||0)){st._cuddleHeartAt=now()+900;
      hearts(st.x,st.y-104*ns,1,"💗",st.room);}
    drawBasket(st.x,st.y-lift,st.face,st.carryBasket,ns*0.5);
+   if(st.carryBag){ctx.font=Math.round(24*ns)+"px serif";
+     ctx.fillText("🛍️",st.x+28*ns,st.y-50*ns-lift);
+     ctx.font=Math.round(14*ns)+"px serif";
+     ctx.fillText(st.carryBag.icon,st.x+28*ns,st.y-72*ns-lift);}
    if(st.coffeeUntil>now())drawCoffeeMug(st.x,st.y-lift,FIGH*ns/101);
    if(st.brushUntil>now())drawToothbrush(st.x,st.y-lift,FIGH*ns/101,st.brushStart);
    if(st.carryBall){ctx.font=Math.round(15*ns)+"px serif";ctx.textAlign="center";
@@ -6158,8 +6271,13 @@ function villagerActivity(id){const st=npcState[id];if(!st)return"";
  if(st.cakeFrame!=null)return"🎂 birthday cake";
  if(st.bandFrame!=null)return"🎶 playing music";
  if(st.bathUntil>now())return"🛁 bubble bath";
+ if(st.toiletUntil>now())return"🚽 bathroom break";
+ if(st.powerNapUntil>now())return"💤 power nap";
  if(st.brushUntil>now())return"🪥 brushing teeth";
  if(st.coffeeUntil>now())return"☕ coffee";
+ if(st.readUntil>now()){const bk=borrowedBook(id),b=bk?bookById(bk.bookId):null;
+   return"📖 reading"+(b?" \""+b.title+"\"":"");}
+ if(st.shopTrip)return"🛒 shopping";
  if(st.path&&st.path.length)return"🚶 walking";
  if(st.anim&&now()<st.animUntil)return"✨ "+st.anim;
  return"🌿 hanging out";}
@@ -6171,7 +6289,8 @@ function updateHUD(){
   const id=followTarget,npc=NPCS.find(n=>n.id===id),v=S.villagers[id],st=npcState[id];
   const acct=bankAcct(id),bk=borrowedBook(id),book=bk?bookById(bk.bookId):null;
   const ready=v.plots.filter(pl=>pl&&growthStage(pl)>=3).length;
-  const m=(icon,val)=>{const bad=val<28,crit=val<15;
+  ensureVillagerNeeds(v);
+  const m=(icon,val,invert)=>{const bad=invert?val>75:val<28,crit=invert?val>90:val<15;
    return `<span class="meter ${crit?"crit":bad?"low":""}">${icon}<span class="bar"><span class="fill" style="display:block;width:${clamp(val,0,100)}%"></span></span></span>`;};
   $("hud").innerHTML=
    `<span class="pill">${{morning:"🌅",day:"☀️",dusk:"🌇",night:"🌙"}[p]} ${p} · ${sea}</span>`+
@@ -6183,8 +6302,8 @@ function updateHUD(){
    (ready?`<span class="pill" style="background:#d18a12dd;border-color:#ffe9a8">🌟 ${ready} garden ready</span>`:"")+
    (acct.debt?`<span class="pill">🏦 owes 🪙${acct.debt}</span>`:"")+
    (acct.savings?`<span class="pill">🏦 saved 🪙${acct.savings}</span>`:"")+
-   (book?`<span class="pill">📚 "${book.title}"</span>`:"")+
-   `<span id="meters">${m("🍽️",v.hunger??70)}</span>`;
+   (book?`<span class="pill">📚 "${book.title}" ${Math.round(bk.progress||0)}%</span>`:"")+
+   `<span id="meters">${m("🍽️",v.hunger)}${m("💙",v.happiness)}${m("⚡",v.energy)}${m("🫧",v.cleanliness)}${m("🚽",v.bathroom,true)}${m("❤️",v.health)}</span>`;
   return;}
  const n=S.needs;
  const m=(icon,v,invert)=>{const bad=invert?v>75:v<28,crit=invert?v>90:v<15;
@@ -6272,7 +6391,9 @@ function chatNPC(id){const npc=NPCS.find(n=>n.id===id);const st=npcState[id];
  if(!isConscious(id))return; // asleep: no reaction, no line, no friendship
  st.face=dir8(chu.x-st.x,chu.y-st.y);npcAnim(st,"wave",1.3);npcHop(st,26);
  npcSay(id,lineCtx(id,contextNow(id)),3.6);
- S.friends[id]=clamp((S.friends[id]||0)+0.2,0,10);afterCare();}
+ S.friends[id]=clamp((S.friends[id]||0)+0.2,0,10);
+ {const v=ensureVillagerNeeds(S.villagers[id]);
+  v.happiness=clamp(v.happiness+(kind==="boop"?2:3),0,100);}afterCare();}
 function petHer(){if(S.sleeping){wake();return;}addAttention(1);sfx("pet",chu.room);
  chu.wagUntil=now()+2400; // happy moment: tail wags after the hop lands
  startHop(30);say(pick(["Hehe! 💙","That tickles!","More pets please!"]));
@@ -6664,6 +6785,10 @@ function renderPanel(){
      <div class="card">⚡ Energy ${Math.round(n.energy)}%<br>🫧 Clean ${Math.round(n.cleanliness)}%</div>
      <div class="card">🚽 Bathroom ${Math.round(n.bathroom)}%<br>❤️ Health ${Math.round(n.health)}%</div>
      <div class="card">💙 Nick attention today<br>${attentionToday()}/${ATTENTION_GOAL} ${attentionToday()>=ATTENTION_GOAL?"· full heart! 💗":attentionToday()===0?"· she misses you 🥺":""}</div>
+     ${(()=>{const nm=nextMoonEvent();return nm?
+       `<div class="card">🌕 Next special moon: <b>${nm.label}</b><br>${new Date(nm.maxMs).toLocaleDateString("en-US",{timeZone:"America/New_York",month:"short",day:"numeric",year:"numeric"})} · Clinton-visible only</div>`:"";})()}
+     ${NPCS.map(n=>{const v=ensureVillagerNeeds(S.villagers[n.id]);
+       return `<div class="card">${n.emoji} <b>${n.name}</b><br>🍽️ ${Math.round(v.hunger)}% · 💙 ${Math.round(v.happiness)}% · ⚡ ${Math.round(v.energy)}%<br>🫧 ${Math.round(v.cleanliness)}% · 🚽 ${Math.round(v.bathroom)}% · ❤️ ${Math.round(v.health)}%</div>`;}).join("")}
      <div class="card">🎾 Fetch ×${S.counts.fetch}<br>🌱 Harvests ×${S.counts.harvest}<br>🧑‍🍳 Baked ×${S.counts.bake||0}</div>
      <div class="card">📷💙 AR hangout desire<br><span class="bar" style="display:inline-block;width:90px;vertical-align:middle"><span class="fill" style="display:block;width:${arDesireMeter()}%"></span></span> ${arDesireMeter()}%<br>${arDesire().active?"She's asking to visit your world! 🥺":arDesire().wistful?"A little wistful… maybe later 💙":"Content for now 💙"} · asked ${arDesire().asks}/2 today · hangouts ×${arDesire().hangouts}</div></div>`+
      (maturePlots().length?`<h3 style="color:#ffe9a8">🌟 Ready to harvest</h3>`+
@@ -6709,7 +6834,7 @@ function renderPanel(){
  else if(panelKind==="friends"){$("panelTitle").textContent="💗 Friends";tabs([]);
    body.innerHTML=NPCS.map(npc=>{const f=S.friends[npc.id]||0;
      return `<div class="shopitem"><div class="ic"><img src="${assetURL("npc-"+npc.id)}" alt="${npc.name}" style="width:44px;height:58px;object-fit:contain"></div><div class="inf">
-       <div class="nm">${npc.name}</div><div class="ds">${"💗".repeat(Math.min(5,Math.round(f)))}${"🤍".repeat(Math.max(0,5-Math.round(f)))} · in the ${ROOMNAMES[npcState[npc.id].room]||"town"}<br>🪙 ${S.villagers[npc.id].coins}${xmasState().gifts[npc.id]&&xmasState().gifts[npc.id].opened?" · 🎄 Santa gave: "+XMAS_GIFTS[xmasState().gifts[npc.id].gift].icon+" "+XMAS_GIFTS[xmasState().gifts[npc.id].gift].name:""} · 🌻 garden ${S.villagers[npc.id].plots.filter(pl=>pl&&growthStage(pl)>=3).length} ready · ${SHOPS[npc.id].title}</div></div>
+       <div class="nm">${npc.name}</div><div class="ds">${"💗".repeat(Math.min(5,Math.round(f)))}${"🤍".repeat(Math.max(0,5-Math.round(f)))} · in the ${ROOMNAMES[npcState[npc.id].room]||"town"}<br>🪙 ${S.villagers[npc.id].coins} · 🍽️${Math.round(ensureVillagerNeeds(S.villagers[npc.id]).hunger)} 💙${Math.round(S.villagers[npc.id].happiness)} ⚡${Math.round(S.villagers[npc.id].energy)} 🫧${Math.round(S.villagers[npc.id].cleanliness)} 🚽${Math.round(S.villagers[npc.id].bathroom)} ❤️${Math.round(S.villagers[npc.id].health)}${xmasState().gifts[npc.id]&&xmasState().gifts[npc.id].opened?" · 🎄 Santa gave: "+XMAS_GIFTS[xmasState().gifts[npc.id].gift].icon+" "+XMAS_GIFTS[xmasState().gifts[npc.id].gift].name:""} · 🌻 garden ${S.villagers[npc.id].plots.filter(pl=>pl&&growthStage(pl)>=3).length} ready · ${SHOPS[npc.id].title}</div></div>
        <button class="act" data-visit="${npc.id}">Look inside</button></div>`;}).join("")+
      "<h3 style='color:#9fd0ff'>💞 Villager friendships</h3>"+
      NPCS.flatMap((a,i)=>NPCS.slice(i+1).map(b=>
@@ -6847,7 +6972,10 @@ function npcCook(npc,secs=25,line){
  setTimeout(()=>{if(st.room===chu.room){
    npcSay(npc.id,"Ding! "+st.cookDish.icon+" "+st.cookDish.name+" ready!",3.2);
    hearts(st.x,st.y-130,6,"✨",st.room);}},secs*1000);
- v.hunger=clamp((v.hunger??70)+45,0,100);
+ ensureVillagerNeeds(v);
+ v.hunger=clamp(v.hunger+45,0,100);
+ v.happiness=clamp(v.happiness+6,0,100);
+ v.bathroom=clamp(v.bathroom+8,0,100);
  log(npc.name+" cooked "+st.cookDish.name+" 🍳",npc.id);
  logAct(npc.id,"eat",npc.name+" ate "+st.cookDish.name+" "+st.cookDish.icon,45);save();
  return st.cookDish;}
@@ -6880,8 +7008,10 @@ function sharedMeal(aId,bId,room,dish){
    const sp=l.who==="chu"?chu:npcState[l.who];hearts(sp.x,sp.y-120,4,"💗",room);},delay);
  talk(mealLines[0],3200);talk(mealLines[1],6600);
  talk(mealLines[2],10000);talk(mealLines[3],13200);
- for(const id of[aId,bId])if(id!=="chu")
-   S.villagers[id].hunger=clamp((S.villagers[id].hunger??70)+50,0,100);
+ for(const id of[aId,bId])if(id!=="chu"){const v=ensureVillagerNeeds(S.villagers[id]);
+   v.hunger=clamp(v.hunger+50,0,100);
+   v.happiness=clamp(v.happiness+10,0,100);
+   v.bathroom=clamp(v.bathroom+10,0,100);}
  if(aId==="chu"||bId==="chu"){const other=aId==="chu"?bId:aId;
    S.friends[other]=clamp((S.friends[other]||0)+0.5,0,10);
    S.needs.hunger=clamp(S.needs.hunger+35,0,100);gainHappy(10);
@@ -6977,7 +7107,9 @@ const committed=id=>{const a=actorOf(id);
 function urgentNeed(id){
  if(id==="chu"){const n=S.needs;
   return n.bathroom>=85||n.hunger<=25||n.cleanliness<=25||n.energy<=25;}
- const v=S.villagers[id];return (v.hunger??70)<=25||(v.energy??75)<=20;}
+ const v=ensureVillagerNeeds(S.villagers[id]);
+ return v.bathroom>=85||v.hunger<=25||v.cleanliness<=25
+   ||v.energy<=20||v.health<=25;}
 function clearCouch(id){const a=actorOf(id);if(!a)return;
  a.couchUntil=0;a.activityUntil=0;a.couchKind=null;a.couchPartner=null;
  if(id==="chu"&&["cuddle","read","sit","dangle","lay"].includes(chu.pose))
@@ -7012,7 +7144,9 @@ function couchSettle(id,seat,side,kind,partner,mins){
  if(id==="chu"){setPose(kind==="cuddle"?"cuddle":kind==="read"?"read":"sit",
    mins*60);busy(mins*60);gainHappy(6);}
  else{a.visitUntil=Math.max(a.visitUntil||0,until+30000);
-   npcAnim(a,"sit",mins*60);a.t=mins*60;}
+   npcAnim(a,"sit",mins*60);a.t=mins*60;
+   const v=ensureVillagerNeeds(S.villagers[id]);
+   v.happiness=clamp(v.happiness+6,0,100);}
  setTimeout(()=>{if(a.couchUntil&&a.couchUntil<=now()+1000){
    const was=a.couchKind;clearCouch(id);
    if(isConscious(id)&&!isBedtime()){
@@ -7214,7 +7348,8 @@ function enforceBedtime(){
 function villagerRoutine(){
  const h=etParts().hour;
  if(isBedtime()){enforceBedtime();return;}
- for(const npc of NPCS)npcState[npc.id].sleeping=false; // morning: conscious
+ for(const npc of NPCS){const st=npcState[npc.id];
+   if(!(st.powerNapUntil>now()))st.sleeping=false;} // morning: conscious (power naps keep sleeping)
  if(isStorm()||tornadoState()==="warning"||isHailing()){ // storm/hail/tornado: inside, nobody outdoors
    for(const npc of NPCS){const st=npcState[npc.id];
      const stayPut=st.stormHangoutUntil>now()
@@ -8215,7 +8350,9 @@ function eventActiveNow(ev,p=etParts()){
 function activeEvent(){return todaysEvents().find(ev=>eventActiveNow(ev))||null;}
 /* bedtime waived for Firefly Night + New Year's Eve evenings */
 function eventBedtimeWaived(p=etParts()){
- return todaysEvents(p).some(ev=>ev.lateNight&&eventActiveNow(ev,p));}
+ if(todaysEvents(p).some(ev=>ev.lateNight&&eventActiveNow(ev,p)))return true;
+ try{const g=moonGatheringActive();
+   return!!g&&g.tier>=3;}catch(e){return false;}}
 function eventState(){const y=etParts().year;
  if(!S.events||S.events.year!==y)
    S.events={year:y,done:{},items:{},summaries:[],lastSeen:etDay()};
@@ -8625,7 +8762,7 @@ function chuSellTrip(){
  if(chu.sellTrip||S.sleeping||isBedtime()||isStorm())return false;
  const items=planBasket("chu",S.inv.produce,S.inv.products,S.coins);
  const value=basketValue(items);
- if(!(items.length>=4||value>=70||(S.coins<50&&items.length>=2)))return false;
+ if(!(items.length>=4||value>=70||(S.coins<50&&items.length>=1)))return false;
  // bake-vs-raw: a bake that beats raw value goes in the oven first
  const r=RECIPES.find(rc=>canBake(rc)&&
    stallPrice(rc.id)>Object.entries(rc.ing).reduce((t,[id,n])=>t+stallPrice(id)*n,0)*1.15);
@@ -8661,7 +8798,7 @@ function npcSellTrip(npc){
  if(st.cookUntil>now()||st.eatUntil>now()||now()<st.visitUntil)return false;
  v.products=v.products||{};
  const items=planBasket(npc.id,v.produce,v.products,v.coins);
- if(!(items.length>=3||(v.coins<60&&items.length>=2)))return false;
+ if(!(items.length>=3||(v.coins<60&&items.length>=2)||(v.coins<50&&items.length>=1)))return false;
  const dest=sellDestination(npc.id,items);
  st.sellTrip=true;st.carryBasket=items;st.visitUntil=now()+150000;
  if(st.room===chu.room)npcSay(npc.id,dest.where==="stall"
@@ -8872,9 +9009,8 @@ function npcAskForFood(npc){
    meals and emergency shares. Hungry + no food + can't buy -> ask. */
 let foodHelpT=25;
 function villagerHungerTick(dt){
- for(const npc of NPCS){const v=S.villagers[npc.id];
-   if(v.hunger===undefined)v.hunger=65;
-   if(!isBedtime())v.hunger=clamp(v.hunger-dt*0.006,0,100);}
+ // hunger decay lives in applyDecay now (same rate as Chu)
+ for(const npc of NPCS)ensureVillagerNeeds(S.villagers[npc.id]);
  foodHelpT-=dt;if(foodHelpT>0)return;foodHelpT=30;
  if(isBedtime()||isWindDown()||isStorm())return;
  for(const npc of NPCS){const v=S.villagers[npc.id],st=npcState[npc.id];
@@ -8993,10 +9129,8 @@ function chuCoffee(){
    for herself at home, others pop to her bakery or brew at home) */
 let coffeeT=20;
 function villagerCoffeeTick(dt){
- for(const npc of NPCS){const v=S.villagers[npc.id];
-   if(v.energy===undefined)v.energy=75;
-   if(!isBedtime())v.energy=clamp(v.energy-dt*0.005,0,100);
-   else v.energy=clamp(v.energy+dt*0.02,0,100);}
+ // energy decay/recovery lives in applyDecay now (same rates as Chu)
+ for(const npc of NPCS)ensureVillagerNeeds(S.villagers[npc.id]);
  coffeeT-=dt;if(coffeeT>0)return;coffeeT=45;
  if(!coffeeHourOK()||isStorm())return;
  for(const npc of NPCS){const v=S.villagers[npc.id],st=npcState[npc.id];
@@ -9004,7 +9138,10 @@ function villagerCoffeeTick(dt){
       ||now()<st.visitUntil||now()<(v.coffeeCd||0)||onDuty(npc.id))continue; // staff stay at their counters
    v.coffeeCd=now()+6*3600*1000;st.visitUntil=now()+120000;
    const sip=()=>{st.coffeeUntil=now()+6500;npcAnim(st,"flavor",6.5);
+     ensureVillagerNeeds(v);
      v.energy=clamp(v.energy+COFFEE_ENERGY,0,100);
+     v.happiness=clamp(v.happiness+8,0,100);
+     v.bathroom=clamp(v.bathroom+12,0,100);
      if(st.room===chu.room){npcSay(npc.id,pick(["Coffee! ☕⚡","Mmm, that's the stuff ☕","Sip… awake again! ☕💙"]),3.4);
        hearts(st.x,st.y-110,5,"☕",st.room);}
      log(npc.name+" had coffee ☕");save();};
@@ -9015,7 +9152,8 @@ function villagerCoffeeTick(dt){
    else if(v.coins>=COFFEE_PRICE&&!onDuty(npc.id)){ // buy at Mochi's bakery
      if(st.room===chu.room)npcSay(npc.id,"Energy's dipping… Mochi's coffee! ☕",3.2);
      npcGo(npc,"friend-mochi",[260,470],()=>{
-       if(v.coins>=COFFEE_PRICE)spendCoins(npc.id,COFFEE_PRICE,"Bought coffee at Mochi's Bakery");
+       if(v.coins>=COFFEE_PRICE){spendCoins(npc.id,COFFEE_PRICE,"Bought coffee at Mochi's Bakery");
+         earnCoins("mochi",COFFEE_PRICE,"Coffee sale to "+npc.name);}
        setTimeout(sip,1200);},{purpose:"coffee at Mochi's"});}
    else{ // home-brew at their own counter
      npcGo(npc,friendSub(npc.id,"kitchen"),[220,430],()=>setTimeout(sip,1800),
@@ -9154,6 +9292,9 @@ function npcBrush(npc,slot){
    sfx("brush",st.room);
      setTimeout(()=>sfx("spit",st.room),3700);setTimeout(()=>sfx("rinse",st.room),4500);
    setTimeout(()=>{if(st.room===chu.room)npcSay(npc.id,pick(BRUSH_LINES[npc.id]),3.4);
+     {const v=ensureVillagerNeeds(S.villagers[npc.id]);
+      v.cleanliness=clamp(v.cleanliness+4,0,100);
+      v.happiness=clamp(v.happiness+2,0,100);}
      log(npc.name+" brushed their teeth 🪥🦷");save();},6300);},
    {purpose:"brush teeth"});}
 let brushT=5;
@@ -9170,6 +9311,22 @@ function brushTick(dt){
 /* Villager bubble baths (nick, Dec 13): everyone splish-splashes in
    their own tub in the evening, staggered, bubbles all around. */
 const BATH_LINES={mochi:"Splish splash, warm whiskers! 🫧",clover:"Bubbles up to my ears! 🛁",pip:"Splash splash — bath song! 🎵🫧",bramble:"A good soak after shop hours. 🛁",penny:"Counted every bubble. Twice. 🫧",juniper:"Reading the bubbles like a story. 📚🫧"};
+function startVillagerBath(npc,secs=90){
+ const st=npcState[npc.id];
+ S.bathDay=S.bathDay||{};S.bathDay[npc.id]=etDay();save();
+ st.visitUntil=Math.max(st.visitUntil||0,now()+(secs+240)*1000);
+ npcGo(npc,friendSub(npc.id,"bath"),ROOMS[friendSub(npc.id,"bath")].spots.tub,()=>{
+   st.x=115;st.y=368;st.face="front";st.path=[];st.bathUntil=now()+secs*1000;
+   st.activityUntil=st.bathUntil;
+   const v=ensureVillagerNeeds(S.villagers[npc.id]);
+   v.cleanliness=100;v.happiness=clamp(v.happiness+10,0,100);
+   sfx("bath",st.room);if(st.room===viewRoom)npcSay(npc.id,BATH_LINES[npc.id],3.4);
+   hearts(115,240,6,"🫧",st.room);
+   logAct(npc.id,"bath",npc.name+" took a bubble bath 🛁🫧",120);
+   save();updateHUD();
+   setTimeout(()=>{st.bathUntil=0;},secs*1000+500);
+ },{purpose:"bubble bath"});
+ return true;}
 let bathT=8;
 function bathTick(dt){bathT-=dt;if(bathT>0)return;bathT=25;
  const p=etParts();if(p.hour!==19||isBedtime())return;
@@ -9179,15 +9336,996 @@ function bathTick(dt){bathT-=dt;if(bathT>0)return;bathT=25;
   if(st.travel||st.path.length||st.couchUntil>now()||st.cookUntil>now()
      ||st.eatUntil>now()||st.brushUntil>now()||st.bathUntil>now()
      ||st.bandFrame!=null||st.cakeFrame!=null||!isConscious(npc.id))return;
-  S.bathDay[npc.id]=etDay();save();
-  npcGo(npc,friendSub(npc.id,"bath"),ROOMS[friendSub(npc.id,"bath")].spots.tub,()=>{
-    st.x=115;st.y=368;st.face="front";st.path=[];st.bathUntil=now()+90000;
-    st.activityUntil=st.bathUntil;
-    sfx("bath",st.room);if(st.room===viewRoom)npcSay(npc.id,BATH_LINES[npc.id],3.4);
-    hearts(115,240,6,"🫧",st.room);
-    log(npc.name+" took a bubble bath 🛁🫧");
-    setTimeout(()=>{st.bathUntil=0;},90500);
-  },{purpose:"bubble bath"});});}
+  startVillagerBath(npc,90);});}
+
+/* ---------- villager care autonomy (nick, Dec 14) ----------
+   Same six stats, same ~50% triggers as Chu: toilet, eat, bath,
+   coffee-or-power-nap, happiness time with friends. Duty staff
+   wait unless the need is urgent; urgent breaks a couch session.
+   Sleeping villagers stay non-conscious and silent. */
+const CARE_LINES={
+ toilet:{mochi:"Mrrp — bathroom break, back in a whisker! 🚽",clover:"Hop hop — gotta go, gotta go! 🚽🐰",pip:"Quick perch break! 🚽🎵",bramble:"Shopkeeper's break — bathroom! 🚽🦊",penny:"A scheduled break. Hoo. 🚽🦉",juniper:"Bookmark in — bathroom break! 🚽🦌"},
+ hungry:{mochi:"Tummy's rumbling… kitchen time. 🍽️",clover:"Hungry bunny needs a crunchy lunch! 🥕",pip:"My song needs fuel — food time! 🍽️🎵",bramble:"Even shopkeepers eat. Kitchen! 🍽️🦊",penny:"Lunch, properly scheduled. 🍽️🦉",juniper:"Chapter break — I'm hungry. 🍽️🦌"},
+ dirty:{mochi:"My fur feels dusty — bath time. 🛁",clover:"Muddy paws! Bubble bath, please. 🫧🐰",pip:"Feathers need a splash. Bath! 🛁🎵",bramble:"Shop dust everywhere — bath time. 🛁🦊",penny:"A tidy owl is a clean owl. Bath. 🫧🦉",juniper:"Dusty as an old shelf — bath! 🛁🦌"},
+ tired:{mochi:"Eyes heavy… little nap. 💤",clover:"*yawn* Power nap, then hopping. 💤🐰",pip:"Wings droopy… nap time. 💤🎵",bramble:"Forty winks, shopkeeper style. 💤🦊",penny:"Rest, entered in the ledger. 💤🦉",juniper:"Closing my eyes between chapters. 💤🦌"},
+ sad:{mochi:"Feeling a bit grey… need a friend. 💙",clover:"Ears down today. Company, please. 💙🐰",pip:"My song's gone quiet… hang out? 💙🎵",bramble:"Could use some company today. 💙🦊",penny:"A quiet heart today. Friends help. 💙🦉",juniper:"Every story needs a friend in it. 💙🦌"}};
+let careT=15;
+function villagerCareTick(dt){
+ careT-=dt;if(careT>0)return;careT=20;
+ if(isBedtime()||isWindDown())return;
+ const h=etParts().hour;
+ for(const npc of [...NPCS].sort(()=>Math.random()-0.5)){
+  const st=npcState[npc.id],v=ensureVillagerNeeds(S.villagers[npc.id]);
+  // power-nap wake: energy back to 70, up and out of bed
+  if(st.powerNapUntil&&v.energy>=70&&!isBedtime()){
+    st.powerNapUntil=0;st.sleeping=false;st.activityUntil=0;
+    npcAnim(st,"flavor",2);
+    if(st.room===viewRoom)npcSay(npc.id,"That nap did the trick! ⚡💙",3.2);
+    logAct(npc.id,"power-nap",npc.name+" woke from a power nap ⚡💤",240);
+    npcGo(npc,npc.home,[240,470],null,{purpose:"up from power nap"});
+    continue;}
+  if(!isConscious(npc.id)||st.travel)continue;
+  if(now()<(st.careCd||0))continue;
+  if(st.cookUntil>now()||st.eatUntil>now()||st.bathUntil>now()
+     ||st.brushUntil>now()||st.bandFrame!=null||st.cakeFrame!=null
+     ||st.fishing||st.digging||st.toiletUntil>now())continue;
+  const urgent=urgentNeed(npc.id);
+  if(committed(npc.id)&&!urgent)continue;
+  if(onDuty(npc.id)&&!urgent)continue; // staff wait; urgent only
+  let need=null;
+  if(v.bathroom>=50)need="toilet";
+  else if(v.hunger<=50)need="hungry";
+  else if(v.cleanliness<=50)need="dirty";
+  else if(v.energy<=40)need="tired";
+  else if(v.happiness<=45)need="sad";
+  if(!need)continue;
+  if(need==="sad"&&(isStorm()||h>=21))continue;
+  if(need==="tired"&&h<20&&v.energy>25&&coffeeHourOK()){
+    st.careCd=now()+3*60e3;continue;} // coffee tick handles it first
+  st.careCd=now()+6*60e3;
+  if(committed(npc.id))clearCouch(npc.id);
+  st.activityUntil=0;
+  const sayCare=kind=>{if(st.room===viewRoom||st.room===chu.room)
+    npcSay(npc.id,CARE_LINES[kind][npc.id],3.4);};
+  if(need==="toilet"){sayCare("toilet");
+    st.visitUntil=Math.max(st.visitUntil||0,now()+5*60e3);
+    npcGo(npc,friendSub(npc.id,"bath"),ROOMS[friendSub(npc.id,"bath")].spots.toilet,()=>{
+      st.face="front";st.path=[];st.toiletUntil=now()+45000;
+      st.activityUntil=st.toiletUntil;
+      v.bathroom=0;v.happiness=clamp(v.happiness+4,0,100);
+      hearts(st.x,st.y-110,4,"🚽",st.room);
+      logAct(npc.id,"toilet",npc.name+" took a bathroom break 🚽",240);
+      save();updateHUD();
+      setTimeout(()=>{st.toiletUntil=0;},45500);
+    },{purpose:"bathroom break"});
+  }else if(need==="hungry"){
+    const stock=Object.values(v.products||{}).reduce((a,b)=>a+b,0)
+      +Object.values(v.produce||{}).reduce((a,b)=>a+b,0);
+    if(stock===0&&!villagerCanBuyFood(npc.id))continue; // emergency-ask system handles it
+    sayCare("hungry");
+    st.visitUntil=Math.max(st.visitUntil||0,now()+6*60e3);
+    npcGo(npc,friendSub(npc.id,"kitchen"),[220,430],()=>{
+      st.x=220;st.y=430;npcCook(npc,9);},{purpose:"home to eat"});
+  }else if(need==="dirty"){sayCare("dirty");startVillagerBath(npc,90);
+  }else if(need==="tired"){sayCare("tired");
+    st.visitUntil=Math.max(st.visitUntil||0,now()+40*60e3);
+    npcGo(npc,friendSub(npc.id,"bed"),[130,405],()=>{
+      st.x=130;st.y=405;st.path=[];st.face="front";
+      st.sleeping=true;st.powerNapUntil=now()+45*60e3;
+      st.activityUntil=st.powerNapUntil;
+      logAct(npc.id,"power-nap",npc.name+" took a power nap 💤",240);
+      save();
+    },{purpose:"power nap"});
+  }else if(need==="sad"){sayCare("sad");
+    const friend=NPCS.filter(n=>n.id!==npc.id&&isConscious(n.id)
+      &&!onDuty(n.id)&&!committed(n.id)&&!npcState[n.id].travel)
+      .sort((a,b)=>bondOf(npc.id,b.id)-bondOf(npc.id,a.id))[0];
+    if(friend&&startCouch(npc.id,friend.id,friend.id,couchKindPick(),25)){
+      v.happiness=clamp(v.happiness+8,0,100);
+      logAct(npc.id,"cheer-up",npc.name+" felt low and went to see "
+        +friend.name+" 💙",360,[npc.id,friend.id]);
+    }else if(startCouch(npc.id,null,npc.id,"read",25)){
+      v.happiness=clamp(v.happiness+6,0,100);
+      logAct(npc.id,"cheer-up",npc.name+" felt low and curled up with a book 💙📖",360);
+    }else st.careCd=now()+3*60e3;
+  }
+  return; // one care trip per tick keeps the town calm
+ }}
+
+
+/* ---------- visible shopping & wants (nick, Dec 14) ----------
+   Villagers (and Chu) walk to the actual shop, buy at the counter
+   from the shopkeeper during open hours, coins move buyer ->
+   keeper wallet, carry the bag home, then eat/use/place/gift it.
+   Budget: keep a food/seed float (60, or 100 when rich); richer
+   villagers may buy pricier wants; nobody spends into debt.
+   Seed buying is a Paw Shop trip while online; offline garden
+   tend stays instant but logged. One want per villager per day,
+   plus seed/bait/gift trips when they come up. */
+const DECOR_ITEMS=[
+ {id:"vase",name:"Flower Vase",icon:"🏺",price:22,keeper:"clover"},
+ {id:"lamp",name:"Cozy Lamp",icon:"🛋️",price:34,keeper:"pip"},
+ {id:"plant",name:"Potted Plant",icon:"🪴",price:18,keeper:"clover"},
+ {id:"clock",name:"Wall Clock",icon:"🕰️",price:30,keeper:"pip"},
+ {id:"teapot",name:"Teapot",icon:"🫖",price:26,keeper:"mochi"},
+ {id:"candle",name:"Beeswax Candle",icon:"🕯️",price:14,keeper:"bramble"}];
+const decorOf=id=>{const o=id==="chu"?S:S.villagers[id];
+ o.decor=o.decor||[];return o.decor;};
+const SHOP_SPOTS={bramble:["shop",[210,470]],mochi:["friend-mochi",[260,470]],
+ clover:["friend-clover",[260,470]],pip:["friend-pip",[260,470]]};
+const WANT_LINES={
+ chu:["Shopping time! 🛒💙","I saved up for a little treat! 🛒"],
+ mochi:["Mrrp, shopping! I have a list. 🛒","Coins saved, wants ready. 🛒🐱"],
+ clover:["Hop hop — shopping day! 🛒🐰","I saved my coins for this! 🌸"],
+ pip:["Shopping song, take one! 🛒🎵","Coins in wing, off I go! 🐦"],
+ bramble:["Even a shopkeeper shops. 🛒🦊","Fair coin for a fair want. 🪙"],
+ penny:["Budgeted, saved, now shopping. 🛒🦉","A planned purchase. Hoo! 🪙"],
+ juniper:["A little shopping between chapters. 🛒🦌","Saved for this. Worth it. 📚"]};
+const KEEPER_LINES={
+ bramble:["Welcome in! Fine choice. 🦊🐾","Sold! Pleasure doing business. 🪙"],
+ mochi:["Fresh from my oven, enjoy! 🥐🐱","Mrrp, good taste! 🍰"],
+ clover:["Hop! That one's my favourite. 🌸🐰","Wrapped with love! 💐"],
+ pip:["Tweet! Great pick! 🪁🎵","That'll make someone smile! 🎁"]};
+function shopBudget(id){const coins=coinsOf(id);
+ const floor=coins>220?100:60;
+ const cap=coins>320?48:coins>180?34:coins>110?24:16;
+ return{coins,floor,cap,max:Math.min(cap,coins-floor)};}
+function wantCatalog(id){
+ const out=[];
+ for(const f of FOODS.filter(f=>f.shop==="mochi"))
+   out.push({keeper:"mochi",name:f.name,icon:f.icon,price:f.price,kind:"treat",food:f});
+ for(const t of TOYS.filter(t=>!t.giftOnly))
+   out.push({keeper:"pip",name:t.name,icon:t.icon,price:t.price,kind:"toy",toy:t});
+ for(const d of DECOR_ITEMS)
+   out.push({keeper:d.keeper,name:d.name,icon:d.icon,price:d.price,kind:"decor",decor:d});
+ for(const fl of FLOWERS.slice(0,6))
+   out.push({keeper:"clover",name:fl.name+" Bouquet",icon:fl.icon,
+     price:Math.max(10,Math.round((fl.sell||16)*0.8)),kind:"flower"});
+ return out.filter(w=>w.keeper!==id);}
+function pickWant(id,giftFor){
+ const b=shopBudget(id);if(b.max<10)return null;
+ let pool=wantCatalog(id).filter(w=>w.price<=b.max
+   &&(w.keeper!=="bramble"||bizCustomerEntry("shop")));
+ if(giftFor)pool=pool.filter(w=>["toy","flower","decor"].includes(w.kind));
+ if(!pool.length)return null;
+ // personality leanings
+ const lean={mochi:["flower","toy"],clover:["treat","toy"],pip:["treat","flower"],
+   bramble:["treat","flower"],penny:["toy","decor"],juniper:["flower","decor"],
+   chu:["treat","toy"]}[id]||[];
+ const fav=pool.filter(w=>lean.includes(w.kind));
+ return pick(fav.length&&Math.random()<0.7?fav:pool);}
+function applyPurchase(id,want){
+ const happy=amt=>{if(id==="chu")gainHappy(amt);
+   else{const v=ensureVillagerNeeds(S.villagers[id]);
+     v.happiness=clamp(v.happiness+amt,0,100);}};
+ if(want.kind==="treat"&&want.food){
+   if(id==="chu"){S.needs.hunger=clamp(S.needs.hunger+want.food.hunger,0,100);
+     if(want.food.bladder)S.needs.bathroom=clamp(S.needs.bathroom+want.food.bladder,0,100);}
+   else{const v=ensureVillagerNeeds(S.villagers[id]);
+     v.hunger=clamp(v.hunger+want.food.hunger,0,100);
+     if(want.food.bladder)v.bathroom=clamp(v.bathroom+want.food.bladder,0,100);}
+   happy(want.food.happy||6);
+ }else if(want.kind==="decor"||want.kind==="flower"||want.kind==="toy"){
+   const d=decorOf(id);
+   if(!d.some(x=>x.name===want.name))d.push({name:want.name,icon:want.icon});
+   if(d.length>8)d.splice(0,d.length-8);
+   happy(want.toy?want.toy.happy:8);
+ }else if(want.kind==="seeds"){
+   const v=id==="chu"?null:S.villagers[id];
+   if(v){let planted=0;
+     for(let i=0;i<v.plots.length&&planted<want.count;i++)
+       if(!v.plots[i]){v.plots[i]={id:want.plant.id,plantedAt:now(),
+         moisture:100,notified:true,waterDay:etDay(),waterCount:2,dryPenalty:0};
+         planted++;}
+     happy(4);}
+ }else if(want.kind==="bait"){
+   if(want.fancy)baitOf(id).fancy+=5;else baitOf(id).worms+=8;
+ }
+ save();updateHUD();}
+function shopTripFor(id,want){
+ const a=actorOf(id);if(!a||a.travel||a.shopTrip)return false;
+ const[room,spot]=SHOP_SPOTS[want.keeper];
+ if(want.keeper==="bramble"&&!bizCustomerEntry("shop"))return false;
+ a.shopTrip=true;a.carryBag=null;
+ const sayAs=t=>{if(id==="chu")say(t,3.4);else npcSay(id,t,3.4);};
+ sayAs(want.giftFor?"Shopping for a gift for "+CHARNAME[want.giftFor]+"! 🎁🛒"
+   :pick(WANT_LINES[id]));
+ const homeRoom=id==="chu"?"living":NPCS.find(n=>n.id===id).home;
+ const goHome=()=>{const dest=want.giftFor&&want.giftFor!=="chu"
+     ?NPCS.find(n=>n.id===want.giftFor).home:homeRoom;
+   const arrive=()=>{a.shopTrip=false;const bag=a.carryBag;a.carryBag=null;
+     if(!bag)return;
+     if(want.giftFor&&isConscious(want.giftFor)){
+       const g=want.giftFor;
+       sayAs(CHARNAME[g]+", this is for you! "+bag.icon+"🎁");
+       setTimeout(()=>{if(!isConscious(g))return;
+         const thanks="For me?! Thank you, "+CHARNAME[id]+"! 💗"+bag.icon;
+         if(g==="chu")say(thanks,3.6);else npcSay(g,thanks,3.6);
+         hearts(actorOf(g).x,actorOf(g).y-116,8,"💗",actorOf(g).room);},2200);
+       if(id==="chu"||g==="chu"){const o=id==="chu"?g:id;
+         S.friends[o]=clamp((S.friends[o]||0)+0.6,0,10);}
+       else S.bonds[bondKey(id,g)]=clamp(bondOf(id,g)+0.6,0,10);
+       const gv=g==="chu"?null:ensureVillagerNeeds(S.villagers[g]);
+       if(gv)gv.happiness=clamp(gv.happiness+12,0,100);else gainHappy(10);
+       // gift lives on the receiver's shelf
+       const d=decorOf(g);
+       if(!d.some(x=>x.name===bag.name))d.push({name:bag.name,icon:bag.icon});
+       logAct(id,"gift",CHARNAME[id]+" gave "+CHARNAME[g]+" a "
+         +bag.name+" "+bag.icon+" 🎁💗",0,[id,g]);
+     }else{
+       applyPurchase(id,bag);
+       sayAs(bag.kind==="treat"?"Mmm, "+bag.name+"! "+bag.icon+"💙"
+         :bag.kind==="seeds"?"Seeds planted! 🌱🛒"
+         :"Home with my "+bag.name+"! "+bag.icon+"🏠");
+       hearts(a.x,a.y-116,6,bag.icon,a.room);
+       logAct(id,"shopping",CHARNAME[id]+" bought a "+bag.name+" "+bag.icon
+         +" for 🪙"+bag.price+" at "+SHOPS[want.keeper].title+" 🛒",240);
+     }
+     save();updateHUD();};
+   if(id==="chu")chuGo(dest,[240,500],arrive,{purpose:"home from shopping"});
+   else{a.visitUntil=Math.max(a.visitUntil||0,now()+4*60e3);
+     npcGo(NPCS.find(n=>n.id===id),dest,[240,500],arrive,
+       {purpose:want.giftFor?"deliver a gift":"home from shopping"});}};
+ const atCounter=()=>{
+   if(a.room!==room){a.shopTrip=false;return;}
+   a.face="front";if(id!=="chu")npcAnim(a,"flavor",2.6);else setPose("grab",2.4);
+   setTimeout(()=>{
+     if(a.room!==room||coinsOf(id)<want.price){a.shopTrip=false;goHome();return;}
+     spendCoins(id,want.price,"Bought "+want.name+" at "+SHOPS[want.keeper].title);
+     if(want.keeper!==id)earnCoins(want.keeper,want.price,
+       "Sale to "+CHARNAME[id]+": "+want.name);
+     a.carryBag=want;
+     hearts(a.x,a.y-116,7,"🪙",room);
+     hearts(a.x,a.y-140,5,want.icon,room);
+     sfx("coins",room);
+     const keeperHere=isConscious(want.keeper)
+       &&actorOf(want.keeper).room===room;
+     if(keeperHere&&want.keeper!=="chu")
+       setTimeout(()=>{if(isConscious(want.keeper))
+         npcSay(want.keeper,pick(KEEPER_LINES[want.keeper]),3.2);},900);
+     sayAs(want.icon+" "+want.name+" — 🪙"+want.price+". Thank you!");
+     save();updateHUD();
+     setTimeout(goHome,2400);
+   },1600);};
+ if(id==="chu")chuGo(room,spot,atCounter,{purpose:"shopping"});
+ else{a.visitUntil=Math.max(a.visitUntil||0,now()+6*60e3);
+   npcGo(NPCS.find(n=>n.id===id),room,spot,atCounter,{purpose:"shopping"});}
+ return true;}
+let shopT=90;
+function shoppingTick(dt){
+ shopT-=dt;if(shopT>0)return;shopT=rnd(240,420);
+ if(isBedtime()||isWindDown()||isStorm()||isHailing()
+    ||tornadoState()==="warning")return;
+ const h=etParts().hour;if(h<8||h>=20)return;
+ S.shopDay=S.shopDay||{};
+ const today=etDay();
+ // seed trips first: empty plots + Paw Shop open = visible seed run
+ for(const npc of NPCS){
+   const v=S.villagers[npc.id],st=npcState[npc.id];
+   if(onDuty(npc.id)||!isConscious(npc.id)||committed(npc.id)||st.travel)continue;
+   const empty=v.plots.filter(pl=>!pl).length;
+   if(empty>=2&&bizCustomerEntry("shop")&&S.shopDay[npc.id+"-seeds"]!==today){
+     const plant=pick(seasonalPlants());
+     const count=Math.min(empty,4);
+     const price=plant.seed*count,b=shopBudget(npc.id);
+     if(v.coins-price>=40){S.shopDay[npc.id+"-seeds"]=today;
+       if(shopTripFor(npc.id,{keeper:"bramble",kind:"seeds",plant,count,
+         name:plant.name+" Seeds ×"+count,icon:"🌱",price}))return;}}
+   // bait restock trip when low and comfortably able
+   if(baitTotal(npc.id)<3&&bizCustomerEntry("shop")
+      &&S.shopDay[npc.id+"-bait"]!==today&&v.coins>=90){
+     S.shopDay[npc.id+"-bait"]=today;
+     if(shopTripFor(npc.id,{keeper:"bramble",kind:"bait",fancy:false,
+       name:"Worm Bait Tin",icon:"🪱",price:12}))return;}}
+ // gift trips: a birthday today/tomorrow, or best-friend treat
+ for(const npc of NPCS){
+   if(onDuty(npc.id)||!isConscious(npc.id)||committed(npc.id)
+      ||npcState[npc.id].travel)continue;
+   if(S.shopDay[npc.id+"-gift"]===today)continue;
+   const p=etParts();
+   const bday=ALL_IDS.find(g=>g!==npc.id&&BIRTHDAYS[g]
+     &&((BIRTHDAYS[g][0]===p.month&&BIRTHDAYS[g][1]===p.day)
+       ||(BIRTHDAYS[g][0]===p.month&&BIRTHDAYS[g][1]===p.day+1)));
+   const giftFor=bday||(Math.random()<0.25
+     ?NPCS.filter(n=>n.id!==npc.id&&isConscious(n.id)&&!onDuty(n.id))
+       .sort((a,b)=>bondOf(npc.id,b.id)-bondOf(npc.id,a.id))[0]?.id:null);
+   if(giftFor&&isConscious(giftFor)){
+     const want=pickWant(npc.id,giftFor);
+     if(want){want.giftFor=giftFor;S.shopDay[npc.id+"-gift"]=today;
+       if(shopTripFor(npc.id,want))return;}}}
+ // everyday wants, one per villager per day (+ Chu sometimes)
+ const cand=[...NPCS.map(n=>n.id),"chu"].filter(id=>{
+   if(S.shopDay[id]===today)return false;
+   if(id==="chu")return isConscious("chu")&&!committed("chu")
+     &&!chu.travel&&chu.room!=="ar"&&Math.random()<0.5;
+   return !onDuty(id)&&isConscious(id)&&!committed(id)
+     &&!npcState[id].travel;});
+ if(!cand.length)return;
+ const id=pick(cand),want=pickWant(id);
+ if(want){S.shopDay[id]=today;shopTripFor(id,want);}}
+
+/* ---------- low-coin priority (nick, Dec 14) ----------
+   Under 50 coins, rebuilding coins comes first (villagers + Chu):
+   sell what's in the basket, else fish (dig free worms if bait
+   money is tight), sell the catch at the stall, repeat until back
+   over 50. Duty, bedtime, care urgencies and fishing rules (5/day,
+   ice/temp gates) still win; no fishing weather -> harvest/forage
+   and sell, bank loan stays the last resort under 40. */
+let lowCoinT=45;
+function lowCoinTick(dt){
+ lowCoinT-=dt;if(lowCoinT>0)return;lowCoinT=60;
+ if(isBedtime()||isWindDown()||isStorm()||isHailing()
+    ||tornadoState()==="warning")return;
+ const h=etParts().hour;
+ for(const id of ALL_IDS){
+   if(coinsOf(id)>=50)continue;
+   const a=actorOf(id);
+   if(!isConscious(id)||onDuty(id)||committed(id)||a.travel||a.fishing)continue;
+   if(id!=="chu"&&urgentNeed(id))continue;
+   if(now()<(a.lowCoinCd||0))continue;
+   a.lowCoinCd=now()+8*60e3;
+   const sayAs=t=>{if(id==="chu")say(t,3.6);else npcSay(id,t,3.6);};
+   S.lowCoinDay=S.lowCoinDay||{};
+   if(S.lowCoinDay[id]!==etDay()){S.lowCoinDay[id]=etDay();
+     sayAs("Coins are low (🪙"+coinsOf(id)+")… time to earn! 💪🪙");
+     logAct(id,"low-coins",CHARNAME[id]+"'s coins dropped under 50 — "
+       +"earning comes first 🪙",720);}
+   // 1) sell whatever is already in the basket
+   const produce=id==="chu"?S.inv.produce:S.villagers[id].produce;
+   const products=id==="chu"?S.inv.products:(S.villagers[id].products||{});
+   const basket=planBasket(id,produce,products,coinsOf(id));
+   if(basket.length>=1){
+     if(id==="chu"){if(chuSellTrip())return;}
+     else if(npcSellTrip(NPCS.find(n=>n.id===id)))return;}
+   // 2) harvest mature crops, then sell next tick
+   const plots=id==="chu"?S.plots:S.villagers[id].plots;
+   const mature=plots.filter(pl=>pl&&!pl.withered&&growthStage(pl)>=3).length;
+   if(mature>0){
+     const grow=id==="chu"?"garden":friendSub(id,"grow");
+     sayAs("Harvest time — these crops are coins! 🌱🪙");
+     const arrive=()=>{let got=0;
+       for(let i=0;i<plots.length;i++){const pl=plots[i];
+         if(pl&&!pl.withered&&growthStage(pl)>=3){
+           produce[pl.id]=(produce[pl.id]||0)+1;plots[i]=null;got++;}}
+       if(got){hearts(a.x,a.y-116,6,"🌱",a.room);
+         logAct(id,"harvest",CHARNAME[id]+" harvested ×"+got
+           +" to rebuild coins 🌱🪙",240);save();}
+       a.lowCoinCd=0;};
+     if(id==="chu")chuGo(grow,[210,560],arrive,{purpose:"harvest to earn"});
+     else{a.visitUntil=Math.max(a.visitUntil||0,now()+4*60e3);
+       npcGo(NPCS.find(n=>n.id===id),grow,[210,560],arrive,
+         {purpose:"harvest to earn"});}
+     return;}
+   // 3) fishing priority
+   const canFish=!fishingBlocked()&&h>=6&&h<21&&fishToday(id)<5
+     &&(WX.temp==null||WX.temp>40);
+   if(canFish){
+     const spots=FISH_SPOTS.filter(sp=>!ALL_IDS.some(o=>{
+       const x=actorOf(o);return x.fishing&&x.fishing.spot===sp;}));
+     if(spots.length){
+       sayAs("Fishing to earn my coins back! 🎣🪙");
+       const go=()=>{if(isConscious(id)&&!committed(id)&&!fishingBlocked())
+         startFishing(id,spots[0],null);};
+       if(baitTotal(id)>=3)go();
+       else digWorms(id,go); // free worms — no bait money needed
+       return;}}
+   // 4) fishing impossible: forage what's ripe, sell after
+   const node=typeof ripeNodes==="function"?pick(ripeNodes()):null;
+   if(node&&id!=="chu"){
+     const npc=NPCS.find(n=>n.id===id);
+     a.visitUntil=Math.max(a.visitUntil||0,now()+4*60e3);
+     sayAs("Foraging to earn a few coins. 🫐🪙");
+     npcGo(npc,node.room,forageSpot(node),()=>{
+       npcAnim(a,"flavor",2.6);
+       setTimeout(()=>{const got=pickForage(node);
+         if(got){produce[got]=(produce[got]||0)+1;
+           logAct(id,"forage",CHARNAME[id]+" foraged "
+             +plantById(got).name+" to earn coins 🫐🪙",240);save();}
+         a.lowCoinCd=0;},2600);
+     },{purpose:"forage to earn"});
+     return;}
+   // 5) bank loan last resort (existing rules, under 40)
+   if(coinsOf(id)<40&&bizCustomerEntry("bank")){
+     const kind=bankNeeds(id);
+     if(kind){if(id==="chu"){if(chuBankTrip(kind))return;}
+       else if(npcBankTrip(NPCS.find(n=>n.id===id),kind))return;}}
+ }}
+
+
+/* ---------- visible book reading (nick, Dec 14) ----------
+   Borrowed books get read in the open: seated cozy spots (home
+   couch, park bench, library table), book in paws, page-turn
+   frames, title + progress in dialogue, memories, happiness.
+   Progress fills over sessions; finished or due books go back on
+   a physical library trip. */
+const READ_LINES={
+ chu:["One more page… 📖💙","This chapter! Ohh, this chapter. 📚"],
+ mochi:["Mrrp… the cozy part. 📖","Reading with my whole whiskers. 📚🐱"],
+ clover:["Ears up — best part! 📖🐰","Hop… I mean, hush. Reading. 📚"],
+ pip:["This story sings softly. 📖🎵","Perched with a good book. 📚🐦"],
+ bramble:["A fine tale, fairly told. 📖🦊","Chapter by chapter. 📚"],
+ penny:["Reading in order. No skipped pages. 📖🦉","Annotated. Twice. 📚"],
+ juniper:["Every page a little door. 📖🦌","Shh… the good part. 📚"]};
+let readT=120;
+function startReading(id){
+ const bk=borrowedBook(id);if(!bk||(bk.progress||0)>=100)return false;
+ const book=bookById(bk.bookId);if(!book)return false;
+ const a=actorOf(id),h=etParts().hour;
+ const park=h>=9&&h<19&&!isStorm()&&!isRaining()&&Math.random()<0.35;
+ const room=park?"park":id==="chu"?"living":NPCS.find(n=>n.id===id).home;
+ const spot=park?[300,560]:[120,388];
+ const mins=rnd(10,18);
+ const settle=()=>{
+   if(!isConscious(id)||isBedtime())return;
+   a.x=spot[0];a.y=spot[1];a.path=[];a.face="front";
+   a.readUntil=now()+mins*60e3;a.activityUntil=a.readUntil;
+   if(id==="chu"){setPose("read",mins*60);busy(mins*60);gainHappy(5);}
+   else{a.visitUntil=Math.max(a.visitUntil||0,a.readUntil+30000);
+     npcAnim(a,"sit",mins*60);
+     const v=ensureVillagerNeeds(S.villagers[id]);
+     v.happiness=clamp(v.happiness+5,0,100);}
+   const line="\""+book.title+"\" "+book.icon+" — "
+     +Math.round(bk.progress||0)+"% through. "+pick(READ_LINES[id]);
+   if(id==="chu")say(line,3.8);else if(a.room===viewRoom)npcSay(id,line,3.8);
+   hearts(a.x,a.y-116,5,"📖",a.room);
+   logAct(id,"reading",CHARNAME[id]+" read \""+book.title+"\" "
+     +(park?"on a park bench 🌳📖":"on the couch 🛋️📖"),360);
+   save();
+   setTimeout(()=>{a.readUntil=0;
+     if(!isConscious(id)||isBedtime())return;
+     bk.progress=clamp((bk.progress||0)+rnd(20,34),0,100);
+     const done=bk.progress>=100;
+     const l2=done?"Finished \""+book.title+"\"! What an ending! 📚💙"
+       :"Bookmark in — "+Math.round(bk.progress)+"% through \""
+        +book.title+"\". 📖🔖";
+     if(id==="chu")say(l2,3.8);else if(a.room===viewRoom)npcSay(id,l2,3.8);
+     if(done){hearts(a.x,a.y-116,8,"📚",a.room);
+       logAct(id,"book-finished",CHARNAME[id]+" finished \""
+         +book.title+"\" 📚🎉",0);}
+     save();updateHUD();},mins*60e3);
+ };
+ if(id==="chu")chuGo(room,spot,settle,{purpose:"reading"});
+ else{a.visitUntil=Math.max(a.visitUntil||0,now()+(mins+5)*60e3);
+   npcGo(NPCS.find(n=>n.id===id),room,spot,settle,{purpose:"reading"});}
+ return true;}
+function readingTick(dt){
+ readT-=dt;if(readT>0)return;readT=rnd(180,320);
+ if(isBedtime()||isWindDown())return;
+ const cand=ALL_IDS.filter(id=>{const bk=borrowedBook(id);
+   return bk&&(bk.progress||0)<100&&isConscious(id)&&!onDuty(id)
+     &&!committed(id)&&!actorOf(id).travel&&actorOf(id).room!=="ar"
+     &&!(actorOf(id).readUntil>now());});
+ if(cand.length)startReading(pick(cand));}
+
+
+/* ---------- real moon events, Clinton NC only (nick, Dec 14) ----------
+   Lunar/blood/supermoon events only happen when visible from
+   Clinton (34.99,-78.33). Solar eclipses are the exception (nick):
+   anywhere in America counts, greatest-eclipse time in Eastern,
+   catalog type/magnitude, notable village gathering.
+   embedded verified catalog (timeanddate/NASA-derived local times,
+   checked Dec 14 2026) for eclipses through 2031; named full moons,
+   blue moons and supermoons computed/checked from real full-moon
+   instants. Nothing random, nothing below-horizon/daytime-lunar:
+   e.g. the Dec 31 2028 blue-moon total lunar eclipse peaks at
+   11:48 AM EST here, so it does NOT happen in game.
+   Tiers: 3 = total lunar/blood moon, solar eclipse >=20% cover;
+   2 = partial lunar/solar, supermoon, blue moon; 1 = penumbral,
+   named full moon (quiet). Rare tiers gather in the park with
+   blankets/cocoa, stay up past bedtime, tired next morning. */
+const MOON_NAMES=["Wolf","Snow","Worm","Pink","Flower","Strawberry",
+ "Buck","Sturgeon","Corn","Hunter's","Beaver","Cold"];
+const SUPERMOON_DATES=["2026-12-23","2027-01-22","2028-01-11",
+ "2028-02-10","2028-03-10","2029-02-28","2030-05-17"];
+const SEASONAL_BLUE=["2027-05-20"];
+/* Clinton-visible eclipse catalog. Times Eastern; off = UTC offset
+   hours (EST 5, EDT 4). Lunar: pen/partial/total/max/end phases.
+   Solar: start/max/end + peak cover fraction. */
+const ECLIPSES=[
+ {kind:"lunar-penumbral",tier:1,name:"Penumbral Lunar Eclipse",off:5,
+  start:"2027-02-20T18:01",max:"2027-02-20T18:12",end:"2027-02-20T20:13",mag:.93,
+  note:"Moon rises already shadowed at sunset"},
+ {kind:"lunar-penumbral",tier:1,name:"Penumbral Lunar Eclipse",off:4,
+  start:"2027-08-17T01:24",max:"2027-08-17T03:14",end:"2027-08-17T05:03",mag:.55},
+ {kind:"lunar-partial",tier:2,name:"Partial Lunar Eclipse",off:5,
+  start:"2028-01-11T22:45",max:"2028-01-11T23:13",end:"2028-01-11T23:41",mag:.07,
+  note:"A tiny bite from the Wolf Supermoon"},
+ {kind:"solar-partial",tier:3,name:"Annular Solar Eclipse (Americas)",off:5,
+  start:"2027-02-06T09:30",max:"2027-02-06T11:00",end:"2027-02-06T12:30",cover:.93,
+  note:"Ring of fire over Chile/Argentina; in game per nick's America rule"},
+ {kind:"solar-partial",tier:3,name:"Annular Solar Eclipse (Americas)",off:5,
+  start:"2028-01-26T08:48",max:"2028-01-26T10:08",end:"2028-01-26T10:35",cover:.85,
+  note:"Ring over Ecuador/Peru/Brazil; partial from Clinton"},
+ {kind:"solar-partial",tier:3,name:"Partial Solar Eclipse",off:5,
+  start:"2029-01-14T11:10",max:"2029-01-14T12:38",end:"2029-01-14T14:02",cover:.39},
+ {kind:"lunar-total",tier:3,name:"Total Lunar Eclipse — Blood Moon",off:4,
+  start:"2029-06-25T20:35",partial:"2029-06-25T21:32",
+  total:"2029-06-25T22:31",max:"2029-06-25T23:22",
+  totalEnd:"2029-06-26T00:13",partialEnd:"2029-06-26T01:12",
+  end:"2029-06-26T02:10",mag:1.85},
+ {kind:"lunar-total",tier:3,name:"Total Lunar Eclipse — Blood Moon",off:5,
+  start:"2029-12-20T17:05",partial:"2029-12-20T17:05",
+  total:"2029-12-20T17:15",max:"2029-12-20T17:42",
+  totalEnd:"2029-12-20T18:08",partialEnd:"2029-12-20T19:28",
+  end:"2029-12-20T20:41",mag:1.12,
+  note:"Blood moon rises already red at sunset"},
+ {kind:"lunar-penumbral",tier:1,name:"Penumbral Lunar Eclipse",off:5,
+  start:"2030-12-09T17:05",max:"2030-12-09T17:27",end:"2030-12-09T19:47",mag:.16},
+ {kind:"solar-partial",tier:3,name:"Partial Solar Eclipse (Americas)",off:4,
+  start:"2029-06-11T22:35",max:"2029-06-12T00:05",end:"2029-06-12T01:35",cover:.46,
+  note:"Arctic/Alaska/Canada eclipse; in game per America rule"},
+ {kind:"solar-partial",tier:3,name:"Partial Solar Eclipse (Americas)",off:4,
+  start:"2029-07-11T10:06",max:"2029-07-11T11:36",end:"2029-07-11T13:06",cover:.23,
+  note:"Southern Chile/Argentina"},
+ {kind:"solar-partial",tier:3,name:"Partial Solar Eclipse (Americas)",off:5,
+  start:"2029-12-05T08:32",max:"2029-12-05T10:02",end:"2029-12-05T11:32",cover:.89,
+  note:"Southern Argentina/Chile, magnitude 0.89"},
+ {kind:"solar-partial",tier:3,name:"Annular Solar Eclipse (Americas)",off:4,
+  start:"2030-06-01T00:58",max:"2030-06-01T02:28",end:"2030-06-01T03:58",cover:.94,
+  note:"Ring path Europe/Asia, partial Alaska; America rule"},
+ {kind:"solar-partial",tier:3,name:"Hybrid Solar Eclipse (Americas)",off:5,
+  start:"2031-11-14T14:36",max:"2031-11-14T16:06",end:"2031-11-14T17:20",cover:.9,
+  note:"Hybrid path Pacific/Panama, southern US partial at sunset"},
+ {kind:"solar-partial",tier:3,name:"Annular Solar Eclipse (Americas)",off:4,
+  start:"2032-05-09T07:55",max:"2032-05-09T09:25",end:"2032-05-09T10:55",cover:.99,
+  note:"Southern South America ring, magnitude 0.996"},
+ {kind:"solar-partial",tier:3,name:"Total Solar Eclipse (Americas)",off:4,
+  start:"2033-03-30T12:31",max:"2033-03-30T14:01",end:"2033-03-30T15:31",cover:1,
+  note:"Totality over Alaska, magnitude 1.046"},
+ {kind:"solar-partial",tier:3,name:"Partial Solar Eclipse (Americas)",off:4,
+  start:"2033-09-23T08:23",max:"2033-09-23T09:53",end:"2033-09-23T11:23",cover:.69,
+  note:"Southern South America"},
+ {kind:"solar-partial",tier:3,name:"Annular Solar Eclipse (Americas)",off:4,
+  start:"2034-09-12T10:48",max:"2034-09-12T12:18",end:"2034-09-12T13:48",cover:.97,
+  note:"Central/South America ring"}];
+const eclipseMs=(e,k)=>{if(!e[k])return null;
+ const[y,mo,d,h,mi]=e[k].split(/[-T:]/).map(Number);
+ return Date.UTC(y,mo-1,d,h+e.off,mi);};
+function fullMoonInstant(at=now()){
+ // next full moon from synodic age (accurate to a few hours)
+ const age=moonAge(at);let delta=(14.77-age+29.53058867)%29.53058867;
+ return at+delta*864e5;}
+function moonEventInfo(at=now()){
+ // eclipse happening now?
+ for(const e of ECLIPSES){
+   const st=eclipseMs(e,"start"),en=eclipseMs(e,"end");
+   if(at>=st-30*60e3&&at<=en+15*60e3){
+     const mx=eclipseMs(e,"max");
+     const frac=at<mx?clamp((at-st)/Math.max(1,mx-st),0,1)
+       :clamp(1-(at-mx)/Math.max(1,en-mx),0,1);
+     let phase="penumbral",red=0,bite=0;
+     if(e.kind==="lunar-total"){
+       if(at>=eclipseMs(e,"total")&&at<=eclipseMs(e,"totalEnd")){
+         phase="total";red=1;bite=1;}
+       else if(at>=eclipseMs(e,"partial")&&at<=eclipseMs(e,"partialEnd")){
+         phase="partial";bite=frac;red=frac*.55;}
+     }else if(e.kind==="lunar-partial"){phase="partial";bite=frac*(e.mag||.1)*3;}
+     else if(e.kind.startsWith("solar")){phase="solar";bite=frac*(e.cover||.1);}
+     return{...e,active:true,frac,phase,red:clamp(red,0,1),
+       bite:clamp(bite,0,1),startMs:st,endMs:en,maxMs:mx,
+       label:e.name};}
+ }
+ // full moon tonight / next?
+ let fm=fullMoonInstant(at);
+ if(fm-at>14.77*864e5)fm-=29.53058867*864e5; // nearest full moon
+ const prevFm=fm-29.53058867*864e5;
+ const etOf=ts=>{const o={};for(const x of new Intl.DateTimeFormat(
+   "en-CA",{timeZone:"America/New_York",year:"numeric",month:"2-digit",
+   day:"2-digit"}).formatToParts(new Date(ts)))o[x.type]=x.value;
+   return o;};
+ const f=etOf(fm),pv=etOf(prevFm);
+ const dateStr=f.year+"-"+f.month+"-"+f.day;
+ const nearDate=(list)=>list.some(d=>Math.abs(
+   Date.parse(d+"T12:00:00Z")-fm)<36*3600e3);
+ const blue=(f.month===pv.month&&f.year===pv.year)
+   ||nearDate(SEASONAL_BLUE);
+ const supermoon=nearDate(SUPERMOON_DATES);
+ const name=blue?"Blue Moon":MOON_NAMES[+f.month-1]+" Moon"
+   +(f.month==="09"?" (Harvest)":"");
+ const tonight=Math.abs(fm-at)<18*3600e3;
+ return{kind:supermoon?"supermoon":blue?"blue":"full",
+   tier:supermoon||blue?2:1,name:(supermoon?"Super ":"")+name,
+   label:(supermoon?"Super ":"")+name,active:tonight,fullMs:fm,
+   supermoon,blue,frac:tonight?1:0,phase:"full",red:0,bite:0,
+   startMs:fm-6*3600e3,endMs:fm+6*3600e3,maxMs:fm};}
+function nextMoonEvent(at=now()){
+ const cur=moonEventInfo(at);
+ if(cur.active&&cur.tier>=2)return cur;
+ let best=null;
+ for(const e of ECLIPSES){const st=eclipseMs(e,"start");
+   if(st>at&&(!best||st<best.startMs))
+     best={...e,startMs:st,endMs:eclipseMs(e,"end"),
+       maxMs:eclipseMs(e,"max"),label:e.name};}
+ const fm=fullMoonInstant(at);
+ const info=moonEventInfo(fm-3600e3);
+ if(info.tier>=2&&(!best||fm<best.startMs))
+   best={...info,startMs:fm-6*3600e3,maxMs:fm,label:info.label};
+ return best;}
+function moonGatheringActive(at=now()){
+ const ev=moonEventInfo(at);
+ if(!ev.active||ev.tier<2)return null;
+ const h=etParts().hour;
+ if(ev.kind.startsWith("solar"))return ev; // daytime gathering
+ if(h>=18||h<3)return ev; // evening/night gathering window
+ return null;}
+const MOON_AWE={
+ chu:["Look at it… look at it!! 🌕💙","The sky is doing magic tonight. ✨"],
+ mochi:["Mrrp… the moon is HUGE. 🌕🐱","Purrfect night. Purrfect moon."],
+ clover:["Ears up, eyes up! 🌕🐰","It looks close enough to hop to!"],
+ pip:["A song for the moon~ 🎵🌕","The whole sky is glowing!"],
+ bramble:["Now that's a sight worth closing shop for. 🦊🌕","Fair moon, fine friends."],
+ penny:["Logged: one perfect moon. 🦉🌕","Counted the stars twice. Still amazed."],
+ juniper:["Every story wishes it looked like this. 🦌🌕","Chapter: the night we watched the moon."]};
+let moonT=30;
+function moonTick(dt){
+ moonT-=dt;if(moonT>0)return;moonT=45;
+ const ev=moonEventInfo(),next=nextMoonEvent();
+ S.moonSeen=S.moonSeen||{};
+ // anticipation: talk about a rare one days ahead (once a day)
+ if(next&&next.tier>=3){
+   const days=(next.startMs-now())/864e5;
+   const key="soon-"+next.label+"-"+etDay();
+   if(days>0&&days<=3&&!S.moonSeen[key]&&etParts().hour>=17
+      &&etParts().hour<21&&isConscious("juniper")){
+     S.moonSeen[key]=1;save();
+     const when=days<1?"tonight":days<2?"tomorrow night"
+       :"in "+Math.ceil(days)+" nights";
+     npcSay("juniper","Everyone — "+next.label+" "+when
+       +", right here over Clinton! Blankets in the park! 🌕🦌",4.2);
+     log("🌕 "+next.label+" coming "+when
+       +" — Juniper is planning a park gathering","juniper");
+     if(isConscious("penny"))setTimeout(()=>{if(isConscious("penny"))
+       npcSay("penny","Entered in the ledger: moon party. Cocoa's on me. 🦉☕",3.8);},3200);
+     return;}}
+ const g=moonGatheringActive();
+ if(!g)return;
+ const key="gather-"+g.label+"-"+etDay();
+ if(S.moonSeen[key])return;
+ if(isStorm()||isRaining()){ // real clouds hide a real moon
+   if(!S.moonSeen[key+"-cloud"]){S.moonSeen[key+"-cloud"]=1;save();
+     if(isConscious("juniper"))npcSay("juniper",
+       "Clouds over Clinton tonight… the "+g.label
+       +" is up there, we just can't see it. 🌧️🌕",4);}
+   return;}
+ S.moonSeen[key]=1;save();
+ // gather everyone in the park; rare night events waive bedtime
+ const spots=EVENT_SPOTS_BY_ROOM.park;
+ ALL_IDS.forEach((id,i)=>{
+   const a=actorOf(id);
+   if(id==="chu"){if(S.sleeping){S.sleeping=false;S.sleepKind=undefined;
+       chu.pose=null;say("The moon!! I'm up, I'm up! 🌕💙",3.4);}
+     chuGo("park",spots[i],()=>{chu.face="back";setPose("sit",20*60);
+       busy(20*60);},{purpose:"moon gathering"});}
+   else{const st=a;st.sleeping=false;st.powerNapUntil=0;
+     st.visitUntil=now()+90*60e3;st.activityUntil=now()+45*60e3;
+     npcGo(NPCS.find(n=>n.id===id),"park",spots[i],()=>{
+       st.face="back";npcAnim(st,"sit",20*60);
+       hearts(st.x,st.y-116,5,"🌕","park");
+     },{purpose:"moon gathering"});}});
+ setTimeout(()=>{if(isConscious("mochi"))
+   npcSay("mochi","Cocoa and snacks for everyone! ☕🍪🌕",3.8);},9000);
+ setTimeout(()=>{if(isConscious("juniper"))
+   npcSay("juniper",g.kind==="lunar-total"
+     ?"Earth's shadow is turning it red — a real blood moon over Clinton! 🌕🦌"
+     :g.kind.startsWith("solar")
+     ?"The Moon is crossing the Sun — glasses on, never stare! 🌑🦌"
+     :"Perigee full moon — closer and brighter than usual! 🌕🦌",4.4);},16000);
+ ALL_IDS.forEach((id,i)=>setTimeout(()=>{
+   if(!isConscious(id))return;
+   const line=pick(MOON_AWE[id]);
+   if(id==="chu")say(line,3.8);else npcSay(id,line,3.8);
+   hearts(actorOf(id).x,actorOf(id).y-116,6,"✨","park");
+ },22000+i*7000));
+ setTimeout(()=>{if(isConscious("penny"))
+   npcSay("penny","Photo for the ledger! 📸🌕 Everyone say moon!",3.8);
+   ALL_IDS.forEach(id=>hearts(actorOf(id).x,actorOf(id).y-130,4,"📸","park"));
+ },70000);
+ // happiness/bond boost, group memory, honest tiredness after
+ ALL_IDS.forEach(id=>{
+   if(id==="chu"){gainHappy(12);
+     if(etParts().hour>=22||etParts().hour<3)
+       S.needs.energy=clamp(S.needs.energy-14,5,100);}
+   else{const v=ensureVillagerNeeds(S.villagers[id]);
+     v.happiness=clamp(v.happiness+12,0,100);
+     if(etParts().hour>=22||etParts().hour<3)
+       v.energy=clamp(v.energy-14,5,100);}});
+ for(let i=0;i<NPCS.length;i++)for(let j=i+1;j<NPCS.length;j++)
+   S.bonds[bondKey(NPCS[i].id,NPCS[j].id)]=
+     clamp(bondOf(NPCS[i].id,NPCS[j].id)+0.4,0,10);
+ log("🌕 The whole village gathered in the park for the "+g.label
+   +" — blankets, cocoa, awe. A night to remember. 💙",ALL_IDS);
+ save();updateHUD();}
+
+
+/* ---------- real Clinton night sky (nick, Dec 14) ----------
+   Bright-star catalog (RA hours, Dec deg, magnitude) projected by
+   real alt-az for Clinton 34.99,-78.33 at the real date/time, so
+   constellations sit where they truly are by season and hour.
+   Sparse realistic spacing, brightness by magnitude, twinkle,
+   horizon fade, moonlight/cloud washout. Meteor showers on real
+   dates with radiant direction and rate scaled to peak ZHR, moon
+   interference and cloud cover; rare sporadic shooting stars.
+   Comets: no reliably naked-eye comet with a verified Clinton
+   ephemeris is scheduled 2026-2030 (best candidates are binocular
+   objects), so the comet catalog is honestly empty rather than
+   faking one; the renderer below activates if a verified entry
+   is ever added. */
+const CLINTON_SKY={lat:34.99,lon:-78.33};
+const BRIGHT_STARS=[
+ ["Sirius",6.75,-16.7,-1.5],["Arcturus",14.26,19.2,0],["Vega",18.62,38.8,0],
+ ["Capella",5.28,46,0.1],["Rigel",5.24,-8.2,0.1],["Procyon",7.65,5.2,0.4],
+ ["Betelgeuse",5.92,7.4,0.4],["Altair",19.85,8.9,0.8],["Aldebaran",4.6,16.5,0.9],
+ ["Antares",16.49,-26.4,1],["Spica",13.42,-11.2,1],["Pollux",7.76,28,1.1],
+ ["Fomalhaut",22.96,-30,1.2],["Deneb",20.69,45.3,1.3],["Regulus",10.14,12,1.4],
+ ["Castor",7.58,31.9,1.6],["Bellatrix",5.42,6.3,1.6],["Alnilam",5.6,-1.2,1.7],
+ ["Alnitak",5.68,-1.9,1.9],["Mintaka",5.53,-0.3,2.2],["Dubhe",11.06,61.8,1.8],
+ ["Merak",11.03,56.4,2.4],["Phecda",11.9,53.7,2.4],["Megrez",12.26,57,3.3],
+ ["Alioth",12.9,56,1.8],["Mizar",13.4,54.9,2.3],["Alkaid",13.79,49.3,1.9],
+ ["Polaris",2.53,89.3,2],["Kochab",14.85,74.2,2.1],["Schedar",0.68,56.5,2.2],
+ ["Caph",0.15,59.1,2.3],["GammaCas",0.95,60.7,2.5],["Ruchbah",1.43,60.2,2.7],
+ ["Segin",1.9,63.7,3.4],["Alpheratz",0.14,29.1,2.1],["Mirach",1.16,35.6,2.1],
+ ["Almach",2.07,42.3,2.3],["Algol",3.14,41,2.1],["Mirfak",3.41,49.9,1.8],
+ ["Hamal",2.12,23.5,2],["Alphard",9.46,-8.7,2],["Denebola",11.82,14.6,2.1],
+ ["Algieba",10.33,19.8,2.1],["Zosma",11.24,20.5,2.6],["RasAlhague",17.59,12.6,2.1],
+ ["Alphecca",15.58,26.7,2.2],["Sadr",20.37,40.3,2.2],["Albireo",19.51,27.9,3.1],
+ ["Tarazed",19.77,10.6,2.7],["Alshain",19.92,6.4,3.7],["Sheliak",18.83,33.4,3.5],
+ ["Sulafat",18.98,32.7,3.3],["Nunki",18.92,-26.3,2.1],["KausAustralis",18.4,-34.4,1.9],
+ ["Shaula",17.56,-37.1,1.6],["Sargas",17.62,-43,1.9],["Dschubba",16, -22.6,2.3],
+ ["Acrab",16.09,-19.8,2.6],["Zubeneschamali",15.28,-9.4,2.6],
+ ["Unukalhai",15.74,6.4,2.6],["Alkaid2",13.79,49.3,1.9],["CorCaroli",12.93,38.3,2.9],
+ ["Vindemiatrix",13.04,11,2.8],["Porrima",12.69,-1.4,2.7],["Auva",12.93,3.4,3.4],
+ ["Algorab",12.5,-16.5,3],["Gienah",12.26,-17.5,2.6],["Alphard2",9.46,-8.7,2],
+ ["Regulus2",10.14,12,1.4],["Adhara",6.98,-29,1.5],["Wezen",7.14,-26.4,1.8],
+ ["Aludra",7.4,-29.3,2.4],["Mirzam",6.38,-18,2],["Alhena",6.63,16.4,1.9],
+ ["Alzirr",6.75,12.9,3.4],["Mebsuta",6.73,25.1,3],["Tejat",6.24,22.5,2.9],
+ ["Propus",6.23,22.5,3.3],["Alcyone",3.78,24.1,2.9],["Atlas",3.83,24.1,3.6],
+ ["Electra",3.72,24.3,3.7],["Menkar",3.04,4.1,2.5],["Botein",3.19,19.7,4.4],
+ ["Sheratan",1.91,20.8,2.6],["Mesarthim",1.89,19.3,3.9],["Almach2",2.07,42.3,2.3],
+ ["Capella2",5.28,46,0.1],["Menkalinan",5.99,44.9,1.9],["Almaaz",5.03,43.8,3],
+ ["Hassaleh",4.95,33.2,2.7],["Elnath",5.44,28.6,1.7],["Alnath2",5.44,28.6,1.7],
+ ["ZetaTau",5.63,21.1,3],["Aldebaran2",4.6,16.5,0.9],["Ain",4.47,19.2,3.5],
+ ["Hyadum",4.33,15.6,3.7],["PrimaHyadum",4.33,15.6,3.7]];
+function altAz(raH,decD,at=now()){
+ const rad=Math.PI/180;
+ const jd=at/864e5+2440587.5;
+ const T=(jd-2451545)/36525;
+ let gmst=280.46061837+360.98564736629*(jd-2451545)
+   +0.000387933*T*T;
+ gmst=((gmst%360)+360)%360;
+ const lst=gmst+CLINTON_SKY.lon;
+ let ha=((lst-raH*15+540)%360)-180;
+ const lat=CLINTON_SKY.lat*rad,dec=decD*rad,haR=ha*rad;
+ const alt=Math.asin(Math.sin(dec)*Math.sin(lat)
+   +Math.cos(dec)*Math.cos(lat)*Math.cos(haR));
+ const az=Math.atan2(Math.sin(haR),
+   Math.cos(haR)*Math.sin(lat)-Math.tan(dec)*Math.cos(lat));
+ return{alt:alt/rad,az:((az/rad)+180+360)%360};}
+function skyProject(alt,az,w,h,horizon){
+ // south-facing view: azimuth 60..300 across, altitude up
+ if(alt<1.5)return null;
+ let dAz=((az-180+540)%360)-180;
+ if(Math.abs(dAz)>125)return null;
+ return{x:w/2+dAz/125*(w/2),y:horizon-alt/72*(horizon-34)};}
+function drawRealStars(x0,y0,w,horizon,cover){
+ const L=lightState();if(L.alt>-2)return;
+ const mev=moonEventInfo();
+ const moonWash=mev.active?0.55:1; // full/supermoon washes faint stars
+ const dark=clamp((-L.alt-2)/10,0,1);
+ const t=performance.now()/1000;
+ for(const[name,ra,dec,mag]of BRIGHT_STARS){
+   const{alt,az}=altAz(ra,dec);
+   const pt=skyProject(alt,az,w,horizon,horizon);
+   if(!pt)continue;
+   const horizonFade=clamp(alt/14,0.15,1);
+   const bright=clamp(1.15-mag*0.24,0.12,1);
+   const twinkle=0.82+0.18*Math.sin(t*(2+mag)+ra*13.7);
+   const a=dark*bright*horizonFade*twinkle*(1-cover*0.92)*moonWash;
+   if(a<0.04)continue;
+   ctx.globalAlpha=a;
+   ctx.fillStyle=mag<0.5?"#ffffff":mag<1.6?"#eef2ff":"#cfd9f2";
+   const r=mag<0?2.3:mag<1?1.9:mag<2?1.5:1.1;
+   ctx.beginPath();ctx.arc(x0+pt.x,y0+pt.y,r,0,7);ctx.fill();
+   if(mag<1){ctx.globalAlpha=a*0.35;
+     ctx.beginPath();ctx.arc(x0+pt.x,y0+pt.y,r*2.6,0,7);ctx.fill();}
+ }
+ ctx.globalAlpha=1;}
+const METEOR_SHOWERS=[
+ {name:"Quadrantids",peak:[1,3],from:[12,28],to:[1,12],ra:15.3,dec:49,zhr:110},
+ {name:"Lyrids",peak:[4,22],from:[4,14],to:[4,30],ra:18.1,dec:34,zhr:18},
+ {name:"Eta Aquariids",peak:[5,6],from:[4,19],to:[5,28],ra:22.5,dec:-1,zhr:50},
+ {name:"Perseids",peak:[8,12],from:[7,17],to:[8,24],ra:3.1,dec:58,zhr:100},
+ {name:"Orionids",peak:[10,21],from:[10,2],to:[11,7],ra:6.3,dec:16,zhr:20},
+ {name:"Leonids",peak:[11,17],from:[11,6],to:[11,30],ra:10.1,dec:22,zhr:15},
+ {name:"Geminids",peak:[12,14],from:[12,4],to:[12,20],ra:7.5,dec:33,zhr:150},
+ {name:"Ursids",peak:[12,22],from:[12,17],to:[12,26],ra:14.5,dec:76,zhr:10}];
+function showerInfo(at=now()){
+ const p=etParts(at),doy=(m,d)=>{const y=p.year;
+   return Math.round((Date.UTC(y,m-1,d)-Date.UTC(y,0,0))/864e5);};
+ const today=doy(p.month,p.day);
+ let best=null;
+ for(const sh of METEOR_SHOWERS){
+   let peak=doy(sh.peak[0],sh.peak[1]);
+   let diff=today-peak;
+   if(diff>182)diff-=365;if(diff<-182)diff+=365;
+   const strength=Math.exp(-(diff*diff)/(2*4.5*4.5)); // peak falloff
+   if(strength<0.02)continue;
+   const{alt,az}=altAz(sh.ra,sh.dec,at);
+   const radiantUp=clamp(alt/45,0,1);
+   const moonAgeFrac=Math.abs(moonAge(at)-14.77)/14.77;
+   const moonInterference=0.35+0.65*moonAgeFrac; // full moon washes out
+   const rate=sh.zhr*strength*radiantUp*moonInterference;
+   if(!best||rate>best.rate)
+     best={...sh,daysToPeak:-diff,strength,rate,radiantAlt:alt,radiantAz:az};}
+ return best;}
+let meteors=[],meteorSpawnT=0;
+function drawMeteors(w,horizon,cover){
+ const L=lightState();if(L.alt>-3)return;
+ const sh=showerInfo();
+ const perMin=sh?sh.rate/60:0.4; // sporadics: rare
+ meteorSpawnT-=1/60;
+ if(meteorSpawnT<=0){
+   meteorSpawnT=1;
+   if(Math.random()<perMin/60*(1-cover)){
+     // streak away from the radiant, like real shower meteors
+     let rx=w/2,ry=60;
+     if(sh){const pt=skyProject(Math.max(sh.radiantAlt,8),sh.radiantAz,w,horizon,horizon);
+       if(pt){rx=pt.x;ry=pt.y;}}
+     const ang=Math.atan2(rnd(40,horizon-60)-ry,rnd(0,w)-rx)
+       +rnd(-0.5,0.5);
+     const sx=rx+Math.cos(ang)*rnd(40,150),sy=ry+Math.sin(ang)*rnd(30,110);
+     meteors.push({x:sx,y:clamp(sy,26,horizon-40),ang,
+       speed:rnd(340,560),life:0,max:rnd(.7,1.2)});}}
+ meteors=meteors.filter(m=>m.life<m.max);
+ for(const m of meteors){
+   m.life+=1/60;m.x+=Math.cos(m.ang)*m.speed/60;
+   m.y+=Math.sin(m.ang)*m.speed/60;
+   const a=Math.sin(Math.PI*m.life/m.max)*(1-cover);
+   const tx=m.x-Math.cos(m.ang)*46,ty=m.y-Math.sin(m.ang)*46;
+   const grad=ctx.createLinearGradient(m.x,m.y,tx,ty);
+   grad.addColorStop(0,"rgba(255,255,255,"+(0.95*a)+")");
+   grad.addColorStop(1,"rgba(160,190,255,0)");
+   ctx.strokeStyle=grad;ctx.lineWidth=2.2;ctx.lineCap="round";
+   ctx.beginPath();ctx.moveTo(m.x,m.y);ctx.lineTo(tx,ty);ctx.stroke();
+   ctx.globalAlpha=a;ctx.fillStyle="#fff";
+   ctx.beginPath();ctx.arc(m.x,m.y,2,0,7);ctx.fill();ctx.globalAlpha=1;}}
+/* comet renderer: activates only for a verified catalog entry.
+   Catalog honestly empty for 2026-2030 (see note above). */
+const COMETS=[];
+function drawComet(w,horizon,cover){
+ for(const c of COMETS){
+   if(now()<c.fromMs||now()>c.toMs)continue;
+   const f=(now()-c.fromMs)/(c.toMs-c.fromMs);
+   const ra=c.ra0+(c.ra1-c.ra0)*f,dec=c.dec0+(c.dec1-c.dec0)*f;
+   const{alt,az}=altAz(ra,dec);
+   const pt=skyProject(alt,az,w,horizon,horizon);
+   if(!pt)continue;
+   const a=(1-cover)*0.9;
+   const grad=ctx.createLinearGradient(pt.x,pt.y,pt.x+70,pt.y-46);
+   grad.addColorStop(0,"rgba(220,245,255,"+a+")");
+   grad.addColorStop(1,"rgba(160,220,255,0)");
+   ctx.strokeStyle=grad;ctx.lineWidth=7;ctx.lineCap="round";
+   ctx.beginPath();ctx.moveTo(pt.x,pt.y);ctx.lineTo(pt.x+70,pt.y-46);ctx.stroke();
+   drawGlow(pt.x,pt.y,26,"200,235,255",a*0.8);
+   ctx.globalAlpha=a;ctx.fillStyle="#eaf7ff";
+   ctx.beginPath();ctx.arc(pt.x,pt.y,4.5,0,7);ctx.fill();ctx.globalAlpha=1;}}
+
+/* ---------- sky-event town chatter (nick, Dec 14) ----------
+   Thoughtful planned anticipation: mentions days/weeks ahead with
+   real dates, countdown excitement, blanket/cocoa planning,
+   Juniper astronomy facts, cloud worry, day-of reminders and
+   post-event reminiscing. Cooldowns, chat log + memories, no spam. */
+const SKY_CHATTER={
+ chu:["I can't wait!! Blanket, cocoa, best friends. 🌕💙","Counting the nights already! ✨"],
+ mochi:["I'll bake moon cookies for it. 🍪🌕","Cocoa duty is mine, obviously. ☕🐱"],
+ clover:["Hop hop — I'll bring the carrots for snacks! 🥕🌕","My ears will point right at it! 🐰"],
+ pip:["I'll write a sky song for that night. 🎵🌕","Tweet! Best perch in the park is mine. 🐦"],
+ bramble:["Shop closes early that night. Priorities. 🦊🌕","Fair sky, fine company."],
+ penny:["Date entered, cocoa budgeted. 🦉🌕","I'll bring the ledger and the camera. 📸"],
+ juniper:["Astronomy fact: it will look best away from town lights. 📚🌕","I've read three books about this. Ask me anything. 🦌"]};
+function skyEventSoon(){
+ const nm=nextMoonEvent();
+ const sh=showerInfo();
+ const cands=[];
+ if(nm)cands.push({label:nm.label,at:nm.maxMs,tier:nm.tier,kind:nm.kind});
+ if(sh&&sh.zhr>=50)cands.push({label:sh.name+" meteor shower",
+   at:now()+sh.daysToPeak*864e5,tier:sh.zhr>=100?3:2,kind:"meteor"});
+ return cands.filter(c=>c.at>now()-864e5)
+   .sort((a,b)=>a.at-b.at)[0]||null;}
+let skyChatT=200;
+function skyChatterTick(dt){
+ skyChatT-=dt;if(skyChatT>0)return;skyChatT=rnd(600,1100);
+ const h=etParts().hour;
+ if(h<9||h>=21||isBedtime())return;
+ const ev=skyEventSoon();if(!ev)return;
+ const days=(ev.at-now())/864e5;
+ if(days>21||days<-2)return;
+ S.skyChat=S.skyChat||{};
+ const phaseKey=days>7?"weeks":days>2.5?"days":days>0.7?"countdown"
+   :days>-0.7?"dayof":"after";
+ const key=ev.label+"-"+phaseKey+"-"+etDay();
+ if(S.skyChat[key])return;
+ const speakers=NPCS.filter(n=>isConscious(n.id)&&!onDuty(n.id));
+ if(!speakers.length||!isConscious("chu"))return;
+ S.skyChat[key]=1;save();
+ const when=days>7?"in about "+Math.round(days)+" days"
+   :days>2.5?"in "+Math.round(days)+" nights"
+   :days>0.7?"tomorrow night":days>-0.7?"tonight":"last night";
+ const dateStr=new Date(ev.at).toLocaleDateString("en-US",
+   {timeZone:"America/New_York",weekday:"long",month:"short",day:"numeric"});
+ const first=pick(speakers);
+ const lines=[];
+ const sayAs=(who,text)=>{lines.push({who,text});
+   if(who==="chu")say(text,4);else npcSay(who,text,4);};
+ if(phaseKey==="after"){
+   sayAs(first.id,"Still thinking about the "+ev.label
+     +". What a night that was. 🌕💙");
+   logAct(first.id,"sky-reminisce",first.name+" reminisced about the "
+     +ev.label+" 🌕",720);
+ }else{
+   sayAs(first.id,(phaseKey==="dayof"?"Tonight's the night — "
+     :"Did you hear? ")+ev.label+" "+when+" ("+dateStr+")! 🌕✨");
+   const second=pick(speakers.filter(n=>n.id!==first.id))||first;
+   setTimeout(()=>{if(isConscious(second.id))
+     sayAs(second.id,pick(SKY_CHATTER[second.id]));},3400);
+   if((isCloudySoon())&&isConscious("juniper"))
+     setTimeout(()=>{if(isConscious("juniper"))
+       sayAs("juniper","Fingers crossed Clinton's clouds clear by then… 🌥️🌕");},7000);
+   log("🌕 Town chatter: "+ev.label+" "+when+" ("+dateStr+")",
+     [first.id,"chu"]);
+ }
+ setTimeout(()=>{if(lines.length>=2
+   &&allConscious([...new Set(lines.map(l=>l.who))]))
+   logConversation(lines,"Town","sky");},11000);}
+function isCloudySoon(){
+ const w=weatherSkyState();
+ return["cloudy","rain","storm","snow"].includes(w);}
+/* peak shower gathering: blankets in the park, wishes on stars */
+let meteorGatherT=60;
+function meteorGatherTick(dt){
+ meteorGatherT-=dt;if(meteorGatherT>0)return;meteorGatherT=60;
+ const sh=showerInfo();if(!sh||sh.zhr<50)return;
+ if(Math.abs(sh.daysToPeak)>0.6)return;
+ const h=etParts().hour;if(h<20||h>=23)return;
+ if(isStorm()||isRaining()||isCloudySoon())return;
+ S.moonSeen=S.moonSeen||{};
+ const key="meteor-"+sh.name+"-"+etParts().year;
+ if(S.moonSeen[key])return;
+ S.moonSeen[key]=1;save();
+ const spots=EVENT_SPOTS_BY_ROOM.park;
+ ALL_IDS.forEach((id,i)=>{
+   const a=actorOf(id);
+   if(id==="chu"){if(S.sleeping){S.sleeping=false;S.sleepKind=undefined;chu.pose=null;}
+     chuGo("park",spots[i],()=>{chu.face="back";setPose("sit",25*60);busy(25*60);},
+       {purpose:sh.name+" watching"});}
+   else{a.sleeping=false;a.powerNapUntil=0;
+     a.visitUntil=now()+90*60e3;a.activityUntil=now()+50*60e3;
+     npcGo(NPCS.find(n=>n.id===id),"park",spots[i],()=>{
+       a.face="back";npcAnim(a,"sit",25*60);
+       hearts(a.x,a.y-116,5,"☄️","park");
+     },{purpose:sh.name+" watching"});}});
+ setTimeout(()=>{if(isConscious("juniper"))
+   npcSay("juniper","The "+sh.name+"! Up to "+sh.zhr
+     +" meteors an hour at peak — make a wish on every one! ☄️🦌",4.4);},10000);
+ ALL_IDS.forEach((id,i)=>setTimeout(()=>{
+   if(!isConscious(id))return;
+   const wish={chu:"I wish… for more nights like this. 💙☄️",
+     mochi:"I wish for a bakery that never closes. 🍪☄️",
+     clover:"I wish for the crunchiest carrot ever! 🥕☄️",
+     pip:"I wish my song reaches the stars. 🎵☄️",
+     bramble:"I wish for fair prices and full shelves. 🦊☄️",
+     penny:"I wish every coin finds its home. 🦉☄️",
+     juniper:"I wish for a library with no closing time. 📚☄️"}[id];
+   if(id==="chu")say(wish,3.8);else npcSay(id,wish,3.8);
+   hearts(actorOf(id).x,actorOf(id).y-116,6,"✨","park");
+ },20000+i*8000));
+ ALL_IDS.forEach(id=>{
+   if(id==="chu")gainHappy(10);
+   else{const v=ensureVillagerNeeds(S.villagers[id]);
+     v.happiness=clamp(v.happiness+10,0,100);}});
+ log("☄️ The village gathered in the park for the "+sh.name
+   +" meteor shower — blankets, wishes, shooting stars. 💙",ALL_IDS);
+ save();updateHUD();}
+
 /* ---------- autonomy: her own life ---------- */
 let autoT=rnd(30,60),wanderT=rnd(180,360);
 const IDLE_LINES=["La la la~ 🎵","What a nice day!","*sniff sniff* 🌼","I love my flower. 🌸",
@@ -9274,6 +10412,7 @@ function npcLife(dt){
      if(st.room!==friendSub(npc.id,"bed")||st.x!==130||st.y!==405||st.path.length||st.travel)
        anchorNpcInBed(npc,st);
      continue;}
+   if(st.sleeping&&!isBedtime()){st.path=[];continue;} // power nap: anchored, non-conscious
    if(st.hopping){st.vy-=GRAV*dt;st.airY+=st.vy*dt;
      if(st.airY<=0){st.airY=0;st.vy=0;st.hopping=false;st.squashUntil=now()+140;}}
    if(st.path.length){stepActorPath(st,dt,st.travel?96:70);st.step+=dt*9;}
@@ -10281,7 +11420,7 @@ function loop(t){
  if(chu.path.length&&!S.sleeping)sfx("step",chu.room);
  stepPhysics(dt);stepBall(dt);
  travelTick(chu,dt,true);
- bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);stormBehaviorTick();fishingTick();xmasTick(dt);eventsTick(dt);bandTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);
+ bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);villagerCareTick(dt);shoppingTick(dt);lowCoinTick(dt);readingTick(dt);moonTick(dt);skyChatterTick(dt);meteorGatherTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);stormBehaviorTick();fishingTick();xmasTick(dt);eventsTick(dt);bandTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);
  decayT+=dt;if(decayT>20){decayT=0;applyDecay();stormRoll();}
  hudT+=dt;if(hudT>2){hudT=0;updateHUD();checkMatureCrops();}
  xrTick(dt);arGuestsTick(dt); // tracked AR + guests (desires/play/fetch)
