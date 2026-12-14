@@ -240,6 +240,56 @@ async function handlePinballDelete(req, env, origin) {
   return json({ ok: true, removed, scores: scores.slice(0, 50) }, 200, origin);
 }
 
+// ---- Chuchee care-status snapshot (real GitHub Pages game -> care alerts) ----
+// Game POSTs a small no-PII snapshot while open; cron GETs it token-authed.
+// This replaces reading the outdated Muse space for care alerts.
+const CARE_KEY = "chuchee-care/latest.json";
+const careHits = new Map();
+function careRateLimited(ip) {
+  const t = Date.now();
+  const arr = (careHits.get(ip) || []).filter((x) => t - x < 60000);
+  arr.push(t); careHits.set(ip, arr);
+  return arr.length > 12; // game sends ~1/min + hide/change, 12/min is plenty
+}
+const careNum = (v) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.max(0, Math.min(100, n)) : null;
+};
+async function handleCarePost(req, env, origin) {
+  if (!env.WISHES_BUCKET) return json({ error: "store not configured" }, 503, origin);
+  const ip = req.headers.get("CF-Connecting-IP") || "unknown";
+  if (careRateLimited(ip)) return json({ error: "slow down a little" }, 429, origin);
+  let body; try { body = await req.json(); } catch { return json({ error: "bad json" }, 400, origin); }
+  const stats = {};
+  for (const k of ["hunger", "cleanliness", "energy", "happiness", "health", "bathroom"])
+    stats[k] = careNum(body.stats && body.stats[k]);
+  if (Object.values(stats).every((v) => v === null))
+    return json({ error: "stats required" }, 400, origin);
+  const snap = {
+    stats,
+    awake: body.awake === true,
+    sleeping: body.sleeping === true,
+    napping: body.napping === true,
+    room: String(body.room || "").slice(0, 40),
+    activity: String(body.activity || "").slice(0, 60),
+    version: String(body.version || "").slice(0, 20),
+    clientAt: Number(body.timestamp) > 0 ? Number(body.timestamp) : Date.now(),
+    receivedAt: Date.now(),
+    source: "github-pages",
+  };
+  await env.WISHES_BUCKET.put(CARE_KEY, JSON.stringify(snap),
+    { httpMetadata: { contentType: "application/json" } });
+  return json({ ok: true, receivedAt: snap.receivedAt }, 200, origin);
+}
+async function handleCareGet(req, env, origin) {
+  if (!readAuthed(req, env)) return json({ error: "unauthorized" }, 401, origin);
+  if (!env.WISHES_BUCKET) return json({ error: "store not configured" }, 503, origin);
+  const got = await env.WISHES_BUCKET.get(CARE_KEY);
+  if (!got) return json({ snapshot: null }, 200, origin);
+  try { return json({ snapshot: await got.json() }, 200, origin); }
+  catch { return json({ snapshot: null }, 200, origin); }
+}
+
 export default {
   async fetch(req, env) {
     const origin = req.headers.get("Origin") || "";
@@ -256,6 +306,12 @@ export default {
     }
     if (url.pathname === "/pinball/scores" && req.method === "DELETE")
       return handlePinballDelete(req, env, origin);
+    if (url.pathname === "/care-status" && req.method === "POST") {
+      if (origin !== ALLOWED_ORIGIN) return json({ error: "origin not allowed" }, 403, origin);
+      return handleCarePost(req, env, origin);
+    }
+    if (url.pathname === "/care-status" && req.method === "GET")
+      return handleCareGet(req, env, origin);
     if (url.pathname === "/wishes" && req.method === "GET")
       return handleWishesGet(req, env, origin, url);
     if (url.pathname === "/wish" && req.method === "DELETE")

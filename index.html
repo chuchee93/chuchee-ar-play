@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.12";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.13";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -22,17 +22,17 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chuchee">
-<link rel="manifest" href="manifest.webmanifest?v=1.35.12">
-<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.12" fetchpriority="high">
-<link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.12" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.12" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.12" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-1170x2532.jpg?v=1.35.12" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-1290x2796.jpg?v=1.35.12" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="icon" href="favicon.ico?v=1.35.12" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.35.12">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=1.35.12">
-<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=1.35.12">
+<link rel="manifest" href="manifest.webmanifest?v=1.35.13">
+<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.13" fetchpriority="high">
+<link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.13" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.13" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.13" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-1170x2532.jpg?v=1.35.13" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-1290x2796.jpg?v=1.35.13" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="icon" href="favicon.ico?v=1.35.13" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.35.13">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=1.35.13">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=1.35.13">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#10233f;font-family:"Baloo 2","Comic Sans MS",system-ui,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -125,7 +125,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.12";
+const W=420,H=760,VERSION="1.35.13";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -9512,6 +9512,33 @@ async function checkUpdate(){try{
    try{localStorage.setItem(SAVEKEY+"-backup",localStorage.getItem(SAVEKEY));}catch(e){}
    location.replace(location.pathname+"?v="+encodeURIComponent(j.version));}
 }catch(e){}}
+/* ---------- care-status snapshot for nick's care alerts ----------
+   Sends a tiny no-PII snapshot to the chat worker while the game is
+   open (on start, every minute, and when hidden) so care alerts read
+   THIS real game/save instead of the outdated Muse space. Fire and
+   forget: offline or failure never affects gameplay. No token here —
+   the worker only accepts this origin, reads are token-authed. */
+let careSnapLast=0;
+function sendCareSnapshot(force){
+ try{
+  if(!CHAT_API_URL||!S||!S.needs)return;
+  const t=Date.now();
+  if(!force&&t-careSnapLast<50000)return;
+  careSnapLast=t;
+  const awake=isConscious("chu");
+  const body=JSON.stringify({
+   stats:{hunger:S.needs.hunger,cleanliness:S.needs.cleanliness,
+    energy:S.needs.energy,happiness:S.needs.happiness,
+    health:S.needs.health,bathroom:S.needs.bathroom},
+   awake,sleeping:!!S.sleeping,
+   napping:!awake&&isNapTime()&&!S.sleeping,
+   room:ROOMNAMES[chu.room]||chu.room||"",
+   activity:chu.pose||(chu.travel?"traveling":(chu.path&&chu.path.length?"walking":"idle")),
+   version:VERSION,timestamp:t});
+  fetch(CHAT_API_URL+"/care-status",{method:"POST",
+   headers:{"Content-Type":"application/json"},body,keepalive:true})
+   .catch(()=>{});
+ }catch(e){}}
 /* ---------- init ---------- */
 (async()=>{
  await Promise.all(SPRITES.map(loadImg)); // assets ready before reveal
@@ -9534,7 +9561,8 @@ async function checkUpdate(){try{
    if(!(isNapTime()||isBedtime()||S.sleeping))
      say(pick(["Hi nick! 💙","You're here! 💙","I missed you!"]),3.4);}));
  setInterval(save,15000);
- document.addEventListener("visibilitychange",()=>{if(document.hidden){save();releaseWakeLock();}else{applyDecay();validateAllPositions();
+ sendCareSnapshot(true);setInterval(()=>sendCareSnapshot(false),60000);
+ document.addEventListener("visibilitychange",()=>{if(document.hidden){save();sendCareSnapshot(true);releaseWakeLock();}else{applyDecay();validateAllPositions();sendCareSnapshot(true);
    if(S.sleeping)ensureChuInBed();if(isBedtime())enforceBedtime();updateHUD();checkMatureCrops();checkUpdate();acquireWakeLock();}});
 })();
 </script>
