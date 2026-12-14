@@ -184,6 +184,44 @@ async function handleWishDelete(req, env, origin, url) {
   return json({ ok: true }, 200, origin);
 }
 
+// ---- Pinball global leaderboard (top 50, no PII) ----
+const PIN_KEY = "pinball/leaderboard.json";
+async function pinLoad(env) {
+  try { const o = await env.WISHES_BUCKET.get(PIN_KEY); if (!o) return [];
+    const d = await o.json(); return Array.isArray(d.scores) ? d.scores : []; } catch { return []; }
+}
+async function pinSha(s) {
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("").slice(0, 24);
+}
+async function handlePinball(req, env, origin) {
+  if (!env.WISHES_BUCKET) return json({ error: "store not configured" }, 503, origin);
+  if (req.method === "GET") return json({ scores: (await pinLoad(env)).slice(0, 50) }, 200, origin);
+  let body; try { body = await req.json(); } catch { return json({ error: "bad json" }, 400, origin); }
+  const name = String(body.name || "").replace(/[^\w .'-]/g, "").trim().slice(0, 16);
+  const score = Math.floor(Number(body.score));
+  const rank = String(body.rank || "").replace(/[^\w ]/g, "").slice(0, 24);
+  const secs = Math.floor(Number(body.secs) || 0);
+  if (name.length < 2) return json({ error: "name too short" }, 400, origin);
+  if (!Number.isFinite(score) || score < 1000 || score > 50000000) return json({ error: "score out of range" }, 400, origin);
+  if (secs < 20 || secs > 7200) return json({ error: "game time out of range" }, 400, origin);
+  if (score > 2500000 * (secs / 60) + 1000000) return json({ error: "score too high for game time" }, 400, origin);
+  const ip = req.headers.get("CF-Connecting-IP") || "unknown";
+  const rk = "pinball/rate/" + (await pinSha(ip)) + ".json";
+  const prev = await env.WISHES_BUCKET.get(rk);
+  if (prev) { const t = (await prev.json()).t || 0;
+    if (Date.now() - t < 30000) return json({ error: "slow down, cadet" }, 429, origin); }
+  await env.WISHES_BUCKET.put(rk, JSON.stringify({ t: Date.now() }));
+  const scores = await pinLoad(env);
+  const entry = { name, score, rank, date: new Date().toISOString().slice(0, 10) };
+  scores.push(entry); scores.sort((a, b) => b.score - a.score);
+  const top = scores.slice(0, 50);
+  await env.WISHES_BUCKET.put(PIN_KEY, JSON.stringify({ scores: top }),
+    { httpMetadata: { contentType: "application/json" } });
+  const place = top.indexOf(entry) + 1;
+  return json({ ok: true, place: place || null, scores: top }, 200, origin);
+}
+
 export default {
   async fetch(req, env) {
     const origin = req.headers.get("Origin") || "";
@@ -193,6 +231,10 @@ export default {
     if (url.pathname === "/wish" && req.method === "POST") {
       if (origin && origin !== ALLOWED_ORIGIN) return json({ error: "origin not allowed" }, 403, origin);
       return handleWishPost(req, env, origin);
+    }
+    if (url.pathname === "/pinball/scores" && (req.method === "GET" || req.method === "POST")) {
+      if (origin && origin !== ALLOWED_ORIGIN) return json({ error: "origin not allowed" }, 403, origin);
+      return handlePinball(req, env, origin);
     }
     if (url.pathname === "/wishes" && req.method === "GET")
       return handleWishesGet(req, env, origin, url);
