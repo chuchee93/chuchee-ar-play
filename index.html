@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.26";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.27";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -34,8 +34,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chuchee">
-<link rel="manifest" href="manifest.webmanifest?v=1.35.26">
-<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.26" fetchpriority="high">
+<link rel="manifest" href="manifest.webmanifest?v=1.35.27">
+<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.27" fetchpriority="high">
 <link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.17" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.17" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.17" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
@@ -137,7 +137,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.26";
+const W=420,H=760,VERSION="1.35.27";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -1040,6 +1040,33 @@ const fishById=id=>FISH.find(f=>f.id===id);
 /* pondFrozenNow: ice-thickness model below (nick) */
 const fishingBlocked=()=>isStorm()||isHailing()
  ||tornadoState()==="warning"||pondFrozenNow()||isBedtime()||isWindDown();
+/* Interruption cleanup (nick, Dec 14): Chu was fishing, joined the
+   band on guitar, and her line trailed across the stage. ANY
+   distraction — band, travel anywhere else, bedtime, bunker, duty,
+   event, suggestion change, leaving the park — ends fishing at
+   once: line/bobber gone, no stuck state. Bait is refunded only
+   if it was never cast (still baiting); once the line is in the
+   water the bait is spent, and a caught fish stays counted. */
+function endFishing(id){const a=actorOf(id);if(!a||!a.fishing)return false;
+ const f=a.fishing;a.fishing=null;
+ if(f.pose==="bait"&&f.bait)
+  baitOf(id)[f.bait==="fancy"?"fancy":"worms"]++; // never cast: refund
+ if(a.activityUntil&&a.activityUntil<=f.until)a.activityUntil=0;
+ if(f.partner){const q=actorOf(f.partner);
+  if(q&&q.fishing&&q.fishing.partner===id)q.fishing.partner=null;}
+ return true;}
+/* The ONE gate for rod/line/bobber + fishing pose: actually at the
+   pond spot, in the park, not travelling/walking, conscious, and
+   not doing anything else (band frame/pose, cake, event, couch,
+   cook/eat/bath). Future interruptions cannot leak the line. */
+function fishingAtPond(id){const a=actorOf(id),f=a&&a.fishing;
+ return !!f&&!!f.pose&&a.room==="park"&&!a.travel
+  &&!(a.path&&a.path.length)&&isConscious(id)
+  &&Math.hypot(a.x-f.spot[0],a.y-f.spot[1])<34
+  &&(id==="chu"?!chu.pose:a.bandFrame==null)
+  &&a.cakeFrame==null&&!a.eventSprite&&!(a.couchUntil>now())
+  &&!(a.cookUntil>now())&&!(a.eatUntil>now())&&!(a.bathUntil>now())
+  &&!a.digging;}
 function rollFish(fancy){
  const sea=season(),h=etParts().hour;
  let pool=FISH.filter(f=>f.seasons.includes(sea)
@@ -1064,14 +1091,15 @@ function startFishing(id,spot,partner){
  a.fishing={until:now()+mins*60e3,nextBite:now()+biteWaitMs(),
   spot,partner:partner||null,castAt:0};
  a.activityUntil=a.fishing.until;
- const arrive=()=>{if(!a.fishing||fishingBlocked()){a.fishing=null;return;}
+ const arrive=()=>{if(!a.fishing)return;
+  if(fishingBlocked()){endFishing(id);return;}
   a.x=spot[0];a.y=spot[1];a.path=[];a.face=spot[2];
   a.fishing.bait=useBait(id);
-  if(!a.fishing.bait){a.fishing=null;a.activityUntil=0;
+  if(!a.fishing.bait){endFishing(id);
    if(isConscious(id)){const l="Out of bait! Need worms first. 🪱";
     if(id==="chu")say(l,3.2);else npcSay(id,l,3.2);}return;}
   a.fishing.castAt=now();a.fishing.pose="bait";a.fishing.poseAt=now();
-  setTimeout(()=>{if(a.fishing&&a.fishing.pose==="bait"){
+  setTimeout(()=>{if(a.fishing&&a.fishing.pose==="bait"&&fishingAtPond(id)){
    a.fishing.pose="cast";a.fishing.poseAt=now();a.fishing.nextBite=now()+biteWaitMs();sfx("cast","park");}},4200);
   if(id==="chu")say(pick(FISH_LINES.chu),3.4);
   else npcSay(id,pick(FISH_LINES[id]),3.4);
@@ -1129,7 +1157,7 @@ function fishCatch(id){
  if(id==="chu")gainHappy(f.rare?8:4);
  fishToday(id);S.fishDay.counts[id]=(S.fishDay.counts[id]||0)+1; // init day bucket first
  if(S.fishDay.counts[id]>=5&&a.fishing){
-  a.fishing=null;a.activityUntil=0;
+  endFishing(id); // catch already counted; no refund, no ghost line
   setTimeout(()=>{if(isConscious(id)){
    const l="That's my five for today! 🎣💙";
    if(id==="chu")say(l,3.6);else npcSay(id,l,3.6);}},4200);
@@ -1138,13 +1166,18 @@ function fishCatch(id){
  save();}
 function fishingTick(){
  pondIceTick();
+ // interruption sweep: en route but travel was cancelled, or arrived
+ // (pose set) but no longer at the pond doing fishing — band stage,
+ // AR room, couch, bed, anywhere else — fishing ends immediately.
+ for(const id of ALL_IDS){const a=actorOf(id);
+  if(a.fishing&&((!a.fishing.pose&&!a.travel)
+   ||(a.fishing.pose&&!fishingAtPond(id))))endFishing(id);}
  if(fishingBlocked()){
-  for(const id of ALL_IDS){const a=actorOf(id);
-   if(a.fishing){a.fishing=null;a.activityUntil=0;}}
+  for(const id of ALL_IDS)endFishing(id);
   return;}
  for(const id of ALL_IDS){const a=actorOf(id);
   if(!a.fishing||a.room!=="park"||a.travel)continue;
-  if(now()>=a.fishing.until){a.fishing=null;a.activityUntil=0;
+  if(now()>=a.fishing.until){endFishing(id);
    if(isConscious(id)){const l="That's enough fishing for now. 🎣";
     if(id==="chu")say(l,3);else npcSay(id,l,3);}continue;}
   const F=a.fishing,age=now()-(F.poseAt||0);
@@ -1160,7 +1193,7 @@ function fishingTick(){
      if(id==="chu")say(l,2.8);else npcSay(id,l,2.8);}}}
   else if(F.recastAt&&now()>=F.recastAt){
    F.recastAt=0;F.bait=useBait(id);
-   if(!F.bait){a.fishing=null;a.activityUntil=0;
+   if(!F.bait){endFishing(id);
     if(isConscious(id)){const l="Out of bait — that's fishing done. 🪱";
      if(id==="chu")say(l,3.2);else npcSay(id,l,3.2);}continue;}
    F.pose="cast";F.poseAt=now();F.castAt=now();F.nextBite=now()+biteWaitMs();
@@ -1176,6 +1209,8 @@ function fishingTick(){
  if(WX.temp!=null&&WX.temp<=50&&Math.random()>0.12)return; // rare stubborn try
  const free=ALL_IDS.filter(id=>isConscious(id)&&!onDuty(id)
   &&!committed(id)&&!actorOf(id).travel&&!actorOf(id).fishing
+  &&!(bandPerf&&(bandPerf.performers.includes(id)
+    ||bandPerf.audience.includes(id)))
   &&actorOf(id).room!=="ar"&&fishToday(id)<5);
  if(!free.length)return;
  const spots=FISH_SPOTS.filter(sp=>!ALL_IDS.some(id=>{
@@ -1193,7 +1228,7 @@ function fishingTick(){
    startFishing(partner,spots[1],first);});}
 function drawFishingGear(){ // rod in sprite; line rod-tip -> bobber (nick, Dec 14)
  for(const id of ALL_IDS){const a=actorOf(id);
-  if(!a.fishing||a.room!=="park"||a.travel)continue;
+  if(!fishingAtPond(id))continue; // central gate: no ghost line, ever
   const pose=a.fishing.pose;
   if(pose==="bait"||pose==="catch")continue; // baiting / fish in hand: no line out
   const dir=a.fishing.spot[2]==="right";
@@ -2338,7 +2373,7 @@ function npcAnim(st,name,secs=1.6){st.anim=name;st.animUntil=now()+secs*1000;}
 // 420px figure height / feet anchor, so villagers match her size and mass.
 function actionPose(a,prefix){
  const f=a.fishing;
- if(f&&!a.travel){const age=now()-(f.poseAt||0);
+ if(f&&fishingAtPond(a===chu?"chu":a.id)){const age=now()-(f.poseAt||0);
   if(f.pose==="bait")return{name:prefix+"fish-bait"};
   if(f.pose==="cast"&&age<2600)return{name:prefix+"fish-cast"};
   if(f.pose==="bite")return{name:prefix+"fish-wait"}; // bobber dips under, rod still in hand
@@ -2470,8 +2505,8 @@ function toast(t){const el=$("toast");el.textContent=t;el.style.display="block";
    as orphan icons. Callers pass the actor's/event's room; Chu's own
    moments default to her room. */
 function hearts(x,y,n=6,emoji="💙",room){for(let i=0;i<n;i++)particles.push({x:x+rnd(-24,24),y:y+rnd(-10,10),vy:rnd(-46,-26),vx:rnd(-12,12),life:1.4,emoji,room:room||chu.room});}
-function goTo(x,y,speed=120){chu._dest=[x,y];chu.path=findPath(chu.room,chu.x,chu.y,x,y);chu.speed=speed;chu.pose=null;}
-function goRoom(room,x=210,y=560){cancelTravel(chu);chu.room=room;S.room=room;chu.x=x;chu.y=y;chu.path=[];chu.pose=null;ball=null;
+function goTo(x,y,speed=120){endFishing("chu");chu._dest=[x,y];chu.path=findPath(chu.room,chu.x,chu.y,x,y);chu.speed=speed;chu.pose=null;}
+function goRoom(room,x=210,y=560){endFishing("chu");cancelTravel(chu);chu.room=room;S.room=room;chu.x=x;chu.y=y;chu.path=[];chu.pose=null;ball=null;
  viewRoom=room;followTarget="chu";followChu=true;updateARBar();save();}
 // nick browsing: camera ONLY. Chu and every villager stay exactly put.
 function browseRoom(room){
@@ -2479,7 +2514,7 @@ function browseRoom(room){
  followTarget=null;followChu=false; // browsing elsewhere stops FOLLOW
  sendAllGuestsHome();exitAR();
  if(chu.room==="ar"){ // leaving AR hangout: she heads back home
-   cancelTravel(chu);chu.room="living";S.room="living";chu.x=210;chu.y=560;
+   endFishing("chu");cancelTravel(chu);chu.room="living";S.room="living";chu.x=210;chu.y=560;
    chu.path=[];chu.pose=null;ball=null;}
  viewRoom=room;
  followChu=false;
@@ -2488,7 +2523,7 @@ function viewChu(){setFollow("chu");}
 // asleep means IN BED with the sleeping pose — never standing around
 function ensureChuInBed(){
  if(!S.sleeping||chu.room==="ar")return;
- cancelTravel(chu);chu.room="bedroom";S.room="bedroom";
+ endFishing("chu");cancelTravel(chu);chu.room="bedroom";S.room="bedroom";
  chu.x=135;chu.y=386; // aligned: sprite pillow on bed pillow, blanket over body, bottom above footboard
  chu.path=[];chu.face="front";chu._inSolid=0;chu._stuck=null;chu.doorFade=1;chu.airY=0;chu.hopping=false;
  chu.pose="sleep";chu.poseStart=now();chu.poseSecs=9999;chu.poseUntil=now()+9999*1000;
@@ -2601,6 +2636,10 @@ function actorWalk(actor,x,y,speed){
  actor.path=findPath(actor.room,actor.x,actor.y,x,y);
  if(speed)actor.speed=speed;}
 function startTravel(actor,dest,target,onArrive,opts={}){
+ // leaving for anything but the pond ends fishing instantly (nick):
+ // band, care, bedtime, bunker, duty, event, suggestion — all of it
+ if(actor.fishing&&opts.purpose!=="fishing"){
+  const fid=actorBizId(actor);if(fid)endFishing(fid);}
  if(BIZ_ROOMS[dest]&&actor.room!==dest&&!bizCanEnter(dest,actor)){
   // turned away at a closed / closing business — nobody goes in (nick)
   actor.travel=null;actor.path=[];actor.bankTrip=false;
@@ -3186,12 +3225,12 @@ function startBandPerformance(kind,performers){
   impromptu:"Impromptu jam at the bandstand! 🎸"}[kind];
  charSay(performers.includes("chu")?"chu":performers[0],label,4);
  log("🎵 "+label,[...performers,...audience]);
- performers.forEach(id=>{
+ performers.forEach(id=>{endFishing(id); // rod down, instrument up
    const spot=BAND_SPOTS[id];
    if(id==="chu"){busy(180);chuGo("park",spot,null,{purpose:"band "+kind});}
    else{const st=npcState[id];st.visitUntil=now()+240000;
      npcGo(NPCS.find(n=>n.id===id),"park",spot,null,{purpose:"band "+kind});}});
- audience.forEach((id,i)=>{
+ audience.forEach((id,i)=>{endFishing(id);
    const spot=BAND_AUDIENCE_SPOTS[i%BAND_AUDIENCE_SPOTS.length];
    if(id==="chu"){busy(180);chuGo("park",spot,null,{purpose:"band audience"});}
    else{const st=npcState[id];st.visitUntil=now()+240000;
@@ -6737,7 +6776,7 @@ function bringVillagerToAR(id,opts={}){
  if(isBedtime()){if(!opts.quiet)toast("🌙 Bedtime — "+npc.name+" needs sleep");return false;}
  if(onDuty(id)&&!opts.force){if(!opts.quiet)toast("🛎️ "+npc.name+" is on duty right now");return false;}
  cancelTravel(st);st.travel=null;st.path=[];st.couchUntil=0;st.cookUntil=0;
- st.room="ar";arGuests.push(id);arGuestSpawn(id);
+ endFishing(id);st.room="ar";arGuests.push(id);arGuestSpawn(id);
  const d=arGuestDesireState(),g=d.per[id];
  const wanted=g.active;g.active=false;g.withId=null;
  g.lastFulfilled=now();g.hangouts++;
