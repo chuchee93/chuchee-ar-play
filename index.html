@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.16";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.17";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -22,17 +22,17 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chuchee">
-<link rel="manifest" href="manifest.webmanifest?v=1.35.16">
-<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.16" fetchpriority="high">
-<link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.16" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.16" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.16" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-1170x2532.jpg?v=1.35.16" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-1290x2796.jpg?v=1.35.16" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="icon" href="favicon.ico?v=1.35.16" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.35.16">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=1.35.16">
-<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=1.35.16">
+<link rel="manifest" href="manifest.webmanifest?v=1.35.17">
+<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.17" fetchpriority="high">
+<link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.17" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.17" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.17" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-1170x2532.jpg?v=1.35.17" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-1290x2796.jpg?v=1.35.17" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="icon" href="favicon.ico?v=1.35.17" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.35.17">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=1.35.17">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=1.35.17">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#10233f;font-family:"Baloo 2","Comic Sans MS",system-ui,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -125,7 +125,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.16";
+const W=420,H=760,VERSION="1.35.17";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -218,7 +218,7 @@ const RECIPES=[
 {id:"honey-cake",name:"Honey Cake",icon:"🍰",ing:{honey:1,wheat:1},sell:84,hunger:56,happy:18,seasons:["spring","summer"],desc:"Mochi begs for the recipe."},
 {id:"honey-carrots",name:"Honey-Glazed Carrots",icon:"🥕",ing:{honey:1,carrot:2},sell:76,hunger:50,happy:14,seasons:["spring","summer"],desc:"Clover's garden, glazed golden."},
 {id:"pond-fish-dinner",name:"Pond Fish Dinner",icon:"🍽️",ing:{bluegill:1,potato:1},sell:64,hunger:62,happy:14,desc:"Fresh from Paw Park pond."},
-{id:"catfish-stew",name:"Catfish Stew",icon:"🍲",ing:{catfish:1,tomato:1},sell:92,hunger:68,happy:16,desc:"Mochi's secret favourite."},
+{id:"bass-stew",name:"Bass Stew",icon:"🍲",ing:{bass:1,tomato:1},sell:92,hunger:68,happy:16,desc:"Mochi's secret favourite."},
 {id:"homebrew-coffee",name:"Home-Brew Coffee",icon:"☕",ing:{coffeebeans:2},sell:24,hunger:5,happy:8,energy:25,desc:"Brewed at home — +25% energy. Never after 8 PM!"}];
 const recipeInSeason=r=>!r.seasons||r.seasons.includes(season());
 const recipeById=id=>RECIPES.find(r=>r.id===id);
@@ -952,28 +952,23 @@ function stormBehaviorTick(){
    cook, eat, or gift to the friend beside you. Rod/line/bobber
    drawn over the standing sprite (dedicated fishing sprites
    deferred rather than rushed). */
-const FISH=[
- {id:"bluegill",name:"Bluegill",icon:"🐟",sell:12,seasons:["spring","summer","fall","winter"],kind:"fish",w:34,lb:[0.2,0.9]},
- {id:"sunfish",name:"Sunfish",icon:"🐠",sell:14,seasons:["spring","summer"],kind:"fish",w:24,lb:[0.2,0.8]},
- {id:"perch",name:"Perch",icon:"🐟",sell:16,seasons:["fall","winter","spring"],kind:"fish",w:20,lb:[0.4,1.6]},
- {id:"bass",name:"Bass",icon:"🐟",sell:28,seasons:["summer","fall"],kind:"fish",w:12,lb:[1,4.5]},
- {id:"catfish",name:"Catfish",icon:"🐡",sell:30,seasons:["summer","fall"],kind:"fish",w:10,lb:[1.5,7],dusk:true},
- {id:"trout",name:"Trout",icon:"🐟",sell:34,seasons:["spring","fall"],kind:"fish",w:8,lb:[0.8,3.2],morning:true},
- {id:"frostfin",name:"Frostfin",icon:"❄️",sell:40,seasons:["winter"],kind:"fish",w:8,lb:[0.5,2]},
- {id:"moonfish",name:"Moonfish",icon:"🌙",sell:90,seasons:["spring","summer","fall","winter"],kind:"fish",w:2.2,lb:[0.6,2.4],night:true,rare:true},
- {id:"goldenkoi",name:"Golden Koi",icon:"✨",sell:120,seasons:["spring","summer"],kind:"fish",w:1.4,lb:[1,3],rare:true}];
+const FISH=[ // exactly 4 types (nick): price by size within range, cap 50
+ {id:"bluegill",name:"Bluegill",icon:"🐟",sell:8,price:[5,10],seasons:["spring","summer","fall","winter"],kind:"fish",w:46,lb:[0.2,0.9]},
+ {id:"perch",name:"Perch",icon:"🐠",sell:17,price:[12,22],seasons:["spring","summer","fall","winter"],kind:"fish",w:30,lb:[0.4,1.8]},
+ {id:"bass",name:"Bass",icon:"🐡",sell:31,price:[25,38],seasons:["spring","summer","fall"],kind:"fish",w:17,lb:[1,4.5]},
+ {id:"goldenkoi",name:"Golden Koi",icon:"✨",sell:45,price:[40,50],seasons:["spring","summer","fall","winter"],kind:"fish",w:3.2,lb:[1,3],rare:true}];
 const fishById=id=>FISH.find(f=>f.id===id);
-const pondFrozenNow=()=>season()==="winter"
- &&((WX.temp!=null&&WX.temp<=34)||snowCoverAmt()>0.5);
+/* pondFrozenNow: ice-thickness model below (nick) */
 const fishingBlocked=()=>isStorm()||isHailing()
  ||tornadoState()==="warning"||pondFrozenNow()||isBedtime()||isWindDown();
-function rollFish(){
+function rollFish(fancy){
  const sea=season(),h=etParts().hour;
  let pool=FISH.filter(f=>f.seasons.includes(sea)
   &&(!f.night||h>=19||h<6)&&(!f.dusk||h>=16)&&(!f.morning||h<11));
  if(!pool.length)pool=FISH.filter(f=>f.id==="bluegill");
- let tot=pool.reduce((t,f)=>t+f.w,0),r=Math.random()*tot;
- for(const f of pool){if((r-=f.w)<=0)return f;}
+ const wOf=f=>f.w*(fancy&&f.rare?3:1);
+ let tot=pool.reduce((t,f)=>t+wOf(f),0),r=Math.random()*tot;
+ for(const f of pool){if((r-=wOf(f))<=0)return f;}
  return pool[0];}
 const FISH_SPOTS=[[262,618,"right"],[262,652,"right"],[305,686,"back"],[360,686,"back"]];
 const FISH_LINES={
@@ -987,12 +982,18 @@ const FISH_LINES={
 let fishNextAt=now()+rnd(8,20)*60e3;
 function startFishing(id,spot,partner){
  const a=actorOf(id),mins=rnd(14,26);
- a.fishing={until:now()+mins*60e3,nextBite:now()+rnd(20,55)*1e3,
+ a.fishing={until:now()+mins*60e3,nextBite:now()+biteWaitMs(),
   spot,partner:partner||null,castAt:0};
  a.activityUntil=a.fishing.until;
  const arrive=()=>{if(!a.fishing||fishingBlocked()){a.fishing=null;return;}
   a.x=spot[0];a.y=spot[1];a.path=[];a.face=spot[2];
-  a.fishing.castAt=now();sfx("cast","park");
+  a.fishing.bait=useBait(id);
+  if(!a.fishing.bait){a.fishing=null;a.activityUntil=0;
+   if(isConscious(id)){const l="Out of bait! Need worms first. 🪱";
+    if(id==="chu")say(l,3.2);else npcSay(id,l,3.2);}return;}
+  a.fishing.castAt=now();a.fishing.pose="bait";a.fishing.poseAt=now();
+  setTimeout(()=>{if(a.fishing&&a.fishing.pose==="bait"){
+   a.fishing.pose="cast";a.fishing.poseAt=now();sfx("cast","park");}},4200);
   if(id==="chu")say(pick(FISH_LINES.chu),3.4);
   else npcSay(id,pick(FISH_LINES[id]),3.4);
   logAct(id,"fishing",CHARNAME[id]+" went fishing at Paw Park pond 🎣",360,
@@ -1003,9 +1004,18 @@ function startFishing(id,spot,partner){
   npcGo(NPCS.find(n=>n.id===id),"park",[spot[0],spot[1]],arrive,
    {purpose:"fishing"});}
  return true;}
+const fishValsOf=id=>{const o=id==="chu"?S:S.villagers[id];
+ o.fishVals=o.fishVals||{};return o.fishVals;};
+/* catch limit: max 5 fish per character per Eastern day (nick) */
+function fishToday(id){
+ if(!S.fishDay||S.fishDay.day!==etDay())S.fishDay={day:etDay(),counts:{}};
+ return S.fishDay.counts[id]||0;}
 function fishCatch(id){
- const a=actorOf(id),f=rollFish();
+ const a=actorOf(id),f=rollFish(a.fishing?.bait==="fancy");
+ if(a.fishing){a.fishing.pose="catch";a.fishing.poseAt=now();}
  const lb=Math.round(rnd(f.lb[0],f.lb[1])*10)/10;
+ const sizeFrac=(lb-f.lb[0])/(f.lb[1]-f.lb[0]);
+ const value=Math.round(f.price[0]+sizeFrac*(f.price[1]-f.price[0]));
  S.fishLog=S.fishLog||{};
  const rec=S.fishLog[f.id]=S.fishLog[f.id]||{count:0,biggest:0,by:{}};
  const firstEver=!Object.keys(S.fishLog).some(k=>S.fishLog[k].count>0);
@@ -1016,10 +1026,11 @@ function fishCatch(id){
  const owner=gift?partner:id;
  if(owner==="chu")S.inv.produce[f.id]=(S.inv.produce[f.id]||0)+1;
  else{const v=S.villagers[owner];v.produce[f.id]=(v.produce[f.id]||0)+1;}
+ (fishValsOf(owner)[f.id]=fishValsOf(owner)[f.id]||[]).push(value);
  sfx("catch","park");hearts(a.x,a.y-116,6,f.icon,"park");
  const line=f.rare?"A "+f.name+"!! "+lb+" lb! ✨🎣"
   :big&&rec.count>1?"Biggest "+f.name+" yet — "+lb+" lb! 🎣"
-  :"Caught a "+f.name+"! "+lb+" lb 🎣";
+  :"Caught a "+f.name+"! "+lb+" lb — worth ~"+value+" coins at the stall 🎣";
  if(id==="chu")say(line,3.8);else npcSay(id,line,3.8);
  if(gift){setTimeout(()=>{if(!isConscious(partner))return;
    const thanks=CHARNAME[id]+" gifted me a "+f.name+"! 💗🎣";
@@ -1030,13 +1041,24 @@ function fishCatch(id){
   log(CHARNAME[id]+" gifted "+CHARNAME[partner]+" a "+f.name+" 🎣💗",
    [id,partner]);}
  logAct(id,"catch-"+f.id,CHARNAME[id]+" caught a "+lb+" lb "+f.name
-  +(f.rare?" ✨":"")+" at the pond 🎣",f.rare?0:180,
+  +(f.rare?" ✨":"")+" at the pond 🎣"
+  +(isFullMoon()&&isNightNow()?" under the full moon 🌕"
+    :isRaining()?" in the rain 🌧️":""),f.rare?0:180,
   partner?[id,partner]:undefined);
  if(firstEver)logAct(id,"first-catch",CHARNAME[id]
   +" caught the town's first fish — a "+f.name+"! 🎣💙",0);
  if(id==="chu")gainHappy(f.rare?8:4);
+ S.fishDay.counts[id]=fishToday(id)+1;
+ if(S.fishDay.counts[id]>=5&&a.fishing){
+  a.fishing=null;a.activityUntil=0;
+  setTimeout(()=>{if(isConscious(id)){
+   const l="That's my five for today! 🎣💙";
+   if(id==="chu")say(l,3.6);else npcSay(id,l,3.6);}},4200);
+  logAct(id,"fish-limit",CHARNAME[id]
+   +" caught their five fish for today 🎣",720);}
  save();}
 function fishingTick(){
+ pondIceTick();
  if(fishingBlocked()){
   for(const id of ALL_IDS){const a=actorOf(id);
    if(a.fishing){a.fishing=null;a.activityUntil=0;}}
@@ -1048,19 +1070,29 @@ function fishingTick(){
     if(id==="chu")say(l,3);else npcSay(id,l,3);}continue;}
   if(now()>=a.fishing.nextBite){
    const rain=isRaining();
-   a.fishing.nextBite=now()+rnd(rain?16:26,rain?42:75)*1e3;
-   a.fishing.castAt=now();
-   if(Math.random()<(rain?0.85:0.75))fishCatch(id);
-   else{sfx("plop","park");
-    if(Math.random()<0.4){const l=pick(["Nibble… almost! 🎣",
-      "It teased the bobber!","So close, little fish…"]);
-     if(id==="chu")say(l,2.8);else npcSay(id,l,2.8);}}}}
+   a.fishing.nextBite=now()+biteWaitMs();
+   a.fishing.castAt=now();a.fishing.pose="tug";a.fishing.poseAt=now();
+   if(Math.random()<biteChance())fishCatch(id);
+   else if(WX.temp!=null&&WX.temp<=50&&Math.random()<0.5){
+    const l="Too cold… fish aren't biting. 🥶🎣";
+    if(id==="chu")say(l,3);else npcSay(id,l,3);}
+   a.fishing.bait=useBait(id);
+   if(!a.fishing.bait){a.fishing=null;a.activityUntil=0;
+    if(isConscious(id)){const l="Out of bait — that's fishing done. 🪱";
+     if(id==="chu")say(l,3.2);else npcSay(id,l,3.2);}continue;}
+   a.fishing.pose="cast";a.fishing.poseAt=now();
+   if(Math.random()<0.4){sfx("plop","park");
+    const l=pick(["Nibble… almost! 🎣","It teased the bobber!",
+     "So close, little fish…"]);
+    if(id==="chu")say(l,2.8);else npcSay(id,l,2.8);}}}
  if(now()<fishNextAt||isBedtime())return;
  fishNextAt=now()+rnd(22,48)*60e3;
  const h=etParts().hour;if(h<6||h>=21)return;
+ if(WX.temp!=null&&WX.temp<=40)return; // too cold: nobody chooses to fish
+ if(WX.temp!=null&&WX.temp<=50&&Math.random()>0.12)return; // rare stubborn try
  const free=ALL_IDS.filter(id=>isConscious(id)&&!onDuty(id)
   &&!committed(id)&&!actorOf(id).travel&&!actorOf(id).fishing
-  &&actorOf(id).room!=="ar");
+  &&actorOf(id).room!=="ar"&&fishToday(id)<5);
  if(!free.length)return;
  const spots=FISH_SPOTS.filter(sp=>!ALL_IDS.some(id=>{
   const a=actorOf(id);return a.fishing&&a.fishing.spot===sp;}));
@@ -1070,19 +1102,20 @@ function fishingTick(){
  if(free.length>1&&spots.length>1&&Math.random()<0.55){
   partner=free.filter(id=>id!==first)
    .sort((x,y)=>bondScore(first,y)-bondScore(first,x))[0];}
- startFishing(first,spots[0],partner);
- if(partner)startFishing(partner,spots[1],first);}
-function drawFishingGear(){
+ ensureBait(first,()=>{if(!fishingBlocked()&&isConscious(first)
+   &&!committed(first))startFishing(first,spots[0],partner);});
+ if(partner)ensureBait(partner,()=>{if(!fishingBlocked()
+   &&isConscious(partner)&&!committed(partner))
+   startFishing(partner,spots[1],first);});}
+function drawFishingGear(){ // line + bobber into the pond (rod is in sprite)
  for(const id of ALL_IDS){const a=actorOf(id);
   if(!a.fishing||a.room!=="park"||a.travel)continue;
-  const dir=a.fishing.spot[2]==="right"?1:0;
-  const hx=a.x+(dir?16:-14),hy=a.y-78;
-  const tipx=hx+(dir?58:-6),tipy=hy-44;
+  if(a.fishing.pose==="bait")continue;
+  const dir=a.fishing.spot[2]==="right";
+  const tipx=a.x+(dir?52:-40),tipy=a.y-128;
   const bobx=dir?318:a.x+6,boby=dir?a.y+2:648;
   const dip=(now()%2400)<500?3:0;
   depthObj(a.y+2,()=>{
-   ctx.strokeStyle="#7a4a21";ctx.lineWidth=3.4;ctx.lineCap="round";
-   ctx.beginPath();ctx.moveTo(hx-8,hy+12);ctx.lineTo(tipx,tipy);ctx.stroke();
    ctx.strokeStyle="#ffffffcc";ctx.lineWidth=1.2;
    ctx.beginPath();ctx.moveTo(tipx,tipy);
    ctx.quadraticCurveTo((tipx+bobx)/2,Math.min(tipy,boby)+16,bobx,boby+dip);
@@ -1094,6 +1127,96 @@ function drawFishingGear(){
    ctx.strokeStyle="#ffffff88";ctx.lineWidth=1.4;
    ctx.beginPath();ctx.ellipse(bobx,boby+3,10+((now()/90)%8),3.4,0,0,7);
    ctx.stroke();});}}
+/* ---------- pond ice + bait (nick, Dec 14) ----------
+   Ice model: thickness integrates real Clinton temperature.
+   At 32F the pond takes ~6h to freeze over (thickness 1.0);
+   colder freezes faster and thicker (cap 1.6 = hard freeze).
+   Thaw only above freezing: ~4h at 33-40F for a plain freeze,
+   longer for hard ice. Snow alone never freezes the pond.
+   Offline catch-up integrates elapsed time at current temp.
+   Bites: >50F normal, 41-50F way less, 33-40F rare nibble,
+   <=32F or ice forming over: none. Autonomy won't choose to
+   fish at <=40F, rarely tries 41-50F.
+   Bait: dig worms free in the garden (more after rain) or buy
+   tins at Bramble's Paw Shop (worms 12c/8, fancy 30c/5, fancy
+   triples rare-fish weight). 1 bait per cast. Broke = dig. */
+function pondIceState(){
+ if(!S.pondIce)S.pondIce={thick:0,lastAt:now()};
+ return S.pondIce;}
+function pondIceTick(at=now(),temp=WX.temp){
+ const st=pondIceState();
+ const dtH=Math.min(96,Math.max(0,(at-st.lastAt)/36e5));
+ st.lastAt=at;
+ if(temp==null||!dtH)return st.thick;
+ if(temp<=32)st.thick=Math.min(1.6,st.thick+dtH*(1/6)*(1+(32-temp)/7));
+ else st.thick=Math.max(0,st.thick-dtH*(0.18+(temp-32)*0.02));
+ return st.thick;}
+const pondIceThick=()=>pondIceState().thick;
+const pondFrozenNow=()=>pondIceThick()>=1;
+const pondSkinIce=()=>pondIceThick()>=0.25&&pondIceThick()<1;
+/* real moon phase: synodic month from known new moon */
+function moonAge(at=now()){
+ const syn=29.53058867,ref=Date.UTC(2000,0,6,18,14);
+ return (((at-ref)/864e5)%syn+syn)%syn;}
+const isFullMoon=(at=now())=>Math.abs(moonAge(at)-14.77)<=1.5;
+const isNightNow=()=>{const h=etParts().hour;return h>=19||h<6;};
+/* bite wait windows (nick): base 3-7m, rain 1-5m,
+   full-moon night 1-3m, full moon + rain 0.5-1.5m */
+function biteWaitMs(){
+ const rain=isRaining(),fm=isFullMoon()&&isNightNow();
+ if(fm&&rain)return rnd(0.5,1.5)*60e3;
+ if(fm)return rnd(1,3)*60e3;
+ if(rain)return rnd(1,5)*60e3;
+ return rnd(3,7)*60e3;}
+function biteChance(){
+ const t=WX.temp;
+ if(pondIceThick()>=0.55||(t!=null&&t<=32))return 0;
+ if(t==null||t>50)return isRaining()?0.85:0.75;
+ if(t>40)return 0.25;
+ return 0.08;}
+const baitOf=id=>{const o=id==="chu"?S:S.villagers[id];
+ o.bait=o.bait||{worms:3,fancy:0};return o.bait;};
+const baitTotal=id=>baitOf(id).worms+baitOf(id).fancy;
+function useBait(id){const b=baitOf(id);
+ if(b.fancy>0&&Math.random()<0.5){b.fancy--;return"fancy";}
+ if(b.worms>0){b.worms--;return"worm";}
+ if(b.fancy>0){b.fancy--;return"fancy";}
+ return null;}
+function digWorms(id,done){
+ const a=actorOf(id),rain=isRaining()||isStorm();
+ const yieldN=rain?Math.round(rnd(6,10)):Math.round(rnd(3,6));
+ const garden=id==="chu"?"garden":friendSub(id,"grow");
+ a.digging={until:now()+5*60e3};a.activityUntil=a.digging.until;
+ const arrive=()=>{a.face="front";
+  setTimeout(()=>{a.digging=null;a.activityUntil=0;a.wormUntil=now()+3500;
+   baitOf(id).worms+=yieldN;
+   if(isConscious(id)){const l="Found "+yieldN+" worms! 🪱"
+     +(rain?" Rain makes digging easy!":"");
+    if(id==="chu")say(l,3.4);else npcSay(id,l,3.4);}
+   hearts(a.x,a.y-116,4,"🪱",a.room);
+   logAct(id,"dig-worms",CHARNAME[id]+" dug up "+yieldN
+    +" worms for bait 🪱",240);save();
+   if(done)done();},4500);};
+ if(id==="chu")chuGo(garden,[150,600],arrive,{purpose:"dig worms"});
+ else{const st=npcState[id];
+  st.visitUntil=Math.max(st.visitUntil||0,now()+12*60e3);
+  npcGo(NPCS.find(n=>n.id===id),garden,[150,600],arrive,
+   {purpose:"dig worms"});}
+ return yieldN;}
+function buyBait(id,fancy){
+ const cost=fancy?30:12,coins=id==="chu"?S.coins:S.villagers[id].coins;
+ if(coins<cost||!bizOpen("shop"))return false;
+ spendCoins(id,cost,fancy?"Bought fancy bait tin":"Bought worm bait tin");
+ if(fancy)baitOf(id).fancy+=5;else baitOf(id).worms+=8;
+ logAct(id,"buy-bait",CHARNAME[id]+" bought "
+  +(fancy?"fancy bait ✨🪱":"a worm bait tin 🪱")+" at Paw Shop",240);
+ save();return true;}
+function ensureBait(id,done){
+ if(baitTotal(id)>=4){done&&done();return;}
+ const coins=id==="chu"?S.coins:S.villagers[id].coins;
+ if(coins>=42&&bizOpen("shop")&&Math.random()<0.45){
+  if(buyBait(id,Math.random()<0.35)){done&&done();return;}}
+ digWorms(id,done);}
 function snowState(){
  if(!S.snowCover)S.snowCover={cover:(S.snowmen&&Object.keys(S.snowmen.built||{}).length)?1:0,
    meltDays:0,lastDay:etDay(),lastSnowDay:null};
@@ -1475,9 +1598,11 @@ function libraryTick(dt){ // villagers visit the library during hours
 /* pick a basket of surplus: keep a small reserve unless coins are low */
 function planBasket(who,produce,products,coins){
  const keep=coins<50?0:1,items=[];
- const add=(id,n,kind)=>{for(let i=0;i<n&&items.length<8;i++)
+ const add=(id,n,kind)=>{for(let i=0;i<n&&items.length<8;i++){
+   const fv=fishById(id)?(fishValsOf(who)[id]||[])[items.filter(x=>x.id===id).length]:null;
    items.push({id,kind,icon:(recipeById(id)||plantById(id)).icon,
-     price:bestSellPrice(id,who).price,where:bestSellPrice(id,who).where});};
+     price:fv!=null?fv:bestSellPrice(id,who).price,
+     where:fv!=null?"stall":bestSellPrice(id,who).where});}};
  for(const[id,n]of Object.entries(products||{}))if(n>keep)add(id,n-keep,"products");
  for(const[id,n]of Object.entries(produce||{}))if(n>keep)add(id,n-keep,"produce");
  items.sort((a,b)=>b.price-a.price);
@@ -1498,6 +1623,7 @@ function executeSale(who,items,produce,products,destLabel){
  let total=0,sold=0;const icons=[];
  for(const i of items){const bag=i.kind==="products"?products:produce;
    if((bag[i.id]||0)<=0)continue;bag[i.id]--;
+   if(fishById(i.id)&&(fishValsOf(who)[i.id]||[]).length)fishValsOf(who)[i.id].shift();
    total+=i.price;sold++;icons.push(i.icon);}
  if(sold){earnCoins(who,total,"Sold "+sold+" at "+destLabel);
    if(who==="chu"){S.counts.sell+=sold;award("first-sale");}}
@@ -1630,7 +1756,7 @@ let _loadedSprites=0;
    name, add/update its entry here with the new version so phones fetch the
    fresh art in place -- no re-adding the web app, no full re-download
    (unchanged sprites keep their cache). */
-const ASSET_BUST={"dir-nw":"1.35.14","npc-mochi-sw":"1.35.14","npc-pip-right":"1.35.14","npc-pip-se":"1.35.14","npc-pip-sw":"1.35.14","npc-penny-ne":"1.35.14","npc-penny-nw":"1.35.14","npc-juniper-ne":"1.35.14","npc-juniper-nw":"1.35.14","npc-bramble-walk-side-1":"1.35.14","npc-bramble-walk-side-2":"1.35.14","npc-bramble-walk-side-3":"1.35.14","npc-pip-walk-back-0":"1.35.14","npc-pip-walk-back-1":"1.35.14","npc-pip-walk-back-2":"1.35.14","npc-pip-walk-back-3":"1.35.14","npc-clover-walk-front-0":"1.35.14","npc-clover-walk-front-1":"1.35.14","npc-clover-walk-front-2":"1.35.14","npc-clover-walk-front-3":"1.35.14","event-mochi-berry":"1.35.6","event-mochi-birthday":"1.35.6","event-mochi-feast":"1.35.6","event-mochi-firefly":"1.35.6","event-mochi-flower":"1.35.6","event-mochi-halloween":"1.35.6","event-mochi-harvest":"1.35.6","event-mochi-honey":"1.35.6","event-mochi-market":"1.35.6","event-mochi-newyear":"1.35.6","npc-mochi":"1.35.6","npc-mochi-band-0":"1.35.6","npc-mochi-band-1":"1.35.6","npc-mochi-band-2":"1.35.6","npc-mochi-band-3":"1.35.6","npc-mochi-blink":"1.35.6","npc-mochi-cake-0":"1.35.6","npc-mochi-cake-1":"1.35.6","npc-mochi-cake-2":"1.35.6","npc-mochi-cake-3":"1.35.6","npc-mochi-cake-4":"1.35.6","npc-mochi-cake-5":"1.35.6","npc-mochi-cake-7":"1.35.6","npc-mochi-cook-0":"1.35.6","npc-mochi-cook-1":"1.35.6","npc-mochi-cook-2":"1.35.6","npc-mochi-cook-3":"1.35.6","npc-mochi-cuddle-0":"1.35.6","npc-mochi-cuddle-1":"1.35.6","npc-mochi-front":"1.35.6","npc-mochi-hop-air":"1.35.6","npc-mochi-left":"1.35.6","npc-mochi-right":"1.35.6","npc-mochi-se":"1.35.6","npc-mochi-snow-1":"1.35.6","npc-mochi-snow-4":"1.35.6","npc-mochi-walk-back-0":"1.35.6","npc-mochi-walk-back-1":"1.35.6","npc-mochi-walk-back-2":"1.35.6","npc-mochi-walk-back-3":"1.35.6","npc-mochi-walk-front-1":"1.35.6","npc-mochi-walk-side-0":"1.35.6","npc-mochi-walk-side-1":"1.35.6","npc-mochi-walk-side-2":"1.35.6","npc-mochi-walk-side-3":"1.35.6","npc-pip-blink":"1.35.6","npc-pip-cheer":"1.35.6","npc-pip-hop-crouch":"1.35.6","npc-pip-talk":"1.35.6","npc-pip-wave":"1.35.6","chu-bath-0":"1.35.6","chu-bath-1":"1.35.6","chu-bath-2":"1.35.6","npc-mochi-bath-0":"1.35.6","npc-mochi-bath-1":"1.35.6","npc-mochi-bath-2":"1.35.6","npc-clover-bath-0":"1.35.6","npc-clover-bath-1":"1.35.6","npc-clover-bath-2":"1.35.6","npc-pip-bath-0":"1.35.6","npc-pip-bath-1":"1.35.6","npc-pip-bath-2":"1.35.6","npc-bramble-bath-0":"1.35.6","npc-bramble-bath-1":"1.35.6","npc-bramble-bath-2":"1.35.6","npc-penny-bath-0":"1.35.6","npc-penny-bath-1":"1.35.6","npc-penny-bath-2":"1.35.6","npc-juniper-bath-0":"1.35.6","npc-juniper-bath-1":"1.35.6","npc-juniper-bath-2":"1.35.6"};
+const ASSET_BUST={"chu-fish-bait":"1.35.17","chu-fish-cast":"1.35.17","chu-fish-wait":"1.35.17","chu-fish-tug":"1.35.17","chu-fish-catch":"1.35.17","chu-dig":"1.35.17","chu-worm":"1.35.17","chu-scared":"1.35.17","chu-cozy":"1.35.17","npc-mochi-fish-bait":"1.35.17","npc-mochi-fish-cast":"1.35.17","npc-mochi-fish-wait":"1.35.17","npc-mochi-fish-tug":"1.35.17","npc-mochi-fish-catch":"1.35.17","npc-mochi-dig":"1.35.17","npc-mochi-worm":"1.35.17","npc-mochi-scared":"1.35.17","npc-mochi-cozy":"1.35.17","npc-clover-fish-bait":"1.35.17","npc-clover-fish-cast":"1.35.17","npc-clover-fish-wait":"1.35.17","npc-clover-fish-tug":"1.35.17","npc-clover-fish-catch":"1.35.17","npc-clover-dig":"1.35.17","npc-clover-worm":"1.35.17","npc-clover-scared":"1.35.17","npc-clover-cozy":"1.35.17","npc-pip-fish-bait":"1.35.17","npc-pip-fish-cast":"1.35.17","npc-pip-fish-wait":"1.35.17","npc-pip-fish-tug":"1.35.17","npc-pip-fish-catch":"1.35.17","npc-pip-dig":"1.35.17","npc-pip-worm":"1.35.17","npc-pip-scared":"1.35.17","npc-pip-cozy":"1.35.17","npc-bramble-fish-bait":"1.35.17","npc-bramble-fish-cast":"1.35.17","npc-bramble-fish-wait":"1.35.17","npc-bramble-fish-tug":"1.35.17","npc-bramble-fish-catch":"1.35.17","npc-bramble-dig":"1.35.17","npc-bramble-worm":"1.35.17","npc-bramble-scared":"1.35.17","npc-bramble-cozy":"1.35.17","npc-penny-fish-bait":"1.35.17","npc-penny-fish-cast":"1.35.17","npc-penny-fish-wait":"1.35.17","npc-penny-fish-tug":"1.35.17","npc-penny-fish-catch":"1.35.17","npc-penny-dig":"1.35.17","npc-penny-worm":"1.35.17","npc-penny-scared":"1.35.17","npc-penny-cozy":"1.35.17","npc-juniper-fish-bait":"1.35.17","npc-juniper-fish-cast":"1.35.17","npc-juniper-fish-wait":"1.35.17","npc-juniper-fish-tug":"1.35.17","npc-juniper-fish-catch":"1.35.17","npc-juniper-dig":"1.35.17","npc-juniper-worm":"1.35.17","npc-juniper-scared":"1.35.17","npc-juniper-cozy":"1.35.17","dir-nw":"1.35.14","npc-mochi-sw":"1.35.14","npc-pip-right":"1.35.14","npc-pip-se":"1.35.14","npc-pip-sw":"1.35.14","npc-penny-ne":"1.35.14","npc-penny-nw":"1.35.14","npc-juniper-ne":"1.35.14","npc-juniper-nw":"1.35.14","npc-bramble-walk-side-1":"1.35.14","npc-bramble-walk-side-2":"1.35.14","npc-bramble-walk-side-3":"1.35.14","npc-pip-walk-back-0":"1.35.14","npc-pip-walk-back-1":"1.35.14","npc-pip-walk-back-2":"1.35.14","npc-pip-walk-back-3":"1.35.14","npc-clover-walk-front-0":"1.35.14","npc-clover-walk-front-1":"1.35.14","npc-clover-walk-front-2":"1.35.14","npc-clover-walk-front-3":"1.35.14","event-mochi-berry":"1.35.6","event-mochi-birthday":"1.35.6","event-mochi-feast":"1.35.6","event-mochi-firefly":"1.35.6","event-mochi-flower":"1.35.6","event-mochi-halloween":"1.35.6","event-mochi-harvest":"1.35.6","event-mochi-honey":"1.35.6","event-mochi-market":"1.35.6","event-mochi-newyear":"1.35.6","npc-mochi":"1.35.6","npc-mochi-band-0":"1.35.6","npc-mochi-band-1":"1.35.6","npc-mochi-band-2":"1.35.6","npc-mochi-band-3":"1.35.6","npc-mochi-blink":"1.35.6","npc-mochi-cake-0":"1.35.6","npc-mochi-cake-1":"1.35.6","npc-mochi-cake-2":"1.35.6","npc-mochi-cake-3":"1.35.6","npc-mochi-cake-4":"1.35.6","npc-mochi-cake-5":"1.35.6","npc-mochi-cake-7":"1.35.6","npc-mochi-cook-0":"1.35.6","npc-mochi-cook-1":"1.35.6","npc-mochi-cook-2":"1.35.6","npc-mochi-cook-3":"1.35.6","npc-mochi-cuddle-0":"1.35.6","npc-mochi-cuddle-1":"1.35.6","npc-mochi-front":"1.35.6","npc-mochi-hop-air":"1.35.6","npc-mochi-left":"1.35.6","npc-mochi-right":"1.35.6","npc-mochi-se":"1.35.6","npc-mochi-snow-1":"1.35.6","npc-mochi-snow-4":"1.35.6","npc-mochi-walk-back-0":"1.35.6","npc-mochi-walk-back-1":"1.35.6","npc-mochi-walk-back-2":"1.35.6","npc-mochi-walk-back-3":"1.35.6","npc-mochi-walk-front-1":"1.35.6","npc-mochi-walk-side-0":"1.35.6","npc-mochi-walk-side-1":"1.35.6","npc-mochi-walk-side-2":"1.35.6","npc-mochi-walk-side-3":"1.35.6","npc-pip-blink":"1.35.6","npc-pip-cheer":"1.35.6","npc-pip-hop-crouch":"1.35.6","npc-pip-talk":"1.35.6","npc-pip-wave":"1.35.6","chu-bath-0":"1.35.6","chu-bath-1":"1.35.6","chu-bath-2":"1.35.6","npc-mochi-bath-0":"1.35.6","npc-mochi-bath-1":"1.35.6","npc-mochi-bath-2":"1.35.6","npc-clover-bath-0":"1.35.6","npc-clover-bath-1":"1.35.6","npc-clover-bath-2":"1.35.6","npc-pip-bath-0":"1.35.6","npc-pip-bath-1":"1.35.6","npc-pip-bath-2":"1.35.6","npc-bramble-bath-0":"1.35.6","npc-bramble-bath-1":"1.35.6","npc-bramble-bath-2":"1.35.6","npc-penny-bath-0":"1.35.6","npc-penny-bath-1":"1.35.6","npc-penny-bath-2":"1.35.6","npc-juniper-bath-0":"1.35.6","npc-juniper-bath-1":"1.35.6","npc-juniper-bath-2":"1.35.6"};
 const assetURL=name=>"assets/"+name+".png"+(ASSET_BUST[name]?"?v="+ASSET_BUST[name]:"");
 function loadImg(name){return new Promise(res=>{const i=new Image();let done=false;
  const fin=ok=>{if(done)return;done=true;if(ok)IMG[name]=i;_loadedSprites++;
@@ -2019,6 +2145,19 @@ function npcAnim(st,name,secs=1.6){st.anim=name;st.animUntil=now()+secs*1000;}
 // villager sprite: play anim > hop frames > talk cycle > blink > real walk
 // cycle matched to facing sector > 8-direction idle. All frames share Chu's
 // 420px figure height / feet anchor, so villagers match her size and mass.
+function actionPose(a,prefix){
+ const f=a.fishing;
+ if(f&&!a.travel){const age=now()-(f.poseAt||0);
+  if(f.pose==="bait")return{name:prefix+"fish-bait"};
+  if(f.pose==="cast"&&age<2600)return{name:prefix+"fish-cast"};
+  if(f.pose==="tug"&&age<2200)return{name:prefix+"fish-tug"};
+  if(f.pose==="catch"&&age<3800)return{name:prefix+"fish-catch"};
+  return{name:prefix+"fish-wait"};}
+ if(a.digging&&!a.travel)return{name:prefix+"dig"};
+ if(a.wormUntil>now())return{name:prefix+"worm"};
+ if(a.bunkerUntil>now()&&(isHailing()||tornadoState()==="warning")
+   &&!a.travel)return{name:prefix+"scared"};
+ return null;}
 function npcSprite(npc,st){
  const id=npc.id,frontish=["front","se","sw"].includes(st.face);
  // proper sleep: lying in own bed under blanket, eyes closed, breathing
@@ -2046,7 +2185,10 @@ function npcSprite(npc,st){
    return{name:"npc-"+id+"-cook-"+(e>st.cookSecs-1.2?3:e>st.cookSecs-2.4?2:Math.floor(e*2.2)%2)};}
  if(st.eatUntil>now()){const e=(now()-st.eatStart)/1000+(st.eatOff||0);
    return{name:"npc-"+id+"-eat-"+[0,1,2,1,3,2][Math.floor(e*1.4)%6]};}
+ const ap=actionPose(st,"npc-"+id+"-");if(ap&&!st.path.length)return ap;
  if(st.couchUntil>now()&&!st.path.length){
+   if(st.stormHangoutUntil>now()&&st.couchKind!=="cuddle")
+     return{name:"npc-"+id+"-cozy"};
    if(st.couchKind==="cuddle")return{name:"npc-"+id+"-cuddle-"+(st.couchSide||0)};
    return{name:"npc-"+id+"-sit"};} // relax/read seated ON the couch cushion
  if(st.anim&&now()<st.animUntil)return{name:"npc-"+id+"-"+st.anim};
@@ -5147,13 +5289,21 @@ function drawRoom(){
    benchDraw(210,574);drawFishingGear();
    const sea=season();
    ctx.beginPath();ctx.ellipse(335,635,56,34,0,0,7);
-   const pondFrozen=sea==="winter"&&((WX.temp!=null&&WX.temp<=34)||snowCoverAmt()>0.5);
-   ctx.fillStyle=pondFrozen?"#cfe8f7":"#7ec3f5";ctx.fill(); // pond freezes only when truly cold
+   const iceT=pondIceThick(),pondFrozen=iceT>=1;
+   const thawing=iceT>0&&WX.temp!=null&&WX.temp>32;
+   ctx.fillStyle=pondFrozen?"#cfe8f7":iceT>=0.25?"#a8d4f0":"#7ec3f5";ctx.fill();
+   if(iceT>=0.25&&!pondFrozen){ // skin ice forming / thawing edges
+     ctx.strokeStyle="#ffffffaa";ctx.lineWidth=3;
+     ctx.beginPath();ctx.ellipse(335,635,54,32,0,0,7);ctx.stroke();
+     ctx.fillStyle="#ffffff66";ctx.beginPath();
+     ctx.ellipse(312,624,26,10,-.3,0,7);ctx.fill();
+     if(thawing){ctx.fillStyle="#7ec3f5";ctx.beginPath();
+       ctx.ellipse(335,640,34,17,0,0,7);ctx.fill();}}
    if(pondFrozen){ctx.strokeStyle="#ffffffcc";ctx.lineWidth=2; // ice cracks, no ducks
      for(const[ax,ay,bx,by]of[[300,622,332,638],[332,638,362,626],[332,638,340,656],[312,648,332,638]]){
        ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.stroke();}
      ctx.fillStyle="#ffffff88";ctx.beginPath();ctx.ellipse(318,624,20,7,-.4,0,7);ctx.fill();}
-   else{ctx.font="26px serif";ctx.fillText("🦆",335,632);} // ducks unless frozen
+   else if(iceT<0.55){ctx.font="26px serif";ctx.fillText("🦆",335,632);} // ducks unless frozen over
    ctx.fillStyle="#9a958c"; // pond rocks
    for(const[rx,ry,rs]of[[282,618,10],[388,622,12],[300,662,9],[372,660,10]]){
      ctx.beginPath();ctx.ellipse(rx,ry,rs,rs*.62,0,0,7);ctx.fill();}
@@ -5348,6 +5498,9 @@ function currentSprite(){
    return{name:"chu-cook-"+(e>total-1.1?3:e>total-2.2?2:Math.floor(e*2.2)%2)};}
  if(chu.pose==="eatmeal"){const e=(now()-(chu.poseStart||now()))/1000;
    return{name:"chu-eat-"+[0,1,2,1,3,2][Math.floor(e*1.4)%6]};}
+ const cap=actionPose(chu,"chu-");if(cap&&!chu.path.length)return cap;
+ if(chu.couchUntil>now()&&chu.stormHangoutUntil>now()&&chu.couchKind!=="cuddle"
+   &&!chu.path.length)return{name:"chu-cozy"};
  if(chu.pose==="cuddle")return{name:"chu-cuddle-"+(chu.couchSide||0)};
  if(chu.pose==="bath")return{name:"chu-bath-"+[0,1,2,1][Math.floor(t*2.2)%4]}; // splish-splash frames, head/paws above bubbles
  if(chu.pose){const map={sit:"pose-0",dangle:"pose-1",lay:"pose-2",sleep:"chu-sleep-0",stretch:"pose-4",
@@ -6308,11 +6461,14 @@ const SUGGESTIONS={
   yes:["Watering time! Drink up, little plants! 💧🌱","Okay! Twice a day keeps them growing! 💧"],
   no:["They’re still damp… later? 💧🥺","Five more minutes… the plants understand. 💙"],
   run:()=>{busy(4);actWater();}},
- fishing:{label:"🎣 Suggest fishing",need:()=>fishingBlocked()?5:55,
+ fishing:{label:"🎣 Suggest fishing",need:()=>fishingBlocked()||(WX.temp!=null&&WX.temp<=40)||fishToday("chu")>=5?5:55,
   yes:["Fishing! Pond time! 🎣💙","Yes! Rod, pond, quiet heart. 🎣"],
   no:["Not right now… the fish can wait. 🥺","Five more minutes, then maybe. 💙"],
-  run:()=>{if(fishingBlocked()){say("Not good fishing weather… 🎣🥺",3);return;}
-   busy(4);startFishing("chu",FISH_SPOTS[0],null);}},
+  run:()=>{if(fishToday("chu")>=5){say("That's my five for today! 🎣💙",3.2);return;}
+   if(pondFrozenNow()){say("The pond's frozen over! ❄️🎣",3.2);return;}
+   if(WX.temp!=null&&WX.temp<=40){say("Too cold, fish aren't biting. 🥶",3.2);return;}
+   if(fishingBlocked()){say("Not good fishing weather… 🎣🥺",3);return;}
+   busy(4);ensureBait("chu",()=>startFishing("chu",FISH_SPOTS[0],null));}},
  cook:{label:"🧑‍🍳 Suggest cooking",need:()=>RECIPES.some(r=>canBake(r))?60:5,
   yes:["Cooking! Stir stir stir! ♨️💙","Yes! Something yummy coming up! 🧁"],
   no:["No ingredients ready… shop later? 🥺","Five more minutes, chef is resting. 💙"],
@@ -6488,6 +6644,8 @@ function renderPanel(){
      if(S.inv.produce[p.id])h+=card(p.icon,p.name,S.inv.produce[p.id]);}
    for(const f of FORAGE)if(S.inv.produce[f.id])h+=card(f.icon,f.name+" (foraged)",S.inv.produce[f.id]);
    for(const f of FISH)if(S.inv.produce[f.id])h+=card(f.icon,f.name+" (caught)",S.inv.produce[f.id]);
+   if(baitOf("chu").worms)h+=card("🪱","Worm bait",baitOf("chu").worms);
+   if(baitOf("chu").fancy)h+=card("✨","Fancy bait",baitOf("chu").fancy);
    for(const f of FOODS)if(S.inv.food[f.id])h+=card(f.icon,f.name,S.inv.food[f.id]);
    for(const r of RECIPES)if(S.inv.products[r.id])h+=card(r.icon,r.name+" 🧑‍🍳",S.inv.products[r.id]);
    for(const t of TOYS)if(S.inv.toys[t.id])h+=card(t.icon,t.name,S.inv.toys[t.id]);
@@ -10022,7 +10180,9 @@ const TAPZONES={
         "🎶 Paw Park Bandstand — Chu 🎸 Mochi 🎻 Clover 🪈 Pip 🎺 · skill: "+bandSkillLabel()+" · concert Saturdays 🎵"
         :"🎶 Paw Park Bandstand — Chu wished for this! 💙")},
        {r:[150,556,120,42],info:true,fn:()=>toast("Park bench 🌳")},
-       {r:[279,601,112,68],info:true,fn:()=>{if(pondFrozenNow()){say("The pond is frozen! ❄️");hearts(335,610,5,"❄️","park");}
+       {r:[279,601,112,68],info:true,fn:()=>{if(pondFrozenNow()){say("The pond's frozen over! ❄️");hearts(335,610,5,"❄️","park");}
+       else if(pondSkinIce()){say("Skin ice on the pond… too cold for fish. 🧊🎣");hearts(335,610,5,"🧊","park");}
+       else if(WX.temp!=null&&WX.temp<=50){say("Too cold, fish aren't biting much. 🥶🎣");hearts(335,610,5,"🎣","park");}
          else{say("Hi ducky! 🦆");hearts(335,610,5,"💙","park");}}}]};
 cv.addEventListener("pointerdown",e=>{
  const p=stagePos(e);
