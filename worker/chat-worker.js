@@ -221,6 +221,24 @@ async function handlePinball(req, env, origin) {
   const place = top.indexOf(entry) + 1;
   return json({ ok: true, place: place || null, scores: top }, 200, origin);
 }
+async function handlePinballDelete(req, env, origin) {
+  if (!readAuthed(req, env)) return json({ error: "unauthorized" }, 401, origin);
+  if (!env.WISHES_BUCKET) return json({ error: "store not configured" }, 503, origin);
+  let body; try { body = await req.json(); } catch { return json({ error: "bad json" }, 400, origin); }
+  const removeScores = Array.isArray(body.scores)
+    ? body.scores.map((s) => Math.floor(Number(s))).filter((s) => Number.isFinite(s) && s > 0).slice(0, 50)
+    : [];
+  if (!removeScores.length) return json({ error: "scores required" }, 400, origin);
+  const scores = await pinLoad(env);
+  const removed = [];
+  for (const score of removeScores) {
+    const idx = scores.findIndex((entry) => entry.score === score);
+    if (idx >= 0) removed.push(scores.splice(idx, 1)[0]);
+  }
+  await env.WISHES_BUCKET.put(PIN_KEY, JSON.stringify({ scores: scores.slice(0, 50) }),
+    { httpMetadata: { contentType: "application/json" } });
+  return json({ ok: true, removed, scores: scores.slice(0, 50) }, 200, origin);
+}
 
 export default {
   async fetch(req, env) {
@@ -236,6 +254,8 @@ export default {
       if (origin && origin !== ALLOWED_ORIGIN) return json({ error: "origin not allowed" }, 403, origin);
       return handlePinball(req, env, origin);
     }
+    if (url.pathname === "/pinball/scores" && req.method === "DELETE")
+      return handlePinballDelete(req, env, origin);
     if (url.pathname === "/wishes" && req.method === "GET")
       return handleWishesGet(req, env, origin, url);
     if (url.pathname === "/wish" && req.method === "DELETE")
