@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.13";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.14";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -22,17 +22,17 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chuchee">
-<link rel="manifest" href="manifest.webmanifest?v=1.35.13">
-<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.13" fetchpriority="high">
-<link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.13" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.13" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.13" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-1170x2532.jpg?v=1.35.13" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-1290x2796.jpg?v=1.35.13" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="icon" href="favicon.ico?v=1.35.13" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.35.13">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=1.35.13">
-<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=1.35.13">
+<link rel="manifest" href="manifest.webmanifest?v=1.35.14">
+<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.14" fetchpriority="high">
+<link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.14" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.14" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.14" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-1170x2532.jpg?v=1.35.14" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-1290x2796.jpg?v=1.35.14" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="icon" href="favicon.ico?v=1.35.14" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.35.14">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=1.35.14">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=1.35.14">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#10233f;font-family:"Baloo 2","Comic Sans MS",system-ui,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -125,7 +125,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.13";
+const W=420,H=760,VERSION="1.35.14";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -491,6 +491,7 @@ function isConscious(id){
    if(isNapTime()&&now()>=(chu.awakeGraceUntil||0))return false;
    return true;}
   const st=npcState[id];if(!st)return true;
+  if(st.stormAwakeUntil&&now()<st.stormAwakeUntil)return true; // thunder startled them awake
   if(st.sleeping)return false;
   const npc=NPCS.find(n=>n.id===id);
   if(npc&&isBedtime()&&st.room===friendSub(npc.id,"bed")
@@ -719,9 +720,10 @@ function wxLabel(c){if(c===0)return["Clear","☀️"];if(c<=2)return["Partly clo
 async function fetchWeather(){try{
  // hourly Clinton forecast: in-game rain/snow/storms start and stop with
  // the real precipitation duration, not all day from one rainy reading
- const r=await fetch("https://api.open-meteo.com/v1/forecast?latitude=34.9985&longitude=-78.3236&current=temperature_2m,weather_code,precipitation&hourly=precipitation,weather_code&forecast_days=2&temperature_unit=fahrenheit&timezone=America%2FNew_York");
+ const r=await fetch("https://api.open-meteo.com/v1/forecast?latitude=34.9985&longitude=-78.3236&current=temperature_2m,weather_code,precipitation&hourly=precipitation,weather_code,precipitation_probability,snowfall&forecast_days=2&past_days=3&temperature_unit=fahrenheit&timezone=America%2FNew_York");
  const j=await r.json();const c=j.current.weather_code;const[l,i]=wxLabel(c);
- const hourly=(j.hourly?.time||[]).map((t,k)=>({t,precip:j.hourly.precipitation[k]||0,code:j.hourly.weather_code[k]}));
+ const hourly=(j.hourly?.time||[]).map((t,k)=>({t,precip:j.hourly.precipitation[k]||0,code:j.hourly.weather_code[k],prob:j.hourly.precipitation_probability?.[k]??null,snowfall:j.hourly.snowfall?.[k]||0}));
+ try{snowCoverTick();}catch(e){}
  WX={temp:Math.round(j.current.temperature_2m),code:c,label:l,icon:i,
      precip:j.current.precipitation||0,hourly};}catch(e){}}
 fetchWeather();setInterval(fetchWeather,15*60*1000);
@@ -738,6 +740,99 @@ function isStorm(){const h=wxNow();return h?h.code>=95&&h.precip>0.02:WX.code>=9
 function isSnowing(){const h=wxNow();
  if(h)return h.precip>0.02&&snowCode(h.code);
  return (WX.precip||0)>0.02&&snowCode(WX.code);}
+/* ---------- weather-appropriate reactions + snow cover (nick, Dec 14) ----------
+   Dialogue reads the REAL Clinton weather + season: no "nice day"
+   lines in rain/storm/snow/fog, temperature judged against the
+   season (63F in winter is unusually warm), and a >=70% all-day
+   precipitation forecast gets its own lines. Snow on the ground is
+   NOT automatic in winter: it appears only when snow actually
+   falls / is forecast to fall, then melts over 3 sunny days
+   (snowmen with it). Persisted in the save. */
+function wxForecastToday(hourly=WX.hourly){
+ if(!hourly?.length)return null;
+ const today=etDay(),day=hourly.filter(h=>h.t&&h.t.startsWith(today));
+ if(day.length<12||day.every(h=>h.prob==null))return null;
+ const wet=day.filter(h=>(h.prob??0)>=70);
+ if(wet.length<day.length*0.7)return null; // >=70% chance, all day
+ const type=wet.some(h=>h.code>=95)?"storm":wet.some(h=>snowCode(h.code)||(h.snowfall||0)>0)?"snow":"rain";
+ return{type,prob:Math.round(Math.max(...wet.map(h=>h.prob||0))),hours:wet.length};}
+function snowfallToday(hourly=WX.hourly){
+ if(!hourly?.length)return isSnowing();
+ const today=etDay();
+ return hourly.some(h=>h.t&&h.t.startsWith(today)&&((h.snowfall||0)>0.05||(snowCode(h.code)&&(h.prob??0)>=50))); }
+function tempFeel(temp=WX.temp,sea=season()){
+ if(temp==null)return"mild";
+ if(sea==="winter")return temp>=60?"unusually-warm":temp>=50?"mild-winter":temp>=32?"cold":"freezing";
+ if(sea==="summer")return temp>=90?"hot":temp>=80?"warm":temp>=65?"mild":"unusually-cool";
+ return temp>=85?"hot-for-season":temp>=65?"pleasant":temp>=45?"chilly":"cold";}
+function weatherKind(){
+ if(typeof tornadoState==="function"&&tornadoState()==="warning")return"tornado";
+ if(typeof isHailing==="function"&&isHailing())return"hail";
+ if(isStorm())return"storm";if(isSnowing())return"snow";
+ if(isRaining())return"rain";
+ if(WX.code===45||WX.code===48)return"fog";
+ if(WX.code>=51&&WX.code<=57)return"drizzle";
+ if(WX.code===3)return"cloudy";if(WX.code>=1&&WX.code<=2)return"partly";
+ return"clear";}
+const badWeather=()=>["storm","rain","snow","fog","drizzle","hail","tornado"].includes(weatherKind());
+/* Rare real-life events (nick, Dec 14): hail + tornadoes ONLY when
+   real for Clinton NC — NWS active alerts for the point, plus WMO
+   thunderstorm-with-hail codes 96/99. No fake events if data is
+   unavailable. Tornado is background animation only: NO damage to
+   characters, buildings, or crops (hail neither). */
+let WXALERT={tornado:null,hail:false,expires:0};
+function parseAlerts(features){
+ let tornado=null,hail=false,expires=0;
+ for(const f of features||[]){
+   const pr=f.properties||{},ev=String(pr.event||"");
+   const exp=Date.parse(pr.expires||pr.ends||"")||0;
+   if(/tornado warning/i.test(ev)){tornado="warning";expires=Math.max(expires,exp);}
+   else if(/tornado watch/i.test(ev)&&tornado!=="warning"){tornado="watch";expires=Math.max(expires,exp);}
+   const hailSize=pr.parameters?.hailSize||pr.parameters?.maxHailSize;
+   if(/hail/i.test(ev)||(hailSize&&hailSize.length)||
+      (/severe thunderstorm/i.test(ev)&&/hail/i.test(String(pr.description||""))))
+     {hail=true;expires=Math.max(expires,exp);}}
+ return{tornado,hail,expires};}
+async function fetchAlerts(){
+ try{
+  const r=await fetch("https://api.weather.gov/alerts/active?point=34.9883,-78.3520",
+    {headers:{Accept:"application/geo+json"}});
+  if(!r.ok)throw new Error(r.status);
+  const j=await r.json(),prev=WXALERT.tornado;
+  WXALERT=parseAlerts(j.features);
+  if(WXALERT.tornado&&WXALERT.tornado!==prev)
+    logAct("chu","tornado-"+WXALERT.tornado,
+      WXALERT.tornado==="warning"?"A tornado warning swept through the valley 🌪️ Everyone sheltered inside."
+      :"A tornado watch — swirly clouds over town 🌪️",720,ALL_IDS);
+  if(WXALERT.hail)logAct("chu","hail","Hail bounced through town today 🧊🌩️",720,ALL_IDS);
+ }catch(e){ if(WXALERT.expires&&now()>WXALERT.expires)WXALERT={tornado:null,hail:false,expires:0}; }}
+fetchAlerts();setInterval(fetchAlerts,5*60*1000);
+const tornadoState=()=>WXALERT.expires&&now()>WXALERT.expires?null:WXALERT.tornado;
+const isHailing=()=>WX.code===96||WX.code===99||(WXALERT.hail&&(!WXALERT.expires||now()<WXALERT.expires));
+function snowState(){
+ if(!S.snowCover)S.snowCover={cover:(S.snowmen&&Object.keys(S.snowmen.built||{}).length)?1:0,
+   meltDays:0,lastDay:etDay(),lastSnowDay:null};
+ return S.snowCover;}
+const snowCoverAmt=()=>clamp(snowState().cover||0,0,1);
+const snowOnGround=()=>snowCoverAmt()>=0.34;
+function snowCoverTick(forceDay){
+ const st=snowState(),today=forceDay||etDay();
+ if(isSnowing()||snowfallToday()){
+   if(st.cover<1||st.lastSnowDay!==today){st.cover=1;st.meltDays=0;st.lastSnowDay=today;save();}
+   st.lastDay=today;return st;}
+ if(st.lastDay===today)return st;
+ // offline catch-up: one melt step per elapsed day, judged by the
+ // weather we can see now (sunny melts, rain melts faster, grey
+ // cold days pause). Snow returning resets the melt above.
+ const days=Math.max(1,Math.round((Date.parse(today)-Date.parse(st.lastDay))/864e5)||1);
+ const kind=weatherKind(),sunny=["clear","partly"].includes(kind)&&(WX.temp==null||WX.temp>35);
+ for(let i=0;i<days&&st.cover>0;i++){
+   if(sunny){st.cover=Math.max(0,st.cover-1/3);if(st.cover<0.01)st.cover=0;st.meltDays=(st.meltDays||0)+1;}
+   else if(kind==="rain"||kind==="storm")st.cover=Math.max(0,st.cover-0.5);}
+ st.lastDay=today;
+ if(st.cover<=0&&S.snowmen&&Object.keys(S.snowmen.built||{}).length){
+   S.snowmen.built={};log("The snowmen melted away in the sun 💧☃️");}
+ save();return st;}
 /* ---------- needs decay (real time, offline, sleep-slowed) ---------- */
 function etHourAt(ts){return +new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",hour:"numeric",hour12:false}).format(new Date(ts))%24;}
 const scheduledSleep=h=>h>=22||h<6||(h>=12&&h<14); // night + noon-2 nap
@@ -1250,7 +1345,7 @@ let _loadedSprites=0;
    name, add/update its entry here with the new version so phones fetch the
    fresh art in place -- no re-adding the web app, no full re-download
    (unchanged sprites keep their cache). */
-const ASSET_BUST={"event-mochi-berry":"1.35.6","event-mochi-birthday":"1.35.6","event-mochi-feast":"1.35.6","event-mochi-firefly":"1.35.6","event-mochi-flower":"1.35.6","event-mochi-halloween":"1.35.6","event-mochi-harvest":"1.35.6","event-mochi-honey":"1.35.6","event-mochi-market":"1.35.6","event-mochi-newyear":"1.35.6","npc-mochi":"1.35.6","npc-mochi-band-0":"1.35.6","npc-mochi-band-1":"1.35.6","npc-mochi-band-2":"1.35.6","npc-mochi-band-3":"1.35.6","npc-mochi-blink":"1.35.6","npc-mochi-cake-0":"1.35.6","npc-mochi-cake-1":"1.35.6","npc-mochi-cake-2":"1.35.6","npc-mochi-cake-3":"1.35.6","npc-mochi-cake-4":"1.35.6","npc-mochi-cake-5":"1.35.6","npc-mochi-cake-7":"1.35.6","npc-mochi-cook-0":"1.35.6","npc-mochi-cook-1":"1.35.6","npc-mochi-cook-2":"1.35.6","npc-mochi-cook-3":"1.35.6","npc-mochi-cuddle-0":"1.35.6","npc-mochi-cuddle-1":"1.35.6","npc-mochi-front":"1.35.6","npc-mochi-hop-air":"1.35.6","npc-mochi-left":"1.35.6","npc-mochi-right":"1.35.6","npc-mochi-se":"1.35.6","npc-mochi-snow-1":"1.35.6","npc-mochi-snow-4":"1.35.6","npc-mochi-walk-back-0":"1.35.6","npc-mochi-walk-back-1":"1.35.6","npc-mochi-walk-back-2":"1.35.6","npc-mochi-walk-back-3":"1.35.6","npc-mochi-walk-front-1":"1.35.6","npc-mochi-walk-side-0":"1.35.6","npc-mochi-walk-side-1":"1.35.6","npc-mochi-walk-side-2":"1.35.6","npc-mochi-walk-side-3":"1.35.6","npc-pip-blink":"1.35.6","npc-pip-cheer":"1.35.6","npc-pip-hop-crouch":"1.35.6","npc-pip-talk":"1.35.6","npc-pip-wave":"1.35.6","chu-bath-0":"1.35.6","chu-bath-1":"1.35.6","chu-bath-2":"1.35.6","npc-mochi-bath-0":"1.35.6","npc-mochi-bath-1":"1.35.6","npc-mochi-bath-2":"1.35.6","npc-clover-bath-0":"1.35.6","npc-clover-bath-1":"1.35.6","npc-clover-bath-2":"1.35.6","npc-pip-bath-0":"1.35.6","npc-pip-bath-1":"1.35.6","npc-pip-bath-2":"1.35.6","npc-bramble-bath-0":"1.35.6","npc-bramble-bath-1":"1.35.6","npc-bramble-bath-2":"1.35.6","npc-penny-bath-0":"1.35.6","npc-penny-bath-1":"1.35.6","npc-penny-bath-2":"1.35.6","npc-juniper-bath-0":"1.35.6","npc-juniper-bath-1":"1.35.6","npc-juniper-bath-2":"1.35.6"};
+const ASSET_BUST={"dir-nw":"1.35.14","npc-mochi-sw":"1.35.14","npc-pip-right":"1.35.14","npc-pip-se":"1.35.14","npc-pip-sw":"1.35.14","npc-penny-ne":"1.35.14","npc-penny-nw":"1.35.14","npc-juniper-ne":"1.35.14","npc-juniper-nw":"1.35.14","npc-bramble-walk-side-1":"1.35.14","npc-bramble-walk-side-2":"1.35.14","npc-bramble-walk-side-3":"1.35.14","npc-pip-walk-back-0":"1.35.14","npc-pip-walk-back-1":"1.35.14","npc-pip-walk-back-2":"1.35.14","npc-pip-walk-back-3":"1.35.14","npc-clover-walk-front-0":"1.35.14","npc-clover-walk-front-1":"1.35.14","npc-clover-walk-front-2":"1.35.14","npc-clover-walk-front-3":"1.35.14","event-mochi-berry":"1.35.6","event-mochi-birthday":"1.35.6","event-mochi-feast":"1.35.6","event-mochi-firefly":"1.35.6","event-mochi-flower":"1.35.6","event-mochi-halloween":"1.35.6","event-mochi-harvest":"1.35.6","event-mochi-honey":"1.35.6","event-mochi-market":"1.35.6","event-mochi-newyear":"1.35.6","npc-mochi":"1.35.6","npc-mochi-band-0":"1.35.6","npc-mochi-band-1":"1.35.6","npc-mochi-band-2":"1.35.6","npc-mochi-band-3":"1.35.6","npc-mochi-blink":"1.35.6","npc-mochi-cake-0":"1.35.6","npc-mochi-cake-1":"1.35.6","npc-mochi-cake-2":"1.35.6","npc-mochi-cake-3":"1.35.6","npc-mochi-cake-4":"1.35.6","npc-mochi-cake-5":"1.35.6","npc-mochi-cake-7":"1.35.6","npc-mochi-cook-0":"1.35.6","npc-mochi-cook-1":"1.35.6","npc-mochi-cook-2":"1.35.6","npc-mochi-cook-3":"1.35.6","npc-mochi-cuddle-0":"1.35.6","npc-mochi-cuddle-1":"1.35.6","npc-mochi-front":"1.35.6","npc-mochi-hop-air":"1.35.6","npc-mochi-left":"1.35.6","npc-mochi-right":"1.35.6","npc-mochi-se":"1.35.6","npc-mochi-snow-1":"1.35.6","npc-mochi-snow-4":"1.35.6","npc-mochi-walk-back-0":"1.35.6","npc-mochi-walk-back-1":"1.35.6","npc-mochi-walk-back-2":"1.35.6","npc-mochi-walk-back-3":"1.35.6","npc-mochi-walk-front-1":"1.35.6","npc-mochi-walk-side-0":"1.35.6","npc-mochi-walk-side-1":"1.35.6","npc-mochi-walk-side-2":"1.35.6","npc-mochi-walk-side-3":"1.35.6","npc-pip-blink":"1.35.6","npc-pip-cheer":"1.35.6","npc-pip-hop-crouch":"1.35.6","npc-pip-talk":"1.35.6","npc-pip-wave":"1.35.6","chu-bath-0":"1.35.6","chu-bath-1":"1.35.6","chu-bath-2":"1.35.6","npc-mochi-bath-0":"1.35.6","npc-mochi-bath-1":"1.35.6","npc-mochi-bath-2":"1.35.6","npc-clover-bath-0":"1.35.6","npc-clover-bath-1":"1.35.6","npc-clover-bath-2":"1.35.6","npc-pip-bath-0":"1.35.6","npc-pip-bath-1":"1.35.6","npc-pip-bath-2":"1.35.6","npc-bramble-bath-0":"1.35.6","npc-bramble-bath-1":"1.35.6","npc-bramble-bath-2":"1.35.6","npc-penny-bath-0":"1.35.6","npc-penny-bath-1":"1.35.6","npc-penny-bath-2":"1.35.6","npc-juniper-bath-0":"1.35.6","npc-juniper-bath-1":"1.35.6","npc-juniper-bath-2":"1.35.6"};
 const assetURL=name=>"assets/"+name+".png"+(ASSET_BUST[name]?"?v="+ASSET_BUST[name]:"");
 function loadImg(name){return new Promise(res=>{const i=new Image();let done=false;
  const fin=ok=>{if(done)return;done=true;if(ok)IMG[name]=i;_loadedSprites++;
@@ -2034,7 +2129,7 @@ const SNOWMAN_DESIGNS=[
 function winterKey(){const p=etParts();return"winter-"+(p.month===12?p.year:p.year-1);}
 function ensureSnowmen(){
  if(!S.snowmen)S.snowmen={seasonKey:winterKey(),built:{}};
- if(season()!=="winter"){
+ if(season()!=="winter"&&snowCoverAmt()<=0){
    if(Object.keys(S.snowmen.built||{}).length){
      log("The snowmen melted into spring puddles 💧☃️");
      S.snowmen={seasonKey:winterKey(),built:{}};save();}
@@ -2120,7 +2215,7 @@ const SNOW_BUILD_LINES={chu:"I'm building a snowman! ☃️💙",mochi:"Snowman 
  bramble:"Building a snowman for the town! ☃️",penny:"A snowman, counted twice! ☃️🦉",
  juniper:"Building a snowman — a winter story! ☃️🦌"};
 function startSnowmanBuild(who){
- if(season()!=="winter"||snowBuilding||snowmanOf(who)||!isConscious(who))return false;
+ if(!snowOnGround()||snowBuilding||snowmanOf(who)||!isConscious(who))return false; // only when it has actually snowed
  const design=pickSnowmanDesign();if(design===null)return false;
  const spot=findSnowmanSpot(who);if(!spot)return false;
  const begin=()=>{
@@ -2288,7 +2383,7 @@ function snowPlayTick(dt){
  snowFightTick(dt);
  snowCommentT-=dt;
  if(snowCommentT<=0){snowCommentT=rnd(35,70);snowmanCommentCheck(false);}
- if(season()!=="winter"||isBedtime()||isWindDown()||isStorm())return;
+ if(!snowOnGround()||isBedtime()||isWindDown()||isStorm())return;
  snowPlayT-=dt;if(snowPlayT>0)return;
  snowPlayT=rnd(55,110);
  // decide: build a snowman (once per winter) or snowball fight
@@ -2307,7 +2402,8 @@ function drawSnowballs(){
    ctx.strokeStyle="#bcd9ea";ctx.lineWidth=2;ctx.stroke();
    ctx.fillStyle="#e8f4fb";ctx.beginPath();ctx.arc(b.x-3,b.y-3,4,0,7);ctx.fill();}}
 function drawSnowman(sm,progress=1){
- const d=SNOWMAN_DESIGNS[sm.design],s=(d.scale||1)*progress*0.3; // 70% smaller (nick)
+ const melt=progress>=1?clamp(1-snowCoverAmt(),0,0.85):0; // slumps over sunny melt days
+ const d=SNOWMAN_DESIGNS[sm.design],s=(d.scale||1)*progress*0.3*(1-melt*0.45); // 70% smaller (nick)
  const x=sm.x,y=sm.y;
  ctx.fillStyle="#00000022";ctx.beginPath();
  ctx.ellipse(x,y+8,40*s,9*s,0,0,7);ctx.fill();
@@ -2654,7 +2750,7 @@ function drawBandstandBack(){
  for(let i=1;i<4;i++){const y=313-i*21,w=172*(y-230)/83;
    ctx.beginPath();ctx.moveTo(210-w,y);ctx.lineTo(210+w,y);ctx.stroke();}
  ctx.restore();
- if(sea==="winter"){ctx.fillStyle="#ffffffdd";ctx.beginPath();
+ if(sea==="winter"&&snowCoverAmt()>0.3){ctx.fillStyle="#ffffffdd";ctx.beginPath();
    ctx.moveTo(120,274);ctx.lineTo(210,230);ctx.lineTo(300,274);
    ctx.lineTo(282,276);ctx.lineTo(210,244);ctx.lineTo(138,276);
    ctx.closePath();ctx.fill();}
@@ -3607,9 +3703,9 @@ function drawBackdrop(room){
    const y=282+Math.sin((x+off*.6)*.021)*17+Math.sin((x+off)*.008)*10;
    ctx.lineTo(x,y);}
  ctx.lineTo(440,318);ctx.closePath();
- ctx.fillStyle=shade(sea==="winter"?"#c9dcee":sea==="fall"?"#b98a4e":"#5da873",dim);ctx.fill();
+ ctx.fillStyle=shade(sea==="winter"?(snowCoverAmt()>0.3?"#c9dcee":"#8d8471"):sea==="fall"?"#b98a4e":sea==="spring"?"#3f9e52":"#6d9e5a",dim);ctx.fill();
  // near tree line silhouettes (pines + round trees)
- const treeCol=shade(sea==="winter"?"#5d7d94":sea==="fall"?"#8a5a33":"#2f7a48",dim);
+ const treeCol=shade(sea==="winter"?"#4a5d4a":sea==="fall"?"#b85a2a":sea==="spring"?"#1f7a38":"#4a7a44",dim);
  for(let i=0;i<15;i++){
    const tx=((i*47+off*1.4)%470+470)%470-25;
    const base=322,th=30+srand(i*3+off)*30;
@@ -3618,15 +3714,75 @@ function drawBackdrop(room){
      for(let k=0;k<3;k++){const ww=17-k*4,yy=base-th+k*th*.3;
        ctx.beginPath();ctx.moveTo(tx-ww,yy+th*.36);ctx.lineTo(tx,yy);
        ctx.lineTo(tx+ww,yy+th*.36);ctx.fill();}
-     if(sea==="winter"){ctx.fillStyle=shade("#ffffff",dim);
+     if(sea==="winter"&&snowCoverAmt()>0.3){ctx.fillStyle=shade("#ffffff",dim);
        ctx.beginPath();ctx.moveTo(tx-7,base-th+13);ctx.lineTo(tx,base-th);
        ctx.lineTo(tx+7,base-th+13);ctx.fill();}}
+   else if(sea==="winter"){ // deciduous: bare branches, no canopy
+     ctx.strokeStyle=shade("#4a3a2c",dim);ctx.lineWidth=2.6;ctx.lineCap="round";
+     ctx.beginPath();ctx.moveTo(tx,base);ctx.lineTo(tx,base-th*.55);ctx.stroke();
+     ctx.lineWidth=1.7;
+     for(const[dx,dy]of[[-th*.34,-th*.82],[th*.34,-th*.82],[-th*.2,-th],[th*.2,-th],[0,-th*1.05]]){
+       ctx.beginPath();ctx.moveTo(tx,base-th*.5);
+       ctx.quadraticCurveTo(tx+dx*.5,base+dy*.72,tx+dx,base+dy);ctx.stroke();}}
    else{ctx.fillRect(tx-2.4,base-13,4.8,13);
      ctx.beginPath();ctx.arc(tx,base-th*.62,th*.4,0,7);ctx.fill();
      ctx.beginPath();ctx.arc(tx-th*.3,base-th*.42,th*.28,0,7);ctx.fill();
-     ctx.beginPath();ctx.arc(tx+th*.3,base-th*.42,th*.28,0,7);ctx.fill();
-     if(sea==="winter"){ctx.fillStyle=shade("#ffffff",dim);
-       ctx.beginPath();ctx.ellipse(tx,base-th*.62-th*.34,th*.3,5,0,0,7);ctx.fill();}}}}
+     ctx.beginPath();ctx.arc(tx+th*.3,base-th*.42,th*.28,0,7);ctx.fill();}}}
+
+function drawTornadoScene(x0,y0,w,h,t){
+ const tor=tornadoState();if(!tor)return;
+ const u=w/420; // scale unit vs full outdoor view
+ // swirly watch clouds (watch AND warning)
+ ctx.strokeStyle="rgba(70,84,104,.8)";ctx.lineCap="round";
+ for(let i=0;i<5;i++){const cx=x0+(50+i*85+Math.sin(t*.5+i)*8)*u,cy=y0+(52+(i%2)*30)*u;
+   ctx.lineWidth=Math.max(1.4,3*u);
+   for(let k=0;k<3;k++){ctx.beginPath();
+     ctx.arc(cx,cy,(10+k*9)*u,t*1.6+i+k*.7,t*1.6+i+k*.7+3.6);ctx.stroke();}}
+ if(tor!=="warning")return;
+ const fx=x0+(210+Math.sin(t*.07)*150)*u, top=y0+66*u, base=y0+h-6*u;
+ const sway=Math.sin(t*2.2)*7*u;
+ // funnel body
+ for(let i=0;i<16;i++){const yy=top+i*(base-top)/16,ww=(64-i*3.4+Math.sin(t*6+i)*4)*u;
+   ctx.fillStyle=`rgba(${118-i*2},${130-i*2},${148-i*2},${.88-i*.028})`;
+   ctx.beginPath();ctx.ellipse(fx+sway*(i/16)+Math.sin(t*4+i*.8)*5*u,yy,Math.max(4,ww),10*u,0,0,7);ctx.fill();}
+ // debris packed in the funnel: orbiting particles at every height
+ const debrisCols=["#8a6a4a","#6d5d4a","#a85a3a","#5d7a4a","#c9b896","#7d8a99"];
+ for(let i=0;i<70;i++){
+   const fr=(i*0.618)%1, yy=top+fr*(base-top);
+   const rad=(58-fr*44)*u, a=t*(3.2+fr*2.4)+i*2.399;
+   const dx=fx+sway*fr+Math.cos(a)*rad, dy=yy+Math.sin(a)*5*u;
+   ctx.save();ctx.translate(dx,dy);ctx.rotate(a*1.7);
+   ctx.fillStyle=debrisCols[i%debrisCols.length];
+   ctx.globalAlpha=.55+.45*Math.abs(Math.sin(a));
+   ctx.fillRect(-4*u,-1.6*u,8*u,3.2*u);ctx.restore();}
+ ctx.globalAlpha=1;
+ // fake background trees + props flying around it (silhouettes only)
+ for(let i=0;i<7;i++){
+   const fr=0.16+((i*0.37)%0.72), a=t*(1.5+fr)+i*0.9;
+   const rad=(86-fr*38)*u;
+   const dx=fx+sway*fr+Math.cos(a)*rad, dy=top+fr*(base-top)+Math.sin(a*1.3)*10*u;
+   const sc=(0.55+0.45*Math.abs(Math.sin(a)))*u;
+   ctx.save();ctx.translate(dx,dy);ctx.rotate(t*2.6+i*1.3);
+   ctx.globalAlpha=.5+.5*Math.abs(Math.sin(a));
+   if(i%3===2){ // flying roof plank / sign board prop
+     ctx.fillStyle="#a85a3a";ctx.fillRect(-13*sc,-4*sc,26*sc,8*sc);
+     ctx.fillStyle="#8a4638";ctx.fillRect(-13*sc,-4*sc,26*sc,2.4*sc);
+   }else if(i%2){ // fake pine
+     ctx.fillStyle="#2f5d3a";
+     for(let k=0;k<3;k++){const ww=(15-k*3.6)*sc,yy=(-16+k*11)*sc;
+       ctx.beginPath();ctx.moveTo(-ww,yy+13*sc);ctx.lineTo(0,yy);ctx.lineTo(ww,yy+13*sc);ctx.fill();}
+     ctx.fillStyle="#6e4525";ctx.fillRect(-2.4*sc,14*sc,4.8*sc,9*sc);
+   }else{ // fake round tree
+     ctx.fillStyle="#3a6d42";ctx.beginPath();ctx.arc(0,-8*sc,14*sc,0,7);ctx.fill();
+     ctx.beginPath();ctx.arc(-10*sc,1*sc,9*sc,0,7);ctx.fill();
+     ctx.beginPath();ctx.arc(10*sc,1*sc,9*sc,0,7);ctx.fill();
+     ctx.fillStyle="#6e4525";ctx.fillRect(-2.6*sc,4*sc,5.2*sc,15*sc);}
+   ctx.restore();}
+ ctx.globalAlpha=1;
+ // dust swirl at the base
+ ctx.fillStyle="rgba(90,100,118,.5)";
+ for(let i=0;i<8;i++){const a=t*7+i*.8;
+   ctx.beginPath();ctx.ellipse(fx+Math.cos(a)*30*u,base-4*u+Math.sin(a)*5*u,13*u,5*u,0,0,7);ctx.fill();}}
 function drawSky(room){
  const[a,b]=skyColors(),w=weatherSkyState(),p=phase();
  const g=ctx.createLinearGradient(0,0,0,H);
@@ -3673,6 +3829,7 @@ function drawSky(room){
    const[cx,cy,cs]=cloudSets[w][i];
    const x=((cx+drift*(0.5+i*0.16))%560)-70;
    drawCloud(x,cy,cs,pal,i*13+3);}
+ drawTornadoScene(0,26,W,306,t); // background valley layer
  // lightning: periodic flash + jagged strike during storms
  if(w==="storm"){
    const cyc=Math.floor(t/4.7),frac=(t%4.7);
@@ -3693,13 +3850,34 @@ const PARKFLOWERS=Array.from({length:14},(_,i)=>({
   x:26+srand(i*3+1)*368, y:424+srand(i*3+2)*272, s:16+srand(i*3+3)*8}))
   .filter(f=>!(f.x>140&&f.x<285&&f.y>545&&f.y<615)&&!(f.x>265&&f.y>585)); // not on bench/pond
 function tree(x,y,s=1){const sea=season();
- ctx.fillStyle="#7a4a2b";ctx.fillRect(x-6*s,y,12*s,52*s);
- const col=sea==="fall"?"#e07840":sea==="winter"?"#9db8cc":sea==="spring"?"#7ed492":"#3fae5a";
+ // deciduous tree (nick, Dec 14): lush saturated spring, bleached
+ // summer, orange/red/gold fall by tree, BARE branches in winter.
+ ctx.strokeStyle="#6e4525";ctx.lineCap="round";
+ ctx.lineWidth=11*s;ctx.beginPath();ctx.moveTo(x,y+52*s);ctx.lineTo(x,y-6*s);ctx.stroke();
+ if(sea==="winter"){
+   ctx.lineWidth=5*s;
+   for(const[dx,dy]of[[-30,-38],[30,-38],[-18,-58],[18,-58],[0,-70],[-38,-18],[38,-18]]){
+     ctx.beginPath();ctx.moveTo(x,y-4*s);
+     ctx.quadraticCurveTo(x+dx*.5*s,y+dy*.55*s,x+dx*s,y+dy*s);ctx.stroke();
+     ctx.lineWidth=2.6*s;ctx.beginPath();
+     ctx.moveTo(x+dx*s,y+dy*s);ctx.lineTo(x+(dx+(dx<0?-9:9))*s,y+(dy-13)*s);
+     ctx.moveTo(x+dx*s,y+dy*s);ctx.lineTo(x+(dx+(dx<0?6:-6))*s,y+(dy-15)*s);ctx.stroke();
+     ctx.lineWidth=5*s;}
+   if(snowCoverAmt()>0.3){ctx.strokeStyle="#ffffffcc";ctx.lineWidth=3*s;
+     ctx.beginPath();ctx.moveTo(x-24*s,y-34*s);ctx.lineTo(x+24*s,y-34*s);ctx.stroke();}
+   return;}
+ const fallCols=["#e07840","#c94f38","#e8a83d","#d96a35"];
+ const col=sea==="fall"?fallCols[Math.abs(Math.round(x+y))%4]
+   :sea==="spring"?"#2f9e44":"#5d9e4e"; // summer: duller, yellower
  ctx.fillStyle=col;
  for(const[dx,dy,r]of[[0,-34,36],[-26,-14,26],[26,-14,26]]){ctx.beginPath();ctx.arc(x+dx*s,(y+dy*s),r*s,0,7);ctx.fill();}
+ ctx.fillStyle=sea==="spring"?"#57c25e":sea==="fall"?"#f0b04a":"#7fae56";
+ for(const[dx,dy,r]of[[-12,-44,20],[14,-40,17]]){ctx.beginPath();ctx.arc(x+dx*s,(y+dy*s),r*s,0,7);ctx.fill();}
  if(sea==="spring"){ctx.fillStyle="#ffb7d5";for(let i=0;i<9;i++){const a=srand(x*7+i*13)*6.283,r=(8+srand(x*11+i*17)*30)*s;
    ctx.beginPath();ctx.arc(x+Math.cos(a)*r,y-30*s+Math.sin(a)*r*0.8,4,0,7);ctx.fill();}}
- if(sea==="winter"){ctx.fillStyle="#fff";ctx.beginPath();ctx.ellipse(x,y-62*s,26*s,9*s,0,0,7);ctx.fill();}}
+ if(sea==="fall"){ctx.fillStyle="#a85a2a";for(let i=0;i<7;i++){ // falling leaves
+   const lx=x+((i*29)%70-35)*s,ly=y+(6+((i*37)%44))*s;
+   ctx.beginPath();ctx.ellipse(lx,ly,5*s,2.6*s,i,0,7);ctx.fill();}}}
 /* ---------- world detail: lamps, bushes, fences, paths ---------- */
 function lampPost(x,y){ // street light: on when the real sun is low
  const lit=lampsOn();
@@ -3715,11 +3893,11 @@ function berryBush(x,y,node){const sea=season();
  const ripe=node?forageRipe(node):false;
  const n=node?forageState(node).n:0;
  ctx.fillStyle="#00000022";ctx.beginPath();ctx.ellipse(x,y+14,30,8,0,0,7);ctx.fill();
- const cols=sea==="winter"?["#7d97a8","#93aec0","#6b8598"]:
-   sea==="fall"?["#b86a35","#cf8438","#9c5527"]:["#2f8f4e","#3fae5a","#277a40"];
+ const cols=sea==="winter"?["#6d5d4a","#7d6d55","#5d5040"]:
+   sea==="fall"?["#b86a35","#cf8438","#9c5527"]:sea==="spring"?["#1f8f3e","#2fae4a","#177a30"]:["#4a8f4e","#5da35a","#3d7a40"];
  for(const[dx,dy,r,c]of[[-16,2,19,0],[16,2,19,1],[0,-12,23,2],[-8,-4,17,1],[10,-6,16,0]]){
    ctx.fillStyle=cols[c];ctx.beginPath();ctx.arc(x+dx,y+dy,r,0,7);ctx.fill();}
- if(sea==="winter"){ctx.fillStyle="#ffffffcc";
+ if(sea==="winter"&&snowCoverAmt()>0.3){ctx.fillStyle="#ffffffcc";
    ctx.beginPath();ctx.ellipse(x,y-24,22,7,0,0,7);ctx.fill();}
  if(ripe){ // pickable berries sparkle gently
    const t=performance.now()/1000;
@@ -3731,6 +3909,7 @@ function berryBush(x,y,node){const sea=season();
    ctx.globalAlpha=.55+.45*Math.sin(t*3+x);
    ctx.font="13px serif";ctx.fillText("✨",x,y-38);ctx.globalAlpha=1;}}
 function beehive(x,y,node){const sea=season();
+ if(sea==="winter")return; // beehives disappear in winter (nick)
  const active=node?forageInSeason(node):false;
  const ripe=node?forageRipe(node):false;
  // hanging hive: stacked golden rings under a branch
@@ -3879,9 +4058,22 @@ function foregroundDecor(room){
      const b=snowBuilding,prog=0.35+b.stage*0.3;
      add(b.y+10,()=>drawSnowman({who:b.who,room:b.room,x:b.x,y:b.y,design:b.design},prog));}}
  return items;}
+/* Seasonal ground (nick, Dec 14): spring saturated green, summer
+   sun-bleached duller/yellower, fall muted gold-brown, winter
+   dormant brown-grey-pale — snow white ONLY from real snowfall
+   cover, patchy as it melts over sunny days. */
+const GROUND_COL={spring:"#4fae4a",summer:"#79a854",fall:"#b08a4e",winter:"#9a8f6d"};
 function ground(){const sea=season();
- ctx.fillStyle=sea==="winter"?"#e8f2fa":sea==="fall"?"#c9a35a":"#69b96a";
- ctx.fillRect(0,300,W,H-300);
+ ctx.fillStyle=GROUND_COL[sea];ctx.fillRect(0,300,W,H-300);
+ if(sea==="fall"){ctx.fillStyle="#8a5a33aa"; // fallen-leaf litter
+   for(let i=0;i<40;i++){const lx=(i*53)%W,ly=330+(i*71)%390;
+     ctx.beginPath();ctx.ellipse(lx,ly,7,3.4,(i%5)*.6,0,7);ctx.fill();}}
+ const cov=snowCoverAmt();
+ if(cov>0){ctx.fillStyle=`rgba(238,246,253,${0.35+0.65*cov})`;
+   ctx.fillRect(0,300,W,H-300);
+   if(cov<1){ctx.fillStyle=GROUND_COL[sea]; // melt patches showing through
+     for(let i=0;i<Math.round(26*(1-cov));i++){
+       ctx.beginPath();ctx.ellipse((i*67)%W,340+(i*89)%380,34,13,0,0,7);ctx.fill();}}}
  ctx.fillStyle="#00000012";for(let i=0;i<26;i++)ctx.fillRect((i*61)%W,320+(i*47)%400,26,5);}
 function wallRoom(wall,floor){
  const L=lightState();
@@ -3955,8 +4147,8 @@ function drawInteriorWindow(x,y,w,h){
      ctx.beginPath();ctx.ellipse(x+w/2+Math.sin(t*.25+i)*16,fy,w*.62,13,0,0,7);ctx.fill();}}
  // distant hills + seasonal ground + tree line through the glass
  const dim=.35+.65*L.daylight;
- const hill={winter:"#a9c4dc",spring:"#6fae7d",summer:"#4e9464",fall:"#b98a4e"}[sea];
- const groundC={winter:"#eef6fd",spring:"#8fd08a",summer:"#69b96a",fall:"#c9a35a"}[sea];
+ const hill={winter:(snowCoverAmt()>0.3?"#a9c4dc":"#8d8471"),spring:"#3f9e52",summer:"#6d9e5a",fall:"#b98a4e"}[sea];
+ const groundC={winter:(snowCoverAmt()>0.3?"#eef6fd":"#9a8f6d"),spring:"#4fae4a",summer:"#79a854",fall:"#b08a4e"}[sea];
  ctx.globalAlpha=.55+.45*dim;ctx.fillStyle=hill;
  ctx.beginPath();ctx.moveTo(x,horizon);
  ctx.quadraticCurveTo(x+w*.3,horizon-30,x+w*.55,horizon-14);
@@ -3974,11 +4166,12 @@ function drawInteriorWindow(x,y,w,h){
    if(sea==="winter"){ctx.lineWidth=1.6;ctx.beginPath();
      ctx.moveTo(tx,ty+3);ctx.lineTo(tx-7,ty-5);ctx.moveTo(tx,ty+2);ctx.lineTo(tx+7,ty-6);
      ctx.moveTo(tx,ty);ctx.lineTo(tx-4,ty-9);ctx.moveTo(tx,ty);ctx.lineTo(tx+5,ty-10);ctx.stroke();}
-   else{ctx.fillStyle=sea==="fall"?"#d98a3a":sea==="spring"?"#7ec98a":"#2f7a48";
+   else{ctx.fillStyle=sea==="fall"?"#d98a3a":sea==="spring"?"#2f9e44":"#5d9e4e";
      ctx.beginPath();ctx.arc(tx,ty-6,9,0,7);ctx.fill();
      ctx.beginPath();ctx.arc(tx-7,ty-1,6.5,0,7);ctx.fill();
      ctx.beginPath();ctx.arc(tx+7,ty-1,6.5,0,7);ctx.fill();}}
  ctx.globalAlpha=1;
+ drawTornadoScene(x,y,w,horizon-y+14,t); // visible through the glass too
  // precipitation outside the glass
  if(isRaining()||isStorm()){
    const n=isStorm()?46:30;
@@ -3997,6 +4190,11 @@ function drawInteriorWindow(x,y,w,h){
      ctx.beginPath();ctx.arc(dx,dy,1.8+srand(i*5)*1.4,0,7);ctx.fill();
      ctx.strokeStyle="rgba(200,232,255,.35)";ctx.lineWidth=1.4;
      ctx.beginPath();ctx.moveTo(dx,dy-2);ctx.lineTo(dx,Math.max(y+8,dy-16));ctx.stroke();}}
+ if(isHailing()){ // pellets rattling the glass
+   for(let i=0;i<26;i++){
+     const hx=x+((i*41)%(w-8))+4,hy=y+((i*67+t*260)%(h-10))+5;
+     ctx.fillStyle="#eaf6ff";ctx.beginPath();ctx.arc(hx,hy,2.4,0,7);ctx.fill();
+     ctx.strokeStyle="#bcd9ea";ctx.stroke();}}
  if(isSnowing()){
    for(let i=0;i<34;i++){
      const sx=x+(((i*43)+Math.sin(t*.9+i*1.7)*9)%(w+12)+w+12)%(w+12)-6,
@@ -4254,7 +4452,7 @@ function drawRoom(){
      for(let i=1;i<4;i++){ctx.beginPath();
        ctx.moveTo(b.x-10+i*13,b.y+30-i*12);ctx.lineTo(b.x+b.w+10-i*13,b.y+30-i*12);ctx.stroke();}
      rr(cx+24,b.y-8,16,26,3,"#a85a4a");rr(cx+22,b.y-12,20,7,3,"#8a4638");
-     if(sea==="winter"){ctx.fillStyle="#ffffffdd";ctx.beginPath();
+     if(sea==="winter"&&snowCoverAmt()>0.3){ctx.fillStyle="#ffffffdd";ctx.beginPath();
        ctx.moveTo(b.x-10,b.y+30);ctx.lineTo(cx,b.y-20);ctx.lineTo(b.x+b.w+10,b.y+30);
        ctx.lineTo(b.x+b.w-2,b.y+30);ctx.lineTo(cx,b.y-8);ctx.lineTo(b.x+2,b.y+30);
        ctx.closePath();ctx.fill();}
@@ -4338,7 +4536,7 @@ function drawRoom(){
     ctx.strokeStyle="#00000030";ctx.lineWidth=2;
     for(let i=1;i<4;i++){ctx.beginPath();ctx.moveTo(b.x-10+i*16,b.y+30-i*12);ctx.lineTo(b.x+b.w+10-i*16,b.y+30-i*12);ctx.stroke();}
     rr(cx2+34,b.y-8,16,26,3,"#a85a4a");rr(cx2+32,b.y-12,20,7,3,"#8a4638");
-    if(sea==="winter"){ctx.fillStyle="#ffffffdd";ctx.beginPath();
+    if(sea==="winter"&&snowCoverAmt()>0.3){ctx.fillStyle="#ffffffdd";ctx.beginPath();
       ctx.moveTo(b.x-10,b.y+30);ctx.lineTo(cx2,b.y-20);ctx.lineTo(b.x+b.w+10,b.y+30);
       ctx.lineTo(b.x+b.w-2,b.y+30);ctx.lineTo(cx2,b.y-8);ctx.lineTo(b.x+2,b.y+30);ctx.closePath();ctx.fill();}
     rr(cx2-46,b.y+30,92,22,8,"#fff8ec");ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;
@@ -4375,7 +4573,7 @@ function drawRoom(){
    ctx.lineTo(bx+bw+14,by+38);ctx.closePath();ctx.fillStyle="#7a6a4f";ctx.fill();
    ctx.beginPath();ctx.moveTo(bx-4,by+36);ctx.lineTo(cx,by-16);
    ctx.lineTo(bx+bw+4,by+36);ctx.closePath();ctx.fillStyle="#e8dfca";ctx.fill();
-   if(sea==="winter"){ctx.fillStyle="#ffffffdd";ctx.beginPath();
+   if(sea==="winter"&&snowCoverAmt()>0.3){ctx.fillStyle="#ffffffdd";ctx.beginPath();
      ctx.moveTo(bx-14,by+38);ctx.lineTo(cx,by-26);ctx.lineTo(bx+bw+14,by+38);
      ctx.lineTo(bx+bw,by+38);ctx.lineTo(cx,by-12);ctx.lineTo(bx,by+38);
      ctx.closePath();ctx.fill();}
@@ -4503,7 +4701,7 @@ function drawRoom(){
     ctx.strokeStyle="#00000030";ctx.lineWidth=2;
     for(let i=1;i<4;i++){ctx.beginPath();ctx.moveTo(b.x-10+i*16,b.y+30-i*12);ctx.lineTo(b.x+b.w+10-i*16,b.y+30-i*12);ctx.stroke();}
     rr(cx2+34,b.y-8,16,26,3,"#a85a4a");rr(cx2+32,b.y-12,20,7,3,"#8a4638");
-    if(sea==="winter"){ctx.fillStyle="#ffffffdd";ctx.beginPath();
+    if(sea==="winter"&&snowCoverAmt()>0.3){ctx.fillStyle="#ffffffdd";ctx.beginPath();
       ctx.moveTo(b.x-10,b.y+30);ctx.lineTo(cx2,b.y-20);ctx.lineTo(b.x+b.w+10,b.y+30);
       ctx.lineTo(b.x+b.w-2,b.y+30);ctx.lineTo(cx2,b.y-8);ctx.lineTo(b.x+2,b.y+30);ctx.closePath();ctx.fill();}
     rr(cx2-46,b.y+30,92,22,8,"#fff8ec");ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;
@@ -4540,7 +4738,7 @@ function drawRoom(){
    ctx.lineTo(bx+bw+14,by+38);ctx.closePath();ctx.fillStyle="#5a7a4a";ctx.fill();
    ctx.beginPath();ctx.moveTo(bx-4,by+36);ctx.lineTo(cx,by-16);
    ctx.lineTo(bx+bw+4,by+36);ctx.closePath();ctx.fillStyle="#efe3cc";ctx.fill();
-   if(sea==="winter"){ctx.fillStyle="#ffffffdd";ctx.beginPath();
+   if(sea==="winter"&&snowCoverAmt()>0.3){ctx.fillStyle="#ffffffdd";ctx.beginPath();
      ctx.moveTo(bx-14,by+38);ctx.lineTo(cx,by-26);ctx.lineTo(bx+bw+14,by+38);
      ctx.lineTo(bx+bw,by+38);ctx.lineTo(cx,by-12);ctx.lineTo(bx,by+38);
      ctx.closePath();ctx.fill();}
@@ -4659,16 +4857,17 @@ function drawRoom(){
    benchDraw(210,574);
    const sea=season();
    ctx.beginPath();ctx.ellipse(335,635,56,34,0,0,7);
-   ctx.fillStyle=sea==="winter"?"#cfe8f7":"#7ec3f5";ctx.fill(); // pond freezes in winter
-   if(sea==="winter"){ctx.strokeStyle="#ffffffcc";ctx.lineWidth=2; // ice cracks, no ducks
+   const pondFrozen=sea==="winter"&&((WX.temp!=null&&WX.temp<=34)||snowCoverAmt()>0.5);
+   ctx.fillStyle=pondFrozen?"#cfe8f7":"#7ec3f5";ctx.fill(); // pond freezes only when truly cold
+   if(pondFrozen){ctx.strokeStyle="#ffffffcc";ctx.lineWidth=2; // ice cracks, no ducks
      for(const[ax,ay,bx,by]of[[300,622,332,638],[332,638,362,626],[332,638,340,656],[312,648,332,638]]){
        ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(bx,by);ctx.stroke();}
      ctx.fillStyle="#ffffff88";ctx.beginPath();ctx.ellipse(318,624,20,7,-.4,0,7);ctx.fill();}
-   else{ctx.font="26px serif";ctx.fillText("🦆",335,632);} // ducks only outside winter
+   else{ctx.font="26px serif";ctx.fillText("🦆",335,632);} // ducks unless frozen
    ctx.fillStyle="#9a958c"; // pond rocks
    for(const[rx,ry,rs]of[[282,618,10],[388,622,12],[300,662,9],[372,660,10]]){
      ctx.beginPath();ctx.ellipse(rx,ry,rs,rs*.62,0,0,7);ctx.fill();}
-   if(sea!=="winter"){ctx.strokeStyle="#2f8f4e";ctx.lineWidth=3; // reeds + lily
+   if(!pondFrozen){ctx.strokeStyle="#2f8f4e";ctx.lineWidth=3; // reeds + lily
      for(const rx of[290,298,380]){ctx.beginPath();ctx.moveTo(rx,640);
        ctx.quadraticCurveTo(rx-3,618,rx+2,606);ctx.stroke();}
      ctx.font="16px serif";ctx.fillText("🪷",318,648);}
@@ -4677,7 +4876,7 @@ function drawRoom(){
      for(const f of PARKFLOWERS){ctx.font=f.s+"px serif";ctx.fillText(f.icon,f.x,f.y);}
    else if(sea==="fall")
      for(const f of PARKFLOWERS){ctx.font=f.s+"px serif";ctx.fillText("🍂",f.x,f.y);}
-   if(sea!=="winter"){ctx.strokeStyle="#00000018";ctx.lineWidth=2; // seeded grass tufts, fixed
+   if(snowCoverAmt()<=0.3){ctx.strokeStyle="#00000018";ctx.lineWidth=2; // seeded grass tufts, fixed
      for(let i=0;i<22;i++){const gx=14+srand(i*5+40)*392,gy=408+srand(i*5+41)*320;
        ctx.beginPath();ctx.moveTo(gx,gy);ctx.lineTo(gx-3,gy-8);ctx.moveTo(gx+4,gy);ctx.lineTo(gx+7,gy-9);ctx.stroke();}}
    else{ctx.fillStyle="#ffffff"; // snow sparkles instead of grass
@@ -4764,6 +4963,15 @@ function drawRoom(){
    for(let i=0;i<22;i++){const x=(i*67)%W,y=430+(i*53)%290,
      rr2=2+((performance.now()/6+i*37)%9);
      ctx.beginPath();ctx.ellipse(x,y,rr2,rr2*.36,0,0,7);ctx.stroke();}}
+ if(outdoor&&isHailing()){ // ice pellets bouncing, no damage
+   for(let i=0;i<70;i++){
+     const cyc=((performance.now()/620)+(i%13)/13)%1;
+     const x=((i*59)%(W+20))-10, gy=430+(i*67)%280;
+     const y=gy-Math.abs(Math.sin(cyc*Math.PI))*(150+(i%5)*36)*(1-cyc*.55);
+     ctx.fillStyle="#eaf6ff";ctx.beginPath();ctx.arc(x,y,2.6+(i%3),0,7);ctx.fill();
+     ctx.strokeStyle="#bcd9ea";ctx.lineWidth=1;ctx.stroke();
+     if(cyc>0.92){ctx.strokeStyle="#ffffff99";ctx.beginPath();
+       ctx.ellipse(x,gy,7,2.4,0,0,7);ctx.stroke();}}}
  if(outdoor&&isSnowing()){ // puffy-sky snowfall: varied flakes, gentle sway
    for(let i=0;i<110;i++){
      const sp=14+(i%5)*5;
@@ -6117,7 +6325,7 @@ function tendVillagers(days=1){ // simulate elapsed days (offline catch-up)
    (Chu's + each villager's) rolls ONCE that day: 10% chance one planted
    plot is struck and withers. Withered plots must be retilled/replanted. */
 function stormRoll(){
- if(!isStorm())return null;
+ if(!isStorm()||isHailing()||tornadoState())return null; // hail/tornado: NO crop damage (nick)
  const today=etDay();if(S.stormDay===today)return null;
  S.stormDay=today;const struck=[];
  const gardens=[["chu",S.plots],...NPCS.map(n=>[n.id,S.villagers[n.id].plots])];
@@ -6458,6 +6666,50 @@ function friendshipEvent(){
  return{visitor:visitor.id,host:host.id,traveling:true};}
 // daily routines: sleep night at home, morning garden, shop hours,
 // afternoon town/park wander, evening visit/home
+
+/* Lightning scare-wakes (nick, Dec 14): during a real thunderstorm
+   at night, a sleeping character OCCASIONALLY startles awake —
+   rare roll per character, at most once per character per night,
+   then they settle back to sleep. While awake-scared they are
+   conscious and may speak; otherwise sleep stays silent. Next
+   morning they jot the barely-slept memory. */
+const STORM_WAKE_LINES={
+ chu:"*gasp* Thunder!! …scary. 😖🌩️",mochi:"Mrrp!! Thunder… *hides under blanket*",
+ clover:"Eep!! Thunder thunder thunder! 🐰🌩️",pip:"Tweet?! The sky shouted… 😖",
+ bramble:"Whoa — that thunder shook the shop! 🦊",penny:"Hoo!! …counted that thunderclap. Twice. 😖",
+ juniper:"Oh! Thunder… bookmark lost. 😖📚"};
+let stormWakeT=30;
+function stormWakeTick(dt){
+ stormWakeT-=dt;if(stormWakeT>0)return;stormWakeT=60;
+ const _h=etParts().hour;
+ if(_h>=6&&_h<12&&isConscious("chu"))stormMorningMemory("chu");
+ if(!isStorm()||!isBedtime())return;
+ S.stormWake=S.stormWake||{};
+ const night=etDay()+"-"+(etParts().hour>=22?"pm":"am");
+ for(const id of ALL_IDS){
+   if(isConscious(id))continue;                 // only sleepers
+   if(S.stormWake[id]===night)continue;          // once per night max
+   if(Math.random()>0.0006)continue;             // rare: ~25% per character per storm night
+   S.stormWake[id]=night;
+   S.stormSleptBad=S.stormSleptBad||{};S.stormSleptBad[id]=etDay();
+   if(id==="chu"){
+     S.sleeping=false;chu.pose=null;chu.awakeGraceUntil=now()+4*60*1000;
+     chu.grumpyUntil=now()+8000;say(STORM_WAKE_LINES.chu,4.2);
+     setTimeout(()=>{if(isBedtime()&&isStorm()){S.sleeping=true;
+       chu.pose="sleep";ensureChuInBed();save();}},4*60*1000);
+   }else{
+     const st=npcState[id];st.sleeping=false;st.stormAwakeUntil=now()+4*60*1000;
+     st.bubble=STORM_WAKE_LINES[id];st.bubbleUntil=now()+4200;st.talkUntil=now()+4200;
+     setTimeout(()=>{const q=npcState[id];
+       if(q&&isBedtime()&&now()>=(q.stormAwakeUntil||0)){
+         const npc=NPCS.find(n=>n.id===id);anchorNpcInBed(npc,q);save();}},4*60*1000+500);
+   }
+   logAct(id,"storm-wake",MEM_NAMES[id]+" was startled awake by thunder 🌩️😖",1200);
+   save();return;}} // at most one scare per check, never a chorus
+function stormMorningMemory(id){
+ if(S.stormSleptBad&&S.stormSleptBad[id]){
+   delete S.stormSleptBad[id];
+   logAct(id,"storm-slept-bad",MEM_NAMES[id]+" barely slept last night with the storms going off 🌩️💤",1200);}}
 let routineT=0.5,wasBedtime=null;
 /* HARD 10 PM bedtime (nick, Dec 12): at 22:00 every meal/activity/visit
    is cancelled outright — no eating, cooking, visiting, band, snow or
@@ -6485,6 +6737,7 @@ function enforceBedtime(){
    if(st.room==="ar"){arGuests=arGuests.filter(x=>x!==npc.id);st.ar=null;
      cancelNpcActivity(st);anchorNpcInBed(npc,st);
      toast("🌙 "+npc.name+" went home to bed");continue;}
+   if(st.stormAwakeUntil&&now()<st.stormAwakeUntil)continue; // scared awake, settling
    // already asleep: re-anchor silently, never path/stand again
    if(st.sleeping){cancelNpcActivity(st);anchorNpcInBed(npc,st);continue;}
    cancelNpcActivity(st);
@@ -6505,7 +6758,7 @@ function villagerRoutine(){
  const h=etParts().hour;
  if(isBedtime()){enforceBedtime();return;}
  for(const npc of NPCS)npcState[npc.id].sleeping=false; // morning: conscious
- if(isStorm()){ // thunderstorm: everyone walks home and stays inside
+ if(isStorm()||tornadoState()==="warning"){ // storm/tornado warning: everyone walks home and stays inside
    for(const npc of NPCS){const st=npcState[npc.id];
      if(friendIdOf(st.room)!==npc.id&&!st.travel){
        logAct(npc.id,"storm-home",npc.name+" hurried home from the storm 🌩️🏠",720);
@@ -6514,7 +6767,7 @@ function villagerRoutine(){
  for(const npc of NPCS){const st=npcState[npc.id];
    if(st.room==="ar")continue; // AR guest: stays until nick leaves / bedtime
    if(h>=6&&h<12&&st.wakeMemDay!==etDay()&&!npcAsleep(npc.id)){
-     st.wakeMemDay=etDay();
+     st.wakeMemDay=etDay();stormMorningMemory(npc.id);
      if(st.sleepMemDay)logAct(npc.id,"wake",npc.name+" woke up in the morning ☀️",1200);}
    if(st.travel)continue;
    if(committed(npc.id)&&!urgentNeed(npc.id)&&!isWindDown()
@@ -6692,8 +6945,118 @@ const REACTIONS={
 function reactionLine(charId,partnerId,ctx){
  const pool=REACTIONS[charId]||REACTIONS.chu;
  return pick(pool).replace("{name}",CHARNAME[partnerId]||"friend");}
+
+/* Weather lines (nick, Dec 14): thoughtful per-character reactions to
+   the actual day — current conditions first, then a >=70% all-day
+   forecast, then temperature judged against the season. Scripted,
+   zero AI budget, recent-line dedupe + per-character cooldown so
+   weather talk never dominates the chat log. */
+const WX_LINES={
+ rain:{chu:["Rainy day… puddle paws later? 🌧️","Inside cozy day, I think. 🏠","My garden is drinking it up! 💧"],
+  mochi:["Rain means cocoa sales go up. ☕","Good baking weather, mrrp.","Wet paws stay outside the bakery!"],
+  clover:["Rain waters my garden for me! 💧","Puddle hopping, but carefully!","My petals love a drink. 🌸"],
+  pip:["Rain makes puddle mirrors. 🌧️","Wings folded, songs inside today.","The clouds are singing low today."],
+  bramble:["Rainy days, folks buy soup things.","Shop's dry, come on in. 🦊","Umbrellas by the door, friends."],
+  penny:["Rainy days are for reconciling. 🦉","Ledger dry, tea warm, all tidy.","Mind the wet steps, friend."],
+  juniper:["Rainy days are for long novels. 📚","Perfect reading weather, honestly.","The library windows are drumming."]},
+ snow:{chu:["Snow! Snow snow snow! ❄️💙","My paws leave little prints!","Snowman weather!! ☃️"],
+  mochi:["Snow outside, oven warm inside. 🥐","Mrrp… cold paws, hot cocoa.","The bakery window is all frosty."],
+  clover:["Snow!! Hop prints everywhere! ❄️🐰","My winter flowers are brave today.","Snowball later? Snowball later!"],
+  pip:["The sky is sprinkling sugar! ❄️","Feathers fluffed against the cold.","Every flake is a tiny song."],
+  bramble:["Snow day — soup things sell well.","Mind the slippery steps, friends.","Town looks like a postcard. 🦊"],
+  penny:["Snow, noted in the day book. 🦉❄️","Counted the flakes. Lost count twice.","Tea first, ledger second."],
+  juniper:["Snow outside, stories inside. 📚❄️","A winter chapter kind of day.","The library roof is wearing white."]},
+ fog:{chu:["Foggy… the town is hiding. 🌫️","Everything looks soft today.","Stay close, okay? 💙"],
+  mochi:["Fog makes the bakery glow. 🏮","Mrrp, can't see the garden…","Cocoa weather for sure."],
+  clover:["Fog! My ears disappear in it! 🌫️","Hop slow today, no bonking.","The flowers are playing hide-and-seek."],
+  pip:["No flying in fog, nope. 🌫️","The sky came down to visit.","Singing softly so friends can find me."],
+  bramble:["Foggy morning — lamp's lit at the shop.","Take the path slow, friends.","Town's quiet in the fog."],
+  penny:["Fog, logged. Visibility: poor. 🦉","Glasses fogged. Again.","A careful-counting kind of day."],
+  juniper:["Fog outside, lamplight inside. 📚","A mystery-novel morning.","The shelves feel extra cozy today."]},
+ drizzle:{chu:["Just a little sprinkle today. 🌦️","Damp paws, cozy heart.","The garden says thank you. 💧"],
+  mochi:["A drizzle — cocoa still sells.","Mrrp, barely rain. Baking on.","Damp whiskers, warm oven."],
+  clover:["Sprinkles for my flowers! 🌦️","Not enough to stop a hop!","Petals up, drinking it in."],
+  pip:["A gentle drizzle song. 🌦️","Feathers can handle this much.","Puddles are just thinking about it."],
+  bramble:["Light drizzle — trade goes on.","Shop awning earns its keep today.","Soup things, just in case."],
+  penny:["Drizzle. Minor, but noted. 🦉","Umbrella: optional. Ledger: dry.","A tidy grey morning."],
+  juniper:["Drizzle on the library roof. 📚","Reading weather, lightly seasoned.","Bookmarks stay dry in here."]},
+ cloudy:{chu:["Grey sky, cozy day. ☁️","Clouds are thinking about something.","Blanket weather, maybe."],
+  mochi:["Cloudy… good oven light.","Mrrp, a sleepy-cozy sky.","Cocoa anyway. Always cocoa."],
+  clover:["Clouds can't stop a bunny! ☁️🐰","Grey sky, bright flowers.","Hop now, nap later."],
+  pip:["The clouds are low and friendly.","A soft grey song today. 🎵","Kite stays home, I think."],
+  bramble:["Overcast — steady trade day.","Lamp's on at the counter.","Town's quiet under the grey."],
+  penny:["Cloud cover, noted. 🦉☁️","Good light for careful counting.","Tea and ledgers, as usual."],
+  juniper:["Grey sky, golden lamplight. 📚","A chapter-and-tea day.","The windows are all soft light."]},
+ hail:{chu:["Hail! Little ice balls! 🧊","Inside until the bouncing stops!","My garden is tougher than hail, right?"],
+  mochi:["Hail on the bakery roof — loud! 🧊","Cocoa inside, ice outside.","Mrrp, no deliveries in hail."],
+  clover:["Ice balls from the sky?! 🧊🐰","My flowers, stay strong!","No hopping in hail, nope."],
+  pip:["The sky is throwing ice! 🧊","Wings folded, nest day.","Hail drumming on the roof…"],
+  bramble:["Hail! Shop's cozy, come in. 🦊🧊","No deliveries until it passes.","That'll rattle the sign."],
+  penny:["Hail, logged. Size: marble-ish. 🦉🧊","Ledger safe, tea warm.","Mind the icy steps after."],
+  juniper:["Hail on the library roof. 📚🧊","A dramatic chapter of weather.","Reading inside until it melts."]},
+ tornado:{chu:["Tornado warning — inside, inside! 🌪️🏠","Stay away from windows, okay?","Hold my paw until it passes…"],
+  mochi:["Tornado warning — bakery basement corner, everyone.","Mrrp… scary sky. Stay inside.","Cocoa and blankets until it's over."],
+  clover:["Tornado warning! Inside with my flowers! 🌪️","No hopping, no windows, just cozy.","Hold on, little garden…"],
+  pip:["Tornado warning — no flying, ever. 🌪️","Nest inside until the sky calms.","Singing softly so nobody's scared."],
+  bramble:["Tornado warning — shop's open as shelter. 🦊","Everyone inside, away from glass.","We'll wait it out together."],
+  penny:["Tornado warning. Interior room, now. 🦉🌪️","Ledger closed, everyone accounted for.","Tea after. Safety first."],
+  juniper:["Tornado warning — library's sturdy, come in. 📚🌪️","Away from windows, into the stacks.","A scary story, but we'll be okay."]},
+ clear:{chu:["What a nice day! 💙☀️","Sunshine on my fur, best feeling.","Perfect day for the garden! 🌱"],
+  mochi:["Sunbeam naps hit different today.","Mrrp, warm windowsill weather.","Fresh tarts and sunshine. 🥐"],
+  clover:["Sunshine makes petals glow! 🌸","Perfect hopping weather!","Race you to the flower stand!"],
+  pip:["Good flying skies! 🐦☀️","The whole town sparkles from up there.","Kite weather, definitely. 🪁"],
+  bramble:["Sunshine brings shoppers. 🦊","Fine trading day in town.","Tail's wagging in the sun."],
+  penny:["Sunshine makes the coins gleam. 🦉","A fine day for saving.","Glasses polished, sky clear."],
+  juniper:["Sunshine makes the book spines glow. 📚","A fine day for a story.","Reading by the bright window today."]}};
+const WX_TEMP_LINES={
+ "unusually-warm":["{temp}°F in winter?! That's not winter weather!","Unusually warm for winter — {temp}°F today.","Winter forgot to be cold: {temp}°F!"],
+ "mild-winter":["Mild for winter, {temp}°F. I'll take it.","{temp}°F — a gentle winter day."],
+ cold:["Brr, {temp}°F. Bundle up! 🧣","Cold today — {temp}°F. Warm drinks for everyone."],
+ freezing:["{temp}°F?! Frozen whiskers weather! 🥶","Freezing out there — {temp}°F. Inside is best."],
+ hot:["{temp}°F — proper hot today! 🥵","Shade and cold drinks, that's the plan. {temp}°F!"],
+ "hot-for-season":["{temp}°F?! That's hot for {season}!","Unusually hot for {season} — {temp}°F."],
+ warm:["Warm and lovely, {temp}°F. ☀️","{temp}°F — summer doing its job."],
+ "unusually-cool":["Only {temp}°F? Cool for summer!","Unusually cool summer day, {temp}°F."],
+ chilly:["Chilly {season} day, {temp}°F. 🧣","{temp}°F — sweater weather."],
+ pleasant:["{temp}°F, just right for {season}.","Lovely {season} weather, {temp}°F."],
+ mild:["{temp}°F today, nice and mild."]};
+const WX_FORECAST_LINES={
+ rain:["Looks like it might rain all day today. 🌧️","Forecast says rain all day — cozy plans!","{prob}% chance of rain all day. Umbrellas ready!"],
+ storm:["Looks like storms all day today. 🌩️ Stay cozy inside.","{prob}% chance of thunderstorms all day. Careful out there!","Stormy forecast today — inside day. 🏠"],
+ snow:["Looks like it might snow all day today! ❄️","{prob}% chance of snow all day — snowman soon? ☃️","Snow in the forecast all day!"]};
+const WX_FLAVOR={chu:" 💙",mochi:" Mrrp.",clover:" Hop hop!",pip:" Tweet!",bramble:" 🦊",penny:" Hoo.",juniper:" 📚"};
+let wxLineCool={};
+function weatherLine(charId,force){
+ const kind=weatherKind(),feel=tempFeel(),fc=wxForecastToday();
+ const key=charId+":"+kind+":"+feel+":"+(fc?fc.type:"");
+ if(!force&&wxLineCool[key]&&now()-wxLineCool[key]<45*60*1000)
+   return null; // cooldown: weather talk stays occasional
+ let line=null;
+ if(fc&&etParts().hour<12&&kind!=="storm"&&kind!=="snow"&&Math.random()<0.55)
+   line=pick(WX_FORECAST_LINES[fc.type]).replace("{prob}",fc.prob)+(WX_FLAVOR[charId]||"");
+ else if(kind==="tornado")line=pick(WX_LINES.tornado[charId]||WX_LINES.tornado.chu);
+ else if(kind==="hail")line=pick(WX_LINES.hail[charId]||WX_LINES.hail.chu);
+ else if(kind==="storm")line=pick((DIALOGUE[charId]||DIALOGUE.chu).storm);
+ else if(["rain","snow","fog","drizzle","cloudy"].includes(kind))
+   line=pick(WX_LINES[kind][charId]||WX_LINES[kind].chu);
+ else if(fc&&(etParts().hour<17||force))
+   line=pick(WX_FORECAST_LINES[fc.type]).replace("{prob}",fc.prob)+(WX_FLAVOR[charId]||"");
+ else if(["unusually-warm","unusually-cool","hot-for-season","freezing","hot","cold"].includes(feel))
+   line=pick(WX_TEMP_LINES[feel]||WX_TEMP_LINES.mild);
+ else if(Math.random()<0.5)line=pick(WX_TEMP_LINES[feel]||WX_TEMP_LINES.mild);
+ else line=pick(WX_LINES.clear[charId]||WX_LINES.clear.chu);
+ wxLineCool[key]=now();
+ return String(line).replace("{temp}",WX.temp??"—").replace("{season}",season())
+   .replace("{weather}",WX.label).replace("{phase}",phase());}
 function lineCtx(charId,ctx){
- const pool=(DIALOGUE[charId]&&DIALOGUE[charId][ctx])||DIALOGUE[charId].idle;
+ if(ctx==="weather"||ctx==="storm"){const wl=weatherLine(charId,true);if(wl)return wl;}
+ let pool=(DIALOGUE[charId]&&DIALOGUE[charId][ctx])||DIALOGUE[charId].idle;
+ if(badWeather()){ // no "nice day" talk in rain/storm/snow/fog
+   const nice=/nice day|sunbeam|sunshine|cloud watching|perfect day|good flying|perfect hopping/i;
+   const filtered=pool.filter(l=>!nice.test(l));
+   if(filtered.length<pool.length&&Math.random()<0.75){
+     const wl=weatherLine(charId);if(wl)return wl;}
+   pool=filtered.length?filtered:pool;}
  S.recentLines=S.recentLines||[];
  const fresh=pool.filter(l=>!S.recentLines.includes(charId+":"+l));
  const line=pick(fresh.length?fresh:pool);
@@ -6703,6 +7066,11 @@ function lineCtx(charId,ctx){
    .replace("{weather}",WX.label);}
 function contextNow(charId){
  if(isStorm())return"storm";
+ if(["tornado","hail"].includes(weatherKind()))return"weather";
+ if(badWeather()&&Math.random()<0.45)return"weather";
+ if(wxForecastToday()&&etParts().hour<17&&Math.random()<0.3)return"weather";
+ if(["unusually-warm","unusually-cool","hot-for-season","freezing"].includes(tempFeel())
+   &&Math.random()<0.35)return"weather";
  const _room=charId==="chu"?chu.room:(npcState[charId]||{}).room;
  if(["shop","bank","library"].includes(_room))return"shop";
  const h=etParts().hour;
@@ -8365,6 +8733,9 @@ function bathTick(dt){bathT-=dt;if(bathT>0)return;bathT=25;
 let autoT=rnd(30,60),wanderT=rnd(180,360);
 const IDLE_LINES=["La la la~ 🎵","What a nice day!","*sniff sniff* 🌼","I love my flower. 🌸",
  "Wonder what Mochi's doing…","*happy tail wag*","Cloud watching is the best.","Maybe a snack later…"];
+const idleLine=()=>badWeather()
+ ?(weatherLine("chu")||pick(IDLE_LINES.filter(l=>!/nice day|cloud watching/i.test(l))))
+ :pick(IDLE_LINES);
 function autonomy(dt){
  if(chu.travel)return; // physically travelling: watch her go
  if(ball&&["thrown","return","held"].includes(ball.state))return;
@@ -8380,7 +8751,7 @@ function autonomy(dt){
  autoT-=dt;wanderT-=dt;
  if(wanderT<=0){wanderT=rnd(300,600);
    // wander between areas on her own
-   const dests=phase()==="night"||isStorm()?["bedroom","living"]:
+   const dests=phase()==="night"||isStorm()||tornadoState()==="warning"?["bedroom","living"]:
      isRaining()?["living","kitchen","bedroom"]:["garden","park","town","easttown","libraryrow","living","kitchen"];
    if(isStorm()&&["garden","park","town","easttown","libraryrow"].includes(chu.room))
      say("Thunderstorm! Heading inside 🌩️🏠");
@@ -8402,7 +8773,7 @@ function autonomy(dt){
  if(roll<0.34){goTo(rnd(60,W-60),rnd(380,H-80),95);} // wander in room
  else if(roll<0.46){say(attentionToday()===0&&etParts().hour>=10
    ?pick(["I miss nick… 💙","Where's nick? 🥺","Hope nick visits today…","*sigh* …nick? 💙"])
-   :lineCtx("chu","idle"));}
+   :(Math.random()<0.4?idleLine():lineCtx("chu","idle")));}
  else if(roll<0.54){startHop(44);say("Whee! 💙");}
  else if(roll<0.62&&r==="garden"){goTo(rnd(60,W-60),rnd(560,H-80),95);}
  else if(roll<0.70&&r==="living"){const pose=pick(["read","dangle","lay"]);
@@ -8412,7 +8783,7 @@ function autonomy(dt){
      chu.couchKind=pose==="read"?"read":"relax";chu.couchEnergyAt=now();
      chu.activityUntil=chu.couchUntil;setPose(pose,18*60);busy(18*60);}},900);}
  else if(roll<0.78){ // laziness is dialogue flavor only now
-   say(pick(["Later… I'm comfy. 😴","Five more minutes…","*flops* …okay, up I get. 💙",...IDLE_LINES]));}
+   say(pick(["Later… I'm comfy. 😴","Five more minutes…","*flops* …okay, up I get. 💙",idleLine()]));}
  else{ // greet an NPC here
    const here=NPCS.filter(n=>npcState[n.id].room===r);
    if(here.length){const npc=pick(here);const st=npcState[npc.id];
@@ -9449,7 +9820,7 @@ function loop(t){
  if(chu.path.length&&!S.sleeping)sfx("step",chu.room);
  stepPhysics(dt);stepBall(dt);
  travelTick(chu,dt,true);
- bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);arDesireTick(dt);snowPlayTick(dt);xmasTick(dt);eventsTick(dt);bandTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);
+ bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);xmasTick(dt);eventsTick(dt);bandTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);
  decayT+=dt;if(decayT>20){decayT=0;applyDecay();stormRoll();}
  hudT+=dt;if(hudT>2){hudT=0;updateHUD();checkMatureCrops();}
  xrTick(dt);arGuestsTick(dt); // tracked AR + guests (desires/play/fetch)
