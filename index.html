@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.8";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.9";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -22,17 +22,17 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chuchee">
-<link rel="manifest" href="manifest.webmanifest?v=1.35.8">
-<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.8" fetchpriority="high">
-<link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.8" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.8" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.8" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-1170x2532.jpg?v=1.35.8" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-1290x2796.jpg?v=1.35.8" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="icon" href="favicon.ico?v=1.35.8" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.35.8">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=1.35.8">
-<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=1.35.8">
+<link rel="manifest" href="manifest.webmanifest?v=1.35.9">
+<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.9" fetchpriority="high">
+<link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.9" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.9" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.9" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-1170x2532.jpg?v=1.35.9" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-1290x2796.jpg?v=1.35.9" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="icon" href="favicon.ico?v=1.35.9" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.35.9">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=1.35.9">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=1.35.9">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#10233f;font-family:"Baloo 2","Comic Sans MS",system-ui,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -125,7 +125,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.8";
+const W=420,H=760,VERSION="1.35.9";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -4873,15 +4873,8 @@ function drawChu(){
  else if(chu.pose==="sleep"&&!name.startsWith("chu-sleep"))sy=1+Math.sin(t*1.6)*0.006; // chu-sleep frames breathe via blanket rise
  const AS=(chu.room==="ar"&&typeof xr!=="undefined"&&xr.active)?xr.scale:1; // real-world size in tracked AR
  const fh=sprH(name)*AS;
- // occlusion: real furniture between camera and Chu clips her sprite —
- // she renders BEHIND it, never over the top (nick)
- if(chu.room==="ar"&&typeof xr!=="undefined"&&xr.active&&xr.occlHide){
-   $("bubble").style.display="none";ctx.globalAlpha=1;return;} // fully behind tall furniture
- const occl=(chu.room==="ar"&&typeof xr!=="undefined"&&xr.active&&xr.occlPolys.length)?xr.occlPolys:null;
- if(occl){ctx.save();ctx.beginPath();ctx.rect(-60,-60,W+120,H+120);
-   for(const poly of occl){poly.forEach(([px,py],i)=>i?ctx.lineTo(px,py):ctx.moveTo(px,py));
-     ctx.closePath();}
-   ctx.clip("evenodd");}
+ // AR rendering (nick, Dec 13): Chu always renders FULLY OVER
+ // everything — no furniture occlusion clipping or hiding, ever.
  ctx.globalAlpha=chu.doorFade??1; // stepping through a door
  // shadow anchored under her feet; shrinks when airborne, widens when laying
  const shW=(chu.pose==="lay"||chu.pose==="sleep"?32:21)*AS;
@@ -4921,7 +4914,6 @@ function drawChu(){
      ctx.beginPath();ctx.arc(dx,dy,2.2,0,7);ctx.fill();}
    ctx.beginPath();ctx.ellipse(tx,ty+3,13+Math.sin(t*9)*2,4,0,0,7);
    ctx.strokeStyle="#bfe9ffcc";ctx.lineWidth=2;ctx.stroke();}
- if(occl)ctx.restore();
  // need icon anchored above her actual head
  const n=S.needs;let icon=null;
  if(!S.sleeping){if(n.bathroom>85)icon="🚽";else if(n.hunger<25)icon="🍽️";
@@ -4930,8 +4922,7 @@ function drawChu(){
  // speech bubble anchored above her head, clamped inside the stage
  const b=$("bubble");
  if(chuAsleep()){hushChu();} // zzz only
- else if(chu.sayUntil>now()&&chu.x>-30&&chu.x<W+30&&
-   !(chu.room==="ar"&&typeof xr!=="undefined"&&xr.occlHide))
+ else if(chu.sayUntil>now()&&chu.x>-30&&chu.x<W+30)
    placeBubble(b,chu.x,chu.y-fh-24);
  else b.style.display="none";
  ctx.globalAlpha=1;}
@@ -4944,14 +4935,7 @@ function drawNPCs(){
      ctx.fillText("z".repeat(zz+1),st.x-34,st.y-58);}
    const lift=st.airY||0;
    const ns=(NPC_SCALE[npc.id]||0.85)*(st.room==="ar"&&st.ar?st.ar.scale:1);
-   if(st.room==="ar"&&st.ar&&st.ar.occlHide){ // fully behind tall furniture
-     if($("npcBubble").dataset.who===npc.id)$("npcBubble").style.display="none";
-     continue;}
-   const gOccl=(st.room==="ar"&&st.ar&&st.ar.occlPolys&&st.ar.occlPolys.length)?st.ar.occlPolys:null;
-   if(gOccl){ctx.save();ctx.beginPath();ctx.rect(-60,-60,W+120,H+120);
-     for(const poly of gOccl){poly.forEach(([px,py],i)=>i?ctx.lineTo(px,py):ctx.moveTo(px,py));
-       ctx.closePath();}
-     ctx.clip("evenodd");}
+   // AR guests likewise always render fully over everything (nick).
    ctx.globalAlpha=st.doorFade??1; // stepping through a door
    if(!npcAsleep(npc.id))drawActorShadow(st.x,st.y,17*ns,lift);
    // villager 8-direction sprite, same canvas/feet anchor/scale as Chuchee.
@@ -4986,7 +4970,6 @@ function drawNPCs(){
    if(st.brushUntil>now())drawToothbrush(st.x,st.y-lift,FIGH*ns/101,st.brushStart);
    if(st.carryBall){ctx.font=Math.round(15*ns)+"px serif";ctx.textAlign="center";
      ctx.textBaseline="middle";ctx.fillText("🎾",st.x+20*ns,st.y-52*ns);}
-   if(gOccl)ctx.restore();
    ctx.font="bold 11px sans-serif";ctx.fillStyle="#fff";
    ctx.strokeStyle="#00000066";ctx.lineWidth=3;ctx.strokeText(npc.name,st.x,st.y+14);ctx.fillText(npc.name,st.x,st.y+14);
    // villager speech bubble anchored above their head
@@ -5564,7 +5547,7 @@ function villagerAffection(id,kind){
    come together. Nick can also invite any/all awake villagers from the
    drawer. Guests wander, climb/sit/cuddle/play on real furniture
    colliders, chase/pass/return the fetch ball together with Chu, and
-   get the same conservative occlusion as Chu. */
+   render over everything like Chu. */
 let arGuests=[]; // ids currently in Your Room
 const arGuestName=id=>(NPCS.find(n=>n.id===id)||{}).name||id;
 function arGuestDesireState(){
@@ -8607,15 +8590,15 @@ function xrPlaceAt(nx,ny){
  else toast("Couldn't find floor there — tap open ground 📍");}
 function xrChuWorld(){return[xr.anchor.x+xr.wx,xr.baseY??xr.anchor.y,xr.anchor.z+xr.wz];}
 
-/* Real-object colliders + occlusion (nick, Dec 13): 8th Wall SLAM has
+/* Real-object colliders (nick, Dec 13): 8th Wall SLAM has
    no object segmentation / depth mesh in the binary, so we build
    collider volumes from hit-test surface points: a periodic grid scan
    clusters raised points (table/couch/bed tops) into AABB obstacles
    with a top height. Chu pathing slides around them, she can climb /
    sit / jump down / flop on flat tops, the fetch ball bounces off
-   them, and when an obstacle is between camera and Chu her sprite is
-   clipped by its screen polygon so she renders BEHIND it, never over
-   the top — until she walks around to the front side. Honest limit:
+   them. Rendering is separate: characters always draw over
+   everything in AR (nick) — colliders never clip or hide a sprite.
+   Honest limit:
    boxes, not exact object silhouettes; thin/soft/dark objects may be
    missed by hit-testing. */
 function xrScanSurfaces(){
@@ -8670,40 +8653,13 @@ function xrHull(pts){ // convex hull for occlusion polygon
    while(hi.length>=2&&cross(hi[hi.length-2],hi[hi.length-1],p)<=0)hi.pop();hi.push(p);}
  return lo.slice(0,-1).concat(hi.slice(0,-1));}
 function xrOcclusionFor(dist,feet,baseY,scale){
- /* Conservative occlusion (nick, Dec 13 AR video): only TALL
-    (>=0.48m), wide, well-sampled obstacles clearly in front occlude;
-    low objects (suitcase) never do. Clip is one inset rectangle from
-    the furniture top edge to below the screen, so nothing reappears
-    underneath (no detached legs). If it covers nearly all of the
-    actor, hide the whole sprite instead of slicing. Same for Chu
-    and every AR guest. */
- const polys=[];let hide=false;
- if(!feet)return{polys,hide};
- const fh=FIGH*scale,sw=fh*0.62,sTop=feet.y-fh;
- for(const o of xr.obstacles){
-   const height=o.topY-xr.anchor.y;
-   if(height<0.48||o.n<8)continue;
-   if(Math.max(o.maxX-o.minX,o.maxZ-o.minZ)<0.38)continue;
-   if(baseY>o.topY-0.25)continue; // actor ON it / above it
-   const c=xrProjectPoint(xr.pose,xr.proj,[o.cx,o.topY,o.cz]);
-   if(!c||c.behind||c.dist>dist-0.35)continue;
-   const tops=[],xs=[];
-   for(const[x,z]of[[o.minX,o.minZ],[o.maxX,o.minZ],[o.maxX,o.maxZ],[o.minX,o.maxZ]]){
-     const q=xrProjectPoint(xr.pose,xr.proj,[x,o.topY,z]);
-     if(q&&!q.behind){tops.push(q.y);xs.push(q.x);}}
-   if(tops.length<3)continue;
-   const topY=tops.reduce((a,b)=>a+b,0)/tops.length;
-   let x1=Math.min(...xs),x2=Math.max(...xs);
-   const inset=(x2-x1)*0.10;x1+=inset;x2-=inset;
-   const overlap=Math.min(x2,feet.x+sw/2)-Math.max(x1,feet.x-sw/2);
-   if(overlap<sw*0.30)continue;
-   if(topY>feet.y-fh*0.28)continue;
-   if(topY<sTop+fh*0.12&&overlap>sw*0.75)return{polys:[],hide:true};
-   polys.push([[x1,topY],[x2,topY],[x2,H+80],[x1,H+80]]);}
- return{polys,hide};}
+ /* Disabled (nick, Dec 13): in AR mode every character stays rendered
+    over everything, full sprite, always. Furniture obstacles are
+    still built and used as physical colliders for pathing, climbing,
+    sitting and ball bounces — they just never clip or hide anyone. */
+ return{polys:[],hide:false};}
 function xrComputeOcclusion(chuDist,feet){
- const r=xrOcclusionFor(chuDist,feet,xr.baseY??xr.anchor.y,xr.scale);
- xr.occlPolys=r.polys;xr.occlHide=r.hide;}
+ xr.occlPolys=[];xr.occlHide=false;}
 function xrBlockedAt(wx,wz){ // world xz inside a collider taller than her base
  const x=xr.anchor.x+wx,z=xr.anchor.z+wz,baseY=xr.baseY??xr.anchor.y;
  return xr.obstacles.find(o=>baseY<o.topY-0.22&&
@@ -8916,8 +8872,8 @@ function xrStepBall(dt){
 
 /* AR guest life: wander / furniture play / pair play / group fetch.
    Tracked AR: guests live in world meters around the anchor like Chu,
-   collide with furniture boxes, climb/sit/cuddle on tops, conservative
-   occlusion each. Fallback overlay: screen-space wander/play/fetch. */
+   collide with furniture boxes, climb/sit/cuddle on tops, and render
+   over everything. Fallback overlay: screen-space wander/play/fetch. */
 let arPlayT=20;
 const AR_GUEST_LINES=["Your furniture is so climbable! 🛋️💗","Best hangout ever, nick! 📷",
  "I could live in your room! 💗","Throw the ball again! 🎾","Look at us, all together! 💗📷",
@@ -9090,10 +9046,11 @@ function arGuestsTick(dt){
        g.moveDir=[dx/d,dz/d];
        g.moving=Math.hypot(nx-g.wx,nz-g.wz)>0.0005;
        g.wx=nx;g.wz=nz;}}
-   // project + scale + occlusion (same conservative rules as Chu)
+   // project + scale (no occlusion: guests render over everything)
    const feet=xrProjectPoint(xr.pose,xr.proj,
      [xr.anchor.x+g.wx,g.baseY,xr.anchor.z+g.wz]);
-   if(!feet||feet.behind){g.occlPolys=[];g.occlHide=true;g.behind=1;continue;}
+   if(!feet||feet.behind){g.occlPolys=[];g.occlHide=false;g.behind=1;
+     st.x=clamp(st.x,36,W-36);continue;} // still rendered, never hidden
    g.behind=0;
    const head=xrProjectPoint(xr.pose,xr.proj,
      [xr.anchor.x+g.wx,g.baseY+0.8,xr.anchor.z+g.wz]);
@@ -9101,8 +9058,7 @@ function arGuestsTick(dt){
      g.scale+=(t-g.scale)*Math.min(1,Math.max(0.08,dt*3.5));}
    st.x+=(feet.x-st.x)*0.65;st.y+=(feet.y-st.y)*0.65;
    if(Math.abs(feet.x-st.x)>240){st.x=feet.x;st.y=feet.y;}
-   const occ=xrOcclusionFor(feet.dist,feet,g.baseY,g.scale);
-   g.occlPolys=occ.polys;g.occlHide=occ.hide;
+   g.occlPolys=[];g.occlHide=false;
    if(g.moving&&g.moveDir){
      const ahead=xrProjectPoint(xr.pose,xr.proj,
        [xr.anchor.x+g.wx+g.moveDir[0]*0.3,g.baseY,
@@ -9394,14 +9350,18 @@ function loop(t){
  const drawables=[];
  if(depthQueue)drawables.push(...depthQueue);depthQueue=null;
  for(const n of npcsHere){const st=npcState[n.id];
-   drawables.push({y:st.couchUntil>now()?Math.max(st.y,374):st.y,
+   drawables.push({actor:true,y:st.couchUntil>now()?Math.max(st.y,374):st.y,
      fn:()=>drawNPCsOne(n)});}
- if(chuHere)drawables.push({y:(chu.couchUntil>now()
+ if(chuHere)drawables.push({actor:true,y:(chu.couchUntil>now()
    ||["sit","dangle","lay","read","cuddle"].includes(chu.pose))
    &&(chu.room==="living"||isFriendLiving(chu.room))
    ?Math.max(chu.y,374):chu.y,fn:drawChu});
  for(const d of foregroundDecor(viewRoom))drawables.push(d);
- drawables.sort((a,b)=>a.y-b.y).forEach(d=>d.fn());
+ drawables.sort((a,b)=>a.y-b.y);
+ // AR (nick): characters over EVERYTHING — actor sprites are the
+ // final canvas layer, after decor, Santa, snowballs and particles.
+ const arActors=viewRoom==="ar"?drawables.filter(d=>d.actor):[];
+ (viewRoom==="ar"?drawables.filter(d=>!d.actor):drawables).forEach(d=>d.fn());
  if(viewRoom==="ar"&&xr.active&&xr.behind){ctx.font="bold 17px sans-serif";ctx.fillStyle="#fff";
    ctx.strokeStyle="#00000088";ctx.lineWidth=4;const t=(xr.behind<0?"⬅ ":"➡ ")+"Chu 💙";
    const ax=xr.behind<0?64:W-64;ctx.strokeText(t,ax,430);ctx.fillText(t,ax,430);}
@@ -9409,6 +9369,7 @@ function loop(t){
  drawSnowballs();
  drawLightingOverlay(viewRoom);
  drawParticles(dt);
+ arActors.forEach(d=>d.fn());
  requestAnimationFrame(loop);}
 function drawNPCsOne(npc){const saveRoom=chu.room;
  // draw single NPC by temporarily filtering
