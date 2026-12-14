@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.20";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.21";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -34,8 +34,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chuchee">
-<link rel="manifest" href="manifest.webmanifest?v=1.35.20">
-<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.20" fetchpriority="high">
+<link rel="manifest" href="manifest.webmanifest?v=1.35.21">
+<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.21" fetchpriority="high">
 <link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.17" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.17" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.17" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
@@ -137,7 +137,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.20";
+const W=420,H=760,VERSION="1.35.21";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -579,8 +579,12 @@ function logChu(kind,msg,cdMins=60){return logAct("chu",kind,msg,cdMins);}
 normalizeMemories();
 function award(id){if(S.ach[id])return;S.ach[id]=now();const a=ACH.find(x=>x.id===id);if(a){toast("🏆 "+a.name+"!");log("Achievement: "+a.name,"chu");S.stars+=5;}}
 /* ---------- Eastern time / seasons ---------- */
-function etParts(){const f=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",hour:"numeric",minute:"numeric",month:"numeric",day:"numeric",year:"numeric",hour12:false});
- const p={};for(const x of f.formatToParts(new Date()))p[x.type]=+x.value;return p;}
+var _etFmt=null,_etCache=null; // var+lazy: etParts is called before this line during state init (TDZ)
+function etParts(){const t=Date.now();
+ if(_etCache&&_etCache.p&&t-_etCache.t<1000)return _etCache.p;
+ if(!_etFmt)_etFmt=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",hour:"numeric",minute:"numeric",month:"numeric",day:"numeric",year:"numeric",hour12:false});
+ const p={};for(const x of _etFmt.formatToParts(new Date(t)))p[x.type]=+x.value;
+ _etCache={t,p};return p;}
 function etDay(){const p=etParts();return p.year+"-"+p.month+"-"+p.day;}
 function season(){const m=etParts().month;return m>=3&&m<=5?"spring":m>=6&&m<=8?"summer":m>=9&&m<=11?"fall":"winter";}
 /* ---------- real sun over Clinton, NC (nick, Dec 12) ----------
@@ -1276,7 +1280,9 @@ function snowCoverTick(forceDay){
    S.snowmen.built={};log("The snowmen melted away in the sun 💧☃️");}
  save();return st;}
 /* ---------- needs decay (real time, offline, sleep-slowed) ---------- */
-function etHourAt(ts){return +new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",hour:"numeric",hour12:false}).format(new Date(ts))%24;}
+var _etHourFmt=null;
+function etHourAt(ts){if(!_etHourFmt)_etHourFmt=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",hour:"numeric",hour12:false});
+ return +_etHourFmt.format(new Date(ts))%24;}
 const scheduledSleep=h=>h>=22||h<6||(h>=12&&h<14); // night + noon-2 nap
 /* Scripted economy helpers (zero AI tokens): she earns by selling
    harvest/bakes, buys food when stock is low, buys seasonal seeds for
@@ -1771,6 +1777,7 @@ function scriptedGarden(days,at=now()){ // offline: water x2/day, harvest, retil
  return stats;}
 function applyDecay(){
  const t=now();let mins=(t-S.last)/60000;if(mins<=0)return;
+ if(mins>14*1440){S.last=t-14*864e5;mins=14*1440;} // cap catch-up sim
  const offline=mins>30; // app closed/background: scripted self-care sim
  const n=S.needs,away={eat:0,bath:0,toilet:0,rest:0,play:0};
  const gTotal={harvested:0,planted:0,baked:0};
@@ -3410,7 +3417,7 @@ function audioGateTick(){if(!AU.ctx)return;const t=AU.ctx.currentTime;
  if(AU.weather)AU.weather.gain.setTargetAtTime(
   OUTDOOR_ROOMS.includes(viewRoom)?1:0,t,0.15);}
 function audioInit(){
- if(AU.started){if(AU.ctx&&AU.ctx.state==="suspended")AU.ctx.resume();return;}
+ if(AU.started){if(AU.ctx&&AU.ctx.state!=="running"){try{AU.ctx.resume();}catch(e){}}return;}
  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
  const ctx=new AC();AU.ctx=ctx;
  AU.master=ctx.createGain();AU.master.connect(ctx.destination);
@@ -3499,6 +3506,7 @@ function audioScheduler(){
  const ph=phase(),night=ph==="night"||isBedtime(),sea=season(),storm=isStorm();
  const bandPlaying=bandPerf&&bandPerf.stage==="play";
  const stepDur=night?0.62:storm?0.55:0.46; // eighth notes
+ if(AU.nextNote<ctx.currentTime-1)AU.nextNote=ctx.currentTime+0.05; // no note burst after suspension
  while(AU.nextNote<ctx.currentTime+0.35){
    const t=AU.nextNote,step=AU.step%16,bar=Math.floor(AU.step/16)%4;
    const chord=(night?PROG_NIGHT:PROG_DAY)[bar];
@@ -11422,8 +11430,24 @@ cv.addEventListener("pointercancel",()=>{if(ballDrag&&ball&&ball.state==="held")
   ball.state="drop";ball.z=44;ball.vz=0;}ballDrag=null;});
 /* ---------- main loop ---------- */
 let lastT=performance.now(),decayT=0,hudT=0;
-function loop(t){
- const dt=Math.min(0.05,(t-lastT)/1000);lastT=t;
+/* Freeze hardening (nick, Dec 14): game froze after pocket/dim.
+   iOS stops RAF when dimmed/locked/hidden and a queued callback can
+   be lost on resume; also the old loop scheduled the next frame LAST,
+   so any frame error killed the loop forever on a frozen last frame.
+   Now: next frame is queued first, frame body is error-guarded, and
+   a heartbeat watchdog restarts the chain if no frame lands for 2s
+   while visible (generation token prevents double chains). */
+let rafPending=false,loopGen=0,lastFrameAt=0,frameErrs=0;
+function ensureLoop(){if(rafPending)return;rafPending=true;
+ const g=loopGen;
+ requestAnimationFrame(t=>{if(g!==loopGen)return;rafPending=false;loop(t);});}
+function restartLoop(){loopGen++;rafPending=false;lastT=performance.now();ensureLoop();}
+setInterval(()=>{if(!document.hidden&&lastFrameAt&&
+  performance.now()-lastFrameAt>2000)restartLoop();},1000);
+function loop(t){lastFrameAt=performance.now();ensureLoop();
+ try{frameBody(t);}catch(e){if(++frameErrs<=3)console.error("frame",e);}}
+function frameBody(t){
+ const dt=Math.min(0.05,Math.max(0,(t-lastT)/1000));lastT=t;
  hushSleepers(); // nobody talks while napping/sleeping — zzz only
  followTick();
  if(S.sleeping){chu.path=[];if(chu.pose!=="sleep"||chu.room!=="bedroom")ensureChuInBed();}
@@ -11483,8 +11507,7 @@ function loop(t){
  drawSnowballs();
  drawLightingOverlay(viewRoom);
  drawParticles(dt);
- arActors.forEach(d=>d.fn());
- requestAnimationFrame(loop);}
+ arActors.forEach(d=>d.fn());}
 function drawNPCsOne(npc){const saveRoom=chu.room;
  // draw single NPC by temporarily filtering
  const st=npcState[npc.id];const keep=NPCS.map(n=>npcState[n.id].room);
@@ -11545,7 +11568,7 @@ function sendCareSnapshot(force){
  if(isNapTime()||isBedtime()||S.sleeping){hushChu();} // asleep: zzz only, no bubble
  try{if(new URLSearchParams(location.search).get("v")===VERSION)history.replaceState(null,"",location.pathname);}catch(e){}
  checkUpdate();setInterval(checkUpdate,300000); // updates land in place, save intact
- requestAnimationFrame(loop);
+ ensureLoop();
  // fade the artwork loading screen only once the game has painted
  requestAnimationFrame(()=>requestAnimationFrame(()=>{
    const L=$("loading");if(L){L.classList.add("done");
@@ -11554,10 +11577,30 @@ function sendCareSnapshot(force){
      say(pick(["Hi nick! 💙","You're here! 💙","I missed you!"]),3.4);}));
  setInterval(save,15000);
  sendCareSnapshot(true);setInterval(()=>sendCareSnapshot(false),60000);
- document.addEventListener("visibilitychange",()=>{if(document.hidden){save();sendCareSnapshot(true);releaseWakeLock();}else{applyDecay();validateAllPositions();sendCareSnapshot(true);
-   if(S.sleeping)ensureChuInBed();if(isBedtime())enforceBedtime();updateHUD();checkMatureCrops();checkUpdate();acquireWakeLock();}});
+ /* Dim/lock/pocket resume (nick, Dec 14): revive without reload.
+    RAF chain restarted, clock reset so no dt jump, decay catch-up
+    once (S.last-based, capped), wake lock re-acquired, audio
+    un-parked on next tap via audioInit's non-running resume. */
+ let resumeBusy=false;
+ function resumeGame(){if(document.hidden||resumeBusy)return;resumeBusy=true;
+  try{restartLoop();
+   try{applyDecay();}catch(e){console.error("resume decay",e);}
+   validateAllPositions();sendCareSnapshot(true);
+   if(S.sleeping)ensureChuInBed();if(isBedtime())enforceBedtime();
+   updateHUD();checkMatureCrops();checkUpdate();acquireWakeLock();
+  }catch(e){console.error("resume",e);}
+  setTimeout(()=>resumeBusy=false,500);}
+ document.addEventListener("visibilitychange",()=>{
+  if(document.hidden){save();sendCareSnapshot(true);releaseWakeLock();}
+  else resumeGame();});
+ addEventListener("pageshow",resumeGame);
+ addEventListener("focus",resumeGame);
+ document.addEventListener("resume",resumeGame);
+ addEventListener("pointerdown",()=>{ // tap revive if frame chain died
+  if(lastFrameAt&&performance.now()-lastFrameAt>2000)resumeGame();},
+  {passive:true});
  }catch(e){console.error('init',e); // reveal the game anyway — never trap nick on loading
-  try{requestAnimationFrame(loop);}catch(_){}
+  try{ensureLoop();}catch(_){}
   const L=$("loading");if(L){L.classList.add("done");setTimeout(()=>L.remove(),650);}
   try{toast("⚠️ Startup hiccup — the village is still here 💙");}catch(_){}}
 })();
