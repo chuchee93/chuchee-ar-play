@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.11";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.12";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -22,17 +22,17 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chuchee">
-<link rel="manifest" href="manifest.webmanifest?v=1.35.11">
-<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.11" fetchpriority="high">
-<link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.11" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.11" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.11" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-1170x2532.jpg?v=1.35.11" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-1290x2796.jpg?v=1.35.11" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="icon" href="favicon.ico?v=1.35.11" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.35.11">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=1.35.11">
-<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=1.35.11">
+<link rel="manifest" href="manifest.webmanifest?v=1.35.12">
+<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.12" fetchpriority="high">
+<link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.12" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.12" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.12" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-1170x2532.jpg?v=1.35.12" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-1290x2796.jpg?v=1.35.12" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="icon" href="favicon.ico?v=1.35.12" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.35.12">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=1.35.12">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=1.35.12">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#10233f;font-family:"Baloo 2","Comic Sans MS",system-ui,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -125,7 +125,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.11";
+const W=420,H=760,VERSION="1.35.12";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -1482,7 +1482,16 @@ function actorDest(actor){
  return actor.path.length?actor.path[actor.path.length-1]:null;}
 function actorBusyPosed(actor,isChu){
  if(isChu)return !!(S.sleeping||chu.pose);
+ // SLEEPERS ARE POSED, NEVER STUCK (nick, Dec 13 video): a villager
+ // asleep in their own bed sits INSIDE the bed collider on purpose.
+ // Without this exemption the watchdog ejected them onto the floor
+ // in front of the bed after 1.6s, bedtime enforcement then pathed
+ // them back (standing flash), and the cycle repeated all night.
+ if(actor.sleeping)return true;
+ if(isBedtime()&&actor.id&&actor.room===friendSub(actor.id,"bed")
+    &&!actor.travel)return true;
  return !!(actor.cookUntil>now()||actor.eatUntil>now()||
+   actor.couchUntil>now()||actor.bathUntil>now()||
    actor.bandFrame!=null||actor.cakeFrame!=null||actor.snowUntil>now()||
    (actor.anim&&now()<actor.animUntil));}
 function unstuckActor(actor,isChu){
@@ -1590,7 +1599,7 @@ function stepPhysics(dt){
    chu.squashUntil=now()+140; // landing squash: weight hitting the ground
  }}
 let ball=null,particles=[],npcState={};
-for(const n of NPCS)npcState[n.id]={room:n.home,x:rnd(90,330),y:rnd(420,600),path:[],t:rnd(20,50),visitUntil:0,face:"front",step:0,airY:0,vy:0,hopping:false,squashUntil:0,anim:null,animUntil:0,talkUntil:0,blinkNext:Date.now()+rnd(1500,4500),blinkUntil:0,speed:70,travel:null,doorFade:1};
+for(const n of NPCS)npcState[n.id]={id:n.id,room:n.home,x:rnd(90,330),y:rnd(420,600),path:[],t:rnd(20,50),visitUntil:0,face:"front",step:0,airY:0,vy:0,hopping:false,squashUntil:0,anim:null,animUntil:0,talkUntil:0,blinkNext:Date.now()+rnd(1500,4500),blinkUntil:0,speed:70,travel:null,doorFade:1};
 /* Startup / offline-catch-up placement validation (nick, Dec 13):
    saved and random positions are NEVER trusted verbatim — nobody
    wakes up standing inside or on top of furniture or the Christmas
@@ -1607,6 +1616,9 @@ function validateActorPos(actor,homeRoom){
    const[fx,fy]=nearestFree(actor.room,biz.outsideSpot[0],biz.outsideSpot[1]);
    actor.x=fx;actor.y=fy;return;}
  if(actor===chu&&S.sleeping)return; // in bed, placed by ensureChuInBed
+ if(actor.sleeping)return; // villager asleep in own bed: anchored, never relocated to the floor
+ if(isBedtime()&&actor.id&&actor.room===friendSub(actor.id,"bed")
+    &&!actor.travel&&Math.hypot(actor.x-130,actor.y-405)<=6)return; // tucked in for the night
  if(actor.couchUntil>now())return; // settled on a couch seat on purpose
  if(actor.bathUntil>now()||actor.pose==="bath")return; // in the tub on purpose (nick, Dec 13)
  actor.x=clamp(+actor.x||210,26,W-26);actor.y=clamp(+actor.y||560,190,H-30);
@@ -1758,7 +1770,8 @@ function viewChu(){setFollow("chu");}
 function ensureChuInBed(){
  if(!S.sleeping||chu.room==="ar")return;
  cancelTravel(chu);chu.room="bedroom";S.room="bedroom";
- chu.x=135;chu.y=386; // aligned: sprite pillow on bed pillow, blanket over body, bottom above footboardchu.path=[];chu.face="front";
+ chu.x=135;chu.y=386; // aligned: sprite pillow on bed pillow, blanket over body, bottom above footboard
+ chu.path=[];chu.face="front";chu._inSolid=0;chu._stuck=null;chu.doorFade=1;chu.airY=0;chu.hopping=false;
  chu.pose="sleep";chu.poseStart=now();chu.poseSecs=9999;chu.poseUntil=now()+9999*1000;
  hushChu();} // in bed = zzz only, any live bubble dies here
 function busy(secs){chu.busyUntil=now()+secs*1000;}
@@ -6457,31 +6470,36 @@ function cancelNpcActivity(st){
  st.cakeFrame=null;st.partyUntil=0;st.couchUntil=0;st.activityUntil=0;
  st.anim=null;st.animUntil=0;st.talkUntil=0;st.carryBasket=null;
  st.sellTrip=false;st.bankTrip=false;st.libraryTrip=false;st.readUntil=0;st.hopping=false;st.airY=0;hushNpc(st.id||"");}
+function anchorNpcInBed(npc,st){
+ // ONE stable sleep anchor all night (nick, Dec 13): once asleep,
+ // position/pose never change until morning — no standing flash,
+ // no floor, no vanish cycle.
+ st.room=friendSub(npc.id,"bed");st.x=130;st.y=405;st.path=[];
+ st.travel=null;st.face="front";st.sleeping=true;st.doorFade=1;
+ st.airY=0;st.hopping=false;st._inSolid=0;st._stuck=null;
+ if(st.sleepMemDay!==etDay()){st.sleepMemDay=etDay();
+   logAct(npc.id,"sleep",npc.name+" went to bed for the night 🌙💤",1200);}}
 function enforceBedtime(){
  for(const npc of NPCS){const st=npcState[npc.id];st.id=npc.id;
-   if(st.room==="ar"){st.room=friendSub(npc.id,"bed");st.x=130;st.y=405;
-     st.path=[];st.travel=null;arGuests=arGuests.filter(x=>x!==npc.id);st.ar=null;
-     toast("🌙 "+npc.name+" went home to bed");}
-   if(st.room===friendSub(npc.id,"bed")&&!st.travel&&!st.path.length
-      &&Math.hypot(st.x-130,st.y-405)<=6)st.sleeping=true;
-   cancelNpcActivity(st);
    const bed=friendSub(npc.id,"bed");
+   if(st.room==="ar"){arGuests=arGuests.filter(x=>x!==npc.id);st.ar=null;
+     cancelNpcActivity(st);anchorNpcInBed(npc,st);
+     toast("🌙 "+npc.name+" went home to bed");continue;}
+   // already asleep: re-anchor silently, never path/stand again
+   if(st.sleeping){cancelNpcActivity(st);anchorNpcInBed(npc,st);continue;}
+   cancelNpcActivity(st);
    if(st.room===bed){
      if(st.travel){cancelTravel(st);st.path=[];}
-     if(Math.hypot(st.x-130,st.y-405)>6){
+     if(Math.hypot(st.x-130,st.y-405)<=6){anchorNpcInBed(npc,st);}
+     else{
        if(!st.path.length)st.path=findPath(st.room,st.x,st.y,130,480);
-       if(Math.hypot(st.x-130,st.y-480)<26||!st.path.length){
-         st.x=130;st.y=405;st.path=[];st.face="front";
-         if(st.sleepMemDay!==etDay()){st.sleepMemDay=etDay();
-           logAct(npc.id,"sleep",npc.name+" went to bed for the night 🌙💤",1200);}}}
-   }else if(!st.travel||st.travel.dest!==bed){
+       if(Math.hypot(st.x-130,st.y-480)<26||!st.path.length)
+         anchorNpcInBed(npc,st);}}
+   else if(!st.travel||st.travel.dest!==bed){
      if(st.travel){cancelTravel(st);st.path=[];}
      if(st.room===chu.room)npcSay(npc.id,"I have to sleep… 💤");
      // walk home, through the living room door, into their bedroom
-     npcGo(npc,bed,[130,480],()=>{
-       st.x=130;st.y=405;st.path=[];st.face="front";
-       if(st.sleepMemDay!==etDay()){st.sleepMemDay=etDay();
-         logAct(npc.id,"sleep",npc.name+" went to bed for the night 🌙💤",1200);}},
+     npcGo(npc,bed,[130,480],()=>anchorNpcInBed(npc,st),
        {purpose:"bedtime"});}}}
 function villagerRoutine(){
  const h=etParts().hour;
@@ -8422,6 +8440,10 @@ function meetCheck(){
   return;}}
 function npcLife(dt){
  for(const npc of NPCS){const st=npcState[npc.id];
+   if(st.sleeping&&isBedtime()){ // anchored in bed all night: no movement systems touch sleepers
+     if(st.room!==friendSub(npc.id,"bed")||st.x!==130||st.y!==405||st.path.length||st.travel)
+       anchorNpcInBed(npc,st);
+     continue;}
    if(st.hopping){st.vy-=GRAV*dt;st.airY+=st.vy*dt;
      if(st.airY<=0){st.airY=0;st.vy=0;st.hopping=false;st.squashUntil=now()+140;}}
    if(st.path.length){stepActorPath(st,dt,st.travel?96:70);st.step+=dt*9;}
@@ -9449,9 +9471,11 @@ function loop(t){
  const drawables=[];
  if(depthQueue)drawables.push(...depthQueue);depthQueue=null;
  for(const n of npcsHere){const st=npcState[n.id];
-   drawables.push({actor:true,y:st.couchUntil>now()?Math.max(st.y,374):st.y,
+   drawables.push({actor:true,y:(st.sleeping||npcAsleep(n.id))&&st.room===friendSub(n.id,"bed")?445
+     :st.couchUntil>now()?Math.max(st.y,374):st.y,
      fn:()=>drawNPCsOne(n)});}
- if(chuHere)drawables.push({actor:true,y:(chu.couchUntil>now()
+ if(chuHere)drawables.push({actor:true,y:(S.sleeping||chu.pose==="sleep")&&chu.room==="bedroom"?425
+   :(chu.couchUntil>now()
    ||["sit","dangle","lay","read","cuddle"].includes(chu.pose))
    &&(chu.room==="living"||isFriendLiving(chu.room))
    ?Math.max(chu.y,374):chu.y,fn:drawChu});
@@ -9494,10 +9518,12 @@ async function checkUpdate(){try{
  if(chu.room==="ar")chu.room="living";
  validateAllPositions(); // nobody inside/on furniture or the tree
  viewRoom=chu.room;followTarget="chu";followChu=true;
- if(isNapTime()||S.sleeping){if(isNapTime()&&!S.sleeping)S.sleepKind="noon";
+ if(isNapTime()||isBedtime()||S.sleeping){
+   if(!S.sleeping)S.sleepKind=isBedtime()?"bedtime":"noon";
    S.sleeping=true;ensureChuInBed();viewRoom="bedroom";}
+ if(isBedtime())enforceBedtime(); // villagers anchored in their beds before first frame
  updateHUD();buildDrawer();checkMatureCrops();updateARBadge();
- if(isNapTime()||S.sleeping){hushChu();} // asleep: zzz only, no bubble
+ if(isNapTime()||isBedtime()||S.sleeping){hushChu();} // asleep: zzz only, no bubble
  try{if(new URLSearchParams(location.search).get("v")===VERSION)history.replaceState(null,"",location.pathname);}catch(e){}
  checkUpdate();setInterval(checkUpdate,300000); // updates land in place, save intact
  requestAnimationFrame(loop);
@@ -9505,10 +9531,11 @@ async function checkUpdate(){try{
  requestAnimationFrame(()=>requestAnimationFrame(()=>{
    const L=$("loading");if(L){L.classList.add("done");
      setTimeout(()=>L.remove(),650);}
-   if(!(isNapTime()||S.sleeping))
+   if(!(isNapTime()||isBedtime()||S.sleeping))
      say(pick(["Hi nick! 💙","You're here! 💙","I missed you!"]),3.4);}));
  setInterval(save,15000);
- document.addEventListener("visibilitychange",()=>{if(document.hidden){save();releaseWakeLock();}else{applyDecay();validateAllPositions();updateHUD();checkMatureCrops();checkUpdate();acquireWakeLock();}});
+ document.addEventListener("visibilitychange",()=>{if(document.hidden){save();releaseWakeLock();}else{applyDecay();validateAllPositions();
+   if(S.sleeping)ensureChuInBed();if(isBedtime())enforceBedtime();updateHUD();checkMatureCrops();checkUpdate();acquireWakeLock();}});
 })();
 </script>
 </body>
