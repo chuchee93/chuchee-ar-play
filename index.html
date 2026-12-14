@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.10";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.11";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -22,17 +22,17 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chuchee">
-<link rel="manifest" href="manifest.webmanifest?v=1.35.10">
-<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.10" fetchpriority="high">
-<link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.10" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.10" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.10" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-1170x2532.jpg?v=1.35.10" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-1290x2796.jpg?v=1.35.10" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="icon" href="favicon.ico?v=1.35.10" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.35.10">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=1.35.10">
-<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=1.35.10">
+<link rel="manifest" href="manifest.webmanifest?v=1.35.11">
+<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.11" fetchpriority="high">
+<link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.11" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.11" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.11" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-1170x2532.jpg?v=1.35.11" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-1290x2796.jpg?v=1.35.11" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="icon" href="favicon.ico?v=1.35.11" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.35.11">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=1.35.11">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=1.35.11">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#10233f;font-family:"Baloo 2","Comic Sans MS",system-ui,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -125,7 +125,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.10";
+const W=420,H=760,VERSION="1.35.11";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -3883,44 +3883,139 @@ function wallRoom(wall,floor){
  ctx.fillStyle="#00000018";for(let i=0;i<8;i++)ctx.fillRect(0,360+i*52,W,3);
  ctx.strokeStyle="#00000010";ctx.lineWidth=2; // floorboards
  for(let x=30;x<W;x+=58){ctx.beginPath();ctx.moveTo(x,330);ctx.lineTo(x-16,H);ctx.stroke();}
- // window with the real sky: sun/moon where they really are
- const[a,b]=skyColors();const g=ctx.createLinearGradient(0,60,0,210);
- g.addColorStop(0,a);g.addColorStop(1,b);rr(150,58,120,150,10,g);
- ctx.save();ctx.beginPath();ctx.roundRect(150,58,120,150,10);ctx.clip();
- // distant hills + tree line through the glass
- ctx.fillStyle=`rgba(70,110,140,${.35+.4*L.daylight})`;
- ctx.beginPath();ctx.moveTo(150,196);
- ctx.quadraticCurveTo(186,158,222,184);ctx.quadraticCurveTo(250,166,270,190);
- ctx.lineTo(270,208);ctx.lineTo(150,208);ctx.fill();
- if(L.alt>-2){const wx=clamp(210+(L.az-180)*0.62,168,252),
-     wy=clamp(196-Math.max(0,L.alt)*2.5,76,196);
-   drawGlow(wx,wy,52,"255,214,110",.8*L.weatherDim);
-   ctx.beginPath();ctx.arc(wx,wy,15,0,7);
-   ctx.fillStyle=L.warm>.55?"#ffb35e":"#fff3b0";ctx.fill();}
- else{const mx=clamp(210-(L.az-180)*0.55,172,248);
-   ctx.beginPath();ctx.arc(mx,96,13,0,7);ctx.fillStyle="#f6efce";ctx.fill();
-   ctx.beginPath();ctx.arc(mx-5,92,11,0,7);ctx.fillStyle=a;ctx.fill();
+ // window with the real sky (nick, Dec 13): interior windows reflect
+ // the actual Clinton weather/time — clouds by cover, rain streaks +
+ // drops on the glass, snow, storm lightning, sun/moon/stars at their
+ // real places, dawn/dusk colors, seasonal ground outside. Every
+ // interior uses wallRoom, so every interior window gets this.
+ drawInteriorWindow(150,58,120,150);
+}
+function drawInteriorWindow(x,y,w,h){
+ const L=lightState(),sea=season(),wth=weatherSkyState();
+ const t=performance.now()/1000;
+ const cover={clear:.06,partly:.38,cloudy:.92,rain:.95,storm:1,snow:.85}[wth]??.3;
+ const fog=WX.code===45||WX.code===48;
+ const[a,b]=skyColors();
+ const g=ctx.createLinearGradient(0,y,0,y+h);
+ g.addColorStop(0,a);g.addColorStop(1,b);rr(x,y,w,h,10,g);
+ ctx.save();ctx.beginPath();ctx.roundRect(x,y,w,h,10);ctx.clip();
+ const horizon=y+h*.82;
+ // stars: only where cloud cover lets them through
+ if(L.alt<-1&&cover<.95){
    ctx.fillStyle="#fff";
-   for(let i=0;i<16;i++){ctx.globalAlpha=.4+.5*srand(i*7);
-     ctx.fillRect(156+(i*41)%108,66+(i*29)%120,2,2);}
+   const starA=clamp((-L.alt-1)/9,0,1)*(1-cover*.85);
+   for(let i=0;i<26;i++){
+     ctx.globalAlpha=starA*(.45+.55*srand(i*7+3));
+     const sx=x+6+(i*41)%(w-12),sy=y+6+(i*29)%(h*.62);
+     ctx.fillRect(sx,sy,2,2);}
    ctx.globalAlpha=1;}
- if(isRaining()){ctx.strokeStyle="#bfe3ff";ctx.lineWidth=2;
-   for(let i=0;i<22;i++){const x=156+(i*37)%108,y=64+((i*53+performance.now()/9)%140);
-     ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-3,y+11);ctx.stroke();}}
- if(isSnowing()){ctx.fillStyle="#fff";
-   for(let i=0;i<18;i++){const x=156+(i*43)%108,
-     y=64+((i*61+performance.now()/26)%140);
-     ctx.globalAlpha=.6+.4*srand(i*3);
-     ctx.beginPath();ctx.arc(x,y,2.2,0,7);ctx.fill();}
+ // sun / moon at their real places, dimmed behind cloud cover
+ if(L.alt>-3){
+   const wx=clamp(x+w/2+(L.az-180)*.62,x+18,x+w-18),
+     wy=clamp(horizon-Math.max(0,L.alt)*2.5,y+18,horizon);
+   drawGlow(wx,wy,52,"255,214,110",.8*L.weatherDim*(1-cover*.55));
+   ctx.globalAlpha=clamp(1-cover*.72,.18,1);
+   ctx.beginPath();ctx.arc(wx,wy,15,0,7);
+   ctx.fillStyle=L.warm>.55?"#ffb35e":"#fff3b0";ctx.fill();
    ctx.globalAlpha=1;}
+ else if(cover<.98){
+   const mx=clamp(x+w/2-(L.az-180)*.55,x+16,x+w-16),my=y+34;
+   drawGlow(mx,my,40,"220,228,255",.30*(1-cover*.7));
+   ctx.globalAlpha=clamp(1-cover*.78,.15,1);
+   ctx.beginPath();ctx.arc(mx,my,13,0,7);ctx.fillStyle="#f6efce";ctx.fill();
+   ctx.beginPath();ctx.arc(mx-5,my-4,11,0,7);ctx.fillStyle=a;ctx.fill();
+   ctx.globalAlpha=1;}
+ // clouds drifting past, count/darkness by real cover
+ const pal=cloudPalette(wth);
+ const nCloud=wth==="clear"?1:wth==="partly"?3:wth==="cloudy"?6:7;
+ for(let i=0;i<nCloud;i++){
+   const speed=wth==="storm"?14:wth==="rain"?9:5;
+   const cx=x-40+((i*(w+80)/Math.max(1,nCloud)+t*speed*(0.7+srand(i*3)*.6))%(w+90));
+   const cy=y+16+srand(i*11+5)*(h*.42);
+   ctx.globalAlpha=wth==="clear"?.55:.92;
+   drawCloud(cx,cy,.34+srand(i*5)*.22,pal,i*13+2);}
+ ctx.globalAlpha=1;
+ if(fog){ // fog banks sliding across the glass view
+   for(let i=0;i<4;i++){
+     const fy=y+24+i*(h*.2)+Math.sin(t*.4+i*2)*4;
+     ctx.fillStyle=`rgba(220,228,236,${.34-i*.05})`;
+     ctx.beginPath();ctx.ellipse(x+w/2+Math.sin(t*.25+i)*16,fy,w*.62,13,0,0,7);ctx.fill();}}
+ // distant hills + seasonal ground + tree line through the glass
+ const dim=.35+.65*L.daylight;
+ const hill={winter:"#a9c4dc",spring:"#6fae7d",summer:"#4e9464",fall:"#b98a4e"}[sea];
+ const groundC={winter:"#eef6fd",spring:"#8fd08a",summer:"#69b96a",fall:"#c9a35a"}[sea];
+ ctx.globalAlpha=.55+.45*dim;ctx.fillStyle=hill;
+ ctx.beginPath();ctx.moveTo(x,horizon);
+ ctx.quadraticCurveTo(x+w*.3,horizon-30,x+w*.55,horizon-14);
+ ctx.quadraticCurveTo(x+w*.8,horizon-26,x+w,horizon-8);
+ ctx.lineTo(x+w,y+h);ctx.lineTo(x,y+h);ctx.fill();
+ ctx.fillStyle=groundC;
+ ctx.beginPath();ctx.moveTo(x,y+h-16);
+ ctx.quadraticCurveTo(x+w*.5,y+h-26,x+w,y+h-14);
+ ctx.lineTo(x+w,y+h);ctx.lineTo(x,y+h);ctx.fill();
+ // little trees on the horizon (bare in winter, leafy otherwise)
+ for(let i=0;i<5;i++){
+   const tx=x+14+i*(w-28)/4+srand(i*17)*8,ty=horizon-6+srand(i*7)*8;
+   ctx.strokeStyle=sea==="winter"?"#5d6d7d":"#6e4525";ctx.lineWidth=2.4;
+   ctx.beginPath();ctx.moveTo(tx,ty+12);ctx.lineTo(tx,ty);ctx.stroke();
+   if(sea==="winter"){ctx.lineWidth=1.6;ctx.beginPath();
+     ctx.moveTo(tx,ty+3);ctx.lineTo(tx-7,ty-5);ctx.moveTo(tx,ty+2);ctx.lineTo(tx+7,ty-6);
+     ctx.moveTo(tx,ty);ctx.lineTo(tx-4,ty-9);ctx.moveTo(tx,ty);ctx.lineTo(tx+5,ty-10);ctx.stroke();}
+   else{ctx.fillStyle=sea==="fall"?"#d98a3a":sea==="spring"?"#7ec98a":"#2f7a48";
+     ctx.beginPath();ctx.arc(tx,ty-6,9,0,7);ctx.fill();
+     ctx.beginPath();ctx.arc(tx-7,ty-1,6.5,0,7);ctx.fill();
+     ctx.beginPath();ctx.arc(tx+7,ty-1,6.5,0,7);ctx.fill();}}
+ ctx.globalAlpha=1;
+ // precipitation outside the glass
+ if(isRaining()||isStorm()){
+   const n=isStorm()?46:30;
+   ctx.strokeStyle=isStorm()?"rgba(216,236,255,.85)":"rgba(191,227,255,.75)";
+   ctx.lineWidth=1.8;ctx.lineCap="round";
+   for(let i=0;i<n;i++){
+     const rx=x+((i*37)+t*(isStorm()?150:95))%(w+16)-8,
+       ry=y+((i*53)+t*(isStorm()?330:230))%(h+18)-9;
+     ctx.beginPath();ctx.moveTo(rx,ry);ctx.lineTo(rx-3,ry+11);ctx.stroke();}
+   // drops beading and trickling down the glass itself
+   for(let i=0;i<16;i++){
+     const dx=x+8+(i*29)%(w-16);
+     const cyc=((t*(.14+srand(i*3)*.2)+srand(i*9))%1);
+     const dy=y+10+cyc*(h-24);
+     ctx.fillStyle="rgba(220,240,255,.8)";
+     ctx.beginPath();ctx.arc(dx,dy,1.8+srand(i*5)*1.4,0,7);ctx.fill();
+     ctx.strokeStyle="rgba(200,232,255,.35)";ctx.lineWidth=1.4;
+     ctx.beginPath();ctx.moveTo(dx,dy-2);ctx.lineTo(dx,Math.max(y+8,dy-16));ctx.stroke();}}
+ if(isSnowing()){
+   for(let i=0;i<34;i++){
+     const sx=x+(((i*43)+Math.sin(t*.9+i*1.7)*9)%(w+12)+w+12)%(w+12)-6,
+       sy=y+((i*61)+t*(16+(i%5)*4))%(h+14)-7;
+     ctx.globalAlpha=.6+.4*srand(i*3);ctx.fillStyle="#fff";
+     ctx.beginPath();ctx.arc(sx,sy,1.7+(i%4)*.7,0,7);ctx.fill();}
+   ctx.globalAlpha=1;
+   // snow piling on the outside sill
+   ctx.fillStyle="#ffffff";
+   ctx.beginPath();ctx.ellipse(x+w/2,y+h-3,w*.52,8,0,Math.PI,0);ctx.fill();}
+ if(isStorm()){
+   // lightning: brief flash + bolt every ~7s, deterministic
+   const cyc=t%7,flash=cyc<.12||(cyc>.22&&cyc<.3);
+   if(flash){
+     ctx.fillStyle="rgba(240,246,255,.55)";ctx.fillRect(x,y,w,h);
+     ctx.strokeStyle="#fff7c8";ctx.lineWidth=2.6;ctx.lineJoin="round";
+     const bx=x+w*.68;ctx.beginPath();ctx.moveTo(bx,y+6);
+     ctx.lineTo(bx-9,y+h*.3);ctx.lineTo(bx+2,y+h*.32);
+     ctx.lineTo(bx-11,y+h*.58);ctx.stroke();}}
+ // glass sheen: one soft diagonal reflection, never a color wash
+ ctx.fillStyle="rgba(255,255,255,.10)";
+ ctx.beginPath();ctx.moveTo(x+w*.14,y+h);ctx.lineTo(x+w*.48,y);
+ ctx.lineTo(x+w*.68,y);ctx.lineTo(x+w*.34,y+h);ctx.closePath();ctx.fill();
  ctx.restore();
- // frame, muntins, sill with a plant
- ctx.strokeStyle="#8a5a33";ctx.lineWidth=8;ctx.strokeRect(150,58,120,150);
- ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(210,58);ctx.lineTo(210,208);
- ctx.moveTo(150,133);ctx.lineTo(270,133);ctx.stroke();
- rr(142,206,136,11,5,vgrad(206,11,"#c99a68","#8a5a33"));
- ctx.font="19px serif";ctx.fillText("🪴",248,200);
- if(L.lampsOn)drawGlow(210,133,120,"255,205,120",.20); // window glow at night
+ // frame, muntins, sill with a plant — drawn AFTER the sky with no
+ // warm glow over them (the old lamp glow tinted the whole window
+ // yellow/green in nick's bedroom screenshot)
+ ctx.strokeStyle="#8a5a33";ctx.lineWidth=8;ctx.strokeRect(x,y,w,h);
+ ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(x+w/2,y);ctx.lineTo(x+w/2,y+h);
+ ctx.moveTo(x,y+h/2);ctx.lineTo(x+w,y+h/2);ctx.stroke();
+ rr(x-8,y+h-2,w+16,11,5,vgrad(y+h-2,11,"#c99a68","#8a5a33"));
+ ctx.font="19px serif";ctx.fillText("🪴",x+w-22,y+h-8);
 }
 function drawSteam(x,y){const t=performance.now()/1000;
  ctx.save();ctx.strokeStyle="#ffffffcc";ctx.lineWidth=3;ctx.lineCap="round";
