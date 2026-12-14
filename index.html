@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.5";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.6";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -22,17 +22,17 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chuchee">
-<link rel="manifest" href="manifest.webmanifest?v=1.35.5">
-<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.5" fetchpriority="high">
-<link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.5" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.5" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.5" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-1170x2532.jpg?v=1.35.5" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-1290x2796.jpg?v=1.35.5" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="icon" href="favicon.ico?v=1.35.5" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.35.5">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=1.35.5">
-<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=1.35.5">
+<link rel="manifest" href="manifest.webmanifest?v=1.35.6">
+<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.6" fetchpriority="high">
+<link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.6" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.6" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.6" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-1170x2532.jpg?v=1.35.6" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-1290x2796.jpg?v=1.35.6" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="icon" href="favicon.ico?v=1.35.6" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.35.6">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=1.35.6">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=1.35.6">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#10233f;font-family:"Baloo 2","Comic Sans MS",system-ui,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -123,7 +123,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.5";
+const W=420,H=760,VERSION="1.35.6";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -1248,7 +1248,7 @@ let _loadedSprites=0;
    name, add/update its entry here with the new version so phones fetch the
    fresh art in place -- no re-adding the web app, no full re-download
    (unchanged sprites keep their cache). */
-const ASSET_BUST={"event-mochi-berry":"1.35.5","event-mochi-birthday":"1.35.5","event-mochi-feast":"1.35.5","event-mochi-firefly":"1.35.5","event-mochi-flower":"1.35.5","event-mochi-halloween":"1.35.5","event-mochi-harvest":"1.35.5","event-mochi-honey":"1.35.5","event-mochi-market":"1.35.5","event-mochi-newyear":"1.35.5","npc-mochi":"1.35.5","npc-mochi-band-0":"1.35.5","npc-mochi-band-1":"1.35.5","npc-mochi-band-2":"1.35.5","npc-mochi-band-3":"1.35.5","npc-mochi-blink":"1.35.5","npc-mochi-cake-0":"1.35.5","npc-mochi-cake-1":"1.35.5","npc-mochi-cake-2":"1.35.5","npc-mochi-cake-3":"1.35.5","npc-mochi-cake-4":"1.35.5","npc-mochi-cake-5":"1.35.5","npc-mochi-cake-7":"1.35.5","npc-mochi-cook-0":"1.35.5","npc-mochi-cook-1":"1.35.5","npc-mochi-cook-2":"1.35.5","npc-mochi-cook-3":"1.35.5","npc-mochi-cuddle-0":"1.35.5","npc-mochi-cuddle-1":"1.35.5","npc-mochi-front":"1.35.5","npc-mochi-hop-air":"1.35.5","npc-mochi-left":"1.35.5","npc-mochi-right":"1.35.5","npc-mochi-se":"1.35.5","npc-mochi-snow-1":"1.35.5","npc-mochi-snow-4":"1.35.5","npc-mochi-walk-back-0":"1.35.5","npc-mochi-walk-back-1":"1.35.5","npc-mochi-walk-back-2":"1.35.5","npc-mochi-walk-back-3":"1.35.5","npc-mochi-walk-front-1":"1.35.5","npc-mochi-walk-side-0":"1.35.5","npc-mochi-walk-side-1":"1.35.5","npc-mochi-walk-side-2":"1.35.5","npc-mochi-walk-side-3":"1.35.5","npc-pip-blink":"1.35.5","npc-pip-cheer":"1.35.5","npc-pip-hop-crouch":"1.35.5","npc-pip-talk":"1.35.5","npc-pip-wave":"1.35.5"};
+const ASSET_BUST={"event-mochi-berry":"1.35.6","event-mochi-birthday":"1.35.6","event-mochi-feast":"1.35.6","event-mochi-firefly":"1.35.6","event-mochi-flower":"1.35.6","event-mochi-halloween":"1.35.6","event-mochi-harvest":"1.35.6","event-mochi-honey":"1.35.6","event-mochi-market":"1.35.6","event-mochi-newyear":"1.35.6","npc-mochi":"1.35.6","npc-mochi-band-0":"1.35.6","npc-mochi-band-1":"1.35.6","npc-mochi-band-2":"1.35.6","npc-mochi-band-3":"1.35.6","npc-mochi-blink":"1.35.6","npc-mochi-cake-0":"1.35.6","npc-mochi-cake-1":"1.35.6","npc-mochi-cake-2":"1.35.6","npc-mochi-cake-3":"1.35.6","npc-mochi-cake-4":"1.35.6","npc-mochi-cake-5":"1.35.6","npc-mochi-cake-7":"1.35.6","npc-mochi-cook-0":"1.35.6","npc-mochi-cook-1":"1.35.6","npc-mochi-cook-2":"1.35.6","npc-mochi-cook-3":"1.35.6","npc-mochi-cuddle-0":"1.35.6","npc-mochi-cuddle-1":"1.35.6","npc-mochi-front":"1.35.6","npc-mochi-hop-air":"1.35.6","npc-mochi-left":"1.35.6","npc-mochi-right":"1.35.6","npc-mochi-se":"1.35.6","npc-mochi-snow-1":"1.35.6","npc-mochi-snow-4":"1.35.6","npc-mochi-walk-back-0":"1.35.6","npc-mochi-walk-back-1":"1.35.6","npc-mochi-walk-back-2":"1.35.6","npc-mochi-walk-back-3":"1.35.6","npc-mochi-walk-front-1":"1.35.6","npc-mochi-walk-side-0":"1.35.6","npc-mochi-walk-side-1":"1.35.6","npc-mochi-walk-side-2":"1.35.6","npc-mochi-walk-side-3":"1.35.6","npc-pip-blink":"1.35.6","npc-pip-cheer":"1.35.6","npc-pip-hop-crouch":"1.35.6","npc-pip-talk":"1.35.6","npc-pip-wave":"1.35.6","chu-bath-0":"1.35.6","chu-bath-1":"1.35.6","chu-bath-2":"1.35.6","npc-mochi-bath-0":"1.35.6","npc-mochi-bath-1":"1.35.6","npc-mochi-bath-2":"1.35.6","npc-clover-bath-0":"1.35.6","npc-clover-bath-1":"1.35.6","npc-clover-bath-2":"1.35.6","npc-pip-bath-0":"1.35.6","npc-pip-bath-1":"1.35.6","npc-pip-bath-2":"1.35.6","npc-bramble-bath-0":"1.35.6","npc-bramble-bath-1":"1.35.6","npc-bramble-bath-2":"1.35.6","npc-penny-bath-0":"1.35.6","npc-penny-bath-1":"1.35.6","npc-penny-bath-2":"1.35.6","npc-juniper-bath-0":"1.35.6","npc-juniper-bath-1":"1.35.6","npc-juniper-bath-2":"1.35.6"};
 const assetURL=name=>"assets/"+name+".png"+(ASSET_BUST[name]?"?v="+ASSET_BUST[name]:"");
 function loadImg(name){return new Promise(res=>{const i=new Image();let done=false;
  const fin=ok=>{if(done)return;done=true;if(ok)IMG[name]=i;_loadedSprites++;
@@ -1269,7 +1269,7 @@ const SPRITES=["dir-front","dir-back","dir-left","dir-right","dir-se","dir-sw","
  ...["hop-crouch","hop-air","wave","cheer","sit","blink","talk","flavor","sleep-0","sleep-1"].map(a=>"npc-"+n.id+"-"+a),
  ...["cook","eat"].flatMap(k=>[0,1,2,3].map(i=>"npc-"+n.id+"-"+k+"-"+i))]),
  ...["cook","eat"].flatMap(k=>[0,1,2,3].map(i=>"chu-"+k+"-"+i)),"chu-sleep-0","chu-sleep-1",
- "chu-cuddle-0","chu-cuddle-1",...NPCS.flatMap(n=>[0,1].map(i=>"npc-"+n.id+"-cuddle-"+i)),
+ "chu-cuddle-0","chu-cuddle-1",...[0,1,2].map(i=>"chu-bath-"+i),...NPCS.flatMap(n=>[0,1,2].map(i=>"npc-"+n.id+"-bath-"+i)),...NPCS.flatMap(n=>[0,1].map(i=>"npc-"+n.id+"-cuddle-"+i)),
  ...Array.from({length:8},(_,i)=>"chu-cake-"+i),
  ...NPCS.flatMap(n=>Array.from({length:8},(_,i)=>"npc-"+n.id+"-cake-"+i)),
  ...Array.from({length:6},(_,i)=>"chu-snow-"+i),
@@ -1604,6 +1604,7 @@ function validateActorPos(actor,homeRoom){
    actor.x=fx;actor.y=fy;return;}
  if(actor===chu&&S.sleeping)return; // in bed, placed by ensureChuInBed
  if(actor.couchUntil>now())return; // settled on a couch seat on purpose
+ if(actor.bathUntil>now()||actor.pose==="bath")return; // in the tub on purpose (nick, Dec 13)
  actor.x=clamp(+actor.x||210,26,W-26);actor.y=clamp(+actor.y||560,190,H-30);
  if(blocked(actor.room,actor.x,actor.y)){
    const[fx,fy]=nearestFree(actor.room,actor.x,actor.y);
@@ -1627,6 +1628,7 @@ function npcSprite(npc,st){
  // proper sleep: lying in own bed under blanket, eyes closed, breathing
  // (two-frame blanket rise/fall) — never sitting awake (nick, Dec 12)
  if(npcAsleep(id))return{name:"npc-"+id+"-sleep-"+(Math.floor(performance.now()/2800)%2)};
+ if(st.bathUntil>now()&&!st.path.length)return{name:"npc-"+id+"-bath-"+[0,1,2,1][Math.floor(performance.now()/450)%4]}; // splish-splash in own tub
  if(st.cakeFrame!=null&&IMG["npc-"+id+"-cake-"+st.cakeFrame])
    return{name:"npc-"+id+"-cake-"+st.cakeFrame};
  if(st.path.length){const i=Math.floor(st.step*0.85)%4;
@@ -4700,10 +4702,11 @@ function currentSprite(){
  if(chu.pose==="eatmeal"){const e=(now()-(chu.poseStart||now()))/1000;
    return{name:"chu-eat-"+[0,1,2,1,3,2][Math.floor(e*1.4)%6]};}
  if(chu.pose==="cuddle")return{name:"chu-cuddle-"+(chu.couchSide||0)};
+ if(chu.pose==="bath")return{name:"chu-bath-"+[0,1,2,1][Math.floor(t*2.2)%4]}; // splish-splash frames, head/paws above bubbles
  if(chu.pose){const map={sit:"pose-0",dangle:"pose-1",lay:"pose-2",sleep:"chu-sleep-0",stretch:"pose-4",
    grab:"action-0",carry:"action-1",eat:"action-2",read:"action-3",water:"action-4",wave:"action-5",
    snow0:"chu-snow-0",snow1:"chu-snow-1",snow2:"chu-snow-2",snow3:"chu-snow-3",snow4:"chu-snow-4",snow5:"chu-snow-5",
-   bath:"pose-0",toilet:"pose-1"};return map[chu.pose]||"dir-front";}
+   bath:"chu-bath-0",toilet:"pose-1"};return map[chu.pose]||"dir-front";}
  if(chu.path.length){
    const[tx,ty]=chu.path[0];const dx=tx-chu.x,dy=ty-chu.y;
    const fps=chu.speed>170?11:8;const f=Math.floor(t*fps);
@@ -4746,7 +4749,7 @@ function drawSprite(name,x,y,h=FIGH,flip=false,sx=1,sy=1,rot=0){
  return cw;}
 // figure height as a fraction of standing height, per sprite (for head/bubble/tap math)
 const SPR_FRAC={"pose-0":.69,"pose-1":.88,"pose-2":.31,"pose-3":.30,"chu-sleep-0":.50,"chu-sleep-1":.50,"pose-4":.98,
- "action-0":.71,"chu-cuddle-0":.76,"chu-cuddle-1":.76,"chu-snow-0":.72,"chu-snow-1":.96,"chu-snow-2":.98,"chu-snow-3":.97,"chu-snow-4":.95,"chu-snow-5":.93,"chu-eat-0":.82,"chu-eat-1":.82,"chu-eat-2":.82,"chu-eat-3":.82,"action-3":.73,"action-4":.95,"hop-1":.79,"hop-3":.77,"hop-5":.73};
+ "action-0":.71,"chu-cuddle-0":.76,"chu-cuddle-1":.76,"chu-snow-0":.72,"chu-snow-1":.96,"chu-snow-2":.98,"chu-snow-3":.97,"chu-snow-4":.95,"chu-snow-5":.93,"chu-eat-0":.82,"chu-eat-1":.82,"chu-eat-2":.82,"chu-eat-3":.82,"chu-bath-0":1,"chu-bath-1":1,"chu-bath-2":1,"action-3":.73,"action-4":.95,"hop-1":.79,"hop-3":.77,"hop-5":.73};
 const sprH=name=>FIGH*(SPR_FRAC[name]||1);
 
 function drawBasket(x,y,face,items,scale=1){
@@ -4839,12 +4842,12 @@ function drawChu(){
  const snowBuildScale=(snowBuilding&&snowBuilding.who==="chu")?0.8:1; // building sequence: 60% smaller than original
  drawSprite(name,chu.x,chu.y-lift*AS,FIGH*AS*snowBuildScale*(name.startsWith("chu-sleep")?1.18:1),flip,sx,sy); // sleep sprite spans the bed like villagers
  if(chu.pose==="bath"){ // tub front occludes her lower body: she sits IN the tub
-   ctx.beginPath();ctx.moveTo(34,318);ctx.lineTo(196,318);
+   ctx.beginPath();ctx.moveTo(34,312);ctx.lineTo(196,312);
    ctx.quadraticCurveTo(192,370,166,370);ctx.lineTo(64,370);
    ctx.quadraticCurveTo(38,370,34,318);ctx.closePath();
-   ctx.fillStyle=vgrad(318,52,"#ffffff","#cfe0ee");ctx.fill();
+   ctx.fillStyle=vgrad(312,58,"#ffffff","#cfe0ee");ctx.fill();
    ctx.strokeStyle="#9db8cc";ctx.lineWidth=2.2;ctx.stroke();
-   ctx.beginPath();ctx.ellipse(115,318,81,14,0,0,7);
+   ctx.beginPath();ctx.ellipse(115,312,81,14,0,0,7);
    ctx.fillStyle="#eaf6ff";ctx.fill();ctx.stroke();
    ctx.fillStyle="#ffffffdd";
    for(let i=0;i<16;i++){ctx.beginPath();ctx.arc(chu.x-52+(i*37)%104,chu.y-16-(i*17)%36,7+(i%3)*4,0,7);ctx.fill();}
@@ -4908,6 +4911,16 @@ function drawNPCs(){
    if(IMG[spr])drawSprite(spr,st.x,st.y-lift,FIGH*ns*sbScale,!!sel.flip,sx,sy,rot);
    else if(IMG["npc-"+npc.id])drawSprite("npc-"+npc.id,st.x,st.y-lift,FIGH*ns*sbScale,false,sx,sy,rot);
    else{ctx.font="64px serif";ctx.fillText(npc.emoji,st.x,st.y-70);}
+   if(st.bathUntil>now()&&!st.path.length){ // tub front occludes lower body: IN the tub, bubbles/head/paws above rim
+     ctx.beginPath();ctx.moveTo(34,312);ctx.lineTo(196,312);
+     ctx.quadraticCurveTo(192,370,166,370);ctx.lineTo(64,370);
+     ctx.quadraticCurveTo(38,370,34,312);ctx.closePath();
+     ctx.fillStyle=vgrad(312,58,"#ffffff","#cfe0ee");ctx.fill();
+     ctx.strokeStyle="#9db8cc";ctx.lineWidth=2.2;ctx.stroke();
+     ctx.beginPath();ctx.ellipse(115,312,81,14,0,0,7);
+     ctx.fillStyle="#eaf6ff";ctx.fill();ctx.stroke();
+     ctx.fillStyle="#ffffffdd";
+     for(let i=0;i<14;i++){ctx.beginPath();ctx.arc(58+(i*37)%114,306-(i*13)%22,6+(i%3)*3.5,0,7);ctx.fill();}}
    if(st.couchUntil>now()&&st.couchKind==="read"&&!st.path.length){
      ctx.font="30px serif";ctx.fillText("📖",st.x,st.y-52*ns);}
    if(st.couchUntil>now()&&st.couchKind==="cuddle"&&!st.path.length
@@ -5003,7 +5016,7 @@ function actEatProduct(id){const r=recipeById(id);if(!r||(S.inv.products[id]||0)
      logChu("eat","Chu ate her "+r.name+" "+r.icon,45);afterCare();});});}
 function actBath(){convince("bath",()=>{
   const[tx,ty]=ROOMS.bathroom.spots.tub;busy(1);
-  chuGo("bathroom",[tx,ty],()=>{chu.x=115;chu.y=352;setPose("bath",4);sfx("bath");say("Splash splash! 🫧");
+  chuGo("bathroom",[tx,ty],()=>{chu.x=115;chu.y=368;chu.bathUntil=now()+20000;setPose("bath",20);busy(20);sfx("bath");say("Splash splash! 🫧");
     S.needs.cleanliness=100;gainHappy(10);
     S.counts.bath++;award("first-bath");hearts(chu.x,chu.y-130,7,"🫧");
     logChu("bath","Chu took a bubble bath 🛁🫧",120);afterCare();});});}
@@ -5338,6 +5351,7 @@ function villagerActivity(id){const st=npcState[id];if(!st)return"";
  if(st.eatUntil>now())return"🍽️ eating";
  if(st.cakeFrame!=null)return"🎂 birthday cake";
  if(st.bandFrame!=null)return"🎶 playing music";
+ if(st.bathUntil>now())return"🛁 bubble bath";
  if(st.brushUntil>now())return"🪥 brushing teeth";
  if(st.coffeeUntil>now())return"☕ coffee";
  if(st.path&&st.path.length)return"🚶 walking";
@@ -8044,6 +8058,28 @@ function brushTick(dt){
    if(brushDone(npc.id,slot)||st.travel||st.brushUntil>now()
       ||st.cookUntil>now()||st.eatUntil>now())continue;
    npcBrush(npc,slot);}}
+
+/* Villager bubble baths (nick, Dec 13): everyone splish-splashes in
+   their own tub in the evening, staggered, bubbles all around. */
+const BATH_LINES={mochi:"Splish splash, warm whiskers! 🫧",clover:"Bubbles up to my ears! 🛁",pip:"Splash splash — bath song! 🎵🫧",bramble:"A good soak after shop hours. 🛁",penny:"Counted every bubble. Twice. 🫧",juniper:"Reading the bubbles like a story. 📚🫧"};
+let bathT=8;
+function bathTick(dt){bathT-=dt;if(bathT>0)return;bathT=25;
+ const p=etParts();if(p.hour!==19||isBedtime())return;
+ NPCS.forEach((npc,idx)=>{const st=npcState[npc.id];
+  if(p.minute<idx*7)return; // stagger through the hour
+  S.bathDay=S.bathDay||{};if(S.bathDay[npc.id]===etDay())return;
+  if(st.travel||st.path.length||st.couchUntil>now()||st.cookUntil>now()
+     ||st.eatUntil>now()||st.brushUntil>now()||st.bathUntil>now()
+     ||st.bandFrame!=null||st.cakeFrame!=null||!isConscious(npc.id))return;
+  S.bathDay[npc.id]=etDay();save();
+  npcGo(npc,friendSub(npc.id,"bath"),ROOMS[friendSub(npc.id,"bath")].spots.tub,()=>{
+    st.x=115;st.y=368;st.face="front";st.path=[];st.bathUntil=now()+90000;
+    st.activityUntil=st.bathUntil;
+    if(st.room===chu.room){sfx("bath");npcSay(npc.id,BATH_LINES[npc.id],3.4);}
+    hearts(115,240,6,"🫧",st.room);
+    log(npc.name+" took a bubble bath 🛁🫧");
+    setTimeout(()=>{st.bathUntil=0;},90500);
+  },{purpose:"bubble bath"});});}
 /* ---------- autonomy: her own life ---------- */
 let autoT=rnd(30,60),wanderT=rnd(180,360);
 const IDLE_LINES=["La la la~ 🎵","What a nice day!","*sniff sniff* 🌼","I love my flower. 🌸",
@@ -8885,7 +8921,7 @@ function loop(t){
  if(chu.path.length&&chu.room===viewRoom&&!S.sleeping)sfx("step");
  stepPhysics(dt);stepBall(dt);
  travelTick(chu,dt,true);
- bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);arDesireTick(dt);snowPlayTick(dt);xmasTick(dt);eventsTick(dt);bandTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);
+ bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);arDesireTick(dt);snowPlayTick(dt);xmasTick(dt);eventsTick(dt);bandTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);
  decayT+=dt;if(decayT>20){decayT=0;applyDecay();stormRoll();}
  hudT+=dt;if(hudT>2){hudT=0;updateHUD();checkMatureCrops();}
  xrTick(dt); // tracked AR: project Chu/ball from real floor anchor
