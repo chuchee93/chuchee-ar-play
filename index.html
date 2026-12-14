@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.25";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.26";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -34,8 +34,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chuchee">
-<link rel="manifest" href="manifest.webmanifest?v=1.35.25">
-<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.25" fetchpriority="high">
+<link rel="manifest" href="manifest.webmanifest?v=1.35.26">
+<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.26" fetchpriority="high">
 <link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.17" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.17" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.17" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
@@ -137,7 +137,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.25";
+const W=420,H=760,VERSION="1.35.26";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -1072,7 +1072,7 @@ function startFishing(id,spot,partner){
     if(id==="chu")say(l,3.2);else npcSay(id,l,3.2);}return;}
   a.fishing.castAt=now();a.fishing.pose="bait";a.fishing.poseAt=now();
   setTimeout(()=>{if(a.fishing&&a.fishing.pose==="bait"){
-   a.fishing.pose="cast";a.fishing.poseAt=now();sfx("cast","park");}},4200);
+   a.fishing.pose="cast";a.fishing.poseAt=now();a.fishing.nextBite=now()+biteWaitMs();sfx("cast","park");}},4200);
   if(id==="chu")say(pick(FISH_LINES.chu),3.4);
   else npcSay(id,pick(FISH_LINES[id]),3.4);
   logAct(id,"fishing",CHARNAME[id]+" went fishing at Paw Park pond 🎣",360,
@@ -1127,7 +1127,7 @@ function fishCatch(id){
  if(firstEver)logAct(id,"first-catch",CHARNAME[id]
   +" caught the town's first fish — a "+f.name+"! 🎣💙",0);
  if(id==="chu")gainHappy(f.rare?8:4);
- S.fishDay.counts[id]=fishToday(id)+1;
+ fishToday(id);S.fishDay.counts[id]=(S.fishDay.counts[id]||0)+1; // init day bucket first
  if(S.fishDay.counts[id]>=5&&a.fishing){
   a.fishing=null;a.activityUntil=0;
   setTimeout(()=>{if(isConscious(id)){
@@ -1147,23 +1147,28 @@ function fishingTick(){
   if(now()>=a.fishing.until){a.fishing=null;a.activityUntil=0;
    if(isConscious(id)){const l="That's enough fishing for now. 🎣";
     if(id==="chu")say(l,3);else npcSay(id,l,3);}continue;}
-  if(now()>=a.fishing.nextBite){
-   const rain=isRaining();
-   a.fishing.nextBite=now()+biteWaitMs();
-   a.fishing.castAt=now();a.fishing.pose="tug";a.fishing.poseAt=now();
-   if(Math.random()<biteChance())fishCatch(id);
-   else if(WX.temp!=null&&WX.temp<=50&&Math.random()<0.5){
-    const l="Too cold… fish aren't biting. 🥶🎣";
-    if(id==="chu")say(l,3);else npcSay(id,l,3);}
-   a.fishing.bait=useBait(id);
-   if(!a.fishing.bait){a.fishing=null;a.activityUntil=0;
+  const F=a.fishing,age=now()-(F.poseAt||0);
+  if(F.pose==="bite"&&age>=900){F.pose="tug";F.poseAt=now();sfx("plop","park");}
+  else if(F.pose==="tug"&&age>=(F.willCatch?1900:1100)){
+   if(F.willCatch){fishCatch(id);if(a.fishing)a.fishing.recastAt=now()+3900;}
+   else{F.pose="wait";F.poseAt=now();F.recastAt=now()+500;
+    if(WX.temp!=null&&WX.temp<=50&&Math.random()<0.5){
+     const l="Too cold… fish aren't biting. 🥶🎣";
+     if(id==="chu")say(l,3);else npcSay(id,l,3);}
+    else if(Math.random()<0.4){const l=pick(["Nibble… almost! 🎣",
+      "It teased the bobber!","So close, little fish…"]);
+     if(id==="chu")say(l,2.8);else npcSay(id,l,2.8);}}}
+  else if(F.recastAt&&now()>=F.recastAt){
+   F.recastAt=0;F.bait=useBait(id);
+   if(!F.bait){a.fishing=null;a.activityUntil=0;
     if(isConscious(id)){const l="Out of bait — that's fishing done. 🪱";
      if(id==="chu")say(l,3.2);else npcSay(id,l,3.2);}continue;}
-   a.fishing.pose="cast";a.fishing.poseAt=now();
-   if(Math.random()<0.4){sfx("plop","park");
-    const l=pick(["Nibble… almost! 🎣","It teased the bobber!",
-     "So close, little fish…"]);
-    if(id==="chu")say(l,2.8);else npcSay(id,l,2.8);}}}
+   F.pose="cast";F.poseAt=now();F.castAt=now();F.nextBite=now()+biteWaitMs();
+   sfx("cast","park");}
+  else if(!F.recastAt&&F.pose!=="bite"&&F.pose!=="tug"&&F.pose!=="catch"
+   &&now()>=F.nextBite){ // bite! bobber dips under first (nick, Dec 14)
+   F.willCatch=Math.random()<biteChance();
+   F.pose="bite";F.poseAt=now();}}
  if(now()<fishNextAt||isBedtime())return;
  fishNextAt=now()+rnd(22,48)*60e3;
  const h=etParts().hour;if(h<6||h>=21)return;
@@ -1186,26 +1191,43 @@ function fishingTick(){
  if(partner)ensureBait(partner,()=>{if(!fishingBlocked()
    &&isConscious(partner)&&!committed(partner))
    startFishing(partner,spots[1],first);});}
-function drawFishingGear(){ // line + bobber into the pond (rod is in sprite)
+function drawFishingGear(){ // rod in sprite; line rod-tip -> bobber (nick, Dec 14)
  for(const id of ALL_IDS){const a=actorOf(id);
   if(!a.fishing||a.room!=="park"||a.travel)continue;
-  if(a.fishing.pose==="bait")continue;
+  const pose=a.fishing.pose;
+  if(pose==="bait"||pose==="catch")continue; // baiting / fish in hand: no line out
   const dir=a.fishing.spot[2]==="right";
-  const tipx=a.x+(dir?52:-40),tipy=a.y-128;
-  const bobx=dir?318:a.x+6,boby=dir?a.y+2:648;
-  const dip=(now()%2400)<500?3:0;
+  const tipx=a.x+(dir?46:-34),tipy=a.y-122;
+  let bobx=dir?318:a.x+6,boby=dir?a.y+2:648;
+  const t=now()/1000,age=now()-(a.fishing.poseAt||0);
+  let sink=0,alpha=1,splash=0;
+  if(pose==="bite"){const k=Math.min(1,age/450); // bobber dips UNDER
+   sink=11*k;alpha=1-.7*k;splash=k;}
+  else if(pose==="tug"){const k=Math.min(1,age/1700); // reeling: bobber pulled in
+   bobx+=(a.x+(dir?30:-6)-bobx)*k*.75;boby+=(a.y-6-boby)*k*.5;
+   sink=Math.sin(t*14)*2.5;splash=1;}
+  else sink=Math.sin(t*2.2+a.x)*1.6; // gentle bobbing while waiting
   depthObj(a.y+2,()=>{
    ctx.strokeStyle="#ffffffcc";ctx.lineWidth=1.2;
    ctx.beginPath();ctx.moveTo(tipx,tipy);
-   ctx.quadraticCurveTo((tipx+bobx)/2,Math.min(tipy,boby)+16,bobx,boby+dip);
+   if(pose==="tug")ctx.lineTo(bobx,boby+sink); // taut line while reeling
+   else ctx.quadraticCurveTo((tipx+bobx)/2,Math.min(tipy,boby)+16,bobx,boby+sink);
    ctx.stroke();
+   // expanding ripples (bigger splash rings on bite/reel)
+   for(let i=0;i<2;i++){const ph=((now()/1400)+i*.5)%1;
+    ctx.strokeStyle=`rgba(255,255,255,${(1-ph)*(.35+.4*splash)})`;ctx.lineWidth=1.3;
+    ctx.beginPath();ctx.ellipse(bobx,boby+3,6+ph*(14+16*splash),2.4+ph*3.4,0,0,7);
+    ctx.stroke();}
+   if(splash>0){ctx.fillStyle="#dff3ff"; // splash droplets
+    for(let i=0;i<7;i++){const ph=(now()/380+i*.17)%1;
+     ctx.beginPath();ctx.arc(bobx+(i-3)*3.4,boby+1-Math.sin(ph*Math.PI)*9*splash,
+      1.5,0,7);ctx.fill();}}
+   ctx.globalAlpha=alpha; // bobber (dimmer as it sinks under)
    ctx.fillStyle="#e63946";ctx.beginPath();
-   ctx.arc(bobx,boby+dip,4,0,7);ctx.fill();
+   ctx.arc(bobx,boby+sink,4,0,7);ctx.fill();
    ctx.fillStyle="#fff";ctx.beginPath();
-   ctx.arc(bobx,boby+dip-2,2,0,7);ctx.fill();
-   ctx.strokeStyle="#ffffff88";ctx.lineWidth=1.4;
-   ctx.beginPath();ctx.ellipse(bobx,boby+3,10+((now()/90)%8),3.4,0,0,7);
-   ctx.stroke();});}}
+   ctx.arc(bobx,boby+sink-2,2,0,7);ctx.fill();
+   ctx.globalAlpha=1;});}}
 /* ---------- pond ice + bait (nick, Dec 14) ----------
    Ice model: thickness integrates real Clinton temperature.
    At 32F the pond takes ~6h to freeze over (thickness 1.0);
@@ -1923,7 +1945,7 @@ let _loadedSprites=0;
    name, add/update its entry here with the new version so phones fetch the
    fresh art in place -- no re-adding the web app, no full re-download
    (unchanged sprites keep their cache). */
-const ASSET_BUST={"chu-read-0":"1.35.18","chu-read-1":"1.35.18","chu-shop":"1.35.18","npc-mochi-read-0":"1.35.18","npc-mochi-read-1":"1.35.18","npc-mochi-shop":"1.35.18","npc-clover-read-0":"1.35.18","npc-clover-read-1":"1.35.18","npc-clover-shop":"1.35.18","npc-pip-read-0":"1.35.18","npc-pip-read-1":"1.35.18","npc-pip-shop":"1.35.18","npc-bramble-read-0":"1.35.18","npc-bramble-read-1":"1.35.18","npc-bramble-shop":"1.35.18","npc-penny-read-0":"1.35.18","npc-penny-read-1":"1.35.18","npc-penny-shop":"1.35.18","npc-juniper-read-0":"1.35.18","npc-juniper-read-1":"1.35.18","npc-juniper-shop":"1.35.18","chu-fish-bait":"1.35.17","chu-fish-cast":"1.35.17","chu-fish-wait":"1.35.17","chu-fish-tug":"1.35.17","chu-fish-catch":"1.35.17","chu-dig":"1.35.17","chu-worm":"1.35.17","chu-scared":"1.35.17","chu-cozy":"1.35.17","npc-mochi-fish-bait":"1.35.17","npc-mochi-fish-cast":"1.35.17","npc-mochi-fish-wait":"1.35.17","npc-mochi-fish-tug":"1.35.17","npc-mochi-fish-catch":"1.35.17","npc-mochi-dig":"1.35.17","npc-mochi-worm":"1.35.17","npc-mochi-scared":"1.35.17","npc-mochi-cozy":"1.35.17","npc-clover-fish-bait":"1.35.17","npc-clover-fish-cast":"1.35.17","npc-clover-fish-wait":"1.35.17","npc-clover-fish-tug":"1.35.17","npc-clover-fish-catch":"1.35.17","npc-clover-dig":"1.35.17","npc-clover-worm":"1.35.17","npc-clover-scared":"1.35.17","npc-clover-cozy":"1.35.17","npc-pip-fish-bait":"1.35.17","npc-pip-fish-cast":"1.35.17","npc-pip-fish-wait":"1.35.17","npc-pip-fish-tug":"1.35.17","npc-pip-fish-catch":"1.35.17","npc-pip-dig":"1.35.17","npc-pip-worm":"1.35.17","npc-pip-scared":"1.35.17","npc-pip-cozy":"1.35.17","npc-bramble-fish-bait":"1.35.17","npc-bramble-fish-cast":"1.35.17","npc-bramble-fish-wait":"1.35.17","npc-bramble-fish-tug":"1.35.17","npc-bramble-fish-catch":"1.35.17","npc-bramble-dig":"1.35.17","npc-bramble-worm":"1.35.17","npc-bramble-scared":"1.35.17","npc-bramble-cozy":"1.35.17","npc-penny-fish-bait":"1.35.17","npc-penny-fish-cast":"1.35.17","npc-penny-fish-wait":"1.35.17","npc-penny-fish-tug":"1.35.17","npc-penny-fish-catch":"1.35.17","npc-penny-dig":"1.35.17","npc-penny-worm":"1.35.17","npc-penny-scared":"1.35.17","npc-penny-cozy":"1.35.17","npc-juniper-fish-bait":"1.35.17","npc-juniper-fish-cast":"1.35.17","npc-juniper-fish-wait":"1.35.17","npc-juniper-fish-tug":"1.35.17","npc-juniper-fish-catch":"1.35.17","npc-juniper-dig":"1.35.17","npc-juniper-worm":"1.35.17","npc-juniper-scared":"1.35.17","npc-juniper-cozy":"1.35.17","dir-nw":"1.35.14","npc-mochi-sw":"1.35.14","npc-pip-right":"1.35.14","npc-pip-se":"1.35.14","npc-pip-sw":"1.35.14","npc-penny-ne":"1.35.14","npc-penny-nw":"1.35.14","npc-juniper-ne":"1.35.14","npc-juniper-nw":"1.35.14","npc-bramble-walk-side-1":"1.35.25","npc-bramble-walk-side-2":"1.35.25","npc-bramble-walk-side-3":"1.35.25","npc-pip-walk-back-0":"1.35.14","npc-pip-walk-back-1":"1.35.14","npc-pip-walk-back-2":"1.35.14","npc-pip-walk-back-3":"1.35.14","npc-clover-walk-front-0":"1.35.14","npc-clover-walk-front-1":"1.35.14","npc-clover-walk-front-2":"1.35.14","npc-clover-walk-front-3":"1.35.14","event-mochi-berry":"1.35.6","event-mochi-birthday":"1.35.6","event-mochi-feast":"1.35.6","event-mochi-firefly":"1.35.6","event-mochi-flower":"1.35.6","event-mochi-halloween":"1.35.6","event-mochi-harvest":"1.35.6","event-mochi-honey":"1.35.6","event-mochi-market":"1.35.6","event-mochi-newyear":"1.35.6","npc-mochi":"1.35.6","npc-mochi-band-0":"1.35.6","npc-mochi-band-1":"1.35.6","npc-mochi-band-2":"1.35.6","npc-mochi-band-3":"1.35.6","npc-mochi-blink":"1.35.6","npc-mochi-cake-0":"1.35.6","npc-mochi-cake-1":"1.35.6","npc-mochi-cake-2":"1.35.6","npc-mochi-cake-3":"1.35.6","npc-mochi-cake-4":"1.35.6","npc-mochi-cake-5":"1.35.6","npc-mochi-cake-7":"1.35.6","npc-mochi-cook-0":"1.35.6","npc-mochi-cook-1":"1.35.6","npc-mochi-cook-2":"1.35.6","npc-mochi-cook-3":"1.35.6","npc-mochi-cuddle-0":"1.35.6","npc-mochi-cuddle-1":"1.35.6","npc-mochi-front":"1.35.6","npc-mochi-hop-air":"1.35.6","npc-mochi-left":"1.35.6","npc-mochi-right":"1.35.6","npc-mochi-se":"1.35.6","npc-mochi-snow-1":"1.35.6","npc-mochi-snow-4":"1.35.6","npc-mochi-walk-back-0":"1.35.6","npc-mochi-walk-back-1":"1.35.6","npc-mochi-walk-back-2":"1.35.6","npc-mochi-walk-back-3":"1.35.6","npc-mochi-walk-front-1":"1.35.6","npc-mochi-walk-side-0":"1.35.6","npc-mochi-walk-side-1":"1.35.6","npc-mochi-walk-side-2":"1.35.6","npc-mochi-walk-side-3":"1.35.6","npc-pip-blink":"1.35.6","npc-pip-cheer":"1.35.6","npc-pip-hop-crouch":"1.35.6","npc-pip-talk":"1.35.6","npc-pip-wave":"1.35.6","chu-bath-0":"1.35.6","chu-bath-1":"1.35.6","chu-bath-2":"1.35.6","npc-mochi-bath-0":"1.35.6","npc-mochi-bath-1":"1.35.6","npc-mochi-bath-2":"1.35.6","npc-clover-bath-0":"1.35.6","npc-clover-bath-1":"1.35.6","npc-clover-bath-2":"1.35.6","npc-pip-bath-0":"1.35.6","npc-pip-bath-1":"1.35.6","npc-pip-bath-2":"1.35.6","npc-bramble-bath-0":"1.35.6","npc-bramble-bath-1":"1.35.6","npc-bramble-bath-2":"1.35.6","npc-penny-bath-0":"1.35.6","npc-penny-bath-1":"1.35.6","npc-penny-bath-2":"1.35.6","npc-juniper-bath-0":"1.35.6","npc-juniper-bath-1":"1.35.6","npc-juniper-bath-2":"1.35.6"};
+const ASSET_BUST={"chu-read-0":"1.35.18","chu-read-1":"1.35.18","chu-shop":"1.35.18","npc-mochi-read-0":"1.35.18","npc-mochi-read-1":"1.35.18","npc-mochi-shop":"1.35.18","npc-clover-read-0":"1.35.18","npc-clover-read-1":"1.35.18","npc-clover-shop":"1.35.18","npc-pip-read-0":"1.35.18","npc-pip-read-1":"1.35.18","npc-pip-shop":"1.35.18","npc-bramble-read-0":"1.35.18","npc-bramble-read-1":"1.35.18","npc-bramble-shop":"1.35.18","npc-penny-read-0":"1.35.18","npc-penny-read-1":"1.35.18","npc-penny-shop":"1.35.18","npc-juniper-read-0":"1.35.18","npc-juniper-read-1":"1.35.18","npc-juniper-shop":"1.35.18","chu-fish-bait":"1.35.17","chu-fish-cast":"1.35.17","chu-fish-wait":"1.35.17","chu-fish-tug":"1.35.17","chu-fish-catch":"1.35.17","chu-dig":"1.35.17","chu-worm":"1.35.17","chu-scared":"1.35.17","chu-cozy":"1.35.17","npc-mochi-fish-bait":"1.35.17","npc-mochi-fish-cast":"1.35.17","npc-mochi-fish-wait":"1.35.17","npc-mochi-fish-tug":"1.35.17","npc-mochi-fish-catch":"1.35.17","npc-mochi-dig":"1.35.17","npc-mochi-worm":"1.35.17","npc-mochi-scared":"1.35.17","npc-mochi-cozy":"1.35.17","npc-clover-fish-bait":"1.35.17","npc-clover-fish-cast":"1.35.17","npc-clover-fish-wait":"1.35.17","npc-clover-fish-tug":"1.35.17","npc-clover-fish-catch":"1.35.17","npc-clover-dig":"1.35.17","npc-clover-worm":"1.35.17","npc-clover-scared":"1.35.17","npc-clover-cozy":"1.35.17","npc-pip-fish-bait":"1.35.26","npc-pip-fish-cast":"1.35.17","npc-pip-fish-wait":"1.35.17","npc-pip-fish-tug":"1.35.17","npc-pip-fish-catch":"1.35.17","npc-pip-dig":"1.35.17","npc-pip-worm":"1.35.17","npc-pip-scared":"1.35.17","npc-pip-cozy":"1.35.17","npc-bramble-fish-bait":"1.35.17","npc-bramble-fish-cast":"1.35.17","npc-bramble-fish-wait":"1.35.17","npc-bramble-fish-tug":"1.35.17","npc-bramble-fish-catch":"1.35.17","npc-bramble-dig":"1.35.17","npc-bramble-worm":"1.35.17","npc-bramble-scared":"1.35.17","npc-bramble-cozy":"1.35.17","npc-penny-fish-bait":"1.35.17","npc-penny-fish-cast":"1.35.17","npc-penny-fish-wait":"1.35.17","npc-penny-fish-tug":"1.35.17","npc-penny-fish-catch":"1.35.17","npc-penny-dig":"1.35.17","npc-penny-worm":"1.35.17","npc-penny-scared":"1.35.17","npc-penny-cozy":"1.35.17","npc-juniper-fish-bait":"1.35.17","npc-juniper-fish-cast":"1.35.17","npc-juniper-fish-wait":"1.35.17","npc-juniper-fish-tug":"1.35.17","npc-juniper-fish-catch":"1.35.17","npc-juniper-dig":"1.35.17","npc-juniper-worm":"1.35.17","npc-juniper-scared":"1.35.17","npc-juniper-cozy":"1.35.17","dir-nw":"1.35.14","npc-mochi-sw":"1.35.14","npc-pip-right":"1.35.14","npc-pip-se":"1.35.14","npc-pip-sw":"1.35.14","npc-penny-ne":"1.35.14","npc-penny-nw":"1.35.14","npc-juniper-ne":"1.35.14","npc-juniper-nw":"1.35.14","npc-bramble-walk-side-1":"1.35.25","npc-bramble-walk-side-2":"1.35.25","npc-bramble-walk-side-3":"1.35.25","npc-pip-walk-back-0":"1.35.14","npc-pip-walk-back-1":"1.35.14","npc-pip-walk-back-2":"1.35.14","npc-pip-walk-back-3":"1.35.14","npc-clover-walk-front-0":"1.35.14","npc-clover-walk-front-1":"1.35.14","npc-clover-walk-front-2":"1.35.14","npc-clover-walk-front-3":"1.35.14","event-mochi-berry":"1.35.6","event-mochi-birthday":"1.35.6","event-mochi-feast":"1.35.6","event-mochi-firefly":"1.35.6","event-mochi-flower":"1.35.6","event-mochi-halloween":"1.35.6","event-mochi-harvest":"1.35.6","event-mochi-honey":"1.35.6","event-mochi-market":"1.35.6","event-mochi-newyear":"1.35.6","npc-mochi":"1.35.6","npc-mochi-band-0":"1.35.6","npc-mochi-band-1":"1.35.6","npc-mochi-band-2":"1.35.6","npc-mochi-band-3":"1.35.6","npc-mochi-blink":"1.35.6","npc-mochi-cake-0":"1.35.6","npc-mochi-cake-1":"1.35.6","npc-mochi-cake-2":"1.35.6","npc-mochi-cake-3":"1.35.6","npc-mochi-cake-4":"1.35.6","npc-mochi-cake-5":"1.35.6","npc-mochi-cake-7":"1.35.6","npc-mochi-cook-0":"1.35.6","npc-mochi-cook-1":"1.35.6","npc-mochi-cook-2":"1.35.6","npc-mochi-cook-3":"1.35.6","npc-mochi-cuddle-0":"1.35.6","npc-mochi-cuddle-1":"1.35.6","npc-mochi-front":"1.35.6","npc-mochi-hop-air":"1.35.6","npc-mochi-left":"1.35.6","npc-mochi-right":"1.35.6","npc-mochi-se":"1.35.6","npc-mochi-snow-1":"1.35.6","npc-mochi-snow-4":"1.35.6","npc-mochi-walk-back-0":"1.35.6","npc-mochi-walk-back-1":"1.35.6","npc-mochi-walk-back-2":"1.35.6","npc-mochi-walk-back-3":"1.35.6","npc-mochi-walk-front-1":"1.35.6","npc-mochi-walk-side-0":"1.35.6","npc-mochi-walk-side-1":"1.35.6","npc-mochi-walk-side-2":"1.35.6","npc-mochi-walk-side-3":"1.35.6","npc-pip-blink":"1.35.6","npc-pip-cheer":"1.35.6","npc-pip-hop-crouch":"1.35.6","npc-pip-talk":"1.35.6","npc-pip-wave":"1.35.6","chu-bath-0":"1.35.6","chu-bath-1":"1.35.6","chu-bath-2":"1.35.6","npc-mochi-bath-0":"1.35.6","npc-mochi-bath-1":"1.35.6","npc-mochi-bath-2":"1.35.6","npc-clover-bath-0":"1.35.6","npc-clover-bath-1":"1.35.6","npc-clover-bath-2":"1.35.6","npc-pip-bath-0":"1.35.6","npc-pip-bath-1":"1.35.6","npc-pip-bath-2":"1.35.6","npc-bramble-bath-0":"1.35.6","npc-bramble-bath-1":"1.35.6","npc-bramble-bath-2":"1.35.6","npc-penny-bath-0":"1.35.6","npc-penny-bath-1":"1.35.6","npc-penny-bath-2":"1.35.6","npc-juniper-bath-0":"1.35.6","npc-juniper-bath-1":"1.35.6","npc-juniper-bath-2":"1.35.6"};
 const assetURL=name=>"assets/"+name+".png"+(ASSET_BUST[name]?"?v="+ASSET_BUST[name]:"");
 function loadImg(name){return new Promise(res=>{const i=new Image();let done=false;
  const fin=ok=>{if(done)return;done=true;if(ok)IMG[name]=i;_loadedSprites++;
@@ -1954,6 +1976,7 @@ const SPRITES=["dir-front","dir-back","dir-left","dir-right","dir-se","dir-sw","
  ...NPCS.flatMap(n=>Array.from({length:6},(_,i)=>"npc-"+n.id+"-snow-"+i)),
  ...["pot","pan","pie","bowl","meal","soup","cake","cocoa"].map(k=>"prop-"+k),
  ...ALL_IDS.flatMap(id=>EVENT_SPRITES.map(k=>"event-"+id+"-"+k)),
+ ...ALL_IDS.flatMap(id=>["fish-bait","fish-cast","fish-wait","fish-tug","fish-catch","dig","worm","scared","cozy"].map(k=>(id==="chu"?"chu-":"npc-"+id+"-")+k)), // fishing/digging action sprites MUST preload or fisher/digger is invisible (nick, Dec 14)
  "santa-walk-0","santa-walk-1","santa-walk-2","santa-walk-3","santa-walk-front","santa-walk-back","santa-stand","santa-place","santa-wave","santa-back","santa-sleigh","santa-reindeer",
  "reindeer-gallop-0","reindeer-gallop-1","reindeer-gallop-2","reindeer-gallop-3","reindeer-landing","reindeer-takeoff","reindeer-paw","reindeer-breath"];
 /* Birthdays (nick, Dec 12): Chu Dec 12, Mochi Mar 14, Clover Apr 4,
@@ -2318,7 +2341,8 @@ function actionPose(a,prefix){
  if(f&&!a.travel){const age=now()-(f.poseAt||0);
   if(f.pose==="bait")return{name:prefix+"fish-bait"};
   if(f.pose==="cast"&&age<2600)return{name:prefix+"fish-cast"};
-  if(f.pose==="tug"&&age<2200)return{name:prefix+"fish-tug"};
+  if(f.pose==="bite")return{name:prefix+"fish-wait"}; // bobber dips under, rod still in hand
+  if(f.pose==="tug")return{name:prefix+"fish-tug"}; // reeling it in
   if(f.pose==="catch"&&age<3800)return{name:prefix+"fish-catch"};
   return{name:prefix+"fish-wait"};}
  if(a.digging&&!a.travel)return{name:prefix+"dig"};
@@ -5942,7 +5966,8 @@ function drawChu(){
  const shW=(chu.pose==="lay"||chu.pose==="sleep"?32:21)*AS;
  if(!name.startsWith("chu-sleep"))drawActorShadow(chu.x,chu.y,shW,lift*AS); // in bed under blanket: no floor shadow
  const snowBuildScale=(snowBuilding&&snowBuilding.who==="chu")?0.8:1; // building sequence: 60% smaller than original
- drawSprite(name,chu.x,chu.y-lift*AS,FIGH*AS*snowBuildScale*(name.startsWith("chu-sleep")?1.18:1),flip,sx,sy); // sleep sprite spans the bed like villagers
+ if(!drawSprite(name,chu.x,chu.y-lift*AS,FIGH*AS*snowBuildScale*(name.startsWith("chu-sleep")?1.18:1),flip,sx,sy))
+  drawSprite("dir-front",chu.x,chu.y-lift*AS,FIGH*AS,false,sx,sy); // never invisible: missing art falls back to standing Chu
  if(chu.pose==="bath"){ // tub front occludes her lower body: she sits IN the tub
    ctx.beginPath();ctx.moveTo(34,312);ctx.lineTo(196,312);
    ctx.quadraticCurveTo(192,370,166,370);ctx.lineTo(64,370);
