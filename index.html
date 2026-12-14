@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.19";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.20";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -34,8 +34,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chuchee">
-<link rel="manifest" href="manifest.webmanifest?v=1.35.19">
-<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.19" fetchpriority="high">
+<link rel="manifest" href="manifest.webmanifest?v=1.35.20">
+<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.20" fetchpriority="high">
 <link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.17" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.17" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.17" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
@@ -137,7 +137,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.19";
+const W=420,H=760,VERSION="1.35.20";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -283,6 +283,14 @@ function attentionToday(){if(S.attention.day!==etDay())S.attention={day:etDay(),
 function happyCap(){return 50+50*Math.min(1,attentionToday()/ATTENTION_GOAL);}
 function gainHappy(x){S.needs.happiness=clamp(S.needs.happiness+x,0,happyCap());}
 function addAttention(p){attentionToday();S.attention.points+=p;S.attention.lastAt=now();save();}
+/* Affection anti-spam (nick Dec 14): player pats/rubs/boop/chat happiness
+   tapers per character per day — first 3 full, next 3 half, next 4
+   quarter, then ~0. Reactions/hearts still play. No player friendship:
+   nick is overseer; bonds are between villagers (S.friends = Chu bond). */
+S.affection=S.affection||{day:etDay(),counts:{}};
+function affectionGain(id,base){if(!S.affection||S.affection.day!==etDay())S.affection={day:etDay(),counts:{}};
+ const c=S.affection.counts[id]||0;S.affection.counts[id]=c+1;
+ return base*(c<3?1:c<6?0.5:c<10?0.25:0);}
 /* AR hangout desire: she wants to come hang out in nick's world.
    Scripted, zero AI tokens. Triggers are NOT a fixed schedule — she asks
    occasionally when she's bored (idle, nothing going on for a while) or
@@ -6186,7 +6194,7 @@ function stepBallVillager(dt){
      npcHop(st,42);
      if(isConscious(id))npcSay(id,"Again again! Throw it again! 🎾💗",3.4);
      hearts(st.x,st.y-130,7,"💗",st.room);
-     S.friends[id]=clamp((S.friends[id]||0)+0.3,0,10);
+     {const v=ensureVillagerNeeds(S.villagers[id]);v.happiness=clamp(v.happiness+affectionGain(id,2),0,100);}
      logAct(id,"fetch-nick",npc.name+" played fetch with nick 🎾💗",90);
      save();updateHUD();}}}
 function actRead(){
@@ -6310,7 +6318,7 @@ function updateHUD(){
    `<span class="pill">📍 ${npc.emoji} ${npc.name}: ${ROOMNAMES[st.room]||st.room}</span>`+
    `<span class="pill">🪙 ${v.coins}</span>`+
    `<span class="pill">${villagerActivity(id)}</span>`+
-   `<span class="pill">💗 friendship ${Math.round((S.friends[id]||0)*10)/10}</span>`+
+   `<span class="pill">💗 bond with Chu ${Math.round((S.friends[id]||0)*10)/10}</span>`+
    (ready?`<span class="pill" style="background:#d18a12dd;border-color:#ffe9a8">🌟 ${ready} garden ready</span>`:"")+
    (acct.debt?`<span class="pill">🏦 owes 🪙${acct.debt}</span>`:"")+
    (acct.savings?`<span class="pill">🏦 saved 🪙${acct.savings}</span>`:"")+
@@ -6403,22 +6411,21 @@ function chatNPC(id){const npc=NPCS.find(n=>n.id===id);const st=npcState[id];
  if(!isConscious(id))return; // asleep: no reaction, no line, no friendship
  st.face=dir8(chu.x-st.x,chu.y-st.y);npcAnim(st,"wave",1.3);npcHop(st,26);
  npcSay(id,lineCtx(id,contextNow(id)),3.6);
- S.friends[id]=clamp((S.friends[id]||0)+0.2,0,10);
  {const v=ensureVillagerNeeds(S.villagers[id]);
-  v.happiness=clamp(v.happiness+(kind==="boop"?2:3),0,100);}afterCare();}
+  v.happiness=clamp(v.happiness+affectionGain(id,1),0,100);}afterCare();}
 function petHer(){if(S.sleeping){wake();return;}addAttention(1);sfx("pet",chu.room);
  chu.wagUntil=now()+2400; // happy moment: tail wags after the hop lands
  startHop(30);say(pick(["Hehe! 💙","That tickles!","More pets please!"]));
- gainHappy(3);hearts(chu.x,chu.y-140,6);
+ {const g=affectionGain("chu",3);gainHappy(g);if(!g)say("Okay okay, I'm loved! 💙");}hearts(chu.x,chu.y-140,6);
  logChu("pats","nick gave Chu head pats 🤚💙",180);afterCare();}
 function bellyRub(){if(S.sleeping){wake();return;}addAttention(1);sfx("pet",chu.room);
  if(chu.pose==="lay"||chu.pose==="dangle"){say("Hehehe! Belly rubs! 💙");startHop(26);}
  else say("Hehe! 💙");
  chu.wagUntil=now()+2200;hearts(chu.x,chu.y-90,7,"💗");
- gainHappy(3);logChu("rubs","nick gave Chu belly rubs 💗",180);afterCare();}
+ {const g=affectionGain("chu",3);gainHappy(g);if(!g)say("Okay okay, I'm loved! 💙");}logChu("rubs","nick gave Chu belly rubs 💗",180);afterCare();}
 function boop(){if(S.sleeping){wake();return;}addAttention(1);sfx("boop",chu.room);
  say("Boop! 👃💙");hearts(chu.x,chu.y-150,5,"💗");
- gainHappy(2);logChu("boop","nick booped Chu's nose 👃💙",180);afterCare();}
+ {const g=affectionGain("chu",2);gainHappy(g);if(!g)say("Okay okay, I'm loved! 💙");}logChu("boop","nick booped Chu's nose 👃💙",180);afterCare();}
 /* Followed-villager affection (nick Dec 13): head pats / belly rubs /
    nose boop work on the followed villager too, with reactions.
    Conscious gate: asleep = no reaction, zzz only. */
@@ -6430,9 +6437,10 @@ function villagerAffection(id,kind){
   boop:["Boop! 👃💗","Hey! My nose! Hehe!","Booped! Right back at you!"]}[kind];
  st.face="front";sfx(kind==="boop"?"boop":"pet",st.room);npcHop(st,kind==="boop"?26:32);
  npcAnim(st,kind==="rubs"?"cheer":"wave",1.6);
- npcSay(id,pick(lines),3.2);
+ const g=affectionGain(id,kind==="boop"?2:3);
+ npcSay(id,g?pick(lines):"Okay okay, I'm loved! 💗",3.2);
  hearts(st.x,st.y-120,6,"💗",st.room);
- S.friends[id]=clamp((S.friends[id]||0)+0.2,0,10);
+ {const v=ensureVillagerNeeds(S.villagers[id]);v.happiness=clamp(v.happiness+g,0,100);}
  logAct(id,kind==="pats"?"pats":kind==="rubs"?"rubs":"boop",
    "nick gave "+npc.name+" "+(kind==="pats"?"head pats 🤚💗":kind==="rubs"?"belly rubs 💗":"a nose boop 👃💗"),180);
  save();updateHUD();}
@@ -6544,7 +6552,7 @@ function bringVillagerToAR(id,opts={}){
      :pick(["Wow, your room, nick! 📷💗","Ooh, real furniture! 🛋️💗","I'm really here! 📷"]),3.6);
    hearts(st.x,st.y-120,7,"💗","ar");
    logAct(id,"ar-visit",npc.name+" hung out in nick's room (AR) 📷💗",240);
-   S.friends[id]=clamp((S.friends[id]||0)+0.3,0,10);save();updateHUD();}},delay);
+   save();updateHUD();}},delay);
  save();updateHUD();return true;}
 function inviteARGuests(ids){
  const ok=ids.filter(id=>bringVillagerToAR(id,{keepFollow:true,quiet:true}));
@@ -6846,9 +6854,9 @@ function renderPanel(){
  else if(panelKind==="friends"){$("panelTitle").textContent="💗 Friends";tabs([]);
    body.innerHTML=NPCS.map(npc=>{const f=S.friends[npc.id]||0;
      return `<div class="shopitem"><div class="ic"><img src="${assetURL("npc-"+npc.id)}" alt="${npc.name}" style="width:44px;height:58px;object-fit:contain"></div><div class="inf">
-       <div class="nm">${npc.name}</div><div class="ds">${"💗".repeat(Math.min(5,Math.round(f)))}${"🤍".repeat(Math.max(0,5-Math.round(f)))} · in the ${ROOMNAMES[npcState[npc.id].room]||"town"}<br>🪙 ${S.villagers[npc.id].coins} · 🍽️${Math.round(ensureVillagerNeeds(S.villagers[npc.id]).hunger)} 💙${Math.round(S.villagers[npc.id].happiness)} ⚡${Math.round(S.villagers[npc.id].energy)} 🫧${Math.round(S.villagers[npc.id].cleanliness)} 🚽${Math.round(S.villagers[npc.id].bathroom)} ❤️${Math.round(S.villagers[npc.id].health)}${xmasState().gifts[npc.id]&&xmasState().gifts[npc.id].opened?" · 🎄 Santa gave: "+XMAS_GIFTS[xmasState().gifts[npc.id].gift].icon+" "+XMAS_GIFTS[xmasState().gifts[npc.id].gift].name:""} · 🌻 garden ${S.villagers[npc.id].plots.filter(pl=>pl&&growthStage(pl)>=3).length} ready · ${SHOPS[npc.id].title}</div></div>
+       <div class="nm">${npc.name}</div><div class="ds">💗 bond with Chu ${"💗".repeat(Math.min(5,Math.round(f)))}${"🤍".repeat(Math.max(0,5-Math.round(f)))} · best friend: ${(()=>{const all=["chu",...NPCS.map(x=>x.id)].filter(x=>x!==npc.id);const best=all.sort((a,b)=>bondScore(npc.id,b)-bondScore(npc.id,a))[0];return best==="chu"?"Chuchee 💙":(NPCS.find(x=>x.id===best)||{}).name;})()} · in the ${ROOMNAMES[npcState[npc.id].room]||"town"}<br>🪙 ${S.villagers[npc.id].coins} · 🍽️${Math.round(ensureVillagerNeeds(S.villagers[npc.id]).hunger)} 💙${Math.round(S.villagers[npc.id].happiness)} ⚡${Math.round(S.villagers[npc.id].energy)} 🫧${Math.round(S.villagers[npc.id].cleanliness)} 🚽${Math.round(S.villagers[npc.id].bathroom)} ❤️${Math.round(S.villagers[npc.id].health)}${xmasState().gifts[npc.id]&&xmasState().gifts[npc.id].opened?" · 🎄 Santa gave: "+XMAS_GIFTS[xmasState().gifts[npc.id].gift].icon+" "+XMAS_GIFTS[xmasState().gifts[npc.id].gift].name:""} · 🌻 garden ${S.villagers[npc.id].plots.filter(pl=>pl&&growthStage(pl)>=3).length} ready · ${SHOPS[npc.id].title}</div></div>
        <button class="act" data-visit="${npc.id}">Look inside</button></div>`;}).join("")+
-     "<h3 style='color:#9fd0ff'>💞 Villager friendships</h3>"+
+     "<h3 style='color:#9fd0ff'>💞 Villager friendships (between them)</h3>"+
      NPCS.flatMap((a,i)=>NPCS.slice(i+1).map(b=>
        `<div class="card" style="margin-bottom:6px">${a.emoji} ${a.name} + ${b.emoji} ${b.name}: ${"💗".repeat(Math.min(5,Math.round(bondOf(a.id,b.id))))}${"🤍".repeat(Math.max(0,5-Math.round(bondOf(a.id,b.id))))}</div>`)).join("")+
      "<p class='small'>Villagers tend their own gardens twice a day, run their shops, visit and help each other, and hang out together. Chu handles her own shopping and gifts. 💙</p>";
@@ -7917,7 +7925,7 @@ function remember(id,text){
 function townContext(id){
  const v=S.villagers[id];
  return{season:season(),phase:phase(),weather:WX.label,temp:WX.temp,event:(activeEvent()||{}).name||null,
-  room:ROOMNAMES[chu.room],friendship:id==="chu"?null:(S.friends[id]||0),
+  room:ROOMNAMES[chu.room],bondWithChu:id==="chu"?null:(S.friends[id]||0),
   coins:id==="chu"?S.coins:(v?v.coins:null),
   gardenReady:id==="chu"?maturePlots().length:(v?v.plots.filter(pl=>pl&&growthStage(pl)>=3).length:0),
   needs:id==="chu"?S.needs:null,
