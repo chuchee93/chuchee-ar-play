@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.14";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.15";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -22,17 +22,17 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chuchee">
-<link rel="manifest" href="manifest.webmanifest?v=1.35.14">
-<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.14" fetchpriority="high">
-<link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.14" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.14" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.14" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-1170x2532.jpg?v=1.35.14" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="apple-touch-startup-image" href="assets/startup-1290x2796.jpg?v=1.35.14" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
-<link rel="icon" href="favicon.ico?v=1.35.14" sizes="any">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.35.14">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=1.35.14">
-<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=1.35.14">
+<link rel="manifest" href="manifest.webmanifest?v=1.35.15">
+<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.15" fetchpriority="high">
+<link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.15" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.15" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.15" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-1170x2532.jpg?v=1.35.15" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="apple-touch-startup-image" href="assets/startup-1290x2796.jpg?v=1.35.15" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
+<link rel="icon" href="favicon.ico?v=1.35.15" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=1.35.15">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=1.35.15">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=1.35.15">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#10233f;font-family:"Baloo 2","Comic Sans MS",system-ui,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -125,7 +125,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.14";
+const W=420,H=760,VERSION="1.35.15";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -141,30 +141,36 @@ const rnd=(a,b)=>a+Math.random()*(b-a);
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const now=()=>Date.now();
 /* ---------- data ---------- */
+/* Grow times 1-4 days (nick, Dec 14: "Keep days, but faster"):
+   fast 1d, everyday 2d, slower 3d, premium 4d. Profit/day kept
+   in a sane band; strawberry/frostberry/snowdrop sell trimmed
+   so the fast crops don't strictly dominate. Dry penalty is
+   0.25d per missed watering (max 0.5d/day) — on a 1-day crop
+   missing both waterings stretches it by half, still meaningful. */
 const CROPS=[
-{id:"strawberry",name:"Strawberry",icon:"🍓",seed:8,sell:22,days:2,seasons:["spring","summer"]},
-{id:"tomato",name:"Tomato",icon:"🍅",seed:9,sell:26,days:3,seasons:["spring","summer"]},
-{id:"carrot",name:"Carrot",icon:"🥕",seed:6,sell:16,days:2,seasons:["spring","fall"]},
-{id:"corn",name:"Corn",icon:"🌽",seed:10,sell:30,days:4,seasons:["summer"]},
-{id:"pumpkin",name:"Pumpkin",icon:"🎃",seed:14,sell:48,days:5,seasons:["fall"]},
-{id:"blueberry",name:"Blueberry",icon:"🫐",seed:12,sell:36,days:4,seasons:["summer"]},
-{id:"potato",name:"Potato",icon:"🥔",seed:7,sell:19,days:3,seasons:["spring","fall"]},
-{id:"wheat",name:"Wheat",icon:"🌾",seed:6,sell:17,days:3,seasons:["spring","summer","fall"]},
-{id:"melon",name:"Melon",icon:"🍈",seed:15,sell:52,days:6,seasons:["summer"]},
-{id:"pepper",name:"Pepper",icon:"🫑",seed:9,sell:27,days:3,seasons:["summer","fall"]},
-{id:"frostberry",name:"Frost Berry",icon:"❄️",seed:14,sell:46,days:4,seasons:["winter"]},
-{id:"kale",name:"Kale",icon:"🥬",seed:7,sell:22,days:3,seasons:["fall","winter"]},
-{id:"winterwheat",name:"Winter Wheat",icon:"🌾",seed:6,sell:20,days:4,seasons:["fall","winter"]},
-{id:"snowpea",name:"Snow Pea",icon:"🫛",seed:8,sell:26,days:3,seasons:["winter","spring"]}];
+{id:"strawberry",name:"Strawberry",icon:"🍓",seed:8,sell:18,days:1,seasons:["spring","summer"]},
+{id:"tomato",name:"Tomato",icon:"🍅",seed:9,sell:26,days:2,seasons:["spring","summer"]},
+{id:"carrot",name:"Carrot",icon:"🥕",seed:6,sell:16,days:1,seasons:["spring","fall"]},
+{id:"corn",name:"Corn",icon:"🌽",seed:10,sell:30,days:3,seasons:["summer"]},
+{id:"pumpkin",name:"Pumpkin",icon:"🎃",seed:14,sell:48,days:4,seasons:["fall"]},
+{id:"blueberry",name:"Blueberry",icon:"🫐",seed:12,sell:36,days:3,seasons:["summer"]},
+{id:"potato",name:"Potato",icon:"🥔",seed:7,sell:19,days:2,seasons:["spring","fall"]},
+{id:"wheat",name:"Wheat",icon:"🌾",seed:6,sell:17,days:2,seasons:["spring","summer","fall"]},
+{id:"melon",name:"Melon",icon:"🍈",seed:15,sell:52,days:4,seasons:["summer"]},
+{id:"pepper",name:"Pepper",icon:"🫑",seed:9,sell:27,days:2,seasons:["summer","fall"]},
+{id:"frostberry",name:"Frost Berry",icon:"❄️",seed:14,sell:40,days:3,seasons:["winter"]},
+{id:"kale",name:"Kale",icon:"🥬",seed:7,sell:22,days:2,seasons:["fall","winter"]},
+{id:"winterwheat",name:"Winter Wheat",icon:"🌾",seed:6,sell:20,days:3,seasons:["fall","winter"]},
+{id:"snowpea",name:"Snow Pea",icon:"🫛",seed:8,sell:26,days:2,seasons:["winter","spring"]}];
 const FLOWERS=[
-{id:"daisy",name:"Daisy",icon:"🌼",seed:5,sell:15,days:2,seasons:["spring","summer","fall"]},
-{id:"tulip",name:"Tulip",icon:"🌷",seed:8,sell:24,days:3,seasons:["spring"]},
-{id:"sunflower",name:"Sunflower",icon:"🌻",seed:9,sell:28,days:4,seasons:["summer","fall"]},
+{id:"daisy",name:"Daisy",icon:"🌼",seed:5,sell:15,days:1,seasons:["spring","summer","fall"]},
+{id:"tulip",name:"Tulip",icon:"🌷",seed:8,sell:24,days:2,seasons:["spring"]},
+{id:"sunflower",name:"Sunflower",icon:"🌻",seed:9,sell:28,days:3,seasons:["summer","fall"]},
 {id:"rose",name:"Rose",icon:"🌹",seed:12,sell:38,days:4,seasons:["spring","summer"]},
-{id:"lavender",name:"Lavender",icon:"🪻",seed:10,sell:32,days:4,seasons:["summer"]},
-{id:"bluebell",name:"Bluebell",icon:"🔔",seed:8,sell:25,days:3,seasons:["spring"]},
-{id:"blossom",name:"Cherry Blossom",icon:"🌸",seed:13,sell:42,days:5,seasons:["spring"]},
-{id:"snowdrop",name:"Snowdrop",icon:"🪷",seed:9,sell:30,days:3,seasons:["winter","spring"]}];
+{id:"lavender",name:"Lavender",icon:"🪻",seed:10,sell:32,days:3,seasons:["summer"]},
+{id:"bluebell",name:"Bluebell",icon:"🔔",seed:8,sell:25,days:2,seasons:["spring"]},
+{id:"blossom",name:"Cherry Blossom",icon:"🌸",seed:13,sell:42,days:4,seasons:["spring"]},
+{id:"snowdrop",name:"Snowdrop",icon:"🪷",seed:9,sell:26,days:2,seasons:["winter","spring"]}];
 const ALLPLANTS=[...CROPS.map(c=>({...c,kind:"crop"})),...FLOWERS.map(c=>({...c,kind:"flower"}))];
 /* Foraged ingredients: wild berries from bushes (spring-fall) and honey
    from tree beehives (spring+summer). Not plantable — picked in the
@@ -809,6 +815,130 @@ async function fetchAlerts(){
 fetchAlerts();setInterval(fetchAlerts,5*60*1000);
 const tornadoState=()=>WXALERT.expires&&now()>WXALERT.expires?null:WXALERT.tornado;
 const isHailing=()=>WX.code===96||WX.code===99||(WXALERT.hail&&(!WXALERT.expires||now()<WXALERT.expires));
+
+/* ---------- storm behavior (nick, Dec 14) ----------
+   Thunderstorm: everyone awake picks a friend by bond and hangs
+   out together at the friend's home (couch, comfort lines,
+   memories) for the storm. Hail / tornado warning: everyone
+   bunkers down indoors — own home, or a friend's if already
+   there — fearful lines, nobody outdoors. All-clear: relieved
+   lines + memories, normal life resumes. Sleepers stay
+   unconscious (lightning-wake rule aside); duty staff shelter
+   inside their business; closed businesses stay empty. */
+const STORM_COMFORT={
+ chu:["Storm buddies! Hold my paw when it booms. 💙🌩️","Thunder's less scary with you here."],
+ mochi:["Mrrp… sit close. Thunder can't get us on the couch.","Storm cuddles are the best cuddles."],
+ clover:["Ears down, friend near. I can do this. 🐰","You make the thunder sound smaller."],
+ pip:["No flying in this. Perch-and-cuddle weather. 🐦","Sing soft with me till the storm passes?"],
+ bramble:["Shop's shut, storm's on, friend's here. 🦊","Foxes weather storms better together."],
+ penny:["Storm protocol: couch, friend, cocoa. Hoo. 🦉","I've tallied the thunder. It owes us quiet."],
+ juniper:["A storm chapter, read together. 📚🌩️","Stories sound braver with a friend beside me."]};
+const BUNKER_FEAR={
+ hail:{chu:"Hail!! Ice falling from the sky — stay inside! 😖🧊",
+  mochi:"Mrrp!! Ice rocks on the roof! Under the blanket!",
+  clover:"Eep eep! Hail! My ears say hide! 🐰🧊",
+  pip:"Ice pellets! Wings tucked, staying in! 😖",
+  bramble:"Hail on the roof — nobody's going out in that. 🦊",
+  penny:"Hoo! Hail. Windows watched, door shut. 🦉🧊",
+  juniper:"Hail like thrown marbles… I'll stay by the window. 😖"},
+ tornado:{chu:"Tornado warning… please don't come this way. 😖🌪️",
+  mochi:"Mrrp… bunker time. Blanket fort, now.",
+  clover:"Tornado?! Huddle huddle huddle! 🐰🌪️",
+  pip:"The sky is swirling… staying low, staying in. 😖",
+  bramble:"Warning's up. Inside, away from windows, together. 🦊",
+  penny:"Hoo… tornado warning. Everyone accounted for indoors. 🦉",
+  juniper:"Watching the funnel from far away… please pass us by. 😖"}};
+const ALL_CLEAR_LINES={
+ chu:"It's over… we're okay. Deep breath. 💙",mochi:"Mrrp… quiet again. Phew.",
+ clover:"All clear! Ears up again! 🐰💗",pip:"The sky calmed down. Tweet of relief. 🐦",
+ bramble:"Storm's passed, shop still standing. 🦊",penny:"All clear, duly noted. Hoo. 🦉",
+ juniper:"The scary chapter ends. We're all here. 📚💗"};
+let stormMode=null,stormPairedAt=0;const bunkerAt={};
+const bondScore=(a,b)=>a==="chu"?(S.friends[b]||0):b==="chu"?(S.friends[a]||0):bondOf(a,b);
+function stormBehaviorTick(){
+ const mode=tornadoState()==="warning"?"tornado":isHailing()?"hail"
+  :isStorm()?"storm":null;
+ if(mode!==stormMode){
+  const was=stormMode;stormMode=mode;
+  if((was==="hail"||was==="tornado")&&mode!=="hail"&&mode!=="tornado"
+     &&!isBedtime()){
+   for(const id of ALL_IDS){if(!isConscious(id))continue;
+    actorOf(id).bunkerUntil=0;
+    if(id==="chu"){chu.scaredUntil=0;say(ALL_CLEAR_LINES.chu,3.6);}
+    else npcSay(id,ALL_CLEAR_LINES[id],3.6);
+    logAct(id,"all-clear",CHARNAME[id]+" breathed easy when the "
+     +(was==="hail"?"hail":"tornado warning")+" passed 😌",720);}
+  }
+  if(mode==="storm")stormPairedAt=0;
+ }
+ if(!mode||isBedtime())return;
+ if(mode==="storm"){
+  if(now()-stormPairedAt<25*60e3)return;
+  const free=ALL_IDS.filter(id=>isConscious(id)&&!onDuty(id)
+   &&!committed(id)&&!actorOf(id).travel&&actorOf(id).room!=="ar");
+  if(free.length<2)return;
+  stormPairedAt=now();
+  const pairs=[],pool=[...free];
+  while(pool.length>=2){
+   let best=null,bs=-1;
+   for(let i=0;i<pool.length;i++)for(let j=i+1;j<pool.length;j++){
+    const sc=bondScore(pool[i],pool[j]);
+    if(sc>bs){bs=sc;best=[pool[i],pool[j]];}}
+   pairs.push(best);
+   pool.splice(pool.indexOf(best[0]),1);
+   pool.splice(pool.indexOf(best[1]),1);}
+  for(const[a,b]of pairs){
+   const host=b==="chu"||(a!=="chu"&&Math.random()<0.5)?b:a;
+   const guest=host===a?b:a;
+   actorOf(guest).stormHangoutUntil=now()+40*60e3;
+   actorOf(host).stormHangoutUntil=now()+40*60e3;
+   if(startCouch(guest,host,host,pick(["cuddle","read","relax"]),35)){
+    setTimeout(()=>{if(isConscious(guest)){
+      if(guest==="chu")say(pick(STORM_COMFORT.chu),3.8);
+      else npcSay(guest,pick(STORM_COMFORT[guest]),3.8);}},4000);
+    log(CHARNAME[guest]+" rode out the thunderstorm with "
+     +CHARNAME[host]+" 🌩️💗",[guest,host]);}}
+  if(pool.length===1&&pairs.length){ // odd one out joins a hangout
+   const odd=pool[0],[pa,pb]=pairs[0];
+   const host=pb==="chu"?pb:pa;
+   actorOf(odd).stormHangoutUntil=now()+40*60e3;
+   const room=host==="chu"?"living":NPCS.find(n=>n.id===host).home;
+   if(odd==="chu")chuGo(room,[300,470],null,{purpose:"storm hangout"});
+   else{const st=npcState[odd];
+    st.visitUntil=Math.max(st.visitUntil||0,now()+40*60e3);
+    npcGo(NPCS.find(n=>n.id===odd),room,[300,470],null,
+     {purpose:"storm hangout"});}
+   setTimeout(()=>{if(isConscious(odd)){
+     if(odd==="chu")say(pick(STORM_COMFORT.chu),3.8);
+     else npcSay(odd,pick(STORM_COMFORT[odd]),3.8);}},5000);
+   log(CHARNAME[odd]+" joined "+CHARNAME[pa]+" & "+CHARNAME[pb]
+    +" to ride out the thunderstorm 🌩️💗",[odd,pa,pb]);}
+  return;
+ }
+ for(const id of ALL_IDS){
+  if(!isConscious(id))continue;
+  const a=actorOf(id);
+  if(a.room==="ar")continue;
+  if(OUTDOOR_ROOMS.includes(a.room)){
+   if(id==="chu"){chu.scaredUntil=now()+10*60e3;
+    if(!chu.travel)chuGo("living",[240,470],null,{purpose:"bunker home"});}
+   else if(!a.travel){const npc=NPCS.find(n=>n.id===id);
+    npcGo(npc,npc.home,[240,470],null,{purpose:"bunker home"});}
+  }else if(id!=="chu"&&!onDuty(id)&&!isFriendRoom(a.room)&&!a.travel
+     &&!["shop","bank","library"].includes(a.room)){
+   const npc=NPCS.find(n=>n.id===id);
+   npcGo(npc,npc.home,[240,470],null,{purpose:"bunker home"});
+  }
+  a.bunkerUntil=now()+10*60e3;
+  if(now()-(bunkerAt[id]||0)>10*60e3){bunkerAt[id]=now();
+   if(id==="chu"){chu.scaredUntil=now()+10*60e3;
+    say(BUNKER_FEAR[mode].chu,4);}
+   else{npcSay(id,BUNKER_FEAR[mode][id],4);
+    npcAnim(a,"flavor",2);hearts(a.x,a.y-116,3,"😖",a.room);}
+   logAct(id,"bunker-"+mode,CHARNAME[id]+" bunkered down indoors "
+    +"during the "+(mode==="hail"?"hail":"tornado warning")+" 😖",720);}
+ }
+}
 function snowState(){
  if(!S.snowCover)S.snowCover={cover:(S.snowmen&&Object.keys(S.snowmen.built||{}).length)?1:0,
    meltDays:0,lastDay:etDay(),lastSnowDay:null};
@@ -2093,6 +2223,7 @@ function bizCloseTick(dt){bizSweepT-=dt;if(bizSweepT>0)return;bizSweepT=1;
 function emotion(){
  const n=S.needs;
  if(S.sleeping||chu.pose==="sleep")return"sleepy";
+ if(chu.scaredUntil>now())return"sad";
  if(n.bathroom>85)return"urgent";
  if(n.hunger<25)return"hungry";
  if(n.energy<22)return"sleepy";
@@ -6758,9 +6889,11 @@ function villagerRoutine(){
  const h=etParts().hour;
  if(isBedtime()){enforceBedtime();return;}
  for(const npc of NPCS)npcState[npc.id].sleeping=false; // morning: conscious
- if(isStorm()||tornadoState()==="warning"){ // storm/tornado warning: everyone walks home and stays inside
+ if(isStorm()||tornadoState()==="warning"||isHailing()){ // storm/hail/tornado: inside, nobody outdoors
    for(const npc of NPCS){const st=npcState[npc.id];
-     if(friendIdOf(st.room)!==npc.id&&!st.travel){
+     const stayPut=st.stormHangoutUntil>now()
+       ||((tornadoState()==="warning"||isHailing())&&isFriendRoom(st.room));
+     if(!stayPut&&friendIdOf(st.room)!==npc.id&&!st.travel){
        logAct(npc.id,"storm-home",npc.name+" hurried home from the storm 🌩️🏠",720);
        npcGo(npc,npc.home,[240,470],null,{purpose:"home from storm"});}}
    return;}
@@ -8751,7 +8884,7 @@ function autonomy(dt){
  autoT-=dt;wanderT-=dt;
  if(wanderT<=0){wanderT=rnd(300,600);
    // wander between areas on her own
-   const dests=phase()==="night"||isStorm()||tornadoState()==="warning"?["bedroom","living"]:
+   const dests=phase()==="night"||isStorm()||tornadoState()==="warning"||isHailing()?["bedroom","living"]:
      isRaining()?["living","kitchen","bedroom"]:["garden","park","town","easttown","libraryrow","living","kitchen"];
    if(isStorm()&&["garden","park","town","easttown","libraryrow"].includes(chu.room))
      say("Thunderstorm! Heading inside 🌩️🏠");
@@ -9820,7 +9953,7 @@ function loop(t){
  if(chu.path.length&&!S.sleeping)sfx("step",chu.room);
  stepPhysics(dt);stepBall(dt);
  travelTick(chu,dt,true);
- bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);xmasTick(dt);eventsTick(dt);bandTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);
+ bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);stormBehaviorTick();xmasTick(dt);eventsTick(dt);bandTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);
  decayT+=dt;if(decayT>20){decayT=0;applyDecay();stormRoll();}
  hudT+=dt;if(hudT>2){hudT=0;updateHUD();checkMatureCrops();}
  xrTick(dt);arGuestsTick(dt); // tracked AR + guests (desires/play/fetch)
