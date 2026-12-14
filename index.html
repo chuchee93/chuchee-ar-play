@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.21";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.22";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -34,8 +34,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chuchee">
-<link rel="manifest" href="manifest.webmanifest?v=1.35.21">
-<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.21" fetchpriority="high">
+<link rel="manifest" href="manifest.webmanifest?v=1.35.22">
+<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.22" fetchpriority="high">
 <link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.17" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.17" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.17" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
@@ -137,7 +137,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.21";
+const W=420,H=760,VERSION="1.35.22";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -765,12 +765,12 @@ function wxLabel(c){if(c===0)return["Clear","☀️"];if(c<=2)return["Partly clo
 async function fetchWeather(){try{
  // hourly Clinton forecast: in-game rain/snow/storms start and stop with
  // the real precipitation duration, not all day from one rainy reading
- const r=await fetch("https://api.open-meteo.com/v1/forecast?latitude=34.9985&longitude=-78.3236&current=temperature_2m,weather_code,precipitation&hourly=precipitation,weather_code,precipitation_probability,snowfall&forecast_days=2&past_days=3&temperature_unit=fahrenheit&timezone=America%2FNew_York");
+ const r=await fetch("https://api.open-meteo.com/v1/forecast?latitude=34.9985&longitude=-78.3236&current=temperature_2m,weather_code,precipitation,snowfall&hourly=precipitation,weather_code,precipitation_probability,snowfall,temperature_2m&forecast_days=2&past_days=3&temperature_unit=fahrenheit&timezone=America%2FNew_York");
  const j=await r.json();const c=j.current.weather_code;const[l,i]=wxLabel(c);
- const hourly=(j.hourly?.time||[]).map((t,k)=>({t,precip:j.hourly.precipitation[k]||0,code:j.hourly.weather_code[k],prob:j.hourly.precipitation_probability?.[k]??null,snowfall:j.hourly.snowfall?.[k]||0}));
- try{snowCoverTick();}catch(e){}
+ const hourly=(j.hourly?.time||[]).map((t,k)=>({t,precip:j.hourly.precipitation[k]||0,code:j.hourly.weather_code[k],prob:j.hourly.precipitation_probability?.[k]??null,snowfall:j.hourly.snowfall?.[k]||0,temp:j.hourly.temperature_2m?.[k]??null}));
  WX={temp:Math.round(j.current.temperature_2m),code:c,label:l,icon:i,
-     precip:j.current.precipitation||0,hourly};}catch(e){}}
+     precip:j.current.precipitation||0,snowfallNow:j.current.snowfall||0,currentKnown:true,hourly};
+ try{snowCoverTick();}catch(e){}}catch(e){}}
 fetchWeather();setInterval(fetchWeather,15*60*1000);
 function wxNow(){ // forecast entry for the current Eastern hour
  if(!WX.hourly?.length)return null;
@@ -782,7 +782,11 @@ function isRaining(){const h=wxNow();
  if(h)return h.precip>0.02&&rainCode(h.code);
  return (WX.precip||0)>0.02&&rainCode(WX.code);}
 function isStorm(){const h=wxNow();return h?h.code>=95&&h.precip>0.02:WX.code>=95;}
-function isSnowing(){const h=wxNow();
+function isSnowing(){if(WX.temp!=null&&WX.temp>42)return false; // no snow at 63F
+ // nick's rule: ground snow only when it ACTUALLY starts snowing —
+ // the weather source's CURRENT condition, never forecast/probability.
+ if(WX.currentKnown)return snowCode(WX.code)&&((WX.precip||0)>0.02||(WX.snowfallNow||0)>0);
+ const h=wxNow();
  if(h)return h.precip>0.02&&snowCode(h.code);
  return (WX.precip||0)>0.02&&snowCode(WX.code);}
 /* ---------- weather-appropriate reactions + snow cover (nick, Dec 14) ----------
@@ -791,8 +795,8 @@ function isSnowing(){const h=wxNow();
    season (63F in winter is unusually warm), and a >=70% all-day
    precipitation forecast gets its own lines. Snow on the ground is
    NOT automatic in winter: it appears only when snow actually
-   falls / is forecast to fall, then melts over 3 sunny days
-   (snowmen with it). Persisted in the save. */
+   actually falls (observed, never forecast), then melts by
+   temperature/time — warm rain melts it fast. Persisted. */
 function wxForecastToday(hourly=WX.hourly){
  if(!hourly?.length)return null;
  const today=etDay(),day=hourly.filter(h=>h.t&&h.t.startsWith(today));
@@ -801,10 +805,20 @@ function wxForecastToday(hourly=WX.hourly){
  if(wet.length<day.length*0.7)return null; // >=70% chance, all day
  const type=wet.some(h=>h.code>=95)?"storm":wet.some(h=>snowCode(h.code)||(h.snowfall||0)>0)?"snow":"rain";
  return{type,prob:Math.round(Math.max(...wet.map(h=>h.prob||0))),hours:wet.length};}
-function snowfallToday(hourly=WX.hourly){
- if(!hourly?.length)return isSnowing();
- const today=etDay();
- return hourly.some(h=>h.t&&h.t.startsWith(today)&&((h.snowfall||0)>0.05||(snowCode(h.code)&&(h.prob??0)>=50))); }
+function currentHourKey(){const p=etParts();return p.year+"-"+String(p.month).padStart(2,"0")+"-"+String(p.day).padStart(2,"0")+"T"+String(p.hour%24).padStart(2,"0")+":00";}
+/* Observed snowfall ONLY: hourly entries at/before the current hour.
+   Forecast snow (future hours, probabilities) NEVER creates ground
+   snow (nick, Dec 14: snow on the ground at 63F in the rain). */
+function observedSnow(hourly=WX.hourly){
+ if(!hourly?.length)return null;
+ const key=currentHourKey();let last=null,last24=0,any=false;
+ for(const h of hourly){if(!h.t||h.t>key)continue; // future = forecast, ignore
+  const fell=(h.snowfall||0)>0.05||(snowCode(h.code)&&(h.precip||0)>0.02);
+  if(!fell)continue;any=true;last=h.t;
+  if(Date.parse(key)-Date.parse(h.t)<=864e5)last24+=h.snowfall||0.2;}
+ return{any,last,last24};}
+function snowfallToday(hourly=WX.hourly){const o=observedSnow(hourly);
+ return o?o.any:isSnowing();}
 function tempFeel(temp=WX.temp,sea=season()){
  if(temp==null)return"mild";
  if(sea==="winter")return temp>=60?"unusually-warm":temp>=50?"mild-winter":temp>=32?"cold":"freezing";
@@ -1256,28 +1270,42 @@ function ensureBait(id,done){
   if(buyBait(id,Math.random()<0.35)){done&&done();return;}}
  digWorms(id,done);}
 function snowState(){
- if(!S.snowCover)S.snowCover={cover:(S.snowmen&&Object.keys(S.snowmen.built||{}).length)?1:0,
-   meltDays:0,lastDay:etDay(),lastSnowDay:null};
+ if(!S.snowCover)S.snowCover={cover:0,meltDays:0,lastDay:etDay(),
+   lastSnowDay:null,lastTick:now()};
  return S.snowCover;}
 const snowCoverAmt=()=>clamp(snowState().cover||0,0,1);
 const snowOnGround=()=>snowCoverAmt()>=0.34;
-function snowCoverTick(forceDay){
- const st=snowState(),today=forceDay||etDay();
- if(isSnowing()||snowfallToday()){
-   if(st.cover<1||st.lastSnowDay!==today){st.cover=1;st.meltDays=0;st.lastSnowDay=today;save();}
-   st.lastDay=today;return st;}
- if(st.lastDay===today)return st;
- // offline catch-up: one melt step per elapsed day, judged by the
- // weather we can see now (sunny melts, rain melts faster, grey
- // cold days pause). Snow returning resets the melt above.
- const days=Math.max(1,Math.round((Date.parse(today)-Date.parse(st.lastDay))/864e5)||1);
- const kind=weatherKind(),sunny=["clear","partly"].includes(kind)&&(WX.temp==null||WX.temp>35);
- for(let i=0;i<days&&st.cover>0;i++){
-   if(sunny){st.cover=Math.max(0,st.cover-1/3);if(st.cover<0.01)st.cover=0;st.meltDays=(st.meltDays||0)+1;}
-   else if(kind==="rain"||kind==="storm")st.cover=Math.max(0,st.cover-0.5);}
- st.lastDay=today;
- if(st.cover<=0&&S.snowmen&&Object.keys(S.snowmen.built||{}).length){
-   S.snowmen.built={};log("The snowmen melted away in the sun 💧☃️");}
+function snowCoverTick(nowMs){
+ const st=snowState(),today=etDay(),t=nowMs||now();
+ const obs=observedSnow(),temp=WX.temp,kind=weatherKind();
+ const had=st.cover>0;
+ const recentSnow=obs&&obs.last&&Date.parse(currentHourKey())-Date.parse(obs.last)<=2*36e5;
+ if(isSnowing()||(recentSnow&&obs.last24>0.1)){
+   // real snow fell: cover by amount (patchy dusting vs full blanket)
+   const target=isSnowing()?1:obs.last24>=2?1:obs.last24>=0.5?0.65:0.4;
+   if(st.cover<target)st.cover=target;
+   st.meltDays=0;st.lastSnowDay=today;
+ }else if(obs&&!obs.any&&(temp==null||temp>35)){
+   // No observed snowfall in the past 3 days and it is above
+   // freezing: any saved cover is phantom/stale — clear it now.
+   st.cover=0;
+ }else if(st.cover>0){
+   // Continuous melt by elapsed real time + temperature (not one
+   // step per day): warm rain melts fast, cold grey days barely.
+   const hrs=Math.min(96,Math.max(0,(t-(st.lastTick||t))/36e5));
+   let rate=temp==null?0.01:temp<=32?0.002:temp<=40?0.012:
+     temp<=50?0.035:temp<=60?0.09:0.16; // cover fraction per hour
+   if(kind==="rain"||kind==="storm"||kind==="drizzle")rate*=2;
+   else if(kind==="clear"||kind==="partly")rate*=1.5;
+   st.cover=Math.max(0,st.cover-rate*hrs);
+   if(st.cover<0.01)st.cover=0;
+   // stale expiry: no new snow for 4+ days and above freezing
+   if(st.lastSnowDay&&temp!=null&&temp>32&&
+      Date.parse(today)-Date.parse(st.lastSnowDay)>4*864e5)st.cover=0;
+ }
+ st.lastTick=t;st.lastDay=today;
+ if(had&&st.cover<=0&&S.snowmen&&Object.keys(S.snowmen.built||{}).length){
+   S.snowmen.built={};log("The snowmen melted away 💧☃️");}
  save();return st;}
 /* ---------- needs decay (real time, offline, sleep-slowed) ---------- */
 var _etHourFmt=null;
