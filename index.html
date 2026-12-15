@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.31";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.32";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -34,8 +34,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chuchee">
-<link rel="manifest" href="manifest.webmanifest?v=1.35.31">
-<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.31" fetchpriority="high">
+<link rel="manifest" href="manifest.webmanifest?v=1.35.32">
+<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.32" fetchpriority="high">
 <link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.17" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.17" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.17" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
@@ -104,7 +104,7 @@ button.act.ghost{background:#ffffff1c}
 .card{background:#ffffff14;border:1.5px solid #ffffff33;border-radius:14px;padding:10px;font-size:14px;line-height:1.45}
 .card b{font-size:16px}
 #cropBanner{position:absolute;left:50%;top:calc(96px + env(safe-area-inset-top));transform:translateX(-50%);background:linear-gradient(145deg,#f5b93f,#d18a12);color:#3a2403;border:2.5px solid #fff;border-radius:16px;padding:9px 16px;font-weight:900;font-size:16px;z-index:11;display:none;max-width:92%;text-align:center;box-shadow:0 6px 18px #0007;cursor:pointer}
-#toast{position:absolute;left:50%;bottom:calc(126px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#10233fe8;border:2px solid #3f8cff;border-radius:14px;padding:8px 14px;font-weight:800;z-index:11;display:none;max-width:88%;text-align:center}
+#toast{position:absolute;left:50%;bottom:calc(126px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#10233fe8;border:2px solid #3f8cff;border-radius:14px;padding:8px 14px;font-weight:800;z-index:11;display:none;max-width:88%;text-align:center;pointer-events:none}
 #arbar{position:absolute;left:8px;right:92px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:7;display:none;flex-wrap:wrap;gap:6px}
 #arbar button{font-size:13px;padding:8px 10px}
 #arbar.collapsed{right:auto}
@@ -140,7 +140,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.31";
+const W=420,H=760,VERSION="1.35.32";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -2162,7 +2162,17 @@ const ROOMS={
  "friend-penny":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"ledger desk"],[18,536,80,104,"bookshelf"]],spots:{couch:[120,388],counter:[322,420]}},
  "friend-juniper":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"library desk"],[18,536,80,104,"bookshelf"]],spots:{couch:[120,388],counter:[322,420]}},
  ar:{indoor:false,colliders:[],spots:{}}};
-const PLOTPOS=Array.from({length:12},(_,i)=>[55+(i%4)*85,330+Math.floor(i/4)*105]);
+/* Garden grid tightened + shifted south (nick, Dec 15): spacing
+   80x88 (was 85x105), top row y=382 so soil top (356) clears the
+   fence (bottom 324) by 32px and mature crop tops (~331) clear it
+   too; scarecrow base (304) gets a wide visible gap. Bottom row
+   base 584 stays clear of the lantern (top 586), paw button and
+   door pills. Plot contents are by index, so saves carry over. */
+const PLOTPOS=Array.from({length:12},(_,i)=>[63+(i%4)*80,382+Math.floor(i/4)*88]);
+/* Stand spot beside a plot for tending: below-right, with the
+   right-hand column stepping further east so she never stands
+   inside the garden lantern collider (x 304-332). */
+const plotStand=(i,dy)=>{const[x,y]=PLOTPOS[i];return[x+(i%4===3?42:34),y+dy];};
 const VPLOTPOS=Array.from({length:6},(_,i)=>[75+(i%3)*135,370+Math.floor(i/3)*155]); // plots in the dedicated growing room
 /* Villager houses are real multi-room homes (nick, Dec 12): living/shop
    front room + kitchen + bathroom (sink/vanity/toilet/tub) + bedroom +
@@ -5230,10 +5240,10 @@ function drawRoom(){
    fenceRun(4,412,318);
    flowerBed(84,700,36);flowerBed(160,700,70);flowerBed(270,700,66);
    // scarecrow renders IN FRONT of the top-row crops behind it
-   // (nick Dec 15): depth 362 sits just south of the top plot row's
-   // base (354) and north of the second row, so kale leaves never
+   // (nick Dec 15): depth 414 sits just south of the top plot row's
+   // base (408) and north of the second row, so kale leaves never
    // cover its body, while south rows/actors still pass in front.
-   depthObj(362,()=>{ctx.fillStyle="#8a5a33";ctx.fillRect(207,278,6,26);ctx.fillRect(188,286,44,5);
+   depthObj(414,()=>{ctx.fillStyle="#8a5a33";ctx.fillRect(207,278,6,26);ctx.fillRect(188,286,44,5);
    ctx.font="22px serif";ctx.fillText("🎃",210,272);
    rr(194,282,32,22,7,"#5a7ac8");ctx.font="13px serif";ctx.fillText("🌾",190,292);ctx.fillText("🌾",230,292);});
    for(let i=0;i<12;i++){const[x,y]=PLOTPOS[i];const p=S.plots[i];
@@ -5246,7 +5256,7 @@ function drawRoom(){
      if(p){const pl=plantById(p.id);const st=growthStage(p);
        // her own seed / sprout / young / mature sprite, anchored on the soil
        const im=IMG["crop-"+p.id+"-"+st];
-       if(im)ctx.drawImage(im,x-44,y-64,88,88);
+       if(im)ctx.drawImage(im,x-38,y-52,76,76);
        else{ctx.font="30px serif";ctx.fillText(pl.icon,x,y-6);}
        if(p.withered){ctx.fillStyle="#1a1a1a66";rr(x-34,y-26,68,52,10,"#1a1a1a66");
          ctx.font="26px serif";ctx.fillText("🥀⚡",x,y-16);}
@@ -5255,7 +5265,7 @@ function drawRoom(){
          ctx.fillStyle=`rgba(26,14,4,${(moist-45)/55*0.42})`;ctx.fill();}
        if(st>=3){ // little floating stars above a mature crop
          const t=performance.now()/1000;
-         for(let k=0;k<3;k++){const sx=x-26+k*26,sy=y-66+Math.sin(t*2.2+k*2.1)*3;
+         for(let k=0;k<3;k++){const sx=x-26+k*26,sy=y-54+Math.sin(t*2.2+k*2.1)*3;
            ctx.globalAlpha=0.55+0.45*Math.sin(t*3.4+k*2.4);
            ctx.font=(13+(k===1?4:0))+"px serif";ctx.fillText("⭐",sx,sy);}
          ctx.globalAlpha=1;}
@@ -6545,9 +6555,10 @@ function actWater(plotIdx){
      const[x,y]=PLOTPOS[targets[i]];
      // stand below-right of the plot so the can spout (chu.x-34) is exactly
      // over the plant and the pour lands on it, not beside it
-     goTo(x+34,y+58);
+     const[sx,sy]=plotStand(targets[i],58);
+     goTo(sx,sy);
      const w=setInterval(()=>{if(chu.path.length===0){clearInterval(w);
-       chu.x=x+34;chu.y=y+58;chu.face="left";
+       chu.x=sx;chu.y=sy;chu.face="left";
        chu.waterTarget={x,y:y+12};
        setPose("water",1.6);sfx("water","garden");const p=S.plots[targets[i]];if(p)waterPlot(p);
        save();updateHUD();
@@ -6556,7 +6567,7 @@ function actWater(plotIdx){
 function actPlant(plotIdx,seedId){
  const pl=plantById(seedId);if(!pl)return;
  if(chu.room!=="garden"){const[x,y]=PLOTPOS[plotIdx];
-   chuGo("garden",[x,y+52],()=>actPlant(plotIdx,seedId));return;}
+   chuGo("garden",plotStand(plotIdx,52),()=>actPlant(plotIdx,seedId));return;}
  if(!pl.seasons.includes(season())){toast(pl.name+" can't grow in "+season()+"!");return;}
  if((S.inv.seeds[seedId]||0)<=0){toast("No "+pl.name+" seeds!");return;}
  S.inv.seeds[seedId]--;S.plots[plotIdx]={id:seedId,plantedAt:now(),moisture:rainWateringNow()?100:80,notified:false,waterDay:etDay(),waterCount:rainWateringNow()?2:0,rainDay:rainWateringNow()?etDay():undefined,dryPenalty:0};
@@ -6565,7 +6576,7 @@ function actHarvest(plotIdx){const p=S.plots[plotIdx];if(!p)return;
  const pl=plantById(p.id);
  if(growth(p)<1){toast(pl.name+" needs "+Math.ceil(pl.days-(now()-p.plantedAt)/864e5)+" more day(s)");return;}
  const[x,y]=PLOTPOS[plotIdx];
- chuGo("garden",[x,y+52],()=>{setPose("grab",1);S.plots[plotIdx]=null;
+ chuGo("garden",plotStand(plotIdx,52),()=>{setPose("grab",1);S.plots[plotIdx]=null;
    S.inv.produce[p.id]=(S.inv.produce[p.id]||0)+1;
    S.grown[p.id]=(S.grown[p.id]||0)+1;S.counts.harvest++;award("first-harvest");
    sfx("harvest","garden");say("Harvested "+pl.icon+" "+pl.name+"!");log("Chu harvested "+pl.name+" "+pl.icon,"chu");hearts(x,y-40,6,"✨","garden");afterCare();});}
@@ -9391,7 +9402,7 @@ function gardenAuto(){
  const withered=S.plots.findIndex(p=>p&&p.withered);
  if(withered>=0){say("I have to retill that plot! 🥀",3.2);
    const[x,y]=PLOTPOS[withered];busy(2);
-   chuGo("garden",[x,y+52],()=>{setPose("grab",1);S.plots[withered]=null;
+   chuGo("garden",plotStand(withered,52),()=>{setPose("grab",1);S.plots[withered]=null;
      log("Chu retiled a lightning-struck plot");afterCare();});
    return true;}
  if(plotsNeedingWater(S.plots).length){say("I have to water the garden! 💧🌱",3.2);
