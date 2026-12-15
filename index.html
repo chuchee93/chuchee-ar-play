@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.37";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.38";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -34,8 +34,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chuchee">
-<link rel="manifest" href="manifest.webmanifest?v=1.35.37">
-<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.37" fetchpriority="high">
+<link rel="manifest" href="manifest.webmanifest?v=1.35.38">
+<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.38" fetchpriority="high">
 <link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.17" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.17" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.17" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
@@ -140,7 +140,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.37";
+const W=420,H=760,VERSION="1.35.38";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -4900,7 +4900,7 @@ function pathStones(x0,y0,x1,y1){const d=Math.hypot(x1-x0,y1-y0),n=Math.max(2,Ma
    them stays behind. */
 
 /* Town Sell Stall: permanent universal sell point in the town square
-   lot — striped canopy, counter, crates of goods, price board, coin jar.
+   lot — striped canopy, counter, crates of goods, coin jar.
    Always buys, so nobody depends on a neighbour's coin purse. */
 function drawSellStall(){
  const cx=SELL_STALL.x;
@@ -4944,15 +4944,9 @@ function drawSellStall(){
  rr(cx-signW/2,492,signW,24,8,"#fff8ec");
  ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;ctx.strokeRect(cx-signW/2,492,signW,24);
  ctx.fillStyle="#17365e";
- ctx.fillText("🧺 Town Sell Stall",cx,505);
- ctx.fillStyle="#17365e";ctx.font="bold 10.5px sans-serif";
- const priceTxt=Object.entries(SELL_CATS).map(([c,ic])=>
-   ic.split(" ")[0]+Math.round(stallWobble(c)*100)+"%").join("  ");
- const boardW=Math.ceil(ctx.measureText(priceTxt).width)+22;
- rr(cx-boardW/2,620,boardW,20,6,"#fff8ecdd");
- ctx.strokeStyle="#8a5a33";ctx.strokeRect(cx-boardW/2,620,boardW,20);
- ctx.fillStyle="#17365e";
- ctx.fillText(priceTxt,cx,631);}
+ ctx.fillText("🧺 Town Sell Stall",cx,505);}
+ // sell-price % banner removed (nick, Dec 15) — prices still in
+ // the stall tap toast and Care Book
 function foregroundDecor(room){
  const items=[];
  const add=(y,fn)=>items.push({y,fn});
