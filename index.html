@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.38";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.39";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -34,8 +34,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chuchee">
-<link rel="manifest" href="manifest.webmanifest?v=1.35.38">
-<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.38" fetchpriority="high">
+<link rel="manifest" href="manifest.webmanifest?v=1.35.39">
+<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.39" fetchpriority="high">
 <link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.17" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.17" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.17" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
@@ -140,7 +140,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.38";
+const W=420,H=760,VERSION="1.35.39";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -3530,6 +3530,399 @@ function bandTick(dt){
      const performers=shuffled.slice(0,Math.random()<0.5?2:3);
      if(startBandPerformance("impromptu",performers))
        bandImpromptuCd=now()+rnd(2.5,5)*3600e3;}}}
+/* ---------- bandstand story nights (nick, Dec 15) ----------
+   Occasionally a villager tells a scripted tale from the bandstand
+   stage while the others stand in a listening arc at Paw Park.
+   Ratio (nick): ONE story per night max, never back-to-back nights
+   — a minimum 2-night cooldown after a story night, then ~40%
+   chance on an eligible evening (winter/drizzle cozy evenings a
+   little higher, summer a little lower), landing roughly 2 story
+   nights a week. Never on a band evening. Stories are in-world
+   tales, clearly stories — never fake events. Shuffle-bag rotation
+   in the save: no story repeats until the other 19 have been told.
+   Sleeping/napping villagers never attend, speak, or react. */
+const STORIES=[
+["lost-mitten","The Lost Mitten","pip","kindness",
+ ["Once, a little mouse lost her red mitten in the snow. ❄️",
+  "She looked under every fence post and frozen leaf.",
+  "A robin found it first — and lined his nest with it.",
+  "When the mouse shivered by, the robin felt his heart tug.",
+  "He gave it back, warm from the nest and smelling of pine.",
+  "So she knitted him a tiny scarf from the loose red yarn.",
+  "And all winter, the robin sang her home through the snow."],
+ ["The robin giving it back warmed my heart! 🐦","A scarf for a mitten — fair and kind. 🧣","I would knit that mouse two mittens!","Warm nest, warm heart.","Winter is kinder with friends."]],
+["pond-moon","The Moon in the Pond","chu","moon",
+ ["A young pup once tried to catch the moon in the pond. 🌕",
+  "Every night she pounced, and every night it rippled away.",
+  "An old turtle said, some things are for looking, not keeping.",
+  "So the pup sat still, and the moon sat still with her.",
+  "Fireflies came, then frogs, then all her friends.",
+  "She never did catch the moon, not once.",
+  "But she caught every friend she ever needed, right there."],
+ ["She caught her friends instead! 💙","Our pond moon is just like that. 🌕","Sitting still is the hardest trick.","The turtle was wise.","Friends around the pond, always."]],
+["bakers-star","The Baker's Star","mochi","baking",
+ ["A baker cat rose before dawn every single day. 🐱",
+  "She baked by starlight so the town woke to warm bread.",
+  "One morning her oven would not light, not even a spark.",
+  "She sat in the dark and worried the town would go hungry.",
+  "Then, one by one, windows lit — neighbours bringing candles.",
+  "They baked together, and it was the best bread ever.",
+  "Now she leaves one loaf on the sill, for whoever needs light."],
+ ["Neighbours with candles… mrrp, yes. 🕯️","The best bread is shared bread! 🍞","One loaf on the sill, always.","Candlelight baking sounds cozy.","Warm bread, warm town."]],
+["fox-bridge","The Fox and the Bridge","bramble","trickster",
+ ["A clever fox once charged tolls at the little bridge. 🦊",
+  "One berry to cross, two if you looked in a hurry!",
+  "A small bunny paid with a story instead of a berry.",
+  "The fox laughed — then listened — then forgot the toll.",
+  "Next day, everyone paid in stories, and he let them all pass.",
+  "He grew rich in tales and poor in berries, and liked it.",
+  "The bridge is free now. The stories still get told there."],
+ ["Paid in stories! Best toll ever. 🦊","That bunny out-foxed the fox! 🐰","I would pay two stories, gladly.","Rich in tales is rich enough.","Stories are legal tender here now."]],
+["owl-question","The Owl's Question","penny","wisdom",
+ ["An owl once asked the town: what is worth the most? 🦉",
+  "The merchant said gold. The gardener said good soil.",
+  "The baker said a warm kitchen. The bird said the sky.",
+  "The owl wrote every answer down, twice, very precisely.",
+  "Then a kitten said: someone to come home to.",
+  "The owl closed her ledger and nodded slowly.",
+  "Some things, she said, we count by keeping, not by coins."],
+ ["Counted by keeping, not coins. Hoo. 🦉","The kitten had the best answer!","I shall write that down. Twice.","Someone to come home to. Yes.","The ledger agrees, quietly."]],
+["bunny-race","The Slowest Race","clover","garden",
+ ["A bunny once raced a snail across the whole garden. 🐰",
+  "She zoomed past the carrots, the kale, the fence!",
+  "Then she stopped to help a beetle stuck on its back.",
+  "She stopped again to water a thirsty sprout.",
+  "The snail arrived at dusk, slow and steady and smiling.",
+  "The bunny arrived right behind, with three new friends.",
+  "Nobody remembers who won. Everybody remembers the day."],
+ ["Three new friends beats winning! 🐰","The snail knew all along. 🐌","Hop — I mean, help first, race second!","Slow and steady, with friends.","The beetle says thanks, probably."]],
+["sky-letter","A Letter to the Sky","pip","sky",
+ ["A little bird wrote a letter and tied it to a kite. 🪁",
+  "Dear Sky, it said, thank you for the wind.",
+  "The kite climbed past the chimneys, past the clouds.",
+  "It came back at dusk with a feather tucked in the string.",
+  "Nobody knows who sent the feather. Nobody asks.",
+  "She keeps it by her nest, for brave days.",
+  "And every spring, she writes another letter."],
+ ["A feather back from the sky! 🪶","Dear Sky, thank you for the wind…","I want to write one this spring!","Brave days need feathers.","The sky writes back, sometimes."]],
+["library-door","The Door in the Library","juniper","library",
+ ["In an old library there was a door nobody opened. 📚",
+  "It had no handle, only a keyhole shaped like a leaf.",
+  "A deer librarian dusted it every day for ten years.",
+  "One rainy evening, she heard humming behind it.",
+  "She knocked, politely, the way librarians do.",
+  "The door opened onto a garden that only grew at night.",
+  "Now the library has two reading rooms, and one is moonlit."],
+ ["A moonlit reading room! 📚🌙","Knock politely, like librarians do.","I would dust that door too.","Moonlit chapters are best.","Ten years of dusting, rewarded."]],
+["greenhaven-truck","The Midnight Truck","bramble","greenhaven",
+ ["They say a truck comes down the big road at midnight. 🚚",
+  "Its headlights sweep the stalls while the town sleeps.",
+  "It loads the crates — carrots, fish, jam, and flowers.",
+  "Then it rumbles off toward far Greenhaven, over the hills.",
+  "Nobody has seen Greenhaven. Nobody needs to.",
+  "Because by six in the morning, the coins are home again.",
+  "That is the road's promise, and the road keeps it."],
+ ["The road keeps its promise. 🚚","I have heard those headlights!","Greenhaven, over the hills…","Crates in, coins home.","Over the hills by morning."]],
+["firefly-lantern","The Firefly Lantern","pip","fireflies",
+ ["A pup once caught fireflies in a jar for a lantern. ✨",
+  "It glowed so pretty on her porch that night.",
+  "But the fireflies blinked slower, and sadder, and dimmer.",
+  "She opened the jar and watched them rise like sparks.",
+  "They circled her house all summer, every single night.",
+  "A light you set free, her gran said, comes back to visit.",
+  "Her porch has never been dark since."],
+ ["Set free and they came back! ✨","Gran was right about lights.","Our fireflies do that too!","Sparks that visit nightly.","Never dark since. Lovely."]],
+["first-snow","The First Snow","clover","snow",
+ ["The first snow fell while the town was still asleep. ❄️",
+  "A bunny woke first and saw the world turned quiet-white.",
+  "She could have shouted. Instead, she made tea.",
+  "She woke her friends one by one, cup by cup.",
+  "They watched the snow from the porch, ears and all.",
+  "Some mornings, she said, are too good to rush.",
+  "The snowmen could wait. The wonder could not."],
+ ["Tea first, snowmen second. ☕","Too good to rush, that morning.","Wake me with tea too, please!","Wonder before snowmen.","Cup by cup, waking friends."]],
+["harvest-share","The Last Pumpkin","mochi","harvest",
+ ["One autumn, only one pumpkin grew in the whole patch. 🎃",
+  "It was enormous, orange, and argued over by everyone.",
+  "The baker wanted pie. The shopkeeper wanted to sell it.",
+  "The gardener just wanted the seeds for next year.",
+  "So they held a feast, and saved every seed in a jar.",
+  "Next autumn, pumpkins grew along every fence in town.",
+  "One pumpkin, shared right, is a whole patch waiting."],
+ ["One pumpkin, shared right! 🎃","Save the seeds, always.","Pie AND next year. Perfect.","A feast and a future.","Every fence a pumpkin patch."]],
+["rain-song","The Rain Song","pip","rain",
+ ["A bird once sang only on sunny days, never in rain. 🌧️",
+  "One grey week, the whole town went quiet and droopy.",
+  "The bird took a breath, shook off the drizzle, and sang.",
+  "It was not her best song. It was her bravest.",
+  "Windows opened. Someone laughed. Someone made soup.",
+  "The rain kept falling, but the town felt warm again.",
+  "Now she saves one special song for the greyest days."],
+ ["Her bravest song! 🎵","Soup and singing fix grey days.","Sing it for us next drizzle!","Bravest songs warm towns.","Save one for grey days."]],
+["river-stone","The River Stone","pip","river",
+ ["A smooth stone sat in the river for a hundred years. 🪨",
+  "The water asked it, every day, to come along.",
+  "The stone said no. It liked its spot, its moss, its view.",
+  "One spring flood lifted it, gentle as a hand.",
+  "It travelled past farms and forests it never knew.",
+  "It settled at last by a quiet bend, moss and all.",
+  "Sometimes the river knows, the stone said. Sometimes it knows."],
+ ["Sometimes the river knows. 🌊","A hundred years, then adventure!","Moss and all, it settled fine.","The flood was gentle as a hand.","New bend, same moss."]],
+["star-counters","The Star Counters","pip","stars",
+ ["Two friends tried to count every star in the sky. ⭐",
+  "One counted fast, one counted carefully, twice.",
+  "They argued, they laughed, they lost count at ninety.",
+  "A shooting star crossed and they both forgot the number.",
+  "Make a wish, said the careful one. I already did, said the fast.",
+  "They never finished counting, not in all their years.",
+  "But they never missed a clear night, either."],
+ ["Lost count at ninety! ⭐","Never missed a clear night.","I count carefully. Twice. Hoo.","Wishes beat numbers.","Clear nights are appointments."]],
+["garden-wall","The Garden Wall","clover","garden",
+ ["Two gardens shared one wall, and the gardeners feuded. 🌱",
+  "Your vines! Your shade! Your bees in my flowers!",
+  "One spring, a sunflower grew right on top of the wall.",
+  "It faced one garden at dawn and the other at dusk.",
+  "Both gardeners watered it. Neither would admit it.",
+  "By summer they were trading seeds over the wall.",
+  "The sunflower never knew it ended a war. It just bloomed."],
+ ["It just bloomed! 🌻","Trading seeds over the wall!","Sunflowers are diplomats.","Both watered it, neither admitted it!","Bloom first, feud never."]],
+["winter-bell","The Winter Bell","juniper","winter",
+ ["The town bell froze silent one deep winter night. 🔔",
+  "No bell meant no market, no school, no supper call.",
+  "A deer librarian climbed the tower with a warm scarf.",
+  "She wrapped the bell and read to it until it thawed.",
+  "At dawn it rang, clear and bright over the snow.",
+  "The town swears it sounded kinder after that.",
+  "A bell that has been read to, they say, rings true."],
+ ["Read to the bell! 🔔📚","It rings true now.","Kinder after being read to…","Scarf, story, dawn bell.","Read to, therefore true."]],
+["kind-fox","The Kind Fox's Shop","bramble","kindness",
+ ["A fox kept a shop where everything cost one favour. 🦊",
+  "A loaf for mending a fence. Jam for watching the kits.",
+  "A rich traveller offered gold for the whole shelf.",
+  "The fox shook his head. Gold does not mend fences.",
+  "The traveller stayed a week, mending and watching and laughing.",
+  "He left with jam, and came back every spring after.",
+  "Some shops sell goods. That one sold neighbours."],
+ ["That shop sold neighbours! 🦊","Gold does not mend fences.","I would pay in favours gladly.","Mending fences, literally.","Spring returns prove it."]],
+["moon-baker","The Moon Baker","mochi","moon",
+ ["They say the moon is a baker who works the night shift. 🌙",
+  "She kneads the clouds and dusts them with star-flour.",
+  "When she is full, the sky smells faintly of warm bread.",
+  "When she is thin, she is saving dough for a feast.",
+  "The stars are her ovens, twinkling as they heat.",
+  "And shooting stars? Crumbs, brushed off her apron.",
+  "Sleep well, little town. The moon baker is on duty."],
+ ["Crumbs off her apron! 🌙","Star-flour clouds, mrrp.","The moon baker is on duty.","Full moon, warm bread sky.","Thin moon, saving dough."]],
+["last-tale","The Tale of Tales","juniper","friendship",
+ ["An old storyteller kept every tale in a wooden box. 📖",
+  "When she retired, she gave the box to the whole town.",
+  "But the box was empty — not one story inside!",
+  "She smiled. You have been carrying them, she said.",
+  "In your kitchens, your gardens, your long walks home.",
+  "A tale is not kept in a box. It is kept in the telling.",
+  "So tell them, friends. That is the whole secret."],
+ ["Kept in the telling! 📖","We carry them already.","Tell them, friends. Yes.","The box was empty, we were full.","That is the whole secret."]]
+];
+const STORY_STAGE=[210,478];
+const STORY_ARC=[[68,590],[116,616],[166,628],[238,628],[284,616],[322,590]];
+let storyNight=null,storyCheckT=20;
+function storyState(){
+ if(!S.storyNight||typeof S.storyNight!=="object")
+  S.storyNight={lastDay:null,lastAt:0,bag:[],told:0,lastTitle:null,
+   lastTeller:null,rollDay:null,rollYes:false};
+ const s=S.storyNight;
+ if(!Array.isArray(s.bag))s.bag=[];
+ return s;}
+function storyFree(id){
+ // gathering rules: conscious, off duty, not mid-meal or committed
+ // to a couch/activity session; travelers simply redirect to the park
+ if(!isConscious(id)||onDuty(id))return false;
+ const p=actorPos(id);if(p.room==="ar")return false;
+ if(id==="chu")return!chu.pose;
+ const st=npcState[id];
+ return!(st.cookUntil>now())&&!(st.eatUntil>now())&&!committed(id);}
+function storyWeatherOk(){
+ if(isStorm())return false;
+ const h=wxNow(),code=h?h.code:WX.code,precip=h?h.precip:(WX.precip||0);
+ if(code===65||code===82)return false; // heavy rain: no gathering
+ if(precip>=1.5)return false;
+ return true;}
+function storyDayDiff(a,b){ // whole days from a to b, etDay strings
+ if(!a||!b)return 999;
+ const pa=a.split("-").map(Number),pb=b.split("-").map(Number);
+ return Math.round((Date.UTC(pb[0],pb[1]-1,pb[2])
+  -Date.UTC(pa[0],pa[1]-1,pa[2]))/864e5);}
+function storyDraw(freeIds){
+ const s=storyState();
+ s.bag=s.bag.filter(id=>STORIES.some(st=>st[0]===id));
+ if(!s.bag.length){
+  s.bag=STORIES.map(st=>st[0]).filter(id=>id!==s.lastStoryId)
+   .sort(()=>Math.random()-.5);
+  if(s.lastStoryId)s.bag.push(s.lastStoryId);} // last tale goes last
+ let idx=s.bag.findIndex(id=>{
+  const st=STORIES.find(x=>x[0]===id);return freeIds.includes(st[2]);});
+ if(idx<0)idx=0;
+ const id=s.bag.splice(idx,1)[0];
+ return STORIES.find(st=>st[0]===id);}
+function storyRelease(id){
+ if(id==="chu"){if(chu.pose==="story")chu.pose=null;chu.busyUntil=0;}
+ else{const st=npcState[id];if(st)st.visitUntil=now()+8000;}}
+function startStoryNight(force){
+ if(storyNight||bandPerf||bandForming||snowFight||birthdayParty)return false;
+ if(isBedtime()||isWindDown())return false;
+ if(!force&&!storyWeatherOk())return false;
+ const free=ALL_IDS.filter(storyFree);
+ if(free.length<3)return false; // teller + at least 2 listeners
+ const story=storyDraw(free);
+ let teller=free.includes(story[2])?story[2]:null;
+ if(!teller){ // preferred teller unavailable: Pip-weighted stand-in
+  const pool=[...free,...(free.includes("pip")?["pip","pip"]:[])];
+  teller=pick(pool);}
+ const listeners=free.filter(id=>id!==teller).slice(0,6);
+ if(listeners.length<2){storyState().bag.unshift(story[0]);return false;}
+ storyNight={story,teller,listeners,stage:"gather",
+  startedAt:now(),until:now()+150000,line:0,nextAt:0,reactIdx:0,
+  spoken:[],present:[]};
+ const tName=CHAR_NAMES[teller];
+ charSay(teller,"📖 Story time at the bandstand! Gather round, everyone!",4.4);
+ toast("📖 "+tName+" is telling a tale at the Paw Park bandstand!");
+ log("📖 "+tName+" called a story gathering at the bandstand",
+  [teller,...listeners]);
+ const go=(id,spot,purpose)=>{
+  endFishing(id);
+  if(id==="chu"){busy(240);chuGo("park",spot,null,{purpose});}
+  else{const st=npcState[id];st.visitUntil=now()+300000;
+   npcGo(NPCS.find(n=>n.id===id),"park",spot,null,{purpose});}};
+ go(teller,STORY_STAGE,"story teller");
+ listeners.forEach((id,i)=>go(id,STORY_ARC[i%STORY_ARC.length],
+  "story listener"));
+ save();
+ return true;}
+function storyArrived(id,spot){
+ const p=actorPos(id);if(p.room!=="park")return false;
+ if(id==="chu"?chu.travel:npcState[id].travel)return false;
+ return Math.hypot(p.x-spot[0],p.y-spot[1])<52;}
+function storyCancel(reason){
+ const f=storyNight;if(!f)return;storyNight=null;
+ storyState().bag.unshift(f.story[0]); // tale waits for another night
+ const s=storyState();s.rollDay=etDay();s.rollYes=false;
+ if(isConscious(f.teller)&&actorPos(f.teller).room==="park")
+  charSay(f.teller,"We'll finish this tale another night, friends 📖",4);
+ log("📖 Story night postponed — "+reason,[f.teller,...f.listeners]);
+ storyRelease(f.teller);f.listeners.forEach(storyRelease);
+ save();}
+function storyFinish(){
+ const f=storyNight;storyNight=null;
+ const s=storyState(),tName=CHAR_NAMES[f.teller];
+ s.lastDay=etDay();s.lastAt=now();s.told=(s.told||0)+1;
+ s.lastTitle=f.story[1];s.lastTeller=f.teller;s.lastStoryId=f.story[0];
+ const everyone=[f.teller,...f.present];
+ for(const id of everyone){
+  if(id==="chu")gainHappy(6);
+  else{const v=ensureVillagerNeeds(S.villagers[id]);
+   v.happiness=clamp(v.happiness+3,0,100);}}
+ for(const id of f.present){ // teller<->listener bonds grow a little
+  if(f.teller==="chu")S.friends[id]=clamp((S.friends[id]||0)+0.15,0,10);
+  else if(id==="chu")S.friends[f.teller]=
+   clamp((S.friends[f.teller]||0)+0.15,0,10);
+  else S.bonds[bondKey(f.teller,id)]=
+   clamp(bondOf(f.teller,id)+0.15,0,10);}
+ log("📖 "+tName+" told '"+f.story[1]+"' at the bandstand",everyone);
+ const lines=f.spoken.filter(l=>isConscious(l.who));
+ if(lines.length>=2)
+  logConversation(lines,"Park",false,"story night: "+f.story[1]);
+ hearts(210,430,10,"📖","park");
+ storyRelease(f.teller);f.listeners.forEach(storyRelease);
+ save();updateHUD();}
+function storyTick(dt){
+ if(storyNight){
+  const f=storyNight;
+  // sleeping/urgent participants leave; nobody speaks for them
+  if(!isConscious(f.teller)||urgentNeed(f.teller)
+    ||isBedtime()||isWindDown()){
+   storyCancel(isBedtime()||isWindDown()?"bedtime came first"
+    :"the teller had to go");return;}
+  f.listeners=f.listeners.filter(id=>{
+   if(isConscious(id)&&!urgentNeed(id))return true;
+   storyRelease(id);return false;});
+  if(f.stage==="gather"){
+   const present=f.listeners.filter((id,i)=>
+    storyArrived(id,STORY_ARC[f.listeners.indexOf(id)%STORY_ARC.length]));
+   const tellerHere=storyArrived(f.teller,STORY_STAGE);
+   const waited=now()-f.startedAt;
+   if(tellerHere&&present.length>=2
+     &&(present.length===f.listeners.length||waited>60000)){
+    f.present=present;f.stage="tell";f.line=0;f.nextAt=now()+1200;
+    // teller center stage facing the arc; listeners face the stage
+    if(f.teller==="chu"){chu.x=STORY_STAGE[0];chu.y=STORY_STAGE[1];
+     chu.face="front";chu.path=[];busy(180);}
+    else{const st=npcState[f.teller];
+     st.x=STORY_STAGE[0];st.y=STORY_STAGE[1];st.face="front";
+     st.path=[];st.visitUntil=now()+300000;}
+    f.present.forEach((id,i)=>{
+     const spot=STORY_ARC[i%STORY_ARC.length];
+     if(id==="chu"){chu.x=spot[0];chu.y=spot[1];chu.face="back";
+      chu.path=[];busy(180);}
+     else{const st=npcState[id];st.x=spot[0];st.y=spot[1];
+      st.face="back";st.path=[];st.visitUntil=now()+300000;}});
+   }else if(now()>f.until){
+    if(tellerHere&&present.length>=2){f.present=present;
+     f.stage="tell";f.line=0;f.nextAt=now()+1200;}
+    else storyCancel("not enough listeners made it");}
+   return;}
+  // keep everyone planted and facing the right way while telling
+  if(f.teller!=="chu")npcState[f.teller].face="front";
+  for(const id of f.present)if(id!=="chu")npcState[id].face="back";
+  if(now()<f.nextAt)return;
+  if(f.stage==="tell"){
+   const lines=f.story[4];
+   if(f.line===0){
+    const intro="📖 Tonight's tale: '"+f.story[1]+"'. Gather close…";
+    charSay(f.teller,intro,4.4);
+    f.spoken.push({who:f.teller,text:intro});
+   }else if(f.line<=lines.length){
+    charSay(f.teller,lines[f.line-1],4.6);
+    f.spoken.push({who:f.teller,text:lines[f.line-1]});
+   }else{
+    const close="…and that's the tale. Thank you for listening! 📖💙";
+    charSay(f.teller,close,4.4);
+    f.spoken.push({who:f.teller,text:close});
+    f.stage="react";f.reactIdx=0;f.nextAt=now()+4600;
+    hearts(210,440,8,"💙","park");
+    return;}
+   f.line++;f.nextAt=now()+4800;return;}
+  if(f.stage==="react"){
+   const present=f.present.filter(id=>isConscious(id));
+   if(f.reactIdx>=present.length){storyFinish();return;}
+   const id=present[f.reactIdx];
+   const react=f.story[5];
+   const text=react[f.reactIdx%react.length];
+   charSay(id,text,3.8);
+   f.spoken.push({who:id,text});
+   if(id==="chu"){try{startHop(26);}catch(e){}}
+   else{const st=npcState[id];npcAnim(st,"cheer",2);npcHop(st,28);}
+   const p=actorPos(id);hearts(p.x,p.y-90,3,"💙","park");
+   f.reactIdx++;f.nextAt=now()+4000;return;}
+  return;}
+ // scheduling: occasional evenings only (ratio in header comment)
+ storyCheckT-=dt;if(storyCheckT>0)return;storyCheckT=30;
+ const s=storyState(),p=etParts(),h=p.hour+p.minute/60;
+ if(h<18.75||h>20.25)return; // story evenings, home before wind-down
+ if(isBedtime()||isWindDown()||S.sleeping||isNapTime())return;
+ if(bandPerf||bandForming||birthdayParty)return;
+ const b=bandState(); // never on a band evening
+ if(b.practiceDay===etDay()||b.eventDay===etDay()
+   ||(etWeekday()===6&&b.concertWeek===bandWeekKey()))return;
+ if(storyDayDiff(s.lastDay,etDay())<3)return; // 2-night cooldown
+ if(!storyWeatherOk())return;
+ if(s.rollDay!==etDay()){ // one roll per eligible evening
+  s.rollDay=etDay();
+  let chance=0.40;
+  if(season()==="winter")chance=0.55; // cozy winter tales
+  else if(season()==="summer")chance=0.30;
+  if(isRaining())chance=Math.min(0.6,chance+0.1); // drizzle = story weather
+  s.rollYes=Math.random()<chance;save();}
+ if(s.rollYes)startStoryNight(false);}
 /* bandstand drawing: gazebo center of Paw Park facing the pond/audience.
    Two depth layers (foregroundDecor): back structure + roof at y=458
    (behind performers on stage, in front of anyone behind the stage),
@@ -4762,7 +5155,7 @@ function drawSky(room){
  const pal=cloudPalette(w);
  const drift=(t*(w==="storm"?14:w==="rain"?9:5))%560;
  const cloudSets={
-  clear:[[90,66,.62],[300,44,.5]],
+  clear:[[90,66,.62],[300,44,.5,"The box was empty, we were full.","That is the whole secret."]],
   partly:[[70,74,.8],[220,50,.66],[352,104,.72]],
   cloudy:[[40,70,1.05],[180,52,1.2],[330,78,1.05],[120,128,.9],[300,140,.85]],
   rain:[[30,64,1.15],[170,48,1.3],[320,70,1.15],[110,126,1],[300,134,.95]],
@@ -7229,6 +7622,7 @@ function renderPanel(){
        const fc=fishCountOf(n.id);
        return `<div class="card">${n.emoji} <b>${n.name}</b><br>🍽️ ${Math.round(v.hunger)}% · 💙 ${Math.round(v.happiness)}% · ⚡ ${Math.round(v.energy)}%<br>🫧 ${Math.round(v.cleanliness)}% · 🚽 ${Math.round(v.bathroom)}% · ❤️ ${Math.round(v.health)}%${fc?`<br>🎣 ${fc} fish in inventory — for the Town Sell Stall`:""}</div>`;}).join("")}
      <div class="card">🎾 Fetch ×${S.counts.fetch}<br>🌱 Harvests ×${S.counts.harvest}<br>🧑‍🍳 Baked ×${S.counts.bake||0}</div>
+     <div class="card">📖 Bandstand story nights ×${storyState().told||0}${storyState().lastTitle?`<br>Last tale: '${storyState().lastTitle}' told by ${CHAR_NAMES[storyState().lastTeller]||""}`:"<br>No tale told yet — some evening soon, at the park"}<br><span class="ds">One tale a night at most, never back-to-back nights</span></div>
      <div class="card">📷💙 AR hangout desire<br><span class="bar" style="display:inline-block;width:90px;vertical-align:middle"><span class="fill" style="display:block;width:${arDesireMeter()}%"></span></span> ${arDesireMeter()}%<br>${arDesire().active?"She's asking to visit your world! 🥺":arDesire().wistful?"A little wistful… maybe later 💙":"Content for now 💙"} · asked ${arDesire().asks}/2 today · hangouts ×${arDesire().hangouts}</div></div>`+
      (maturePlots().length?`<h3 style="color:#ffe9a8">🌟 Ready to harvest</h3>`+
        maturePlots().map(i=>`<div class="card" style="margin-bottom:6px">🌟 ${plantById(S.plots[i].id).icon} <b>${plantById(S.plots[i].id).name}</b> is ready in the garden!</div>`).join(""):"")+
@@ -12163,7 +12557,7 @@ function frameBody(t){
  if(chu.path.length&&!S.sleeping)sfx("step",chu.room);
  stepPhysics(dt);stepBall(dt);
  travelTick(chu,dt,true);
- bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);villagerCareTick(dt);shoppingTick(dt);lowCoinTick(dt);readingTick(dt);moonTick(dt);skyChatterTick(dt);meteorGatherTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);stormBehaviorTick();fishingTick();xmasTick(dt);eventsTick(dt);bandTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);ghTick(dt);
+ bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);villagerCareTick(dt);shoppingTick(dt);lowCoinTick(dt);readingTick(dt);moonTick(dt);skyChatterTick(dt);meteorGatherTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);stormBehaviorTick();fishingTick();xmasTick(dt);eventsTick(dt);bandTick(dt);storyTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);ghTick(dt);
  decayT+=dt;if(decayT>20){decayT=0;applyDecay();stormRoll();}
  hudT+=dt;if(hudT>2){hudT=0;updateHUD();checkMatureCrops();}
  xrTick(dt);arGuestsTick(dt); // tracked AR + guests (desires/play/fetch)
