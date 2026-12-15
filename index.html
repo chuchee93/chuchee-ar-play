@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.30";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.31";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -34,8 +34,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chuchee">
-<link rel="manifest" href="manifest.webmanifest?v=1.35.30">
-<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.30" fetchpriority="high">
+<link rel="manifest" href="manifest.webmanifest?v=1.35.31">
+<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.31" fetchpriority="high">
 <link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.17" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.17" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.17" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
@@ -140,7 +140,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.30";
+const W=420,H=760,VERSION="1.35.31";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -1203,7 +1203,8 @@ function fishingTick(){
    if(isConscious(id)){const l=hadFish?"That's enough fishing — fish to the Town Sell Stall! 🎣🧺":"That's enough fishing for now. 🎣";
     if(id==="chu")say(l,3);else npcSay(id,l,3);}continue;}
   const F=a.fishing,age=now()-(F.poseAt||0);
-  if(F.pose==="bite"&&age>=900){F.pose="tug";F.poseAt=now();sfx("plop","park");}
+  if(F.pose==="cast"&&age>=1600){F.pose="wait";F.poseAt=now();} // line landed: waiting pose (nick Dec 15)
+  else if(F.pose==="bite"&&age>=900){F.pose="tug";F.poseAt=now();sfx("plop","park");}
   else if(F.pose==="tug"&&age>=1900){
    fishCatch(id);if(a.fishing)a.fishing.recastAt=now()+3900;}
   else if(F.recastAt&&now()>=F.recastAt){
@@ -1213,7 +1214,7 @@ function fishingTick(){
      if(id==="chu")say(l,3.2);else npcSay(id,l,3.2);}continue;}
    F.pose="cast";F.poseAt=now();F.castAt=now();F.nextBite=now()+biteWaitMs();
    sfx("cast","park");}
-  else if(!F.recastAt&&F.pose!=="bite"&&F.pose!=="tug"&&F.pose!=="catch"
+  else if(!F.recastAt&&F.pose==="wait"
    &&now()>=F.nextBite){ // bite! bobber dips under first (nick, Dec 14)
    F.willCatch=true; // guaranteed: one bait, one fish (nick)
    F.pose="bite";F.poseAt=now();}}
@@ -1241,44 +1242,82 @@ function fishingTick(){
  if(partner)ensureBait(partner,()=>{if(!fishingBlocked()
    &&isConscious(partner)&&!committed(partner))
    startFishing(partner,spots[1],first);});}
-function drawFishingGear(){ // rod in sprite; line rod-tip -> bobber (nick, Dec 14)
+/* Rod-tip anchors in sprite-canvas px (480 canvas, feet anchor
+   240/465), measured per character/pose from the v1.35.30
+   side-profile sprites, so the ONE code-drawn line starts exactly
+   at each rod's real tip (nick Dec 15: line + bobber must show). */
+const ROD_TIP={
+ chu:{bait:[445,278],cast:[400,14],wait:[410,22],tug:[474,150]},
+ mochi:{bait:[450,215],cast:[440,22],wait:[444,30],tug:[429,204]},
+ clover:{bait:[413,225],cast:[60,8],wait:[430,10],tug:[474,194]},
+ pip:{bait:[385,305],cast:[450,4],wait:[410,38],tug:[474,240]},
+ bramble:{bait:[474,240],cast:[458,6],wait:[431,22],tug:[474,270]},
+ penny:{bait:[474,320],cast:[452,4],wait:[455,26],tug:[474,116]},
+ juniper:{bait:[458,350],cast:[70,10],wait:[467,38],tug:[474,300]}};
+const BOB_SPOT=[[330,626],[340,640],[328,650],[318,620]]; // in pond water, per FISH_SPOTS index
+function drawFishingGear(){ // rod in sprite; ONE visible line + bobber (nick, Dec 14/15)
  for(const id of ALL_IDS){const a=actorOf(id);
   if(!fishingAtPond(id))continue; // central gate: no ghost line, ever
   const pose=a.fishing.pose;
-  if(pose==="bait"||pose==="catch"||pose==="cast")continue; // line only once cast lands
-  const dir=true; // all spots face right toward the pond
-  // ONE line only (nick Dec 15): sprite is rod-only, code draws line
-  const tipx=a.x+(pose==="tug"?64:52),tipy=a.y-(pose==="tug"?112:128);
-  let bobx=322,boby=Math.max(614,Math.min(658,a.y+2));
+  const sc=id==="chu"?1:(NPC_SCALE[id]||0.85),k=FIGH*sc/420;
+  const tipA=(ROD_TIP[id]||ROD_TIP.chu)[pose==="bite"||pose==="catch"?"wait":pose]
+   ||(ROD_TIP[id]||ROD_TIP.chu).wait;
+  const tipx=a.x+(tipA[0]-240)*k,tipy=a.y+(tipA[1]-465)*k;
+  const si=Math.max(0,FISH_SPOTS.indexOf(a.fishing.spot));
+  let bobx=BOB_SPOT[si][0],boby=BOB_SPOT[si][1]; // floats in the pond
   const t=now()/1000,age=now()-(a.fishing.poseAt||0);
-  let sink=0,alpha=1,splash=0;
-  if(pose==="bite"){const k=Math.min(1,age/450); // bobber dips UNDER
-   sink=11*k;alpha=1-.7*k;splash=k;}
-  else if(pose==="tug"){const k=Math.min(1,age/1700); // reeling: bobber pulled in
-   bobx+=(a.x+(dir?30:-6)-bobx)*k*.75;boby+=(a.y-6-boby)*k*.5;
-   sink=Math.sin(t*14)*2.5;splash=1;}
-  else sink=Math.sin(t*2.2+a.x)*1.6; // gentle bobbing while waiting
-  depthObj(a.y+2,()=>{
-   ctx.strokeStyle="#ffffffcc";ctx.lineWidth=1.2;
-   ctx.beginPath();ctx.moveTo(tipx,tipy);
-   if(pose==="tug")ctx.lineTo(bobx,boby+sink); // taut line while reeling
-   else ctx.quadraticCurveTo((tipx+bobx)/2,Math.min(tipy,boby)+16,bobx,boby+sink);
-   ctx.stroke();
-   // expanding ripples (bigger splash rings on bite/reel)
-   for(let i=0;i<2;i++){const ph=((now()/1400)+i*.5)%1;
-    ctx.strokeStyle=`rgba(255,255,255,${(1-ph)*(.35+.4*splash)})`;ctx.lineWidth=1.3;
-    ctx.beginPath();ctx.ellipse(bobx,boby+3,6+ph*(14+16*splash),2.4+ph*3.4,0,0,7);
-    ctx.stroke();}
-   if(splash>0){ctx.fillStyle="#dff3ff"; // splash droplets
-    for(let i=0;i<7;i++){const ph=(now()/380+i*.17)%1;
-     ctx.beginPath();ctx.arc(bobx+(i-3)*3.4,boby+1-Math.sin(ph*Math.PI)*9*splash,
-      1.5,0,7);ctx.fill();}}
-   ctx.globalAlpha=alpha; // bobber (dimmer as it sinks under)
-   ctx.fillStyle="#e63946";ctx.beginPath();
-   ctx.arc(bobx,boby+sink,4,0,7);ctx.fill();
-   ctx.fillStyle="#fff";ctx.beginPath();
-   ctx.arc(bobx,boby+sink-2,2,0,7);ctx.fill();
-   ctx.globalAlpha=1;});}}
+  let sink=0,alpha=1,splash=0,ctrl=null;
+  if(pose==="bait"){ // short line, hook+bobber dangling by the hands
+   bobx=tipx+7+Math.sin(t*2.4+a.x)*2.5;boby=tipy+30;}
+  else if(pose==="cast"){ // line arcs out, bobber flies tip -> pond
+   const q=Math.min(1,age/1600),e=1-Math.pow(1-q,2);
+   bobx=tipx+(bobx-tipx)*e;boby=tipy+(boby-tipy)*e-Math.sin(q*Math.PI)*64;
+   ctrl=[(tipx+bobx)/2,Math.min(tipy,boby)-42];}
+  else if(pose==="catch"){ // line down to the landed fish by the hand
+   bobx=a.x+54*sc;boby=a.y-86*sc;}
+  else if(pose==="bite"){const q=Math.min(1,age/450); // bobber dips UNDER
+   sink=10*q;alpha=1-.55*q;splash=q;}
+  else if(pose==="tug"){const q=Math.min(1,age/1700); // reeling: bobber pulled in
+   bobx+=(Math.max(304,a.x+42)-bobx)*q*.8;boby+=(635-boby)*q*.45;
+   sink=Math.sin(t*14)*2.2;splash=1;}
+  else sink=Math.sin(t*2.2+a.x)*1.8; // gentle bobbing while waiting
+  const inWater=pose==="wait"||pose==="bite"||pose==="tug";
+  depthObj(Math.max(a.y,boby)+3,()=>{
+   // ONE line, dark outline + bright core: reads on grass, pond,
+   // bandstand and sky alike (plain white vanished, nick Dec 15)
+   const path=()=>{ctx.beginPath();ctx.moveTo(tipx,tipy);
+    if(ctrl)ctx.quadraticCurveTo(ctrl[0],ctrl[1],bobx,boby+sink);
+    else if(pose==="tug")ctx.lineTo(bobx,boby+sink); // taut reeling
+    else if(inWater)ctx.quadraticCurveTo((tipx+bobx)/2,
+      Math.min(tipy,boby)+18,bobx,boby+sink); // gentle sag
+    else ctx.quadraticCurveTo(tipx+4,(tipy+boby)/2,bobx,boby+sink);};
+   ctx.lineCap="round";
+   ctx.strokeStyle="#17365edd";ctx.lineWidth=3.2;path();ctx.stroke();
+   ctx.strokeStyle="#ffffff";ctx.lineWidth=1.7;path();ctx.stroke();
+   if(inWater){ // ripples on the pond surface
+    for(let i=0;i<2;i++){const ph=((now()/1400)+i*.5)%1;
+     ctx.strokeStyle=`rgba(255,255,255,${(1-ph)*(.5+.4*splash)})`;ctx.lineWidth=1.6;
+     ctx.beginPath();ctx.ellipse(bobx,boby+4,7+ph*(15+16*splash),2.6+ph*3.6,0,0,7);
+     ctx.stroke();}
+    if(splash>0){ctx.fillStyle="#dff3ff"; // splash droplets
+     for(let i=0;i<7;i++){const ph=(now()/380+i*.17)%1;
+      ctx.beginPath();ctx.arc(bobx+(i-3)*3.6,boby+1-Math.sin(ph*Math.PI)*10*splash,
+       1.7,0,7);ctx.fill();}}}
+   // red/white bobber, big enough to see on a phone, dark outline
+   ctx.globalAlpha=alpha;
+   ctx.beginPath();ctx.arc(bobx,boby+sink,6,0,7);
+   ctx.fillStyle="#ffffff";ctx.fill();
+   ctx.beginPath();ctx.arc(bobx,boby+sink,6,Math.PI,0); // red top half
+   ctx.closePath();ctx.fillStyle="#e63946";ctx.fill();
+   ctx.beginPath();ctx.arc(bobx,boby+sink,6,0,7);
+   ctx.strokeStyle="#17365e";ctx.lineWidth=1.6;ctx.stroke();
+   ctx.beginPath();ctx.arc(bobx-2,boby+sink-2.6,1.6,0,7);
+   ctx.fillStyle="#ffffff";ctx.fill(); // highlight
+   ctx.globalAlpha=1;
+   if(pose==="bait"){ // little hook under the dangling bobber
+    ctx.strokeStyle="#17365e";ctx.lineWidth=1.8;ctx.beginPath();
+    ctx.moveTo(bobx,boby+6);ctx.lineTo(bobx,boby+11);
+    ctx.arc(bobx-2.6,boby+11,2.6,0,Math.PI*1.25);ctx.stroke();}});}}
 /* ---------- pond ice + bait (nick, Dec 14) ----------
    Ice model: thickness integrates real Clinton temperature.
    At 32F the pond takes ~6h to freeze over (thickness 1.0);
@@ -2398,7 +2437,7 @@ function actionPose(a,prefix){
  const f=a.fishing;
  if(f&&fishingAtPond(a===chu?"chu":a.id)){const age=now()-(f.poseAt||0);
   if(f.pose==="bait")return{name:prefix+"fish-bait"};
-  if(f.pose==="cast"&&age<2600)return{name:prefix+"fish-cast"};
+  if(f.pose==="cast")return{name:prefix+"fish-cast"};
   if(f.pose==="bite")return{name:prefix+"fish-wait"}; // bobber dips under, rod still in hand
   if(f.pose==="tug")return{name:prefix+"fish-tug"}; // reeling it in
   if(f.pose==="catch"&&age<3800)return{name:prefix+"fish-catch"};
@@ -5141,6 +5180,7 @@ function drawRoom(){
      ctx.fillStyle="#17365e";ctx.font="bold 15px sans-serif";
      ctx.fillText("🌱 "+npc.name+"'s growing room",210,238);
      for(let i=0;i<6;i++){const[x,y]=VPLOTPOS[i];const pl=v.plots[i];
+       depthObj(y+30,()=>{ // greenhouse plot+crop depth by base edge
        const moist=pl?clamp(pl.moisture??70,0,100):35;
        rr(x-48,y-30,96,60,10,soilColor(moist));
        ctx.fillStyle=moist>55?"#00000044":"#00000022";
@@ -5153,7 +5193,7 @@ function drawRoom(){
            ctx.globalAlpha=1;}
          if(pl.withered){rr(x-48,y-30,96,60,10,"#1a1a1a66");
            ctx.font="22px serif";ctx.fillText("🥀⚡",x,y-14);}
-         else if(canWater(pl)&&pl.moisture<35&&st<3){ctx.font="13px serif";ctx.fillText("💧?",x-34,y-38);}}}}}
+         else if(canWater(pl)&&pl.moisture<35&&st<3){ctx.font="13px serif";ctx.fillText("💧?",x-34,y-38);}}});}}}
  else if(r==="kitchen"){wallRoom("#f7ecd2","#cbb28a");
    drawFridge(20,240,90,150);
    // stove + counter with oven (glows while baking)
@@ -5189,11 +5229,15 @@ function drawRoom(){
    beehive(348,262,FORAGE_NODES.find(n=>n.id==="garden-hive"));
    fenceRun(4,412,318);
    flowerBed(84,700,36);flowerBed(160,700,70);flowerBed(270,700,66);
-   // scarecrow fully visible above the plots, watching over them
-   depthObj(304,()=>{ctx.fillStyle="#8a5a33";ctx.fillRect(207,278,6,26);ctx.fillRect(188,286,44,5);
+   // scarecrow renders IN FRONT of the top-row crops behind it
+   // (nick Dec 15): depth 362 sits just south of the top plot row's
+   // base (354) and north of the second row, so kale leaves never
+   // cover its body, while south rows/actors still pass in front.
+   depthObj(362,()=>{ctx.fillStyle="#8a5a33";ctx.fillRect(207,278,6,26);ctx.fillRect(188,286,44,5);
    ctx.font="22px serif";ctx.fillText("🎃",210,272);
    rr(194,282,32,22,7,"#5a7ac8");ctx.font="13px serif";ctx.fillText("🌾",190,292);ctx.fillText("🌾",230,292);});
    for(let i=0;i<12;i++){const[x,y]=PLOTPOS[i];const p=S.plots[i];
+    depthObj(y+26,()=>{ // plot+crop depth-sorted by its base edge
      // tilled soil visibly darkens as moisture rises (watering or rain)
      const moist=p?clamp(p.moisture??70,0,100):35;
      rr(x-34,y-26,68,52,10,soilColor(moist));
@@ -5215,7 +5259,7 @@ function drawRoom(){
            ctx.globalAlpha=0.55+0.45*Math.sin(t*3.4+k*2.4);
            ctx.font=(13+(k===1?4:0))+"px serif";ctx.fillText("⭐",sx,sy);}
          ctx.globalAlpha=1;}
-       if(canWater(p)&&p.moisture<35&&st<3){ctx.font="14px serif";ctx.fillText("💧?",x-26,y-34);}}}
+       if(canWater(p)&&p.moisture<35&&st<3){ctx.font="14px serif";ctx.fillText("💧?",x-26,y-34);}}});}
    // garden lantern post by the bucket, lit at dusk/night (clear of the park door)
    depthObj(677,()=>{rr(313,612,6,42,3,"#3a4452");
    rr(304,588,24,26,6,"#2c3542");
