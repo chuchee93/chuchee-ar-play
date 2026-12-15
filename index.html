@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.28";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.29";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -34,8 +34,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chuchee">
-<link rel="manifest" href="manifest.webmanifest?v=1.35.28">
-<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.28" fetchpriority="high">
+<link rel="manifest" href="manifest.webmanifest?v=1.35.29">
+<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.29" fetchpriority="high">
 <link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.17" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.17" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.17" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
@@ -140,7 +140,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.28";
+const W=420,H=760,VERSION="1.35.29";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -6226,6 +6226,20 @@ function wake(grumpy=true){if(!S.sleeping&&chu.pose!=="sleep")return false;
    is unavailable until Chu buys a new ball herself. */
 const LOST_SPEED=3200; // px/s in game coords: crossing the whole screen in ~0.13s
 let ballDrag=null;
+/* Nick's fetch spot (Dec 14): with the paw button bottom-center, the ball
+   must rest just above it — slightly left of center, clear of the button —
+   where he can grab it, and Chu/villagers drop it back in that SAME spot.
+   Anchored to the paw button's live rect so it holds in every room and
+   stage size; ball.y is the ground point, drawn center is y-8. */
+function ballRestSpot(){try{const st=$("stage").getBoundingClientRect(),
+  pw=$("pawBtn").getBoundingClientRect();
+  if(st.width>0&&pw.width>0){const sx=W/st.width,sy=H/st.height;
+    return{x:clamp((pw.left+pw.width/2-st.left)*sx-10*sx,40,W-40),
+           y:clamp((pw.top-st.top)*sy-34*sy,320,H-120)};}}catch(e){}
+ return{x:200,y:596};}
+function dropBallAtSpot(room,extra){const sp=ballRestSpot();
+ return Object.assign({x:sp.x,y:sp.y,room,z:56,vx:0,vy:0,vz:0,roll:0,
+  state:"drop",rest:true,bounces:0,chaseT:0,grabbed:false},extra||{});}
 function actFetch(player=true){
  if(S.sleeping){wake();return;}
  if(player){closeDrawer();cancelTravel(chu);}
@@ -6234,8 +6248,7 @@ function actFetch(player=true){
  if(ball&&ball.room===chu.room&&["idle","drop","held"].includes(ball.state)){
    if(player)say("Hold the ball and toss it! 🎾",3);return;}
  if(ball&&["thrown","return"].includes(ball.state))return;
- ball={x:210,y:648,room:chu.room,z:190,vx:0,vy:0,vz:0,roll:0,state:"drop",
-   player,bounces:0,chaseT:0,grabbed:false};
+ ball=dropBallAtSpot(chu.room,{z:190,player});
  if(typeof xr!=="undefined"&&xr.active&&xr.anchor&&chu.room==="ar")xrBallDrop(ball);
  chu.pose=null;
  say(player?"Hold the ball and toss it for me! 🎾":"Fetch time! 🎾",3.4);
@@ -6245,8 +6258,7 @@ function actFetchVillager(id){
  if(!isConscious(id)){toast("💤 "+npc.name+" is sleeping — zzz only");return;}
  if((S.inv.ball||0)<=0){toast("No tennis ball — Chu will buy one herself 🎾");return;}
  if(ball&&["thrown","return"].includes(ball.state))return;
- ball={x:210,y:648,room:st.room,z:190,vx:0,vy:0,vz:0,roll:0,state:"drop",
-   player:true,actor:st.room==="ar"?null:id,bounces:0,chaseT:0,grabbed:false};
+ ball=dropBallAtSpot(st.room,{z:190,player:true,actor:st.room==="ar"?null:id});
  if(st.room==="ar"&&typeof xr!=="undefined"&&xr.active&&xr.anchor)xrBallDrop(ball);
  npcSay(id,st.room==="ar"?"Group fetch! Toss it for all of us! 🎾💗":"Hold the ball and toss it for me! 🎾",3.4);}
 function throwBall(vx,vy){
@@ -6255,7 +6267,7 @@ function throwBall(vx,vy){
  if(typeof xr!=="undefined"&&xr.active&&xr.anchor&&ball.room==="ar"&&speed<=LOST_SPEED){
    xrThrowBall(vx,vy,speed);return;}
  ball.vx=vx;ball.vy=vy;ball.vz=clamp(speed*0.5,130,540);
- ball.state=speed>LOST_SPEED?"lost":"thrown";ball.grabbed=false;ball.chaseT=0;
+ ball.state=speed>LOST_SPEED?"lost":"thrown";ball.grabbed=false;ball.rest=false;ball.chaseT=0;
  ball.chaseElapsed=0;ball.rescued=0;ball.treeBounced=false;ball.lastTarget=null;
  if(ball.state==="lost"){if(ball.actor){if(isConscious(ball.actor))npcSay(ball.actor,"Whoa whoa whoa—! 🎾💨",3);}
    else say("Whoa whoa whoa—! 🎾💨",3);}
@@ -6300,9 +6312,8 @@ function giveUpFetch(){
  say(pick(["I can't reach it… 🎾🥺","It got away from me! 🎾💙",
    "Okay, that one wins. Throw again? 🎾"]),3.6);
  chu.path=[];chu.carryBall=false;
- ball={x:210,y:640,room:chu.room,z:80,vx:0,vy:0,vz:0,roll:0,state:"drop",
-   player:ball.player,bounces:0,chaseT:0,grabbed:false};}
-function collideBall(){
+ ball=dropBallAtSpot(chu.room,{z:80,player:ball.player});}
+function collideBall(){if(ball.rest&&(ball.state==="drop"||ball.state==="idle"))return; // nick's fetch spot: never pushed off it
  const room=ball.room,sx=ball.x,sy=ball.y-8-ball.z;
  // tree canopies: bounce out along the normal and drop
  for(const[cx,cy,r]of TREE_CANOPIES[room]||[]){
@@ -6355,7 +6366,7 @@ function stepBall(dt){
  ball.x=clamp(ball.x,26,W-26);ball.y=clamp(ball.y,300,H-44);
  const speed=Math.hypot(ball.vx,ball.vy);
  if(ball.state==="drop"&&ball.z===0&&ball.vz===0&&speed<24){
-   if(!ballSpotFree(ball.x,ball.y))rescueBall();
+   if(!ball.rest&&!ballSpotFree(ball.x,ball.y))rescueBall();
    else{ball.state="idle";ball.vx=ball.vy=0;}}
  if(ball.state==="thrown"){
    busy(2);ball.chaseT-=dt;ball.chaseElapsed=(ball.chaseElapsed||0)+dt;
@@ -6372,14 +6383,13 @@ function stepBall(dt){
    if(!ball.grabbed&&d<44&&ball.z<46&&speed<330){
      ball.grabbed=true;ball.passTo=null;ball.state="return";chu.carryBall=true;ball.vx=ball.vy=0;
      setPose("grab",0.95);say("Got it! 🎾💙",2.2);
-     setTimeout(()=>{if(ball&&ball.state==="return")goTo(210,606,205);},600);}
+     setTimeout(()=>{if(ball&&ball.state==="return"){const sp=ballRestSpot();goTo(sp.x+58,sp.y+16,205);}},600);}
    return;}
  if(ball.state==="return"){
    busy(2);ball.x=chu.x+34;ball.y=chu.y-80;ball.z=0;
    if(chu.path.length===0&&!chu.pose){
      chu.carryBall=false;
-     ball={x:210,y:640,room:chu.room,z:56,vx:0,vy:0,vz:0,roll:0,state:"drop",
-       player:ball.player,bounces:0,chaseT:0,grabbed:false};
+     ball=dropBallAtSpot(chu.room,{player:ball.player});
      chu.wagUntil=now()+3400;startHop(42);
      say(pick(["Again again! *happy tail wag* 🎾","Your turn, nick! *happy tail wag* 💙",
        "Throw it again! *happy tail wag* 🎾"]),3.4);
@@ -6413,7 +6423,7 @@ function stepBallVillager(dt){
    ball.chaseElapsed=(ball.chaseElapsed||0)+dt;
    if(ball.chaseElapsed>18){st.path=[];
      if(isConscious(id))npcSay(id,"I can't reach it… 🎾🥺",3.4);
-     ball={x:210,y:640,room:st.room,z:80,vx:0,vy:0,vz:0,roll:0,state:"drop",player:true,actor:id,bounces:0,chaseT:0,grabbed:false};
+     ball=dropBallAtSpot(st.room,{z:80,player:true,actor:id});
      return;}
    ball.chaseT-=dt;
    if(ball.chaseT<=0){ball.chaseT=0.28;
@@ -6423,12 +6433,12 @@ function stepBallVillager(dt){
      ball.grabbed=true;ball.state="return";ball.vx=ball.vy=0;
      npcAnim(st,"cheer",0.95);
      if(isConscious(id))npcSay(id,"Got it! 🎾💗",2.2);
-     setTimeout(()=>{if(ball&&ball.state==="return")actorWalk(st,210,606,205);},600);}
+     setTimeout(()=>{if(ball&&ball.state==="return"){const sp=ballRestSpot();actorWalk(st,sp.x+58,sp.y+16,205);}},600);}
    return;}
  if(ball.state==="return"){
    ball.x=st.x+34;ball.y=st.y-80;ball.z=0;
    if(st.path.length===0){
-     ball={x:210,y:640,room:st.room,z:56,vx:0,vy:0,vz:0,roll:0,state:"drop",player:true,actor:id,bounces:0,chaseT:0,grabbed:false};
+     ball=dropBallAtSpot(st.room,{player:true,actor:id});
      npcHop(st,42);
      if(isConscious(id))npcSay(id,"Again again! Throw it again! 🎾💗",3.4);
      hearts(st.x,st.y-130,7,"💗",st.room);
@@ -11587,7 +11597,7 @@ cv.addEventListener("pointerdown",e=>{
  if(typeof xr!=="undefined"&&xr.active&&xr.placing&&viewRoom==="ar"){xrPlaceAt(p.x/W,p.y/H);return;}
  if(ball&&ball.room===viewRoom&&ball.state==="idle"&&
     Math.hypot(p.x-ball.x,p.y-(ball.y-12))<44){
-   ball.state="held";ball.z=44;ballDrag={samples:[{x:p.x,y:p.y,t:performance.now()}]};
+   ball.state="held";ball.rest=false;ball.z=44;ballDrag={samples:[{x:p.x,y:p.y,t:performance.now()}]};
    say("Throw it throw it! 🎾",2.4);return;}
  if(viewRoom==="town")for(const sc of TOWN_SHORTCUTS){const[x,y,w,h]=sc.r;
    if(p.x>=x&&p.x<=x+w&&p.y>=y&&p.y<=y+h){browseRoom(sc.room);return;}}
