@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.33";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.34";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -34,8 +34,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chuchee">
-<link rel="manifest" href="manifest.webmanifest?v=1.35.33">
-<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.33" fetchpriority="high">
+<link rel="manifest" href="manifest.webmanifest?v=1.35.34">
+<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.34" fetchpriority="high">
 <link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.17" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.17" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.17" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
@@ -140,7 +140,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.33";
+const W=420,H=760,VERSION="1.35.34";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -7009,7 +7009,12 @@ function buildDrawer(){
  add("dTown","📖 Care Book",()=>openPanel("care"));
  add("dTown","🌿 Almanac",()=>openPanel("almanac"));
  const _ev=activeEvent()||todaysEvents()[0];
- add("dTown","🎉 Events"+(_ev?" · "+_ev.icon+" today!":""),()=>openPanel("events"),_ev?"pink":"");}
+ add("dTown","🎉 Events"+(_ev?" · "+_ev.icon+" today!":""),()=>openPanel("events"),_ev?"pink":"");
+ /* Wishes (nick, Dec 15): sits beside Events at the end of Town &
+    stuff — drawer is height-capped and scrolls, so no existing
+    button moves. Badge counts unseen wishes. */
+ const _nw=wishUnseenCount();
+ add("dTown","💡 Wishes"+(_nw?" · "+_nw+" new":""),()=>openPanel("wishes"),_nw?"gold":"ghost");}
 function closeDrawer(){$("drawer").classList.remove("open");}
 $("pawBtn").onclick=()=>{buildDrawer();$("drawer").classList.toggle("open");};
 $("unfollowBtn").onclick=()=>{followTarget=null;followChu=false;updateHUD();
@@ -7200,6 +7205,33 @@ function renderPanel(){
    +"<h3 style='color:#9fd0ff'>🎁 Keepsakes</h3>"
    +(Object.keys(es.items).length?Object.entries(es.items).map(([k,v])=>`<div class="card" style="margin-bottom:6px">${k} ×${v}</div>`).join(""):"<p class='small'>No event keepsakes yet — first event brings one home.</p>")
    +(es.summaries.length?"<h3 style='color:#9fd0ff'>💌 While you were away</h3>"+es.summaries.map(x=>`<div class="card" style="margin-bottom:6px">${x}</div>`).join(""):"");}
+ else if(panelKind==="wishes"){$("panelTitle").textContent="💡 Wishes";tabs([]);
+   const list=wishCollection().slice().sort((a,b)=>b.at-a.at);
+   const whoLabel=w=>w.who==="chu"?"💙 Chuchee":w.who&&CHARNAME[w.who]?
+     ((NPCS.find(n=>n.id===w.who)||{}).emoji||"💡")+" "+CHARNAME[w.who]:"💡 The town";
+   const whenLabel=t=>new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",
+     month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}).format(new Date(t));
+   const statusLabel={new:"✨ New",approved:"✅ Approved — Chu will build this in an update",
+     passed:"🙈 Passed — not this one",fulfilled:"🎉 Fulfilled — thank you, nick! 💗"};
+   body.innerHTML="<p class='small'>Every wish the villagers dream up collects here, newest first. "+
+     "<b>Approve</b> means Chu will build it in an update. <b>Pass</b> means not this one — "+
+     "they won't nag you with it again for a while. Nothing is built without your say-so. 💙</p>"+
+     (list.length?list.map(w=>
+       `<div class="card" style="margin-bottom:8px">
+        <div class="ds">🕐 ${whenLabel(w.at)} · ${whoLabel(w)} · ${statusLabel[w.status]||statusLabel.new}</div>
+        <div style="margin-top:4px;font-weight:700">💡 ${escHtml(w.text)}</div>
+        ${w.reason?`<div class="ds" style="margin-top:3px">Why: ${escHtml(w.reason)}</div>`:""}
+        ${w.status!=="fulfilled"?`<div style="display:flex;gap:8px;margin-top:9px">
+          ${w.status!=="approved"?`<button class="act green" data-wish-approve="${w.id}" style="flex:1;min-height:48px">✅ Approve — build it</button>`:""}
+          ${w.status!=="passed"?`<button class="act ghost" data-wish-pass="${w.id}" style="flex:1;min-height:48px">🙈 Pass</button>`:""}
+        </div>`:""}
+       </div>`).join("")
+      :"<div class='card'>No wishes yet — the villagers will dream something up soon 💙</div>");
+   body.querySelectorAll("[data-wish-approve]").forEach(b=>b.onclick=()=>{
+     setWishStatus(b.dataset.wishApprove,"approved");renderPanel();});
+   body.querySelectorAll("[data-wish-pass]").forEach(b=>b.onclick=()=>{
+     setWishStatus(b.dataset.wishPass,"passed");renderPanel();});
+   markWishesSeen();}
  else if(panelKind==="chatlog"){chatLogDayCheck();
    $("panelTitle").textContent="💬 Chat Log";
    tabs([["today","Today"],["yesterday","Yesterday"]]);
@@ -8051,14 +8083,17 @@ function logConversation(lines,where,ai,topic,wish,reason){
  const cl=chatLogDayCheck();
  cl.entries.push({t:Date.now(),time:etTimeLabel(),
    where:where||ROOMNAMES[chu.room]||"Town",ai:!!ai,topic:topic||null,wish:!!wish,
+   reason:wish?String(reason||"").slice(0,200):"",
    lines:lines.map(l=>({who:l.who,text:String(l.text).slice(0,300)}))});
  if(cl.entries.length>150)cl.entries=cl.entries.slice(-150);
  save();
  // Wish inbox: send just the 💡 wish line to the chat worker so Chu can
  // check daily and bring the idea to nick for approval (never auto-built).
- if(wish&&CHAT_API_URL){
+ if(wish){
    const wl=lines.find(l=>/i wish/i.test(l.text));
    if(!wl)return true; // no real wish line spoken: nothing for the inbox
+   recordWish(wl.who,wl.text,reason,Date.now(),"chat"); // Wishes panel collection
+   if(!CHAT_API_URL)return true;
    try{fetch(CHAT_API_URL+"/wish",{method:"POST",
      headers:{"Content-Type":"application/json"},
      body:JSON.stringify({character:wl.who,text:String(wl.text).slice(0,200),
@@ -8078,11 +8113,112 @@ function logConversation(lines,where,ai,topic,wish,reason){
 function wishState(){S.wishes=S.wishes||{fulfilled:{},queue:[]};
  S.wishes.fulfilled=S.wishes.fulfilled||{};
  S.wishes.queue=S.wishes.queue||[];return S.wishes;}
+/* ---------- Wishes panel collection (nick, Dec 15) ----------
+   Every wish collects in the save (S.wishCollection, additive) so
+   nick can review them all in the paw menu: who wished, when, the
+   wish, why, and status new/approved/passed/fulfilled. Approve
+   POSTs status:"approved" to the worker wish inbox (origin-locked,
+   no token in game code) so Chu's daily wish check builds it in an
+   update; Pass POSTs status:"passed" and feeds the 14-day
+   no-repeat memory. Fulfilled marking/praise flow unchanged. */
+function wishCollection(){
+ if(!Array.isArray(S.wishCollection))S.wishCollection=[];
+ backfillWishes();
+ return S.wishCollection;}
+function wishNorm(t){return String(t||"").toLowerCase().replace(/[^a-z0-9 ]/g,"").replace(/\s+/g," ").trim();}
+function addWishEntry(e){
+ const list=S.wishCollection;
+ const dup=list.some(w=>wishNorm(w.text)===wishNorm(e.text)&&
+   Math.abs((w.at||0)-(e.at||0))<36*3600*1000);
+ if(dup)return null;
+ const entry={id:e.id||("w"+(e.at||Date.now())+"-"+Math.random().toString(36).slice(2,8)),
+   who:e.who||null,text:String(e.text||"").slice(0,200),
+   reason:String(e.reason||"").slice(0,200),at:e.at||Date.now(),
+   status:e.status||"new",seen:!!e.seen,source:e.source||"chat"};
+ list.push(entry);
+ if(list.length>300)S.wishCollection=list.slice(-300);
+ return entry;}
+function backfillWishes(){
+ let changed=false;
+ const before=S.wishCollection.length;
+ /* fulfilled wishes (e.g. the Paw Library) */
+ const w=wishState();
+ for(const[id,rec]of Object.entries(w.fulfilled||{})){
+   const entry=addWishEntry({id:"fulfilled-"+id,who:null,
+     text:rec.title||id,reason:"",at:rec.at||Date.now(),
+     status:"fulfilled",seen:true,source:"fulfilled"});
+   if(entry)changed=true;
+   else{const ex=S.wishCollection.find(x=>x.id==="fulfilled-"+id);
+     if(ex&&ex.status!=="fulfilled"){ex.status="fulfilled";changed=true;}}}
+ /* queued-but-not-fulfilled ids, if any ever exist */
+ for(const id of w.queue||[])if(!w.fulfilled[id]){
+   if(addWishEntry({id:"queued-"+id,who:null,text:id,at:Date.now(),
+     status:"new",seen:false,source:"queue"}))changed=true;}
+ /* Chat Log wish entries (today + yesterday archive) */
+ for(const logData of [S.chatLog,S.chatLogPrev]){
+   for(const e of (logData&&logData.entries)||[]){
+     if(!e.wish)continue;
+     const wl=(e.lines||[]).find(l=>/i wish/i.test(l.text));
+     if(!wl)continue;
+     if(addWishEntry({who:wl.who,text:wl.text,reason:e.reason||"",
+       at:e.t||Date.now(),status:"new",seen:false,source:"chatlog"}))
+       changed=true;}}
+ if(changed||S.wishCollection.length!==before)save();}
+function recordWish(who,text,reason,at,source){
+ try{if(!Array.isArray(S.wishCollection))S.wishCollection=[];
+   const entry=addWishEntry({who,text,reason,at:at||Date.now(),
+     status:"new",seen:false,source:source||"chat"});
+   if(entry)save();
+   return entry;}catch(e){return null;}}
+function wishUnseenCount(){
+ try{return wishCollection().filter(w=>!w.seen&&w.status==="new").length;}
+ catch(e){return 0;}}
+function markWishesSeen(){
+ let changed=false;
+ for(const w of S.wishCollection||[])if(!w.seen){w.seen=true;changed=true;}
+ if(changed)save();}
+function postWishStatus(entry,status){
+ /* tell Chu's daily wish-inbox check: approved = build it in an
+    update, passed = don't bring this one. Origin-locked worker
+    route, no token in game code. Fire-and-forget; the save is the
+    record if the POST fails. */
+ if(!CHAT_API_URL||!entry)return;
+ try{fetch(CHAT_API_URL+"/wish",{method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({character:entry.who||"chu",
+     text:String(entry.text).slice(0,200),
+     reason:String(entry.reason||"").slice(0,200),
+     status,wishId:entry.id,timestamp:Date.now(),
+     where:"Wishes panel"})}).catch(()=>{});}catch(e){}}
+function setWishStatus(id,status){
+ const entry=wishCollection().find(w=>w.id===id);
+ if(!entry||entry.status==="fulfilled")return false;
+ entry.status=status;entry.seen=true;entry.statusAt=Date.now();
+ if(status==="passed"){
+   /* feed the 14-day no-repeat memory: struggle key when the
+      reason matches a diary struggle, else the wish text itself
+      (avoidWishes labels go to the worker prompt) */
+   let key=wishNorm(entry.text);
+   try{const st=diaryStruggles().find(x=>x.reason===entry.reason);
+     if(st)key=st.key;}catch(e){}
+   diaryRememberWish(key,entry.text);}
+ save();
+ postWishStatus(entry,status);
+ toast(status==="approved"
+   ?"✅ Approved — Chu will build this in an update 💡"
+   :"🙈 Passed — not this one 💙");
+ return true;}
 function registerWishFulfilled(id,title){
  const w=wishState();
  if(w.fulfilled[id])return false; // one-time, persisted
  w.fulfilled[id]={title,at:now(),celebrated:false};
  if(!w.queue.includes(id))w.queue.push(id);
+ try{if(!Array.isArray(S.wishCollection))S.wishCollection=[];
+   const ex=S.wishCollection.find(x=>x.id==="fulfilled-"+id)||
+     S.wishCollection.find(x=>x.status==="approved"&&wishNorm(x.text)===wishNorm(title));
+   if(ex){ex.status="fulfilled";ex.seen=true;}
+   else addWishEntry({id:"fulfilled-"+id,who:null,text:title,
+     at:now(),status:"fulfilled",seen:true,source:"fulfilled"});}catch(e){}
  save();return true;}
 const WISH_THANKS={
  chu:["nick!! You made my wish come true! Thank you thank you! 💙","nick, you're the best — thank you! 💗"],

@@ -151,9 +151,16 @@ async function handleWishPost(req, env, origin) {
   const text = String(body.text || "").trim().slice(0, 200);
   if (!character || !text) return json({ error: "character and text required" }, 400, origin);
   const ts = Number(body.timestamp) > 0 ? Number(body.timestamp) : Date.now();
+  // status (nick, Dec 15): "new" = fresh wish; "approved" = nick
+  // tapped Approve in the Wishes panel, Chu builds it in an update;
+  // "passed" = not this one, don't bring it again. Backward
+  // compatible: old posts without status read as "new".
+  const status = ["new", "approved", "passed", "fulfilled"].includes(body.status)
+    ? body.status : "new";
   const entry = {
     character, name: NAME[character], text,
     reason: String(body.reason || "").slice(0, 200),
+    status, wishId: String(body.wishId || "").slice(0, 80),
     timestamp: ts, where: String(body.where || "").slice(0, 40),
     test: body.test === true, receivedAt: Date.now(),
   };
