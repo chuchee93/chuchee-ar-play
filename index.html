@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.34";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.35";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -34,8 +34,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chuchee">
-<link rel="manifest" href="manifest.webmanifest?v=1.35.34">
-<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.34" fetchpriority="high">
+<link rel="manifest" href="manifest.webmanifest?v=1.35.35">
+<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.35" fetchpriority="high">
 <link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.17" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.17" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.17" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
@@ -140,7 +140,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.34";
+const W=420,H=760,VERSION="1.35.35";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -6166,8 +6166,7 @@ function drawNPCs(){
      ctx.fillStyle="#eaf6ff";ctx.fill();ctx.stroke();
      ctx.fillStyle="#ffffffdd";
      for(let i=0;i<14;i++){ctx.beginPath();ctx.arc(58+(i*37)%114,306-(i*13)%22,6+(i%3)*3.5,0,7);ctx.fill();}}
-   if(st.couchUntil>now()&&st.couchKind==="read"&&!st.path.length){
-     ctx.font="30px serif";ctx.fillText("📖",st.x,st.y-52*ns);}
+   // couch reading: read sprite already holds the book — no emoji overlay (nick, Dec 15)
    if(st.couchUntil>now()&&st.couchKind==="cuddle"&&!st.path.length
       &&now()>(st._cuddleHeartAt||0)){st._cuddleHeartAt=now()+900;
      hearts(st.x,st.y-104*ns,1,"💗",st.room);}
