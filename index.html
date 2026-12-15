@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.32";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.33";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -34,8 +34,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chuchee">
-<link rel="manifest" href="manifest.webmanifest?v=1.35.32">
-<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.32" fetchpriority="high">
+<link rel="manifest" href="manifest.webmanifest?v=1.35.33">
+<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.33" fetchpriority="high">
 <link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.17" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.17" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.17" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
@@ -140,7 +140,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.32";
+const W=420,H=760,VERSION="1.35.33";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -8044,7 +8044,7 @@ function chatLogDayCheck(){
      S.chatLogPrev=S.chatLog; // archive yesterday
    S.chatLog={day:today,entries:[]};save();}
  return S.chatLog;}
-function logConversation(lines,where,ai,topic,wish){
+function logConversation(lines,where,ai,topic,wish,reason){
  if(!lines||lines.length<2)return false;
  // a conversation with a non-conscious speaker never enters the log
  if(!allConscious([...new Set(lines.map(l=>l.who))]))return false;
@@ -8057,10 +8057,12 @@ function logConversation(lines,where,ai,topic,wish){
  // Wish inbox: send just the 💡 wish line to the chat worker so Chu can
  // check daily and bring the idea to nick for approval (never auto-built).
  if(wish&&CHAT_API_URL){
-   const wl=lines.find(l=>/i wish/i.test(l.text))||lines[0];
+   const wl=lines.find(l=>/i wish/i.test(l.text));
+   if(!wl)return true; // no real wish line spoken: nothing for the inbox
    try{fetch(CHAT_API_URL+"/wish",{method:"POST",
      headers:{"Content-Type":"application/json"},
      body:JSON.stringify({character:wl.who,text:String(wl.text).slice(0,200),
+       reason:String(reason||"").slice(0,200),
        timestamp:Date.now(),where:where||ROOMNAMES[chu.room]||"Town"})})
      .catch(()=>{});}catch(e){}}
  return true;}
@@ -8165,7 +8167,7 @@ async function playExchange(aId,bId,ctx="greeting",opts={}){
  // still chat while Chu naps — she just never speaks in it)
  if(exchangeBusy||!allConscious([aId,bId]))return null;
  exchangeBusy=true;
- let lines=null,usedAI=false,aiTopic=null,aiWish=false;
+ let lines=null,usedAI=false,aiTopic=null,aiWish=false,wishReason="",wishKey=null;
  // Cadence (nick): they can afford ~117 AI conversations/day, so
  // target ~100 town-wide, hard max 115/day, at least ~5 minutes
  // apart spread across waking hours (none while asleep/napping),
@@ -8192,17 +8194,26 @@ async function playExchange(aId,bId,ctx="greeting",opts={}){
    // marked 💡 in the Chat Log. Never the same wish topic twice in
    // a row thanks to the avoid-list.
    aiWish=opts.wish||Math.random()<0.34; // wishes/needs are the point of AI talk now
-   if(aiWish)aiTopic="something they wish the town had";
+   // smarter wishes (nick, Dec 15): ground the wish in the top real
+   // diary struggle not wished about in the last 14 days; with no
+   // struggle, the briefing's joyful hooks carry the idea instead.
+   const brief=townBriefing(aId,bId);
+   if(aiWish&&brief.topStruggle){
+     aiTopic="a wish that would truly help with this: "+brief.topStruggle.reason;
+     wishReason=brief.topStruggle.reason;wishKey=brief.topStruggle.key;}
+   else if(aiWish)aiTopic="something joyful they wish the town had";
    // one regenerate if the AI repeats a line from today, then scripted
    for(let attempt=0;attempt<2&&!lines;attempt++){
      try{const r=await aiFetch({mode:"exchange",a:aId,b:bId,context:ctx,
        topic:aiTopic,wish:aiWish,avoidTopics:mem.topics,avoidLines:mem.lines,
+       avoidWishes:diaryRecentWishes().map(w=>w.label).filter(Boolean).slice(-8),
        retry:attempt>0,
-       state:townContext(aId),bond:aId==="chu"||bId==="chu"?null:bondOf(aId,bId)});
+       state:Object.assign(townContext(aId),{briefing:brief.text}),bond:aId==="chu"||bId==="chu"?null:bondOf(aId,bId)});
        if(r&&Array.isArray(r.lines)&&r.lines.length>=2){
          const cand=r.lines.slice(0,4).map(l=>({who:l.who,
            text:String(l.text).slice(0,80)}));
-         if(!linesRepeat(cand)){lines=cand;usedAI=true;}
+         const wishMissing=aiWish&&!cand.some(l=>/i wish/i.test(l.text));
+         if(!linesRepeat(cand)&&!(wishMissing&&attempt===0)){lines=cand;usedAI=true;}
          else mem.lines.push(...cand.map(l=>l.text.slice(0,50)));}
      }catch(e){break;}}}
  // fell asleep while the AI was thinking: drop the exchange, log nothing
@@ -8231,7 +8242,9 @@ async function playExchange(aId,bId,ctx="greeting",opts={}){
  const spoken=[];let logged=false;
  const finishExchange=()=>{if(logged)return;logged=true;exchangeBusy=false;
    if(spoken.length>=2){
-     logConversation(spoken,ROOMNAMES[(npcState[aId]||{}).room]||ROOMNAMES[chu.room],usedAI,aiTopic,aiWish);
+     logConversation(spoken,ROOMNAMES[(npcState[aId]||{}).room]||ROOMNAMES[chu.room],usedAI,aiTopic,aiWish,wishReason);
+     if(usedAI&&aiWish){const wl=spoken.find(l=>/i wish/i.test(l.text));
+       if(wl)diaryRememberWish(wishKey||wl.text,wishReason||wl.text);}
      remember(aId,"Chatted with "+CHARNAME[bId]+": "+spoken[0].text);
      remember(bId,"Chatted with "+CHARNAME[aId]);
      logAct(aId,"chat-"+[aId,bId].sort().join("-"),
@@ -8254,6 +8267,131 @@ function remember(id,text){
  if(!isConscious(id))return; // no conversation memories while asleep
  const c=S.chat[id];if(!c)return;
  c.mem.unshift(text.slice(0,140));c.mem=c.mem.slice(0,12);}
+/* NEEDS-DIARY-BEGIN */
+/* ---------- town needs diary + smarter wishes (nick, Dec 15) ----------
+   The AI cannot watch the game by itself — it only knows what the
+   game tells it when asked to talk. So the GAME watches: a few
+   times an hour it quietly notes struggles (low coins, hunger,
+   withered crops, rain days...) as day-flags in the save. One bad
+   day is not a need; the same struggle on 3+ of the last 7 days
+   is. When an AI conversation starts, the villagers get a plain-
+   words briefing built from the diary + what the town already
+   has, so talk and wishes are grounded in real struggles and
+   never duplicate existing buildings. Wishes still go to nick's
+   inbox for approval — never auto-built. Additive save fields
+   only; old saves just start an empty diary. No UI. */
+function needsDiary(){
+ if(!S.needsDiary||typeof S.needsDiary!=="object")S.needsDiary={days:{},wishes:[],lastSample:0};
+ const d=S.needsDiary;
+ if(!d.days||typeof d.days!=="object")d.days={};
+ if(!Array.isArray(d.wishes))d.wishes=[];
+ return d;}
+const diaryDayNum=ds=>{const p=String(ds).split("-").map(Number);
+ return p.length===3?Date.UTC(p[0],p[1]-1,p[2])/864e5:0;};
+function diaryPrune(d){
+ const today=diaryDayNum(etDay());
+ for(const k of Object.keys(d.days))if(today-diaryDayNum(k)>10)delete d.days[k];
+ d.wishes=d.wishes.filter(w=>w&&today-diaryDayNum(w.day)<=21).slice(-30);}
+function diaryTick(force){
+ try{
+  const d=needsDiary(),t=Date.now();
+  if(!force&&t-(d.lastSample||0)<25*60*1000)return; // ~2 samples/hour max
+  d.lastSample=t;
+  const day=etDay(),flags=d.days[day]=d.days[day]||{};
+  const mark=k=>{flags[k]=1;};
+  for(const id of ALL_IDS){
+   const v=id==="chu"?null:(S.villagers||{})[id];
+   if(id!=="chu"&&!v)continue;
+   const coins=id==="chu"?S.coins:v.coins;
+   const hunger=id==="chu"?S.needs.hunger:v.hunger;
+   const energy=id==="chu"?S.needs.energy:v.energy;
+   const happy=id==="chu"?S.needs.happiness:v.happiness;
+   if(typeof coins==="number"&&coins<50)mark("lowCoins:"+id);
+   if(typeof hunger==="number"&&hunger<35)mark("hungry:"+id);
+   if(typeof energy==="number"&&energy<30)mark("tired:"+id);
+   if(typeof happy==="number"&&happy<40)mark("unhappy:"+id);
+   const plots=id==="chu"?S.plots:(v.plots||[]);
+   if(plots.some(p=>p&&p.withered))mark("withered:"+id);
+   const planted=plots.filter(Boolean).length;
+   if(plots.length&&plots.length-planted>=Math.ceil(plots.length*2/3))mark("emptyGarden:"+id);
+   if(planted>0&&typeof plotsNeedingWater==="function"){
+     const dry=plotsNeedingWater(plots).length;
+     const rainHelps=id==="chu"&&typeof isRaining==="function"&&isRaining();
+     if(!rainHelps&&dry>=Math.max(2,Math.ceil(planted/2)))mark("dryGarden:"+id);}
+   if(typeof bondScore==="function"){
+     let best=0;for(const o of ALL_IDS)if(o!==id)best=Math.max(best,bondScore(id,o)||0);
+     if(best<1.5)mark("lonely:"+id);}}
+  if(typeof foodStock==="function"&&foodStock()===0)mark("noFood:chu");
+  const mochi=(S.villagers||{}).mochi;
+  if(mochi&&Object.values(mochi.products||{}).reduce((a,b)=>a+(b||0),0)===0)mark("bakeryEmpty");
+  if(typeof isRaining==="function"&&isRaining())mark("rainDay");
+  if(typeof isSnowing==="function"&&isSnowing())mark("snowDay");
+  if(typeof pondFrozenNow==="function"&&pondFrozenNow())mark("pondIce");
+  if(WX&&typeof WX.temp==="number"){if(WX.temp>=90)mark("heatDay");if(WX.temp<=32)mark("coldDay");}
+  diaryPrune(d);
+  if(typeof save==="function")save();
+ }catch(e){}}
+const DIARY_LABELS={
+ lowCoins:(n,d)=>n+" has been low on coins (under 50) on "+d+" of the last 7 days",
+ hungry:(n,d)=>n+" has gone hungry on "+d+" of the last 7 days",
+ tired:(n,d)=>n+" has been worn out and low on energy on "+d+" of the last 7 days",
+ unhappy:(n,d)=>n+" has seemed unhappy on "+d+" of the last 7 days",
+ lonely:(n,d)=>n+" has had no close friend to lean on for "+d+" of the last 7 days",
+ withered:(n,d)=>n+"'s garden has had withered crops on "+d+" of the last 7 days",
+ dryGarden:(n,d)=>n+"'s garden keeps going dry and thirsty ("+d+" of the last 7 days)",
+ emptyGarden:(n,d)=>n+"'s garden has sat mostly empty on "+d+" of the last 7 days",
+ noFood:(n,d)=>n+" has had no food stocked at home on "+d+" of the last 7 days",
+ bakeryEmpty:(n,d)=>"Mochi's bakery shelves have been empty on "+d+" of the last 7 days",
+ rainDay:(n,d)=>"it has rained on "+d+" of the last 7 days and there is nowhere dry for everyone to gather",
+ snowDay:(n,d)=>"it has snowed on "+d+" of the last 7 days",
+ pondIce:(n,d)=>"the park pond has been frozen over on "+d+" of the last 7 days, so nobody can fish",
+ heatDay:(n,d)=>"it has been very hot (90F+) on "+d+" of the last 7 days",
+ coldDay:(n,d)=>"it has been freezing on "+d+" of the last 7 days"};
+function diaryStruggles(){
+ /* repeated struggles only: flagged on 3+ distinct days in the
+    rolling last 7 days. Sorted worst first. */
+ const d=needsDiary(),today=diaryDayNum(etDay()),counts={};
+ for(const [day,flags] of Object.entries(d.days)){
+   const age=today-diaryDayNum(day);
+   if(age<0||age>6)continue;
+   for(const k of Object.keys(flags||{}))counts[k]=(counts[k]||0)+1;}
+ return Object.entries(counts).filter(([,c])=>c>=3)
+  .map(([key,days])=>{const [kind,id]=key.split(":");
+    const name=id?(CHARNAME[id]||id):"the town";
+    const label=(DIARY_LABELS[kind]||((n,dd)=>n+" has struggled on "+dd+" of the last 7 days"))(name,days);
+    return{key,kind,id:id||null,days,label,reason:label};})
+  .sort((a,b)=>b.days-a.days);}
+function diaryRecentWishes(){
+ const d=needsDiary(),today=diaryDayNum(etDay());
+ return d.wishes.filter(w=>today-diaryDayNum(w.day)<=14);}
+function diaryRememberWish(key,label){
+ try{const d=needsDiary();
+  d.wishes.push({key:String(key||label||"wish").slice(0,80),
+    label:String(label||key||"").slice(0,120),day:etDay()});
+  diaryPrune(d);if(typeof save==="function")save();}catch(e){}}
+const TOWN_HAS="Mochi's bakery, Clover's flower stand, Pip's toy and gift stand, the Paw Shop, the Paw Bank, the Paw Library, the park with its bandstand and fishing pond, the Town Sell Stall, home gardens and greenhouses, berry bushes and beehives";
+const JOY_HOOKS={chu:"Chu loves her garden, muffins and fetch",
+ mochi:"Mochi loves baking and cozy food",clover:"Clover loves flowers and hopping races",
+ pip:"Pip loves songs, kites and the sky",bramble:"Bramble loves his shop and fair prices",
+ penny:"Penny loves saving, counting and quiet order",
+ juniper:"Juniper loves books and helping friends find stories"};
+function townBriefing(aId,bId){
+ diaryTick(false);
+ const struggles=diaryStruggles();
+ const recentKeys=new Set(diaryRecentWishes().map(w=>w.key));
+ const top=struggles.find(s=>!recentKeys.has(s.key))||null;
+ const wx=WX&&WX.label?WX.label+(typeof WX.temp==="number"?" "+WX.temp+"F":""):"mild";
+ let text="It is "+season()+", weather "+wx+". ";
+ if(struggles.length)
+   text+="Real struggles lately: "+struggles.slice(0,4).map(s=>s.label).join("; ")+". ";
+ else{
+   const ev=typeof activeEvent==="function"?(activeEvent()||{}).name:null;
+   text+="No repeated struggles lately, so ideas can be joyful. "+
+     [JOY_HOOKS[aId],JOY_HOOKS[bId]].filter(Boolean).join("; ")+
+     (ev?". Coming up: "+ev:"")+". ";}
+ text+="The town already has: "+TOWN_HAS+". Never wish for those again.";
+ return{text:text.slice(0,880),topStruggle:top,struggles};}
+/* NEEDS-DIARY-END */
 function townContext(id){
  const v=S.villagers[id];
  return{season:season(),phase:phase(),weather:WX.label,temp:WX.temp,event:(activeEvent()||{}).name||null,
@@ -11901,6 +12039,7 @@ function sendCareSnapshot(force){
      say(pick(["Hi nick! 💙","You're here! 💙","I missed you!"]),3.4);}));
  setInterval(save,15000);
  sendCareSnapshot(true);setInterval(()=>sendCareSnapshot(false),60000);
+ try{diaryTick(true);}catch(e){}setInterval(()=>{try{diaryTick(false);}catch(e){}},10*60*1000); // town needs diary sampler
  /* Dim/lock/pocket resume (nick, Dec 14): revive without reload.
     RAF chain restarted, clock reset so no dt jump, decay catch-up
     once (S.last-based, capped), wake lock re-acquired, audio
