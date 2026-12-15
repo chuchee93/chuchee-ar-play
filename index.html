@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.36";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.37";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -34,8 +34,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chuchee">
-<link rel="manifest" href="manifest.webmanifest?v=1.35.36">
-<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.36" fetchpriority="high">
+<link rel="manifest" href="manifest.webmanifest?v=1.35.37">
+<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.37" fetchpriority="high">
 <link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.17" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.17" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.17" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
@@ -140,7 +140,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.36";
+const W=420,H=760,VERSION="1.35.37";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -269,6 +269,7 @@ function freshState(){return{
  grown:{},ach:{},counts:{fetch:0,feed:0,bath:0,harvest:0,sell:0,gift:0,bake:0},
  streak:1,lastDay:etDay(),log:[{t:now(),msg:"Chuchee moved in! 💙"}],sleeping:false};}
 let S;
+const TOWN_RAW_AT_LOAD=(()=>{try{return localStorage.getItem(SAVEKEY);}catch(e){return null;}})();
 try{S=JSON.parse(localStorage.getItem(SAVEKEY));if(!S){const b=localStorage.getItem(SAVEKEY+"-backup");if(b)S=JSON.parse(b);}S=S||freshState();}catch(e){try{S=JSON.parse(localStorage.getItem(SAVEKEY+"-backup"))||freshState();}catch(e2){S=freshState();}}
 if(!S.needs)S=freshState();
 // migrations for older saves
@@ -446,7 +447,8 @@ function pickForage(node){ // returns ingredient id or null
 const forageSpot=node=>node.spot||[clamp(node.x,40,W-40),clamp(node.y+42,300,H-60)];
 const bondKey=(a,b)=>[a,b].sort().join("-");
 const bondOf=(a,b)=>S.bonds[bondKey(a,b)]||0;
-function save(){S.last=now();try{if(chu.room!=="ar"){S.room=chu.room;S.x=chu.x;S.y=chu.y;}}catch(e){}try{localStorage.setItem(SAVEKEY,JSON.stringify(S));}catch(e){}}
+function save(){if(window.__townAdopting)return; // adopting server town: don't overwrite it on unload
+ S.last=now();try{if(chu.room!=="ar"){S.room=chu.room;S.x=chu.x;S.y=chu.y;}}catch(e){}try{localStorage.setItem(SAVEKEY,JSON.stringify(S));}catch(e){}}
 /* Memories (Care Book): timestamped entries {t,msg}, organized
    year > day, collapsible (nick, Dec 12 — the flat list was getting
    out of hand). Existing undated string entries migrate once: recent
@@ -7236,6 +7238,17 @@ function renderPanel(){
      <div class="card">📷💙 AR hangout desire<br><span class="bar" style="display:inline-block;width:90px;vertical-align:middle"><span class="fill" style="display:block;width:${arDesireMeter()}%"></span></span> ${arDesireMeter()}%<br>${arDesire().active?"She's asking to visit your world! 🥺":arDesire().wistful?"A little wistful… maybe later 💙":"Content for now 💙"} · asked ${arDesire().asks}/2 today · hangouts ×${arDesire().hangouts}</div></div>`+
      (maturePlots().length?`<h3 style="color:#ffe9a8">🌟 Ready to harvest</h3>`+
        maturePlots().map(i=>`<div class="card" style="margin-bottom:6px">🌟 ${plantById(S.plots[i].id).icon} <b>${plantById(S.plots[i].id).name}</b> is ready in the garden!</div>`).join(""):"")+
+     `<h3 style="color:#9fd0ff">☁️ Town on the server</h3>
+      <div class="card" style="margin-bottom:6px">
+       <div id="townSyncStatus">${townSyncStatus}</div>
+       <div class="ds" style="margin:6px 0">Your phone is a window — the town lives on your Cloudflare server. The Greenhaven truck and 6 AM deposits run there even while the game is closed; the villagers' day still catches up when you open. Offline play works exactly as before.</div>
+       <div class="ds">🔑 <b>Town backup code</b> — keep this somewhere safe. On a new phone, enter it below and your town comes home. Anyone with this code can open your town, so treat it like a house key.</div>
+       <div style="font-family:monospace;font-size:13px;word-break:break-all;background:#ffffff1c;border-radius:10px;padding:8px;margin:6px 0">${townKeyDisplay()}</div>
+       <button id="townCopyKey" style="min-height:44px;width:100%;border-radius:12px;border:1.5px solid #ffffff3d;background:#ffffff1c;color:#fff;font-weight:700;cursor:pointer">Copy backup code</button>
+       <div class="ds" style="margin:10px 0 4px">Restore this town on another phone: enter the backup code there. Or enter a code here to bring a town home (your current town stays backed up on this phone).</div>
+       <input id="townRestoreInput" placeholder="Paste town backup code" autocomplete="off" style="width:100%;box-sizing:border-box;min-height:44px;border-radius:12px;border:1.5px solid #ffffff3d;background:#00000033;color:#fff;padding:8px;font-family:monospace">
+       <button id="townRestoreBtn" style="min-height:44px;width:100%;margin-top:6px;border-radius:12px;border:1.5px solid #ffffff3d;background:#ffffff1c;color:#fff;font-weight:700;cursor:pointer">Restore town from code</button>
+      </div>`+
      `<h3 style="color:#ffe9a8">🧺 Town Sell Stall & Ledger</h3>
       <div class="card" style="margin-bottom:6px">🐾 <b>Paw Shop</b> is open <b>8 AM–3 PM</b> (${bizStatus("shop")}) with Bramble at the counter; outside hours nobody goes inside — customers leave before close, Bramble leaves at close, and even your camera is turned away. The stall in the town square <b>always buys</b> — Chu and every villager sell there, so nobody depends on a neighbour having coins. Goods wait in the stall stockpile until the <b>🚚 Greenhaven truck</b> drives the main road at about midnight, loads everything, and drives back to distant Greenhaven; by <b>6 AM</b> the money lands in each seller's bank account and instantly into their wallet. Mochi & Clover still pay premium bonuses instantly at their counters for their favourites.<br>
       <b>Today's prices:</b> ${Object.entries(SELL_CATS).map(([c,n])=>n+" "+Math.round(stallWobble(c)*100)+"%").join(" · ")}</div>
@@ -7265,7 +7278,14 @@ function renderPanel(){
    body.querySelectorAll("[data-mem-toggle]").forEach(b=>b.onclick=()=>{
      const k=b.dataset.memToggle,sc=body.scrollTop;
      if(memOpen.has(k))memOpen.delete(k);else memOpen.add(k);
-     renderPanel();body.scrollTop=sc;});}
+     renderPanel();body.scrollTop=sc;});
+   {const cp=$("townCopyKey");if(cp)cp.onclick=async()=>{
+     try{await navigator.clipboard.writeText(townKeyDisplay());
+      toast("🔑 Backup code copied — keep it safe 💙");}
+     catch(e){toast("Copy didn't work — long-press the code to copy 💙");}};
+    const rb=$("townRestoreBtn");if(rb)rb.onclick=()=>{
+     const v=($("townRestoreInput")||{}).value||"";
+     if(v.trim())townRestoreByKey(v);};}}
  else if(panelKind==="almanac"){$("panelTitle").textContent="🌿 Almanac";tabs([]);
    body.innerHTML="<div class='grid2'>"+ALLPLANTS.map(p=>{
      const got=S.grown[p.id]||0;
@@ -12211,6 +12231,119 @@ async function checkUpdate(){try{
    try{localStorage.setItem(SAVEKEY+"-backup",localStorage.getItem(SAVEKEY));}catch(e){}
    location.replace(location.pathname+"?v="+encodeURIComponent(j.version));}
 }catch(e){}}
+/* ---------- server-living town (nick, Dec 15) ----------
+   The phone is a window; the town lives on nick's Cloudflare.
+   A town key (generated once, stored apart from the save) unlocks
+   the server copy. Sync: pull on open, push throttled while open
+   and on hide. One town, one truth: if the server advanced while
+   this phone's save was untouched since last sync, adopt the
+   server town (local copy kept as backup, reload once). If this
+   phone played offline meanwhile, the open app wins and pushes
+   over — Greenhaven lots are still unpaid locally, so the game
+   pays them exactly once; nothing doubles. Offline play is
+   exactly as before; sync failure is silent and retries later.
+   The server heartbeat runs Greenhaven clockwork (midnight
+   pickup, 6 AM deposit) while the window is closed; villager
+   decisions still catch up on open. */
+const TOWN_KEY_LS="chuchee-town-key",TOWN_META_LS="chuchee-town-sync";
+let townSyncStatus="☁️ Town sync starting…",townSyncBusy=false;
+function townMeta(){try{return JSON.parse(localStorage.getItem(TOWN_META_LS)||"{}");}catch(e){return{};}}
+function townMetaSet(m){try{localStorage.setItem(TOWN_META_LS,JSON.stringify(m));}catch(e){}}
+function townKey(){
+ let k=null;try{k=localStorage.getItem(TOWN_KEY_LS);}catch(e){}
+ if(!k){const b=new Uint8Array(24);crypto.getRandomValues(b);
+  k=[...b].map(x=>x.toString(16).padStart(2,"0")).join("");
+  try{localStorage.setItem(TOWN_KEY_LS,k);}catch(e){}}
+ return k;}
+const townKeyDisplay=()=>townKey().replace(/(.{4})/g,"$1-").replace(/-$/,"").toUpperCase();
+async function townSha(s){const b=await crypto.subtle.digest("SHA-256",
+ new TextEncoder().encode(s));
+ return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");}
+function townStatus(msg){townSyncStatus=msg;
+ const el=$("townSyncStatus");if(el)el.textContent=msg;}
+async function townFetch(method,body,keepalive){
+ const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),8000);
+ try{return await fetch(CHAT_API_URL+"/town",{method,signal:ctl.signal,
+  keepalive:!!keepalive,
+  headers:{"Content-Type":"application/json",
+   "Authorization":"Bearer "+townKey()},
+  body:body?JSON.stringify(body):undefined});}
+ finally{clearTimeout(to);}}
+async function townUpload(baseRev,keepalive){
+ save();
+ const saveText=JSON.stringify(S),checksum=await townSha(saveText);
+ const meta=townMeta();
+ const r=await townFetch("PUT",{baseRev,checksum,saveText,
+  deviceId:meta.deviceId||(meta.deviceId=Math.random().toString(36).slice(2,10))},
+  keepalive);
+ if(r.status===409){const j=await r.json().catch(()=>({}));
+  return{conflict:true,rev:j.rev||0};}
+ if(!r.ok)throw new Error("town upload "+r.status);
+ const j=await r.json();
+ townMetaSet({...meta,rev:j.rev,checksum,lastSync:Date.now(),entered:false});
+ townStatus("☁️ Town saved to server · "+
+  new Date().toLocaleTimeString("en-US",{timeZone:"America/New_York",
+   hour:"numeric",minute:"2-digit"}));
+ return{ok:true,rev:j.rev};}
+async function townSyncNow(reason){
+ if(townSyncBusy||!CHAT_API_URL)return;townSyncBusy=true;
+ try{
+  const meta=townMeta();
+  const r=await townFetch("GET");
+  if(r.status===404){ // first upload: verify by reading back
+   const up=await townUpload(0);
+   if(up.ok){const back=await townFetch("GET");
+    const env=back.ok?await back.json():null;
+    if(!env||env.checksum!==townMeta().checksum)
+     townStatus("☁️ Town upload sent — verifying next sync");}
+   return;}
+  if(!r.ok)throw new Error("town pull "+r.status);
+  const env=await r.json();
+  const rawChecksum=TOWN_RAW_AT_LOAD?await townSha(TOWN_RAW_AT_LOAD):null;
+  const untouched=meta.entered||(meta.checksum&&rawChecksum===meta.checksum);
+  console.info("town sync",reason,"serverRev",env.rev,"metaRev",meta.rev||0,
+   "untouched",!!untouched);
+  if(env.rev>(meta.rev||0)&&untouched&&reason==="open"){
+   // server advanced (heartbeat / other window): adopt it
+   window.__townAdopting=true;
+   try{if(TOWN_RAW_AT_LOAD)localStorage.setItem(SAVEKEY+"-backup",TOWN_RAW_AT_LOAD);
+    localStorage.setItem(SAVEKEY,env.saveText);}catch(e){}
+   townMetaSet({...meta,rev:env.rev,checksum:env.checksum,
+    lastSync:Date.now(),entered:false});
+   console.info("town adopt rev",env.rev,"bytes",env.saveText.length);
+   location.reload();return;}
+  // local is current truth (played here / offline): push if changed
+  save();const saveText=JSON.stringify(S),checksum=await townSha(saveText);
+  if(checksum!==meta.checksum||env.rev!==(meta.rev||0)){
+   const up=await townUpload(env.rev);
+   if(up.conflict)await townUpload(up.rev); // open app wins, rebase once
+  }else townStatus("☁️ Town saved to server · "+
+   new Date(meta.lastSync||Date.now()).toLocaleTimeString("en-US",
+    {timeZone:"America/New_York",hour:"numeric",minute:"2-digit"}));
+ }catch(e){townStatus("☁️ Offline — town will sync when connection returns");}
+ finally{townSyncBusy=false;}}
+async function townRestoreByKey(raw){
+ const k=String(raw||"").replace(/[^A-Za-z0-9]/g,"").toLowerCase();
+ if(k.length<32){toast("That key looks too short 💙");return;}
+ const oldKey=townKey(),oldMeta=townMeta();
+ try{localStorage.setItem(TOWN_KEY_LS,k);}catch(e){}
+ townMetaSet({...oldMeta,rev:0,checksum:null,entered:true});
+ try{
+  const r=await townFetch("GET");
+  if(r.status===404){try{localStorage.setItem(TOWN_KEY_LS,oldKey);}catch(e){}
+   townMetaSet(oldMeta);toast("No town found for that key 💙");return;}
+  if(!r.ok)throw new Error("restore "+r.status);
+  const env=await r.json();
+  window.__townAdopting=true;
+  try{const cur=localStorage.getItem(SAVEKEY);
+   if(cur)localStorage.setItem(SAVEKEY+"-backup",cur);
+   localStorage.setItem(SAVEKEY,env.saveText);}catch(e){}
+  townMetaSet({...oldMeta,rev:env.rev,checksum:env.checksum,
+   lastSync:Date.now(),entered:false});
+  toast("☁️ Town restored — welcome home 💙");
+  setTimeout(()=>location.reload(),600);
+ }catch(e){try{localStorage.setItem(TOWN_KEY_LS,oldKey);}catch(e2){}
+  townMetaSet(oldMeta);toast("Couldn't reach the server — try again 💙");}}
 /* ---------- care-status snapshot for nick's care alerts ----------
    Sends a tiny no-PII snapshot to the chat worker while the game is
    open (on start, every minute, and when hidden) so care alerts read
@@ -12262,6 +12395,7 @@ function sendCareSnapshot(force){
      say(pick(["Hi nick! 💙","You're here! 💙","I missed you!"]),3.4);}));
  setInterval(save,15000);
  sendCareSnapshot(true);setInterval(()=>sendCareSnapshot(false),60000);
+ townKey();townSyncNow("open");setInterval(()=>townSyncNow("tick"),120000);
  try{diaryTick(true);}catch(e){}setInterval(()=>{try{diaryTick(false);}catch(e){}},10*60*1000); // town needs diary sampler
  /* Dim/lock/pocket resume (nick, Dec 14): revive without reload.
     RAF chain restarted, clock reset so no dt jump, decay catch-up
@@ -12277,7 +12411,7 @@ function sendCareSnapshot(force){
   }catch(e){console.error("resume",e);}
   setTimeout(()=>resumeBusy=false,500);}
  document.addEventListener("visibilitychange",()=>{
-  if(document.hidden){save();sendCareSnapshot(true);releaseWakeLock();}
+  if(document.hidden){save();sendCareSnapshot(true);townSyncNow("hide");releaseWakeLock();}
   else resumeGame();});
  addEventListener("pageshow",resumeGame);
  addEventListener("focus",resumeGame);

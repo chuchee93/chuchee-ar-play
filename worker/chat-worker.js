@@ -101,7 +101,7 @@ function rateLimited(ip) {
 function cors(origin) {
   return {
     "Access-Control-Allow-Origin": origin === ALLOWED_ORIGIN ? origin : ALLOWED_ORIGIN,
-    "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type, Authorization",
     "Content-Type": "application/json",
   };
@@ -300,8 +300,229 @@ async function handleCareGet(req, env, origin) {
   catch { return json({ snapshot: null }, 200, origin); }
 }
 
+// ---- Server-living town (nick, Dec 15): phone is a window ----
+// The town save lives in R2 under chuchee-town/<sha256(key)>.json as an
+// envelope {rev, updatedAt, lastAppSyncAt, checksum, deviceId, saveText}.
+// The key itself is never stored. A heartbeat (cron + opportunistic)
+// advances only safe clockwork — Greenhaven midnight pickup + 6 AM
+// deposit, exactly-once by ledger state — while the app is away.
+// Open app always wins: heartbeat skips towns synced <10 min ago, and
+// a conflicting app push rebases onto the server rev.
+const TOWN_PREFIX = "chuchee-town/";
+const TOWN_INDEX = TOWN_PREFIX + "index.json";
+const townHits = new Map();
+function townRateLimited(ip) {
+  const t = Date.now();
+  const arr = (townHits.get(ip) || []).filter((x) => t - x < 60000);
+  arr.push(t); townHits.set(ip, arr);
+  return arr.length > 30;
+}
+async function sha256Hex(s) {
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+async function townHash(req) {
+  const auth = req.headers.get("Authorization") || "";
+  const key = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+  if (!/^[A-Za-z0-9-]{32,128}$/.test(key)) return null;
+  return sha256Hex(key.replace(/-/g, "").toLowerCase());
+}
+async function townLoad(env, hash) {
+  try {
+    const o = await env.WISHES_BUCKET.get(TOWN_PREFIX + hash + ".json");
+    if (!o) return null;
+    return await o.json();
+  } catch { return null; }
+}
+async function townIndexUpdate(env, hash, add) {
+  try {
+    let idx = { hashes: [] };
+    const o = await env.WISHES_BUCKET.get(TOWN_INDEX);
+    if (o) idx = await o.json();
+    idx.hashes = Array.isArray(idx.hashes) ? idx.hashes : [];
+    if (add && !idx.hashes.includes(hash)) idx.hashes.push(hash);
+    if (!add) idx.hashes = idx.hashes.filter(h => h !== hash);
+    idx.hashes = idx.hashes.slice(0, 20);
+    await env.WISHES_BUCKET.put(TOWN_INDEX, JSON.stringify(idx),
+      { httpMetadata: { contentType: "application/json" } });
+  } catch { /* index is best-effort; town object is the truth */ }
+}
+async function handleTown(req, env, origin) {
+  if (!env.WISHES_BUCKET) return json({ error: "town store not configured" }, 503, origin);
+  const ip = req.headers.get("CF-Connecting-IP") || "unknown";
+  if (townRateLimited(ip)) return json({ error: "slow down a little" }, 429, origin);
+  const hash = await townHash(req);
+  if (!hash) return json({ error: "town key required" }, 401, origin);
+  const key = TOWN_PREFIX + hash + ".json";
+  if (req.method === "GET") {
+    const envlp = await townLoad(env, hash);
+    if (!envlp) return json({ error: "no town for this key" }, 404, origin);
+    return json(envlp, 200, origin);
+  }
+  if (req.method === "DELETE") {
+    await env.WISHES_BUCKET.delete(key);
+    await env.WISHES_BUCKET.delete(TOWN_PREFIX + hash + ".bak.json");
+    await townIndexUpdate(env, hash, false);
+    return json({ ok: true }, 200, origin);
+  }
+  if (req.method !== "PUT") return json({ error: "GET, PUT or DELETE" }, 405, origin);
+  let body;
+  try { body = await req.json(); } catch { return json({ error: "bad json" }, 400, origin); }
+  const saveText = String(body.saveText || "");
+  if (!saveText || saveText.length > 2000000)
+    return json({ error: "save missing or too large" }, 400, origin);
+  const checksum = await sha256Hex(saveText);
+  if (checksum !== String(body.checksum || ""))
+    return json({ error: "checksum mismatch" }, 400, origin);
+  let parsed;
+  try { parsed = JSON.parse(saveText); } catch { return json({ error: "save is not json" }, 400, origin); }
+  if (!parsed || !parsed.needs) return json({ error: "save shape not recognised" }, 400, origin);
+  const cur = await townLoad(env, hash);
+  const baseRev = Math.floor(Number(body.baseRev) || 0);
+  if (cur && baseRev !== cur.rev)
+    return json({ error: "stale base revision", rev: cur.rev, updatedAt: cur.updatedAt }, 409, origin);
+  if (!cur && baseRev !== 0)
+    return json({ error: "stale base revision", rev: 0 }, 409, origin);
+  if (cur) await env.WISHES_BUCKET.put(TOWN_PREFIX + hash + ".bak.json",
+    JSON.stringify(cur), { httpMetadata: { contentType: "application/json" } });
+  const envlp = {
+    rev: (cur ? cur.rev : 0) + 1,
+    updatedAt: Date.now(),
+    lastAppSyncAt: Date.now(),
+    checksum,
+    deviceId: String(body.deviceId || "").slice(0, 40),
+    saveText,
+  };
+  await env.WISHES_BUCKET.put(key, JSON.stringify(envlp),
+    { httpMetadata: { contentType: "application/json" } });
+  if (!cur) await townIndexUpdate(env, hash, true);
+  return json({ ok: true, rev: envlp.rev, checksum, updatedAt: envlp.updatedAt }, 200, origin);
+}
+// Eastern clock for the heartbeat (DST-safe via Intl, same as game)
+function etNowParts(t = Date.now()) {
+  const p = {};
+  for (const x of new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York", hour: "numeric", month: "numeric",
+    day: "numeric", year: "numeric", hour12: false,
+  }).formatToParts(new Date(t))) p[x.type] = +x.value;
+  p.dayStr = p.year + "-" + p.month + "-" + p.day;
+  return p;
+}
+const GH_NAMES = { chu: "Chu", mochi: "Mochi", clover: "Clover", pip: "Pip",
+  bramble: "Bramble", penny: "Penny", juniper: "Juniper" };
+// Mirror of the game's earnCoins+bankAutoRepay, minus sound/UI.
+function serverEarn(S, who, amount, label, dayStr) {
+  const o = who === "chu" ? S : (S.villagers || {})[who];
+  if (!o) return;
+  o.coins = (o.coins || 0) + amount;
+  o.ledger = o.ledger || { earned: 0, spent: 0, entries: [] };
+  o.ledger.earned += amount;
+  o.ledger.entries.unshift({ day: dayStr, kind: "earn", amount, label });
+  o.ledger.entries = o.ledger.entries.slice(0, 24);
+  const acct = S.bank && S.bank[who];
+  if (acct && acct.debt > 0) {
+    const pay = Math.min(acct.debt, Math.floor(amount / 2), Math.max(0, o.coins - 10));
+    if (pay > 0) {
+      o.coins -= pay; acct.debt -= pay; acct.repaid = (acct.repaid || 0) + pay;
+      o.ledger.entries.unshift({ day: dayStr, kind: "repay", amount: pay,
+        label: "Loan repayment from earnings" });
+      o.ledger.entries = o.ledger.entries.slice(0, 24);
+    }
+  }
+}
+// Greenhaven clockwork on a stored save. Same rules as the game:
+// pickup lots with day < today (midnight), pay transit lots due by
+// 6 AM. Lots move stock -> transit -> paid exactly once.
+function serverGreenhavenTick(S, t = Date.now()) {
+  const p = etNowParts(t), today = p.dayStr, hour = p.hour % 24;
+  const g = S.greenhaven;
+  if (!g || (!Array.isArray(g.stock) && !Array.isArray(g.transit))) return false;
+  g.stock = g.stock || []; g.transit = g.transit || [];
+  let changed = false;
+  const ready = g.stock.filter(l => l.day < today);
+  if (ready.length) {
+    g.stock = g.stock.filter(l => l.day >= today);
+    for (const l of ready)
+      g.transit.push({ who: l.who, coins: l.coins, items: l.items, day: l.day, payDay: today });
+    g.lastPickup = today; changed = true;
+    S.log = Array.isArray(S.log) ? S.log : [];
+    S.log.unshift({ t, who: [], msg: "🚚 The Greenhaven truck stopped at the market stall at midnight and loaded " +
+      ready.reduce((s, l) => s + (l.items || 0), 0) + " item(s) for Greenhaven — payment by 6 AM" });
+  }
+  const due = g.transit.filter(l => l.payDay < today || (l.payDay === today && hour >= 6));
+  if (due.length) {
+    g.transit = g.transit.filter(l => !due.includes(l));
+    const byWho = {};
+    for (const l of due) byWho[l.who] = (byWho[l.who] || 0) + l.coins;
+    S.log = Array.isArray(S.log) ? S.log : [];
+    for (const [who, amt] of Object.entries(byWho)) {
+      serverEarn(S, who, amt, "Greenhaven truck deposit (via Paw Bank)", today);
+      S.log.unshift({ t, who: [who], kind: who + ":greenhaven-pay",
+        msg: "🚚 Greenhaven truck paid " + (GH_NAMES[who] || who) + " 🪙" + amt +
+          " — bank deposit landed in their wallet by 6 AM" });
+    }
+    g.lastPaid = today; changed = true;
+  }
+  if (changed && Array.isArray(S.log)) S.log = S.log.slice(0, 2000);
+  return changed;
+}
+async function serverCareSnapshot(env, S, t) {
+  try {
+    const p = etNowParts(t), hour = p.hour % 24;
+    const sleeping = hour >= 22 || hour < 6;
+    const napping = !sleeping && hour >= 12 && hour < 14;
+    const stats = {};
+    for (const k of ["hunger", "cleanliness", "energy", "happiness", "health", "bathroom"])
+      stats[k] = careNum(S.needs && S.needs[k]);
+    await env.WISHES_BUCKET.put(CARE_KEY, JSON.stringify({
+      stats, awake: !sleeping && !napping, sleeping, napping,
+      room: "", activity: "town living on server",
+      version: "server-heartbeat", clientAt: t, receivedAt: t,
+      source: "server-heartbeat",
+    }), { httpMetadata: { contentType: "application/json" } });
+  } catch { /* care snapshot is best-effort */ }
+}
+let lastHeartbeatAt = 0;
+async function townHeartbeat(env, force) {
+  const t = Date.now();
+  if (!force && t - lastHeartbeatAt < 10 * 60 * 1000) return { skipped: "throttled" };
+  lastHeartbeatAt = t;
+  if (!env.WISHES_BUCKET) return { skipped: "no bucket" };
+  let hashes = [];
+  try {
+    const o = await env.WISHES_BUCKET.get(TOWN_INDEX);
+    if (o) hashes = ((await o.json()).hashes || []).slice(0, 20);
+  } catch { return { skipped: "no index" }; }
+  const results = [];
+  for (const hash of hashes) {
+    const envlp = await townLoad(env, hash);
+    if (!envlp) continue;
+    if (t - (envlp.lastAppSyncAt || 0) < 10 * 60 * 1000) {
+      results.push({ hash: hash.slice(0, 8), skipped: "app recently synced" });
+      continue;
+    }
+    let S;
+    try { S = JSON.parse(envlp.saveText); } catch { continue; }
+    const changed = serverGreenhavenTick(S, t);
+    await serverCareSnapshot(env, S, t);
+    if (!changed) { results.push({ hash: hash.slice(0, 8), changed: false }); continue; }
+    const saveText = JSON.stringify(S);
+    const next = { ...envlp, rev: envlp.rev + 1, updatedAt: t,
+      checksum: await sha256Hex(saveText), saveText };
+    await env.WISHES_BUCKET.put(TOWN_PREFIX + hash + ".bak.json",
+      JSON.stringify(envlp), { httpMetadata: { contentType: "application/json" } });
+    await env.WISHES_BUCKET.put(TOWN_PREFIX + hash + ".json",
+      JSON.stringify(next), { httpMetadata: { contentType: "application/json" } });
+    results.push({ hash: hash.slice(0, 8), changed: true, rev: next.rev });
+  }
+  return { ok: true, results };
+}
+
 export default {
-  async fetch(req, env) {
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(townHeartbeat(env, true));
+  },
+  async fetch(req, env, ctx) {
     const origin = req.headers.get("Origin") || "";
     const url = new URL(req.url);
     if (req.method === "OPTIONS") return new Response(null, { headers: cors(origin) });
@@ -322,6 +543,14 @@ export default {
     }
     if (url.pathname === "/care-status" && req.method === "GET")
       return handleCareGet(req, env, origin);
+    if (url.pathname === "/town") {
+      if (origin !== ALLOWED_ORIGIN) return json({ error: "origin not allowed" }, 403, origin);
+      return handleTown(req, env, origin);
+    }
+    // Opportunistic heartbeat: any regular game traffic can tick the
+    // town clockwork (throttled, lease-guarded) even without cron.
+    if (ctx && (url.pathname === "/care-status" || url.pathname === "/wish"))
+      ctx.waitUntil(townHeartbeat(env, false).catch(() => {}));
     if (url.pathname === "/wishes" && req.method === "GET")
       return handleWishesGet(req, env, origin, url);
     if (url.pathname === "/wish" && req.method === "DELETE")

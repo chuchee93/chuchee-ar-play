@@ -9,3 +9,6 @@ binding = "AI"
 [[r2_buckets]]
 binding = "WISHES_BUCKET"
 bucket_name = "snackdash-menu"
+
+[triggers]
+crons = ["7 * * * *", "2 4,5,10,11 * * *"]
