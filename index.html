@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.35";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.36";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -34,8 +34,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chuchee">
-<link rel="manifest" href="manifest.webmanifest?v=1.35.35">
-<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.35" fetchpriority="high">
+<link rel="manifest" href="manifest.webmanifest?v=1.35.36">
+<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.36" fetchpriority="high">
 <link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.17" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.17" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.17" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
@@ -140,7 +140,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.35";
+const W=420,H=760,VERSION="1.35.36";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -1501,6 +1501,89 @@ function earnCoins(who,amount,label){
 function spendCoins(who,amount,label){ // caller checks affordability
  if(who==="chu")S.coins-=amount;else S.villagers[who].coins-=amount;
  ledgerAdd(who,"spend",amount,label);return amount;}
+/* ---------- Greenhaven trade + nightly market truck (nick, Dec 15) ----------
+   Greenhaven is a real distant town the village trades with — never a
+   place villagers can go. Everything left at the Town Sell Stall waits
+   in the stall stockpile; the Greenhaven truck drives the main road at
+   about midnight, stops at the stall, loads everything, and drives
+   back. By 6 AM Eastern the money lands in each seller's bank account
+   and instantly into their wallet. One true ledger, lots move
+   stockpile -> in-transit -> paid exactly once (idempotent by date,
+   offline catch-up included). Specialist counter sales stay instant. */
+function ghState(){S.greenhaven=S.greenhaven||{stock:[],transit:[],lastPickup:null,lastPaid:null};
+ const g=S.greenhaven;g.stock=g.stock||[];g.transit=g.transit||[];return g;}
+const ghName=who=>who==="chu"?"Chu":(NPCS.find(n=>n.id===who)||{}).name||who;
+function ghPending(who){const g=ghState();
+ return g.stock.filter(l=>l.who===who).reduce((t,l)=>t+l.coins,0)
+  +g.transit.filter(l=>l.who===who).reduce((t,l)=>t+l.coins,0);}
+function ghStockAdd(who,coins,items,label){
+ if(coins<=0)return 0;const g=ghState(),day=etDay();
+ const lot=g.stock.find(l=>l.who===who&&l.day===day);
+ if(lot){lot.coins+=coins;lot.items+=items;}
+ else g.stock.push({who,coins,items,day});
+ ledgerAdd(who,"stall",coins,(label||"Left goods at Town Sell Stall")
+   +" — Greenhaven truck pays by 6 AM");
+ return coins;}
+let ghTruck=null; // runtime only: {start} while the midnight run animates
+function ghPickup(animate){ // midnight: stockpile -> in-transit
+ const g=ghState(),today=etDay();
+ const ready=g.stock.filter(l=>l.day<today);
+ if(!ready.length)return 0;
+ g.stock=g.stock.filter(l=>l.day>=today);
+ for(const l of ready)g.transit.push({who:l.who,coins:l.coins,items:l.items,
+   day:l.day,payDay:today});
+ g.lastPickup=today;
+ if(animate)ghTruck={start:performance.now()};
+ log("🚚 The Greenhaven truck stopped at the market stall at midnight and loaded "
+   +ready.reduce((t,l)=>t+l.items,0)+" item(s) for Greenhaven — payment by 6 AM");
+ save();return ready.length;}
+function ghPayDue(){ // 6 AM: bank account -> wallet, instantly, once
+ const g=ghState(),today=etDay(),hour=etParts().hour%24;
+ const due=g.transit.filter(l=>l.payDay<today||(l.payDay===today&&hour>=6));
+ if(!due.length)return 0;
+ g.transit=g.transit.filter(l=>!due.includes(l));
+ const byWho={};for(const l of due)byWho[l.who]=(byWho[l.who]||0)+l.coins;
+ for(const[who,amt]of Object.entries(byWho)){
+   earnCoins(who,amt,"Greenhaven truck deposit (via Paw Bank)");
+   logAct(who,"greenhaven-pay","🚚 Greenhaven truck paid "+ghName(who)
+     +" 🪙"+amt+" — bank deposit landed in their wallet by 6 AM",720);}
+ g.lastPaid=today;save();try{updateHUD();}catch(e){}
+ if(byWho.chu)try{toast("🚚 Greenhaven truck paid Chu 🪙"+byWho.chu+"!");}catch(e){}
+ return due.length;}
+let ghTickT=0;
+function ghTick(dt){ghTickT-=dt;if(ghTickT>0)return;ghTickT=2;
+ const hour=etParts().hour%24;
+ ghPickup(hour===0); // live midnight animates; later catch-up is silent
+ ghPayDue();}
+function drawGreenhavenTruck(){ // on the main road, headlights on
+ if(!ghTruck)return;
+ const t=(performance.now()-ghTruck.start)/1000;
+ if(t>15){ghTruck=null;return;}
+ let x;const stopX=210;
+ if(t<5)x=-90+(stopX+90)*(t/5);
+ else if(t<10)x=stopX;
+ else x=stopX+(510-stopX)*((t-10)/5);
+ const y=STREET.y+38,bob=(t<5||t>=10)?Math.sin(t*22)*0.8:0;
+ ctx.save();ctx.translate(x,y+bob);
+ const beam=ctx.createLinearGradient(58,0,150,0);
+ beam.addColorStop(0,"rgba(255,240,180,0.5)");beam.addColorStop(1,"rgba(255,240,180,0)");
+ ctx.fillStyle=beam;ctx.beginPath();
+ ctx.moveTo(56,-16);ctx.lineTo(150,-30);ctx.lineTo(150,6);ctx.lineTo(56,-4);
+ ctx.closePath();ctx.fill();
+ ctx.fillStyle="#00000030";ctx.beginPath();ctx.ellipse(0,16,66,8,0,0,7);ctx.fill();
+ rr(-64,-52,84,52,6,"#3f7d5a");rr(-64,-52,84,10,5,"#356b4d");
+ ctx.fillStyle="#fff8ec";ctx.font="bold 11px sans-serif";ctx.textAlign="center";
+ ctx.fillText("GREENHAVEN",-22,-30);
+ ctx.font="15px serif";ctx.fillText("🧺🥕🧁",-22,-10);
+ rr(20,-40,38,40,7,"#2f6db3");rr(30,-36,22,18,4,"#cfe8ff");
+ ctx.fillStyle="#ffe9a3";ctx.beginPath();ctx.arc(57,-12,4,0,7);ctx.fill();
+ for(const wx of[-44,34]){ctx.fillStyle="#22262e";ctx.beginPath();
+   ctx.arc(wx,8,11,0,7);ctx.fill();ctx.fillStyle="#9aa7b5";ctx.beginPath();
+   ctx.arc(wx,8,4.5,0,7);ctx.fill();}
+ if(t>=5&&t<10){ctx.font="17px serif";
+   for(let i=0;i<3;i++){const p=((t-5)/5+i/3)%1;
+     ctx.fillText("🧺",-6-p*34,-58-Math.sin(p*Math.PI)*22);}}
+ ctx.restore();}
 /* ---------- Paw Bank: loans + savings (nick, Dec 13) ----------
    Town expansion east: Bank Row + the Paw Bank. When Chu or a
    villager runs low on coin they physically walk town -> Bank Row
@@ -1829,7 +1912,7 @@ function libraryTick(dt){ // villagers visit the library during hours
  if(cand.length)npcLibraryTrip(pick(cand));}
 /* pick a basket of surplus: keep a small reserve unless coins are low */
 function planBasket(who,produce,products,coins){
- const keep=coins<50?0:1,items=[];
+ const keep=(coins+ghPending(who))<50?0:1,items=[];
  const add=(id,n,kind)=>{for(let i=0;i<n&&items.length<8;i++){
    const fv=fishById(id)?(fishValsOf(who)[id]||[])[items.filter(x=>x.id===id).length]:null;
    const isFish=!!fishById(id); // fish: Town Sell Stall only (nick)
@@ -1856,7 +1939,7 @@ function sellDestination(who,items){ // premium trip only when worth it
    label:SHOPS[best[0]].title};
  return{where:"stall",room:"town",spot:SELL_STALL.spot,label:"Town Sell Stall"};}
 /* execute a basket sale at arrival: re-validate stock, pay out, ledger */
-function executeSale(who,items,produce,products,destLabel){
+function executeSale(who,items,produce,products,destLabel,destWhere){
  let total=0,sold=0;const icons=[];
  for(const i of items){const bag=i.kind==="products"?products:produce;
    if((bag[i.id]||0)<=0)continue;bag[i.id]--;
@@ -1864,9 +1947,11 @@ function executeSale(who,items,produce,products,destLabel){
     const fi=fishItemsOf(who),ix=fi.findIndex(x=>x.id===i.id);
     if(ix>=0)fi.splice(ix,1);}
    total+=i.price;sold++;icons.push(i.icon);}
- if(sold){earnCoins(who,total,"Sold "+sold+" at "+destLabel);
+ const viaStall=destWhere==="stall"||destLabel==="Town Sell Stall";
+ if(sold){if(viaStall)ghStockAdd(who,total,sold,"Sold "+sold+" at Town Sell Stall");
+   else earnCoins(who,total,"Sold "+sold+" at "+destLabel);
    if(who==="chu"){S.counts.sell+=sold;award("first-sale");}}
- return{total,sold,icons};}
+ return{total,sold,icons,pending:viaStall};}
 const SELL_LINES={
  chu:["Sold! Coins for my basket! 🪙💙","The stall always buys — love that! 🧺","Garden gold! 🪙🌻","*happy tail wag* Rich-ish!"],
  mochi:["Sold! Mrrp, coins for butter. 🪙","The stall never says no. 🧺","Bakery fund grows! 🥐"],
@@ -1875,14 +1960,15 @@ const SELL_LINES={
  bramble:["Fair sale, fine coins! 🦊🪙","Even a shopkeeper sells at the stall.","Good trading day! 🧺"],
  penny:["Sold! Every coin counted twice. 🦉🪙","A tidy basket, a tidy ledger.","Savings grow! 🏦"],
  juniper:["Sold! Bookmark money! 🦌🪙","Every coin shelved in its place.","A tidy basket, a tidy library. 📚"]};
-function sellSurplus(targetCoins){ // sell produce/products until target reached
+function sellSurplus(targetCoins){ // stall goods -> Greenhaven pending (paid 6 AM);
+ // target counts wallet + incoming so she never over-sells waiting for the truck
  let guard=0;
- while(S.coins<targetCoins&&guard++<60){
+ while(S.coins+ghPending("chu")<targetCoins&&guard++<60){
    const pid=Object.keys(S.inv.products).find(k=>S.inv.products[k]>1)||
      Object.keys(S.inv.products).find(k=>S.inv.products[k]>0);
    const gid=Object.keys(S.inv.produce).find(k=>S.inv.produce[k]>0&&!fishById(k)); // fish only sell in person at the stall
-   if(pid){S.inv.products[pid]--;earnCoins("chu",stallPrice(pid),"Sold "+recipeById(pid).name+" at Town Sell Stall");S.counts.sell++;}
-   else if(gid){S.inv.produce[gid]--;earnCoins("chu",stallPrice(gid),"Sold "+plantById(gid).name+" at Town Sell Stall");S.counts.sell++;}
+   if(pid){S.inv.products[pid]--;ghStockAdd("chu",stallPrice(pid),1,"Sold "+recipeById(pid).name+" at Town Sell Stall");S.counts.sell++;}
+   else if(gid){S.inv.produce[gid]--;ghStockAdd("chu",stallPrice(gid),1,"Sold "+plantById(gid).name+" at Town Sell Stall");S.counts.sell++;}
    else break;}
  return S.coins;}
 function scriptedEat(){ // abstract eat for offline sim; returns true if fed
@@ -4873,6 +4959,7 @@ function foregroundDecor(room){
    for(const nd of FORAGE_NODES.filter(n=>n.room==="town"))
      add(nd.y+16,()=>berryBush(nd.x,nd.y,nd));
    add(614,()=>drawSellStall()); // universal sell point, depth-sorted
+   if(ghTruck)add(478,()=>drawGreenhavenTruck()); // midnight run on the main road
    add(696,()=>benchDraw(185,678));} // bench above shortcut pills, clear of doors
  if(room==="park"){
    /* Depth layers by base/feet y (nick, Dec 12): fences sit behind
@@ -7150,11 +7237,11 @@ function renderPanel(){
      (maturePlots().length?`<h3 style="color:#ffe9a8">🌟 Ready to harvest</h3>`+
        maturePlots().map(i=>`<div class="card" style="margin-bottom:6px">🌟 ${plantById(S.plots[i].id).icon} <b>${plantById(S.plots[i].id).name}</b> is ready in the garden!</div>`).join(""):"")+
      `<h3 style="color:#ffe9a8">🧺 Town Sell Stall & Ledger</h3>
-      <div class="card" style="margin-bottom:6px">🐾 <b>Paw Shop</b> is open <b>8 AM–3 PM</b> (${bizStatus("shop")}) with Bramble at the counter; outside hours nobody goes inside — customers leave before close, Bramble leaves at close, and even your camera is turned away. The stall in the town square <b>always buys</b> — Chu and every villager sell there, so nobody depends on a neighbour having coins. Mochi & Clover still pay premium bonuses for their favourites.<br>
+      <div class="card" style="margin-bottom:6px">🐾 <b>Paw Shop</b> is open <b>8 AM–3 PM</b> (${bizStatus("shop")}) with Bramble at the counter; outside hours nobody goes inside — customers leave before close, Bramble leaves at close, and even your camera is turned away. The stall in the town square <b>always buys</b> — Chu and every villager sell there, so nobody depends on a neighbour having coins. Goods wait in the stall stockpile until the <b>🚚 Greenhaven truck</b> drives the main road at about midnight, loads everything, and drives back to distant Greenhaven; by <b>6 AM</b> the money lands in each seller's bank account and instantly into their wallet. Mochi & Clover still pay premium bonuses instantly at their counters for their favourites.<br>
       <b>Today's prices:</b> ${Object.entries(SELL_CATS).map(([c,n])=>n+" "+Math.round(stallWobble(c)*100)+"%").join(" · ")}</div>
       <div class="grid2">
-       <div class="card">💙 <b>Chuchee</b><br>🪙 ${S.coins} coins<br>Earned 🪙${ledgerOf("chu").earned} · Spent 🪙${ledgerOf("chu").spent}</div>
-       ${NPCS.map(n=>`<div class="card">${n.emoji} <b>${n.name}</b><br>🪙 ${S.villagers[n.id].coins} coins<br>Earned 🪙${ledgerOf(n.id).earned} · Spent 🪙${ledgerOf(n.id).spent}</div>`).join("")}
+       <div class="card">💙 <b>Chuchee</b><br>🪙 ${S.coins} coins${ghPending("chu")?`<br>🚚 Awaiting Greenhaven truck: 🪙${ghPending("chu")} (paid by 6 AM)`:""}<br>Earned 🪙${ledgerOf("chu").earned} · Spent 🪙${ledgerOf("chu").spent}</div>
+       ${NPCS.map(n=>`<div class="card">${n.emoji} <b>${n.name}</b><br>🪙 ${S.villagers[n.id].coins} coins${ghPending(n.id)?`<br>🚚 Awaiting Greenhaven truck: 🪙${ghPending(n.id)} (paid by 6 AM)`:""}<br>Earned 🪙${ledgerOf(n.id).earned} · Spent 🪙${ledgerOf(n.id).spent}</div>`).join("")}
       </div>`+
      `<h3 style="color:#ffe9a8">🏦 Paw Bank (Bank Row, east of town)</h3>
       <div class="card" style="margin-bottom:6px">Open <b>9 AM–3 PM</b> with Penny the owl teller at the counter (${bizStatus("bank")}). Low on coin? Chu and the villagers walk to the Paw Bank for a loan (10% interest, +2%/day while it stands). Half of every earning repays it automatically. Surplus coins get deposited as savings (+1%/day) and withdrawn before borrowing. Outside hours nobody goes inside — customers leave before close, Penny leaves at close, and even your camera is turned away.</div>
@@ -7169,7 +7256,7 @@ function renderPanel(){
          return `<div class="card">${w==="chu"?"💙":NPCS.find(n=>n.id===w).emoji} <b>${bankName(w)}</b><br>${bk?bk.icon+" \""+bk.title+"\"<br>Due "+dueLabel(b.dueAt):"No book borrowed"}</div>`;}).join("")}
       </div>`+
      (ledgerOf("chu").entries.length?`<h3 style="color:#9fd0ff">🪙 Chu's recent money</h3>`+
-       ledgerOf("chu").entries.slice(0,8).map(e=>`<div class="card" style="margin-bottom:6px">${{earn:"➕",spend:"➖",loan:"🏦",repay:"✅",save:"💰",withdraw:"🏦",interest:"📈"}[e.kind]||"🪙"} 🪙${e.amount} · ${e.label} <span class="ds">(${e.day})</span></div>`).join(""):"")+
+       ledgerOf("chu").entries.slice(0,8).map(e=>`<div class="card" style="margin-bottom:6px">${{earn:"➕",spend:"➖",loan:"🏦",repay:"✅",save:"💰",withdraw:"🏦",interest:"📈",stall:"🚚"}[e.kind]||"🪙"} 🪙${e.amount} · ${e.label} <span class="ds">(${e.day})</span></div>`).join(""):"")+
      `<h3 style="color:#9fd0ff">🏆 Achievements</h3>`+
      ACH.map(a=>`<div class="shopitem"><div class="ic">${S.ach[a.id]?"🏆":"🔒"}</div>
        <div class="inf"><div class="nm">${a.name}</div><div class="ds">${a.desc}</div></div></div>`).join("")+
@@ -7271,7 +7358,7 @@ function villagerTendDay(id,at=now()){const v=S.villagers[id];
  v.products=v.products||{};
  const basket=planBasket(id,v.produce,v.products,v.coins);
  if(basket.length>=2||(v.coins<50&&basket.length>=1)){
-   const res=executeSale(id,basket,v.produce,v.products,"Town Sell Stall");
+   const res=executeSale(id,basket,v.produce,v.products,"Town Sell Stall","stall");
    if(res&&res.sold)did.sell+=res.sold;}
  const bits=[];
  if(did.harvest)bits.push("harvested ×"+did.harvest);
@@ -8524,8 +8611,9 @@ function townBriefing(aId,bId){
    text+="No repeated struggles lately, so ideas can be joyful. "+
      [JOY_HOOKS[aId],JOY_HOOKS[bId]].filter(Boolean).join("; ")+
      (ev?". Coming up: "+ev:"")+". ";}
+ text+="Greenhaven is a distant town they trade with but can never visit: goods left at the Town Sell Stall are picked up by the Greenhaven truck at about midnight and paid into bank accounts, then wallets, by 6 AM. Never invent other place names, orders, letters or suppliers. ";
  text+="The town already has: "+TOWN_HAS+". Never wish for those again.";
- return{text:text.slice(0,880),topStruggle:top,struggles};}
+ return{text:text.slice(0,1050),topStruggle:top,struggles};}
 /* NEEDS-DIARY-END */
 function townContext(id){
  const v=S.villagers[id];
@@ -9387,7 +9475,7 @@ function chuSellTrip(force){
  if(chu.sellTrip||S.sleeping||isBedtime()||isStorm())return false;
  const items=planBasket("chu",S.inv.produce,S.inv.products,S.coins);
  const value=basketValue(items);
- if(!(force&&items.length>=1||items.length>=4||value>=70||(S.coins<50&&items.length>=1)))return false;
+ if(!(force&&items.length>=1||items.length>=4||value>=70||(S.coins+ghPending("chu")<50&&items.length>=1)))return false;
  // bake-vs-raw: a bake that beats raw value goes in the oven first
  const r=RECIPES.find(rc=>canBake(rc)&&
    stallPrice(rc.id)>Object.entries(rc.ing).reduce((t,[id,n])=>t+stallPrice(id)*n,0)*1.15);
@@ -9405,11 +9493,11 @@ function chuSellTrip(force){
      if(chu.room===dest.room)hearts(chu.x+(i%3-1)*22,chu.y-104,1,it.icon);},350+i*320));
    setTimeout(()=>{
      if(chu.room!==dest.room){chu.carryBasket=null;chu.sellTrip=false;return;} // ushered out at closing
-     const res=executeSale("chu",items,S.inv.produce,S.inv.products,dest.label);
+     const res=executeSale("chu",items,S.inv.produce,S.inv.products,dest.label,dest.where);
      chu.carryBasket=null;chu.sellTrip=false;
-     if(res.sold){say(pick(SELL_LINES.chu)+" +🪙"+res.total,3.8);
-       hearts(chu.x,chu.y-126,8,"🪙");startHop(36);
-       log("Chu sold "+res.sold+" items at "+dest.label+" for 🪙"+res.total+" 🧺");}
+     if(res.sold){say(pick(SELL_LINES.chu)+(res.pending?" 🪙"+res.total+" when the Greenhaven truck pays at 6 AM 🚚":" +🪙"+res.total),3.8);
+       hearts(chu.x,chu.y-126,8,res.pending?"🧺":"🪙");startHop(36);
+       log("Chu sold "+res.sold+" items at "+dest.label+" for 🪙"+res.total+(res.pending?" — awaiting the Greenhaven truck 🚚":" 🧺"));}
      else say("Basket's empty already… 🥺",3);
      afterCare();
      chuGo(origin,roomHomeSpot(origin),null,{purpose:"home from selling"});
@@ -9423,7 +9511,7 @@ function npcSellTrip(npc,force){
  if(st.cookUntil>now()||st.eatUntil>now()||now()<st.visitUntil)return false;
  v.products=v.products||{};
  const items=planBasket(npc.id,v.produce,v.products,v.coins);
- if(!(force&&items.length>=1||items.length>=3||(v.coins<60&&items.length>=2)||(v.coins<50&&items.length>=1)))return false;
+ if(!(force&&items.length>=1||items.length>=3||(v.coins+ghPending(npc.id)<60&&items.length>=2)||(v.coins+ghPending(npc.id)<50&&items.length>=1)))return false;
  const dest=sellDestination(npc.id,items);
  st.sellTrip=true;st.carryBasket=items;st.visitUntil=now()+150000;
  if(st.room===chu.room)npcSay(npc.id,dest.where==="stall"
@@ -9434,13 +9522,13 @@ function npcSellTrip(npc,force){
      if(st.room===chu.room)hearts(st.x+(i%3-1)*20,st.y-96,1,it.icon,st.room);},350+i*320));
    setTimeout(()=>{
      if(st.room!==dest.room){st.carryBasket=null;st.sellTrip=false;return;} // ushered out at closing
-     const res=executeSale(npc.id,items,v.produce,v.products,dest.label);
+     const res=executeSale(npc.id,items,v.produce,v.products,dest.label,dest.where);
      st.carryBasket=null;st.sellTrip=false;
      if(res.sold){if(st.room===chu.room){
-         npcSay(npc.id,pick(SELL_LINES[npc.id])+" +🪙"+res.total,3.6);
-         hearts(st.x,st.y-116,7,"🪙",st.room);}
+         npcSay(npc.id,pick(SELL_LINES[npc.id])+(res.pending?" 🪙"+res.total+" at 6 AM, Greenhaven truck! 🚚":" +🪙"+res.total),3.6);
+         hearts(st.x,st.y-116,7,res.pending?"🧺":"🪙",st.room);}
        npcHop(st,34);
-       log(npc.name+" sold "+res.sold+" items at "+dest.label+" for 🪙"+res.total+" 🧺");}
+       log(npc.name+" sold "+res.sold+" items at "+dest.label+" for 🪙"+res.total+(res.pending?" — awaiting the Greenhaven truck 🚚":" 🧺"));}
      save();updateHUD();
      const home=npc.id==="bramble"&&bizOpen("shop")?"shop":
        npc.id==="penny"&&bizOpen("bank")?"bank":
@@ -9484,10 +9572,10 @@ function sellableValue(produce,products){
  let v=0;for(const[id,n]of Object.entries(produce||{}))v+=stallPrice(id)*n;
  for(const[id,n]of Object.entries(products||{}))v+=stallPrice(id)*n;
  return v;}
-function chuCanBuyFood(){return S.coins>=7||
-  sellableValue(S.inv.produce,S.inv.products)>=7;}
-function villagerCanBuyFood(id){const v=S.villagers[id];
- return v.coins>=7||sellableValue(v.produce,v.products)>=7;}
+function chuCanBuyFood(){return S.coins>=7;} // stall goods pay at 6 AM via
+ // the Greenhaven truck, so they no longer count as food money today —
+ // hungry with an empty wallet means friends feed friends / bank loan
+function villagerCanBuyFood(id){return S.villagers[id].coins>=7;}
 /* what a helper can share right now: a baked meal first, then shop
    food (Chu), then fresh ingredients, then a bought meal */
 function pickShare(helperId){
@@ -10283,7 +10371,7 @@ function lowCoinTick(dt){
     ||tornadoState()==="warning")return;
  const h=etParts().hour;
  for(const id of ALL_IDS){
-   if(coinsOf(id)>=50)continue;
+   if(coinsOf(id)+ghPending(id)>=50)continue; // Greenhaven money incoming by 6 AM
    const a=actorOf(id);
    if(!isConscious(id)||onDuty(id)||committed(id)||a.travel||a.fishing)continue;
    if(id!=="chu"&&urgentNeed(id))continue;
@@ -11918,7 +12006,7 @@ const TAPZONES={
  bedroom:[{r:[40,300,190,110],info:true,fn:()=>toast("Chu's bed 🛏️")}],
  // tapping a town building: nick's camera goes inside to look around
  // (whoever is there) — Chu is never sent; she goes only if she decides
- town:[{r:SELL_STALL.rect,info:true,fn:()=>toast("🧺 Town Sell Stall — always buys! Today: "+
+ town:[{r:SELL_STALL.rect,info:true,fn:()=>toast("🧺 Town Sell Stall — always buys! 🚚 Greenhaven truck loads at midnight, pays by 6 AM. Today: "+
         Object.entries(SELL_CATS).map(([c,n])=>n+" "+Math.round(stallWobble(c)*100)+"%").join(" · "))},
        ...Object.entries(TOWN_BUILDINGS).map(([room,b])=>({r:[b.x,b.y-16,b.w,b.h+16],
         info:true,fn:()=>browseRoom(room)})),
@@ -12061,7 +12149,7 @@ function frameBody(t){
  if(chu.path.length&&!S.sleeping)sfx("step",chu.room);
  stepPhysics(dt);stepBall(dt);
  travelTick(chu,dt,true);
- bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);villagerCareTick(dt);shoppingTick(dt);lowCoinTick(dt);readingTick(dt);moonTick(dt);skyChatterTick(dt);meteorGatherTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);stormBehaviorTick();fishingTick();xmasTick(dt);eventsTick(dt);bandTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);
+ bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);villagerCareTick(dt);shoppingTick(dt);lowCoinTick(dt);readingTick(dt);moonTick(dt);skyChatterTick(dt);meteorGatherTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);stormBehaviorTick();fishingTick();xmasTick(dt);eventsTick(dt);bandTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);ghTick(dt);
  decayT+=dt;if(decayT>20){decayT=0;applyDecay();stormRoll();}
  hudT+=dt;if(hudT>2){hudT=0;updateHUD();checkMatureCrops();}
  xrTick(dt);arGuestsTick(dt); // tracked AR + guests (desires/play/fetch)

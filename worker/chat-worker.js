@@ -345,7 +345,7 @@ export default {
           .slice(0, 6).map((t) => String(t).slice(0, 50)).join(" | ");
         const avoidWishes = (Array.isArray(body.avoidWishes) ? body.avoidWishes : [])
           .slice(0, 8).map((t) => String(t).slice(0, 80)).join(" | ");
-        const briefing = String((body.state && body.state.briefing) || "").slice(0, 900);
+        const briefing = String((body.state && body.state.briefing) || "").slice(0, 1100);
         const system =
           "Write a tiny thoughtful conversation between two villagers in a cute farming town. AI is reserved for meaningful talk: a real need, a problem to solve, something that needs changing, an event, or an idea the town truly needs — not small talk. " +
           NAME[a] + ": " + PERSONALITY[a] + " " + NAME[b] + ": " + PERSONALITY[b] +
@@ -355,6 +355,7 @@ export default {
           "NEVER repeat earlier conversations. Avoid these recent topics: " + (avoidTopics || "none") +
           ". Do not reuse or paraphrase these recent lines: " + (avoidLines || "none") +
           (body.retry ? ". Your last try repeated a line — say something completely different." : "") +
+          " Greenhaven is a real distant town they trade with but can never visit: goods left at the Town Sell Stall are picked up by the Greenhaven truck at about midnight and paid into bank accounts, then wallets, by 6 AM. Mention Greenhaven only in that true way. Never invent other place names, orders, letters, suppliers or deliveries." +
           (briefing ? ". Town briefing (real facts from the town needs diary — ground everything you say in these, cite the reason plainly, and never wish for something the town already has): " + briefing : "") +
           (body.wish ? ". IMPORTANT: exactly one of the 4 lines MUST be a wish in exactly this shape: <name>: I wish our town had <one specific thing> — naming something specific the town is missing — pick the ONE thing that would help most with the struggles in the briefing (or a joyful idea if there are none), specific and in character; the other may warmly agree or gently disagree about priority or cost, like real neighbours." : "") +
           (avoidWishes ? ". Do not wish about these again, they were wished recently: " + avoidWishes : "") +
