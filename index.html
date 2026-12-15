@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.27";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.28";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -34,8 +34,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chuchee">
-<link rel="manifest" href="manifest.webmanifest?v=1.35.27">
-<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.27" fetchpriority="high">
+<link rel="manifest" href="manifest.webmanifest?v=1.35.28">
+<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.28" fetchpriority="high">
 <link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.17" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.17" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.17" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
@@ -70,13 +70,16 @@ canvas#xrcanvas{position:absolute;inset:0;width:100%;height:100%;display:none;ba
 .chatrow{display:flex;gap:8px;margin-top:10px}
 .chatrow input{flex:1;border-radius:14px;border:2px solid #3f8cff;padding:11px 13px;font-size:16px;background:#0a1a33;color:#fff}
 #bubble:after{content:"";position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);border:9px solid transparent;border-top-color:#fff;border-bottom:0}
-#pawBtn{position:absolute;right:14px;bottom:calc(6px + env(safe-area-inset-bottom));width:66px;height:66px;border-radius:50%;border:3px solid #fff;background:linear-gradient(145deg,#3f8cff,#1b4f9e);color:#fff;font-size:32px;z-index:9;box-shadow:0 6px 18px #0007;cursor:pointer}
-#pawBtn:active{transform:scale(.94)}
-#unfollowBtn{position:absolute;right:14px;bottom:calc(82px + env(safe-area-inset-bottom));z-index:9;background:linear-gradient(145deg,#ff7eb6,#d84f92);color:#fff;border:2.5px solid #fff;border-radius:999px;padding:8px 14px;font:inherit;font-weight:900;font-size:14px;box-shadow:0 4px 12px #0008;cursor:pointer;display:none}
-#unfollowBtn:active{transform:scale(.94)}
+/* Paw drawer button bottom-center above the Town pill (nick, Dec 14):
+   same 66px button, one only, tap zone exactly on it. Bottom 48px
+   clears the canvas door pills (y716-748 of 760) at every stage size. */
+#pawBtn{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(48px + env(safe-area-inset-bottom));width:66px;height:66px;border-radius:50%;border:3px solid #fff;background:linear-gradient(145deg,#3f8cff,#1b4f9e);color:#fff;font-size:32px;z-index:9;box-shadow:0 6px 18px #0007;cursor:pointer}
+#pawBtn:active{transform:translateX(-50%) scale(.94)}
+#unfollowBtn{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(124px + env(safe-area-inset-bottom));z-index:9;background:linear-gradient(145deg,#ff7eb6,#d84f92);color:#fff;border:2.5px solid #fff;border-radius:999px;padding:8px 14px;font:inherit;font-weight:900;font-size:14px;box-shadow:0 4px 12px #0008;cursor:pointer;display:none}
+#unfollowBtn:active{transform:translateX(-50%) scale(.94)}
 #arBadge{position:absolute;right:6px;bottom:calc(62px + env(safe-area-inset-bottom));z-index:10;background:linear-gradient(145deg,#ff7eb6,#d84f92);color:#fff;border:2.5px solid #fff;border-radius:999px;padding:3px 9px;font-size:13px;font-weight:900;display:none;box-shadow:0 4px 12px #0008;pointer-events:none;animation:arPulse 1.6s ease-in-out infinite}
 @keyframes arPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
-#drawer{position:absolute;left:0;right:0;bottom:0;z-index:8;background:#10233ff2;border-top:3px solid #3f8cff;border-radius:22px 22px 0 0;padding:12px 12px calc(86px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .32s cubic-bezier(.2,1.4,.4,1);max-height:72%;overflow-y:auto}
+#drawer{position:absolute;left:0;right:0;bottom:0;z-index:8;background:#10233ff2;border-top:3px solid #3f8cff;border-radius:22px 22px 0 0;padding:12px 12px calc(126px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .32s cubic-bezier(.2,1.4,.4,1);max-height:72%;overflow-y:auto}
 #drawer.open{transform:translateY(0)}
 #drawer h3{margin:8px 2px 6px;font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:#9fd0ff}
 .btnrow{display:flex;flex-wrap:wrap;gap:7px}
@@ -101,7 +104,7 @@ button.act.ghost{background:#ffffff1c}
 .card{background:#ffffff14;border:1.5px solid #ffffff33;border-radius:14px;padding:10px;font-size:14px;line-height:1.45}
 .card b{font-size:16px}
 #cropBanner{position:absolute;left:50%;top:calc(96px + env(safe-area-inset-top));transform:translateX(-50%);background:linear-gradient(145deg,#f5b93f,#d18a12);color:#3a2403;border:2.5px solid #fff;border-radius:16px;padding:9px 16px;font-weight:900;font-size:16px;z-index:11;display:none;max-width:92%;text-align:center;box-shadow:0 6px 18px #0007;cursor:pointer}
-#toast{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);background:#10233fe8;border:2px solid #3f8cff;border-radius:14px;padding:8px 14px;font-weight:800;z-index:11;display:none;max-width:88%;text-align:center}
+#toast{position:absolute;left:50%;bottom:calc(126px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#10233fe8;border:2px solid #3f8cff;border-radius:14px;padding:8px 14px;font-weight:800;z-index:11;display:none;max-width:88%;text-align:center}
 #arbar{position:absolute;left:8px;right:92px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:7;display:none;flex-wrap:wrap;gap:6px}
 #arbar button{font-size:13px;padding:8px 10px}
 #arbar.collapsed{right:auto}
@@ -137,7 +140,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.27";
+const W=420,H=760,VERSION="1.35.28";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -2607,9 +2610,8 @@ function doorPillRect(next,dx,dy){
 function doorPoint(room,next){return DOOR_POINTS[room]?.[next]||[210,716];}
 /* Town bottom quick-access shortcuts (nick): slim camera tap pills.
    One shared rect list drives BOTH the drawn pills and the tap test, so
-   what nick sees is exactly what he can tap. Park ends at x=292, clear
-   of the paw button (DOM, bottom-right, ~x>=327 on a 360px-wide phone,
-   >=334 on nick's) — no overlap, paw always wins its own corner. */
+   what nick sees is exactly what he can tap. The paw button is DOM
+   bottom-center above these pills (nick, Dec 14) — no overlap. */
 const TOWN_SHORTCUTS=[
  {room:"garden",label:"🌻 Garden ↓",r:[6,724,92,32]},
  {room:"living",label:"🏠 Chu's house ↓",r:[102,724,118,32]},
