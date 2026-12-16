@@ -140,7 +140,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.44";
+const W=420,H=760,VERSION="1.35.45";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -538,14 +538,16 @@ function fridgeSeq(id,mode,items,done){
  const finish=ok=>{a.fridgeBusy=false;a.heldFood=null;
   if(done)done(ok);};
  if(!items.length||!isConscious(id)){finish(false);return false;}
+ if(furnGone(kitchenRoomOf(id),"fridge")){finish(false);return false;}
  if(a.fridgeBusy){finish(false);return false;}
  a.fridgeBusy=true;
  if(id==="chu")busy(25);
  else a.visitUntil=Math.max(a.visitUntil||0,now()+40000);
  const room=kitchenRoomOf(id);
+ const[fox,foy]=furnOff(room,"fridge",true);
  const arrive=()=>{
-  if(!isConscious(id)){finish(false);return;}
-  a.x=132;a.y=420;a.path=[];a.face="left";
+  if(!isConscious(id)||furnGone(room,"fridge")){finish(false);return;}
+  a.x=132+fox;a.y=420+foy;a.path=[];a.face="left";
   if(id==="chu")setPose("grab",3.2);else npcAnim(a,"flavor",3.2);
   fridgeDoorOpen[id]=now()+2800;
   sfx("door",room);
@@ -563,13 +565,13 @@ function fridgeSeq(id,mode,items,done){
      if(took>0){addCarried(id,it.kind,it.id,took);moved+=took;}}}
    a.heldFood={icon:items[0].icon||itemMeta(items[0].kind,items[0].id).icon,
     name:items[0].name||itemMeta(items[0].kind,items[0].id).name};
-   hearts(80,330,4,a.heldFood.icon,room);
+   hearts(80+fox,330+foy,4,a.heldFood.icon,room);
    save();updateHUD();
    setTimeout(()=>{fridgeDoorOpen[id]=0;sfx("door",room);
     setTimeout(()=>finish(moved>0),450);},1500);
   },900);};
- if(id==="chu")chuGo(room,[132,420],arrive,{purpose:"fridge "+mode});
- else npcGo(NPCS.find(n=>n.id===id),room,[132,420],arrive,
+ if(id==="chu")chuGo(room,[132+fox,420+foy],arrive,{purpose:"fridge "+mode});
+ else npcGo(NPCS.find(n=>n.id===id),room,[132+fox,420+foy],arrive,
   {purpose:"fridge "+mode});
  return true;}
 function fridgePutAwayCarried(id,done){
@@ -2406,6 +2408,12 @@ function birthdayHostToday(p=etParts()){
 const BDAY_TABLE=[138,428,144,56],BDAY_BIN=[318,384,26,28];
 const BDAY_SPOTS={host:[210,410],guests:[[92,452],[328,452],[130,536],[210,548],[292,528],[368,540]]}; // host + 6 guests = 7 plates
 const BDAY_BIN_SPOT=[331,440];
+/* Christmas tree spots (nick, Dec 12; movable Dec 16): centre/base.
+   Defined early so Move furniture can treat the tree as a piece. */
+const XMAS_TREE_SPOT={living:[205,652],
+ "friend-mochi":[150,642],"friend-clover":[150,642],
+ "friend-pip":[150,642],"friend-bramble":[150,642],"friend-penny":[150,642],
+ "friend-juniper":[150,642]}; // TV console owns the right corner (Dec 15)
 /* ---------- rooms & colliders ---------- */
 // collider: [x,y,w,h,label]
 const ROOMS={
@@ -2522,28 +2530,50 @@ let _collCache={t:0,map:{}};
    Colliders, interaction spots (couch/fridge/bed/TV/table...), tap
    zones and drawing all read the moved rect. Placement is refused
    outside the room, overlapping another piece, or blocking a door. */
-let furnMode=false,furnDrag=null;
+let furnMode=false,furnDrag=null,furnSel=null;
 const FURN_LABELS=new Set(["couch","bookshelf","coffee table","fireplace",
  "floor lamp","dog bed","flower pot","TV console","fridge","stove counter",
  "table","food bowl","tub","toilet","sink","bed","dresser","slippers",
- "shop counter","ledger desk","library desk"]);
+ "shop counter","ledger desk","library desk",
+ "christmas tree","birthday table","party trash bin"]);
 const furnRoomOk=room=>["living","kitchen","bathroom","bedroom"].includes(room)
  ||(isFriendRoom(room)&&friendSubOf(room)!=="grow");
 function furnPos(){if(!S.furniturePos||typeof S.furniturePos!=="object")
   S.furniturePos={};return S.furniturePos;}
 function furnDefault(room,label){
+ // seasonal/party pieces live outside ROOMS colliders but are real
+ // furniture too (nick, Dec 16: the tree must move like everything else)
+ if(label==="christmas tree"){const t=XMAS_TREE_SPOT[room];
+  return t?[t[0]-52,t[1]-63,104,69]:null;}
+ if(label==="birthday table")return[...BDAY_TABLE];
+ if(label==="party trash bin")return[...BDAY_BIN];
  const c=(ROOMS[room]?.colliders||[]).find(c=>c[4]===label);
  return c?[c[0],c[1],c[2],c[3]]:null;}
+/* Deleted pieces (nick, Dec 16): S.furniturePos[room][label] =
+   {deleted:true} — additive, cloud sync carries it, Reset room or
+   the restore list brings the piece back. */
+function furnGone(room,label){
+ const v=furnPos()[room]?.[label];
+ return !!(v&&!Array.isArray(v)&&v.deleted);}
+function furnDeleted(room){
+ return Object.keys(furnPos()[room]||{})
+  .filter(l=>furnGone(room,l)&&furnDefault(room,l));}
 function furnRect(room,label,ignoreDrag){
  const d=furnDefault(room,label);if(!d)return null;
  if(!ignoreDrag&&furnDrag&&furnDrag.room===room&&furnDrag.label===label)
   return[furnDrag.x,furnDrag.y,d[2],d[3]];
+ if(furnGone(room,label))return null; // deleted: no rect, no collider
  const p=furnPos()[room]?.[label];
- return p&&isFinite(p[0])&&isFinite(p[1])?[p[0],p[1],d[2],d[3]]:d;}
+ return Array.isArray(p)&&isFinite(p[0])&&isFinite(p[1])?[p[0],p[1],d[2],d[3]]:d;}
 function furnOff(room,label,ignoreDrag){
  const d=furnDefault(room,label),r=furnRect(room,label,ignoreDrag);
  return d&&r?[r[0]-d[0],r[1]-d[1]]:[0,0];}
 const fp=(room,label,x,y)=>{const[ox,oy]=furnOff(room,label);return[x+ox,y+oy];};
+/* live centre/base of the (possibly moved) Christmas tree */
+const xmasTreeSpot=room=>{const r=furnRect(room,"christmas tree");
+ return r?[r[0]+52,r[1]+63]:null;};
+const bdayBinSpot=room=>{const[ox,oy]=furnOff(room,"party trash bin",true);
+ return[BDAY_BIN_SPOT[0]+ox,BDAY_BIN_SPOT[1]+oy];};
 function furnSpotLinks(room){
  if(room==="living")return{couch:"couch",read:"bookshelf",flower:"flower pot"};
  if(room==="kitchen")return{fridge:"fridge",table:"table",bowl:"food bowl",oven:"stove counter"};
@@ -2575,7 +2605,7 @@ function furnValid(room,label,x,y){
  if(x<6||x+w>W-6||y<232||y+h>706)return false; // inside the room
  for(const c of collidersFor(room)){ // no stacking on another piece
   if(c[4]===label)continue;
-  if(["christmas tree","birthday table","party trash bin","snowman"].includes(c[4]))continue;
+  if(c[4]==="snowman")continue; // tree/table/bin collide like furniture (Dec 16)
   if(x<c[0]+c[2]-2&&x+w>c[0]+2&&y<c[1]+c[3]-2&&y+h>c[1]+2)return false;}
  for(const[dx,dy]of Object.values(DOOR_POINTS[room]||{})){ // doors stay clear
   const z=dy>=700?[dx-36,664,72,52]:[dx<100?0:W-40,dy-30,40,60];
@@ -2583,32 +2613,82 @@ function furnValid(room,label,x,y){
  return true;}
 function furnPieces(room){
  if(!furnRoomOk(room))return[];
- return(ROOMS[room]?.colliders||[]).filter(c=>FURN_LABELS.has(c[4]))
-  .map(c=>({label:c[4],rect:furnRect(room,c[4],true)}));}
+ const labels=(ROOMS[room]?.colliders||[]).map(c=>c[4])
+  .filter(l=>FURN_LABELS.has(l));
+ const treeUp=(()=>{try{return xmasTreeUp()&&!!XMAS_TREE_SPOT[room];}
+  catch(e){return false;}})();
+ if(treeUp)labels.push("christmas tree");
+ try{const bh=birthdayHostToday();
+  if(bh&&birthdayRoomFor(bh)===room)
+   labels.push("birthday table","party trash bin");}catch(e){}
+ return labels
+  .filter(l=>!furnGone(room,l))
+  .filter(l=>!(treeUp&&l==="flower pot")) // pot hides behind the tree
+  .map(label=>({label,rect:furnRect(room,label,true)}))
+  .filter(p=>p.rect);}
 function furnBarEl(){
  let el=$("furnBar");
  if(!el){el=document.createElement("div");el.id="furnBar";
-  el.style.cssText="position:absolute;top:calc(64px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:12;display:none;gap:8px;align-items:center;background:#10233fe8;border:2px solid #3f8cff;border-radius:16px;padding:8px 10px;box-shadow:0 6px 18px #0007;white-space:nowrap";
+  el.style.cssText="position:absolute;top:calc(64px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:12;display:none;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;max-width:96vw;background:#10233fe8;border:2px solid #3f8cff;border-radius:16px;padding:8px 10px;box-shadow:0 6px 18px #0007";
   el.innerHTML='<span style="font-weight:900;font-size:14px">🛋️ Drag a piece</span>'
+   +'<button id="furnDelete" style="display:none;min-height:44px;padding:8px 12px;border-radius:12px;border:2px solid #fff;background:#b02a37;color:#fff;font-weight:900;cursor:pointer">🗑️ Delete</button>'
+   +'<button id="furnRestore" style="display:none;min-height:44px;padding:8px 12px;border-radius:12px;border:2px solid #fff;background:#7a5ac8;color:#fff;font-weight:900;cursor:pointer">♻️ Restore</button>'
    +'<button id="furnReset" style="min-height:44px;padding:8px 12px;border-radius:12px;border:2px solid #fff;background:#5a4632;color:#fff;font-weight:900;cursor:pointer">↩️ Reset room</button>'
    +'<button id="furnDone" style="min-height:44px;padding:8px 14px;border-radius:12px;border:2px solid #fff;background:#1b7a43;color:#fff;font-weight:900;cursor:pointer">✅ Done</button>';
   $("stage").appendChild(el);
   $("furnReset").onclick=()=>{delete furnPos()[viewRoom];
-   furnDrag=null;applyFurniture();save();
+   furnDrag=null;furnSel=null;applyFurniture();save();
    try{validateAllPositions();}catch(e){}
-   toast("↩️ "+(ROOMNAMES[viewRoom]||"Room")+" furniture back to its original places");};
-  $("furnDone").onclick=()=>exitFurnMode();}
+   furnBarRefresh();
+   toast("↩️ "+(ROOMNAMES[viewRoom]||"Room")+" furniture back to its original places (deleted pieces too)");};
+  $("furnDone").onclick=()=>exitFurnMode();
+  $("furnDelete").onclick=()=>{
+   if(!furnSel)return;
+   const label=furnSel;furnSel=null;
+   const pos=furnPos();pos[viewRoom]=pos[viewRoom]||{};
+   pos[viewRoom][label]={deleted:true};
+   applyFurniture();save();
+   try{validateAllPositions();}catch(e){}
+   furnBarRefresh();
+   toast("🗑️ "+label+" deleted — ♻️ Restore or Reset room brings it back");};
+  $("furnRestore").onclick=()=>{
+   let panel=$("furnRestorePanel");
+   if(panel&&panel.style.display!=="none"){panel.style.display="none";return;}
+   if(!panel){panel=document.createElement("div");panel.id="furnRestorePanel";
+    panel.style.cssText="position:absolute;top:calc(128px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:12;display:none;flex-direction:column;gap:6px;background:#10233fe8;border:2px solid #7a5ac8;border-radius:16px;padding:10px;box-shadow:0 6px 18px #0007";
+    $("stage").appendChild(panel);}
+   const gone=furnDeleted(viewRoom);
+   panel.innerHTML='<span style="font-weight:900;font-size:14px">♻️ Add back:</span>'
+    +(gone.length?gone.map(l=>'<button data-furn-restore="'+l
+      +'" style="min-height:44px;padding:8px 14px;border-radius:12px;border:2px solid #fff;background:#1b7a43;color:#fff;font-weight:900;cursor:pointer">+ '+l+'</button>').join("")
+     :'<span style="font-size:13px">nothing deleted here</span>');
+   panel.querySelectorAll("[data-furn-restore]").forEach(b=>{
+    b.onclick=()=>{const label=b.getAttribute("data-furn-restore");
+     delete furnPos()[viewRoom][label];
+     applyFurniture();save();
+     try{validateAllPositions();}catch(e){}
+     panel.style.display="none";furnBarRefresh();
+     toast("♻️ "+label+" is back in its original place");};});
+   panel.style.display="flex";};}
  return el;}
+function furnBarRefresh(){
+ const del=$("furnDelete"),res=$("furnRestore");
+ if(del){del.style.display=furnSel?"":"none";
+  if(furnSel)del.textContent="🗑️ Delete "+furnSel;}
+ if(res){const n=furnDeleted(viewRoom).length;
+  res.style.display=n?"":"none";
+  res.textContent="♻️ Restore ("+n+")";}}
 function enterFurnMode(){
  if(!furnRoomOk(viewRoom)){
   toast("🏠 Open a house room first (paw menu → Look around), then Move furniture");return;}
- furnMode=true;furnDrag=null;closeDrawer();
+ furnMode=true;furnDrag=null;furnSel=null;closeDrawer();
  followTarget=null;followChu=false;updateHUD(); // camera stays in this room while rearranging
- furnBarEl().style.display="flex";
- toast("🛋️ Move furniture: drag any piece in this room — where you drop it is where it stays"); }
+ furnBarEl().style.display="flex";furnBarRefresh();
+ toast("🛋️ Move furniture: drag a piece to move it, tap it to delete it — where you drop it is where it stays"); }
 function exitFurnMode(){
- furnMode=false;furnDrag=null;
- const el=$("furnBar");if(el)el.style.display="none";}
+ furnMode=false;furnDrag=null;furnSel=null;
+ const el=$("furnBar");if(el)el.style.display="none";
+ const panel=$("furnRestorePanel");if(panel)panel.style.display="none";}
 function furnPointerDown(p){
  const hits=furnPieces(viewRoom)
   .filter(({rect})=>p.x>=rect[0]-6&&p.x<=rect[0]+rect[2]+6
@@ -2617,14 +2697,21 @@ function furnPointerDown(p){
  if(!hits.length)return;
  const{label,rect}=hits[0];
  furnDrag={room:viewRoom,label,x:rect[0],y:rect[1],
-  dx:p.x-rect[0],dy:p.y-rect[1]};}
+  dx:p.x-rect[0],dy:p.y-rect[1],sx:p.x,sy:p.y};}
 function furnPointerMove(p){
  if(!furnDrag)return;
  furnDrag.x=Math.round(p.x-furnDrag.dx);
  furnDrag.y=Math.round(p.y-furnDrag.dy);}
 function furnPointerUp(){
  if(!furnDrag)return;
- const{room,label,x,y}=furnDrag;furnDrag=null;
+ const{room,label,x,y,sx,sy}=furnDrag;furnDrag=null;
+ // a tap (barely moved) selects the piece for deletion instead
+ const movedPx=Math.hypot(x-(furnRect(room,label,true)?.[0]??x),
+  y-(furnRect(room,label,true)?.[1]??y));
+ if(movedPx<7){furnSel=furnSel===label?null:label;furnBarRefresh();
+  if(furnSel)toast("🛋️ "+label+" selected — drag to move it, or 🗑️ Delete above");
+  return;}
+ furnSel=null;furnBarRefresh();
  if(furnValid(room,label,x,y)){
   const pos=furnPos();pos[room]=pos[room]||{};
   const d=furnDefault(room,label);
@@ -2640,7 +2727,8 @@ function drawFurnOverlay(){
  for(const{label,rect}of furnPieces(viewRoom)){
   const drag=furnDrag&&furnDrag.label===label;
   const r=drag?[furnDrag.x,furnDrag.y,rect[2],rect[3]]:rect;
-  ctx.strokeStyle=drag?(furnValid(viewRoom,label,r[0],r[1])?"#7ee08a":"#ff6b6b"):"#ffffffaa";
+  ctx.strokeStyle=drag?(furnValid(viewRoom,label,r[0],r[1])?"#7ee08a":"#ff6b6b")
+   :label===furnSel?"#ffcf4d":"#ffffffaa";
   ctx.beginPath();ctx.roundRect(r[0]-3,r[1]-3,r[2]+6,r[3]+6,10);ctx.stroke();
   if(drag){ctx.fillStyle=drag&&furnValid(viewRoom,label,r[0],r[1])?"#7ee08a33":"#ff6b6b33";
    ctx.beginPath();ctx.roundRect(r[0]-3,r[1]-3,r[2]+6,r[3]+6,10);ctx.fill();}}
@@ -2649,21 +2737,25 @@ function collidersFor(room){
  const t=now();
  if(t-_collCache.t>1000)_collCache={t,map:{}};
  if(_collCache.map[room])return _collCache.map[room];
- const c=(ROOMS[room]?.colliders||[]).map(col=>{
+ const c=(ROOMS[room]?.colliders||[]).flatMap(col=>{
   if(furnRoomOk(room)&&FURN_LABELS.has(col[4])){
+   if(furnGone(room,col[4]))return[]; // deleted: walk right through
    const r=furnRect(room,col[4],true);
-   if(r)return[r[0],r[1],r[2],r[3],col[4]];}
-  return[...col];});
+   if(r)return[[r[0],r[1],r[2],r[3],col[4]]];}
+  return[[...col]];});
  /* Garden plots are the ONE walk-through exception (nick, Dec 12):
     she tends them standing in the soil. Everything else is solid. */
- try{if(xmasTreeUp()&&XMAS_TREE_SPOT[room]){const[tx,ty]=XMAS_TREE_SPOT[room];
-   // tree footprint collider (nick, Dec 12): solid trunk/skirt base,
-   // clear of every doorway; the flower pot it replaces stops colliding
+ try{if(xmasTreeUp()&&XMAS_TREE_SPOT[room]&&!furnGone(room,"christmas tree")){
+   // tree footprint collider follows the moved tree (nick, Dec 16);
+   // the flower pot it replaces stops colliding
    for(let i=c.length-1;i>=0;i--)if(c[i][4]==="flower pot")c.splice(i,1);
-   c.push([tx-52,ty-63,104,69,"christmas tree"]);}}catch(e){}
+   const r=furnRect(room,"christmas tree",true);
+   if(r)c.push([...r,"christmas tree"]);}}catch(e){}
  try{const bh=birthdayHostToday();
    if(bh&&birthdayRoomFor(bh)===room){
-     c.push([...BDAY_TABLE,"birthday table"],[...BDAY_BIN,"party trash bin"]);}}catch(e){}
+     for(const l of["birthday table","party trash bin"]){
+      if(furnGone(room,l))continue;
+      const r=furnRect(room,l,true);if(r)c.push([...r,l]);}}}catch(e){}
  try{for(const sm of Object.values(ensureSnowmen().built))
    if(sm.room===room)c.push([sm.x-13,sm.y-10,26,18,"snowman"]);}catch(e){}
  _collCache.map[room]=c;return c;}
@@ -3047,7 +3139,8 @@ function viewChu(){setFollow("chu");}
 function ensureChuInBed(){
  if(!S.sleeping||chu.room==="ar")return;
  endFishing("chu");cancelTravel(chu);chu.room="bedroom";S.room="bedroom";
- {const[box,boy]=furnOff("bedroom","bed",true);chu.x=135+box;chu.y=386+boy;} // aligned: sprite pillow on bed pillow, blanket over body, bottom above footboard
+ if(furnGone("bedroom","bed")){chu.x=210;chu.y=610;} // floor sleep, no bed
+ else{const[box,boy]=furnOff("bedroom","bed",true);chu.x=135+box;chu.y=386+boy;}
  chu.path=[];chu.face="front";chu._inSolid=0;chu._stuck=null;chu.doorFade=1;chu.airY=0;chu.hopping=false;
  chu.pose="sleep";chu.poseStart=now();chu.poseSecs=9999;chu.poseUntil=now()+9999*1000;
  hushChu();} // in bed = zzz only, any live bubble dies here
@@ -4370,8 +4463,10 @@ function startTvGame(force,opts={}){
   if(s.dayCount>=3)return false;
   if(now()-s.lastAt<75*60e3)return false;}
  const free=ALL_IDS.filter(tvFree);
- if(!free.length)return false;
- let host=opts.host&&free.includes(opts.host)?opts.host:pick(free);
+ const hosts=free.filter(id=>!furnGone(
+  id==="chu"?"living":NPCS.find(n=>n.id===id).home,"TV console"));
+ if(!hosts.length)return false;
+ let host=opts.host&&hosts.includes(opts.host)?opts.host:pick(hosts);
  let partner=null;
  if(opts.partner&&opts.partner!==host&&free.includes(opts.partner))
   partner=opts.partner;
@@ -4706,6 +4801,7 @@ function drawTvSim(sim){
    ctx.lineTo(l.x,l.y-13);ctx.stroke();}
   ctx.font="15px serif";ctx.fillText("🤠",sim.px,47);}}
 function drawTvConsole(room){
+ if(furnGone(room,"TV console"))return; // deleted TV: no set, no glow
  const[x,y,w,h]=furnRect(room,"TV console")||TV_STAND;
  const sx=x+8,sy=y+8,sw=104,sh=52;
  const f=tvGame&&tvGame.room===room?tvGame:null;
@@ -5790,29 +5886,53 @@ function drawLightingOverlay(room){
  const fl=flicker(1);
  const lamp=(x,y,r=104,a=.5,poolDy=64)=>{drawGlow(x,y,r,"255,205,110",a);
    drawLightPool(x,y+poolDy,r*.62,"255,214,130",a*.55);};
+ /* Every light is anchored to its object (nick, Dec 16): fp() reads
+    the piece's current — possibly moved, possibly mid-drag — place,
+    and a deleted piece emits no light at all. */
+ const at=(label,x,y)=>furnGone(room,label)?null:fp(room,label,x,y);
+ const treeGlow=()=>{if(!xmasTreeUp()||furnGone(room,"christmas tree"))return;
+   const sp=xmasTreeSpot(room);if(!sp)return;
+   drawGlow(sp[0],sp[1]-95,110,"255,190,120",.34+.1*Math.sin(t*2.6));};
+ const tvGlow=()=>{const r=furnRect(room,"TV console");if(!r)return;
+   const playing=typeof tvGame!=="undefined"&&tvGame&&tvGame.room===room;
+   drawGlow(r[0]+60,r[1]+34,playing?104:64,"150,200,255",
+     playing?.34+.08*Math.sin(t*7):.16);};
  if(room==="living"){
-   if(fireplaceLit()){ // fireplace: flickering orange heart of the room
-     drawGlow(210,592,150*fl,"255,140,50",.55*fl);
-     drawLightPool(210,636,110,"255,150,60",.4*fl);}
-   if(L.lampsOn)lamp(390,569,100,.48,71); // floor-lamp shade center, pool at its base
-   if(L.lampsOn&&xmasTreeUp())drawGlow(320,515,110,"255,190,120",.34+.1*Math.sin(t*2.6));
+   if(fireplaceLit()){const f=at("fireplace",210,592);
+     if(f){drawGlow(f[0],f[1],150*fl,"255,140,50",.55*fl);
+       drawLightPool(f[0],f[1]+44,110,"255,150,60",.4*fl);}}
+   if(L.lampsOn){const l=at("floor lamp",390,569);
+     if(l)lamp(l[0],l[1],100,.48,71);} // shade centre, pool at its base
+   if(L.lampsOn)treeGlow();
+   tvGlow();
  }else if(room==="bedroom"){
-   if(L.lampsOn)lamp(349,517,112,.52,71); // floor-lamp shade center, pool at its base
+   if(L.lampsOn){const l=at("floor lamp",349,517);
+     if(l)lamp(l[0],l[1],112,.52,71);}
  }else if(room==="kitchen"){
-   if(chu.bakingUntil>now())drawGlow(220,326,86*fl,"255,150,50",.5*fl); // oven
-   if(L.lampsOn)lamp(345,430,100,.42); // pendant over the table
+   if(chu.bakingUntil>now()){const o=at("stove counter",220,326);
+     if(o)drawGlow(o[0],o[1],86*fl,"255,150,50",.5*fl);} // oven
+   if(L.lampsOn){const pd=at("table",345,430); // pendant hangs over the table
+     if(pd)lamp(pd[0],pd[1],100,.42);}
  }else if(room==="bathroom"){
-   if(L.lampsOn)lamp(345,196,96,.44); // vanity light over the mirror
+   if(L.lampsOn){const v=at("sink",345,196); // vanity light rides the sink
+     if(v)lamp(v[0],v[1],96,.44);}
  }else if(room==="shop"){
    if(L.lampsOn)lamp(210,300,150,.46);
  }else if(isFriendRoom(room)){
    if(L.lampsOn){const sub=friendSubOf(room);
-     if(sub==="bath")lamp(345,196,96,.44);
-     else if(sub==="bed")lamp(349,517,112,.52,71);
-     else if(sub==="kitchen")lamp(210,430,110,.46);
+     if(sub==="bath"){const v=at("sink",345,196);
+       if(v)lamp(v[0],v[1],96,.44);}
+     else if(sub==="bed"){const l=at("floor lamp",349,517);
+       if(l)lamp(l[0],l[1],112,.52,71);}
+     else if(sub==="kitchen"){const pd=at("table",210,430);
+       if(pd)lamp(pd[0],pd[1],110,.46);}
      else if(sub==="grow")lamp(210,250,150,.40);
-     else{lamp(372,300,92,.46); // counter lantern
-       if(xmasTreeUp())drawGlow(292,497,110,"255,190,120",.34+.1*Math.sin(t*2.6));}}
+     else{const fid=friendIdOf(room);
+       const cl=fid==="penny"?"ledger desk":fid==="juniper"?"library desk":"shop counter";
+       const ln=at(cl,372,300); // counter lantern rides the counter
+       if(ln)lamp(ln[0],ln[1],92,.46);
+       treeGlow();}}
+   if(isFriendLiving(room))tvGlow();
  }else if(room==="town"){
    for(const[x,y]of[[31,426],[389,426],[31,520],[389,520]])lamp(x,y-64,92,.5);
    lamp(SELL_STALL.x+34,548,84,.5*fl); // sell-stall lantern
@@ -6261,14 +6381,17 @@ function foregroundDecor(room){
  /* Christmas tree depth-sorted by its base (nick, Dec 12): anyone
     behind it (feet above the base) is hidden behind the tree,
     anyone in front renders over it — never flat over everyone. */
- if((room==="living"||isFriendLiving(room))&&xmasTreeUp()&&XMAS_TREE_SPOT[room])
-   add(XMAS_TREE_SPOT[room][1],()=>drawXmasTree(room));
+ if((room==="living"||isFriendLiving(room))&&xmasTreeUp()
+    &&XMAS_TREE_SPOT[room]&&!furnGone(room,"christmas tree")){
+   const sp=xmasTreeSpot(room);
+   if(sp)add(sp[1],()=>drawXmasTree(room));}
  /* birthday table depth-sorted by its base: guests behind it are
     behind it, guests in front pass over it (nick, Dec 12) */
  try{const bh=birthdayHostToday();
    if(bh&&birthdayRoomFor(bh)===room){
-     add(BDAY_BIN[1]+BDAY_BIN[3],()=>drawBirthdayBin());
-     add(BDAY_TABLE[1]+BDAY_TABLE[3],()=>drawBirthdayTable(bh));}}catch(e){}
+     const br=furnRect(room,"party trash bin"),tr=furnRect(room,"birthday table");
+     if(br)add(br[1]+br[3],()=>drawBirthdayBin());
+     if(tr)add(tr[1]+tr[3],()=>drawBirthdayTable(bh));}}catch(e){}
  if(["park","garden","town","easttown","libraryrow"].includes(room)){
    for(const[who,sm]of Object.entries(ensureSnowmen().built))
      if(sm.room===room)add(sm.y+10,()=>drawSnowman({...sm,who}));
@@ -6491,7 +6614,7 @@ function drawRoom(){
    rr(76,446,268,78,22,"#c94f6d26");
    ctx.strokeStyle="#c94f6d55";ctx.lineWidth=3;
    ctx.beginPath();ctx.roundRect(84,452,252,66,18);ctx.stroke();
-   {const[cx,cy]=fp(r,"couch",30,282);drawCouch(cx,cy,180,88);} // detailed couch, same footprint
+   if(!furnGone(r,"couch")){const[cx,cy]=fp(r,"couch",30,282);drawCouch(cx,cy,180,88);}
    drawTvConsole(r); // TV + console + controllers, screen facing viewer (nick, Dec 15)
    {const decor=decorOf(fid||"chu"); // bought decor/gifts on the wall shelf
     if(decor.length){rr(36,258,150,8,4,"#8a5a3b");
@@ -6502,22 +6625,22 @@ function drawRoom(){
         else if(d.icon==="🏺")drawVase(dx,256,.95);
         else if(d.icon==="🫖")drawTeapot(dx,256,.9);
         else ctx.fillText(d.icon,dx,244);});}}
-   if(r==="living"){{const[bx,by]=fp(r,"bookshelf",300,250);drawBookshelf(bx,by,90,120);}
-     if(!xmasTreeUp()){const[fx,fy]=fp(r,"flower pot",338,610);
+   if(r==="living"){if(!furnGone(r,"bookshelf")){const[bx,by]=fp(r,"bookshelf",300,250);drawBookshelf(bx,by,90,120);}
+     if(!xmasTreeUp()&&!furnGone(r,"flower pot")){const[fx,fy]=fp(r,"flower pot",338,610);
        depthObj(fy+44,()=>{rr(fx,fy,44,44,8,"#c96f4a");ctx.font="34px serif";ctx.fillText("🌸",fx+22,fy+20);});}
-     {const[tx,ty]=fp(r,"coffee table",20,520);drawCoffeeTable(tx,ty,70,50);}}
+     if(!furnGone(r,"coffee table")){const[tx,ty]=fp(r,"coffee table",20,520);drawCoffeeTable(tx,ty,70,50);}}
    else{const npc=NPCS.find(n=>n.id===fid),v=S.villagers[fid];
      // living/shop front room: couch + their shop stand/counter.
      // Bedroom, bathroom, kitchen and growing room are through doors.
      {const cl=fid==="penny"?"ledger desk":fid==="juniper"?"library desk":"shop counter";
-      const[cx,cy]=fp(r,cl,252,288);drawShopCounter(cx,cy,140,66,fid);
+      if(!furnGone(r,cl)){const[cx,cy]=fp(r,cl,252,288);drawShopCounter(cx,cy,140,66,fid);
       const[tx,ty]=fp(r,cl,322,272),[kx,ky]=fp(r,cl,322,380);
       ctx.fillStyle="#17365e";ctx.font="bold 15px sans-serif";
       ctx.fillText(SHOPS[fid].title,tx,ty);
-      ctx.font="bold 13px sans-serif";ctx.fillText("🪙 "+v.coins,kx,ky);}
+      ctx.font="bold 13px sans-serif";ctx.fillText("🪙 "+v.coins,kx,ky);}}
      // bookshelf on the left wall below the bedroom door — separated
      // from the Christmas tree, clear of every doorway (nick, Dec 12)
-     {const[bx,by]=fp(r,"bookshelf",18,536);drawBookshelf(bx,by,80,104);}
+     if(!furnGone(r,"bookshelf")){const[bx,by]=fp(r,"bookshelf",18,536);drawBookshelf(bx,by,80,104);}
      ctx.font="26px serif";ctx.fillText(npc.emoji,70,500);
      ctx.fillStyle="#17365e";ctx.font="bold 13px sans-serif";
      ctx.fillText(npc.name+"'s living room",165,535);}}
@@ -6525,26 +6648,26 @@ function drawRoom(){
    const npc=NPCS.find(n=>n.id===fid),v=S.villagers[fid];
    const wall={mochi:"#f7e3c8",clover:"#dff3e2",pip:"#d9ecf7",bramble:"#f3ddc8",penny:"#e6ddcf",juniper:"#e8dcc4"}[fid];
    if(sub==="kitchen"){wallRoom("#f7ecd2","#cbb28a");
-     {const[fx,fy]=fp(r,"fridge",20,240);drawFridge(fx,fy,90,150,fid);}
-     {const[sx,sy]=fp(r,"stove counter",150,288);drawStoveCounter(sx,sy,140,72,false);}
+     if(!furnGone(r,"fridge")){const[fx,fy]=fp(r,"fridge",20,240);drawFridge(fx,fy,90,150,fid);}
+     if(!furnGone(r,"stove counter")){const[sx,sy]=fp(r,"stove counter",150,288);drawStoveCounter(sx,sy,140,72,false);}
      drawPrepItems(r);
-     {const[tx,ty]=fp(r,"table",145,455);drawKitchenTable(tx,ty,130,62);}
+     if(!furnGone(r,"table")){const[tx,ty]=fp(r,"table",145,455);drawKitchenTable(tx,ty,130,62);}
      ctx.fillStyle="#17365e";ctx.font="bold 15px sans-serif";
      ctx.fillText("🍳 "+npc.name+"'s kitchen",210,255);}
    else if(sub==="bath"){wallRoom("#cfeef5","#a8d4e0");
      ctx.strokeStyle="#ffffff66";for(let i=0;i<7;i++){ctx.beginPath();ctx.moveTo(i*64,0);ctx.lineTo(i*64,330);ctx.stroke();}
-     {const[ax,ay]=fp(r,"tub",30,282);drawBathtub(ax,ay,170,88);}
-     {const[ax,ay]=fp(r,"toilet",314,292);drawToilet(ax,ay,62,92);}
-     {const[ax,ay]=fp(r,"sink",300,480);drawSinkVanity(ax,ay,90,60);}
+     if(!furnGone(r,"tub")){const[ax,ay]=fp(r,"tub",30,282);drawBathtub(ax,ay,170,88);}
+     if(!furnGone(r,"toilet")){const[ax,ay]=fp(r,"toilet",314,292);drawToilet(ax,ay,62,92);}
+     if(!furnGone(r,"sink")){const[ax,ay]=fp(r,"sink",300,480);drawSinkVanity(ax,ay,90,60);}
      ctx.fillStyle="#17365e";ctx.font="bold 15px sans-serif";
      ctx.fillText("🛁 "+npc.name+"'s bathroom",210,255);}
    else if(sub==="bed"){wallRoom(wall,"#9a7ab8");
-     {const[bx,by]=fp(r,"bed",35,330);drawBed(bx,by,190,100,
+     if(!furnGone(r,"bed")){const[bx,by]=fp(r,"bed",35,330);drawBed(bx,by,190,100,
        {mochi:"#ffb35e",clover:"#8fe0a8",pip:"#8fc9f5",bramble:"#e8a87a",penny:"#c9b8e8",juniper:"#a8c8a0"}[fid],
-       {mochi:"#e08a30",clover:"#4fae72",pip:"#4a90d8",bramble:"#c47a48",penny:"#7a5ac8",juniper:"#5a8a4a"}[fid]);}
-     {const[mx,my]=fp(r,"bed",205,352);ctx.font="18px serif";ctx.fillText("🌙",mx,my);}
-     {const[dx,dy]=fp(r,"dresser",320,280);drawDresser(dx,dy,70,90);}
-     {const[lx,ly]=fp(r,"floor lamp",349,588);drawFloorLamp(lx,ly);}
+       {mochi:"#e08a30",clover:"#4fae72",pip:"#4a90d8",bramble:"#c47a48",penny:"#7a5ac8",juniper:"#5a8a4a"}[fid]);
+     const[mx,my]=fp(r,"bed",205,352);ctx.font="18px serif";ctx.fillText("🌙",mx,my);}
+     if(!furnGone(r,"dresser")){const[dx,dy]=fp(r,"dresser",320,280);drawDresser(dx,dy,70,90);}
+     if(!furnGone(r,"floor lamp")){const[lx,ly]=fp(r,"floor lamp",349,588);drawFloorLamp(lx,ly);}
      rr(70,560,280,96,30,"#7a5ac855");
      ctx.fillStyle="#17365e";ctx.font="bold 15px sans-serif";
      ctx.fillText("🛏️ "+npc.name+"'s bedroom",210,255);}
@@ -6577,12 +6700,12 @@ function drawRoom(){
            ctx.font="22px serif";ctx.fillText("🥀⚡",x,y-14);}
          else if(canWater(pl)&&pl.moisture<35&&st<3){ctx.font="13px serif";ctx.fillText("💧?",x-34,y-38);}}});}}}
  else if(r==="kitchen"){wallRoom("#f7ecd2","#cbb28a");
-   {const[fx,fy]=fp(r,"fridge",20,240);drawFridge(fx,fy,90,150,"chu");}drawPrepItems(r);
+   if(!furnGone(r,"fridge")){const[fx,fy]=fp(r,"fridge",20,240);drawFridge(fx,fy,90,150,"chu");}drawPrepItems(r);
    // stove + counter with oven (glows while baking)
    const baking=chu.bakingUntil>now();
-   {const[sx,sy]=fp(r,"stove counter",150,288);drawStoveCounter(sx,sy,140,72,baking);}
+   if(!furnGone(r,"stove counter")){const[sx,sy]=fp(r,"stove counter",150,288);drawStoveCounter(sx,sy,140,72,baking);}
    // pendant lamp over the table, lit at dusk/night
-   {const[px,py]=fp(r,"table",345,330); // pendant lamp hangs over the table, wherever it sits
+   if(!furnGone(r,"table")){const[px,py]=fp(r,"table",345,330); // pendant lamp hangs over the table, wherever it sits
    ctx.strokeStyle="#5a4632";ctx.lineWidth=2.6;
    ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(px,py+68);ctx.stroke();
    ctx.beginPath();ctx.moveTo(px-23,py+94);ctx.lineTo(px+23,py+94);
@@ -6592,20 +6715,20 @@ function drawRoom(){
    ctx.strokeStyle="rgba(140,95,30,.5)";ctx.lineWidth=1.6;ctx.stroke();
    if(lampsOn()){ctx.beginPath();ctx.ellipse(px,py+94,21,4.6,0,0,7);
      ctx.fillStyle="#fff6d8";ctx.fill();}}
-   {const[tx,ty]=fp(r,"table",300,480);drawKitchenTable(tx,ty,90,70);}
-   {const[bx,by]=fp(r,"food bowl",80,585);
+   if(!furnGone(r,"table")){const[tx,ty]=fp(r,"table",300,480);drawKitchenTable(tx,ty,90,70);}
+   if(!furnGone(r,"food bowl")){const[bx,by]=fp(r,"food bowl",80,585);
    ctx.beginPath();ctx.ellipse(bx,by,42,16,0,0,7);ctx.fillStyle="#3f8cff";ctx.fill(); // flat rug under actors
    ctx.beginPath();ctx.ellipse(bx,by-5,34,11,0,0,7);ctx.fillStyle="#8a5a33";ctx.fill();}}
  else if(r==="bathroom"){wallRoom("#cfeef5","#a8d4e0");
    ctx.strokeStyle="#ffffff66";for(let i=0;i<7;i++){ctx.beginPath();ctx.moveTo(i*64,0);ctx.lineTo(i*64,330);ctx.stroke();}
-   {const[ax,ay]=fp(r,"tub",30,282);drawBathtub(ax,ay,170,88);}
-   {const[ax,ay]=fp(r,"toilet",314,292);drawToilet(ax,ay,62,92);}
-   {const[ax,ay]=fp(r,"sink",300,480);drawSinkVanity(ax,ay,90,60);}}
+   if(!furnGone(r,"tub")){const[ax,ay]=fp(r,"tub",30,282);drawBathtub(ax,ay,170,88);}
+   if(!furnGone(r,"toilet")){const[ax,ay]=fp(r,"toilet",314,292);drawToilet(ax,ay,62,92);}
+   if(!furnGone(r,"sink")){const[ax,ay]=fp(r,"sink",300,480);drawSinkVanity(ax,ay,90,60);}}
  else if(r==="bedroom"){wallRoom("#e3d5f2","#9a7ab8");
-   {const[bx,by]=fp(r,"bed",40,300);drawBed(bx,by,190,110);}
+   if(!furnGone(r,"bed")){const[bx,by]=fp(r,"bed",40,300);drawBed(bx,by,190,110);}
    ctx.font="24px serif";ctx.fillText("⭐ 🌙",175,252);
-   {const[dx,dy]=fp(r,"dresser",320,280);drawDresser(dx,dy,70,90);} // dresser with teddy on top
-   {const[lx,ly]=fp(r,"floor lamp",349,588);drawFloorLamp(lx,ly);}}
+   if(!furnGone(r,"dresser")){const[dx,dy]=fp(r,"dresser",320,280);drawDresser(dx,dy,70,90);}
+   if(!furnGone(r,"floor lamp")){const[lx,ly]=fp(r,"floor lamp",349,588);drawFloorLamp(lx,ly);}}
  else if(r==="garden"){drawSky(r);ground();
    pathStones(210,716,210,640);pathStones(210,640,120,600);pathStones(210,640,300,600);
    tree(376,250,.9);tree(44,252,.7);
@@ -7159,13 +7282,14 @@ function drawRoom(){
      ctx.fillText("☕",329,180);ctx.fillText("🍯",375,180);
      ctx.fillStyle="#bfe9ff55";ctx.fillRect(140,238,160,50); // backsplash ends at counter top
      ctx.font="20px serif";ctx.fillText("🍳",168,262);ctx.fillText("🥄",210,262);ctx.fillText("🔪",252,262);}
-   if(r==="bathroom"){ // mirror + towels + plant + vanity light bar
-     rr(318,138,54,10,5,"#3a4452");
-     for(let i=0;i<3;i++){ctx.beginPath();ctx.arc(330+i*15,143,4.4,0,7);
+   if(r==="bathroom"){ // mirror + vanity light bar ride the sink (Dec 16)
+     if(!furnGone(r,"sink")){const[mx,my]=fp(r,"sink",316,138);
+     rr(mx+2,my,54,10,5,"#3a4452");
+     for(let i=0;i<3;i++){ctx.beginPath();ctx.arc(mx+14+i*15,my+5,4.4,0,7);
        ctx.fillStyle=lampsOn()?"#ffe6a3":"#cfdde8";ctx.fill();}
-     rr(316,150,58,76,26,"#bfe9ff");ctx.strokeStyle="#8a5a33";ctx.lineWidth=4;
-     ctx.beginPath();ctx.roundRect(316,150,58,76,26);ctx.stroke();
-     ctx.fillStyle="#ffffff88";ctx.beginPath();ctx.ellipse(336,176,10,20,-.5,0,7);ctx.fill();
+     rr(mx,my+12,58,76,26,"#bfe9ff");ctx.strokeStyle="#8a5a33";ctx.lineWidth=4;
+     ctx.beginPath();ctx.roundRect(mx,my+12,58,76,26);ctx.stroke();
+     ctx.fillStyle="#ffffff88";ctx.beginPath();ctx.ellipse(mx+20,my+38,10,20,-.5,0,7);ctx.fill();}
      rr(36,150,20,64,8,"#ff9ec6");rr(62,150,20,54,8,"#9fd0ff");
      drawPottedPlant(80,262,1.35,"#5a94d4");}
    if(r==="bedroom"){ // rug + bunting + slippers
@@ -7176,11 +7300,11 @@ function drawRoom(){
      for(let i=0;i<9;i++){const t=i/8,bx=30+t*360,by=44+Math.sin(t*Math.PI)*26;
        ctx.fillStyle=cols[i%5];ctx.beginPath();
        ctx.moveTo(bx-11,by);ctx.lineTo(bx+11,by);ctx.lineTo(bx,by+20);ctx.fill();}
-     {const[sx,sy]=fp("bedroom","slippers",262,470);ctx.font="22px serif";ctx.fillText("🩰",sx,sy);}}
+     if(!furnGone("bedroom","slippers")){const[sx,sy]=fp("bedroom","slippers",262,470);ctx.font="22px serif";ctx.fillText("🩰",sx,sy);}}
    if(r==="living"){ // detailed fireplace + floor lamp + dog bed
-     {const[fx,fy]=fp(r,"fireplace",150,540);drawFireplace(fx,fy,120,86);}
-     {const[lx,ly]=fp(r,"floor lamp",390,640);drawFloorLamp(lx,ly);}
-     {const[bx,by]=fp(r,"dog bed",84,640);
+     if(!furnGone(r,"fireplace")){const[fx,fy]=fp(r,"fireplace",150,540);drawFireplace(fx,fy,120,86);}
+     if(!furnGone(r,"floor lamp")){const[lx,ly]=fp(r,"floor lamp",390,640);drawFloorLamp(lx,ly);}
+     if(!furnGone(r,"dog bed")){const[bx,by]=fp(r,"dog bed",84,640);
      ctx.beginPath();ctx.ellipse(bx,by,46,18,0,0,7);ctx.fillStyle="#5a7ac8";ctx.fill(); // flat dog bed/rug under actors
      ctx.beginPath();ctx.ellipse(bx,by-4,36,13,0,0,7);ctx.fillStyle="#9fd0ff";ctx.fill();}}
    if(r==="shop"){ // bunting + jar shelves + rug
@@ -7621,6 +7745,8 @@ function recipeKnown(r){return (S.counts.bake>0&&S.inv.products[r.id]!=null)||
  Object.keys(r.ing).some(id=>(S.grown[id]||0)>0||totalCount("chu","produce",id)>0);}
 function actBake(recipeId){
  const r=recipeById(recipeId);if(!r)return;
+ if(furnGone("kitchen","stove counter")){
+  toast("No stove — Chu can't bake! ♨️");say("My stove is gone… 😖");return;}
  if(chu.bakingUntil>now()){toast("Already baking! ♨️");return;}
  if(!canBake(r)){toast("Missing ingredients for "+r.name);say("Need more from the garden! 🌱");return;}
  closePanel();
@@ -7680,14 +7806,16 @@ function actEatProduct(id){const r=recipeById(id);if(!r||totalCount("chu","produ
        icon:r.icon,name:r.name}],eatIt);
    else eatIt();});}
 function actBath(){convince("bath",()=>{
+  if(furnGone("bathroom","tub")){say("No tub… splash bath in the sink? 🫧");return;}
   const[tx,ty]=ROOMS.bathroom.spots.tub;busy(1);
-  chuGo("bathroom",[tx,ty],()=>{chu.x=115;chu.y=368;chu.bathUntil=now()+20000;setPose("bath",20);busy(20);sfx("bath","bathroom");say("Splash splash! 🫧");
+  chuGo("bathroom",[tx,ty],()=>{chu.x=tx;chu.y=ty-27;chu.bathUntil=now()+20000;setPose("bath",20);busy(20);sfx("bath","bathroom");say("Splash splash! 🫧");
     S.needs.cleanliness=100;gainHappy(10);
     S.counts.bath++;award("first-bath");hearts(chu.x,chu.y-130,7,"🫧");
     logChu("bath","Chu took a bubble bath 🛁🫧",120);afterCare();});});}
 function actToilet(){convince("toilet",()=>{
+  if(furnGone("bathroom","toilet")){say("No toilet?! Emergency! 🚽😖");return;}
   const[tx,ty]=ROOMS.bathroom.spots.toilet;busy(1);
-  chuGo("bathroom",[tx,ty],()=>{chu.x=345;chu.y=402;setPose("toilet",2.6);say("Privacy please! 🚪");
+  chuGo("bathroom",[tx,ty],()=>{chu.x=tx;chu.y=ty-8;setPose("toilet",2.6);say("Privacy please! 🚪");
     setTimeout(()=>{S.needs.bathroom=0;say("Ahh, much better! 💙");toast("🚽 Flush!");
       logChu("toilet","Chu took a bathroom break 🚽",240);
       gainHappy(4);afterCare();},2400);});});}
@@ -7937,17 +8065,20 @@ function stepBallVillager(dt){
      logAct(id,"fetch-nick",npc.name+" played fetch with nick 🎾💗",90);
      save();updateHUD();}}}
 function actRead(){
+ if(furnGone("living","couch")){setPose("read",120);
+  say("No couch… floor reading it is. 📖");gainHappy(4);
+  logChu("read","Chu read on the floor (no couch) 📖💙",120);afterCare();return;}
  const[sx,sy]=ROOMS.living.spots.couch;
- chuGo("living",[sx,sy],()=>{chu.x=120;chu.y=388;chu.couchUntil=now()+20*60e3;
+ chuGo("living",[sx,sy],()=>{chu.x=sx;chu.y=sy;chu.couchUntil=now()+20*60e3;
    chu.couchKind="read";chu.couchEnergyAt=now();chu.activityUntil=chu.couchUntil;
    setPose("read",20*60);busy(20*60);
    say("Once upon a time… 📖");gainHappy(7);
    logChu("read","Chu read a storybook on the couch 📖💙",180);afterCare();});}
 function actSitLay(pose){
  // on the couch she sits/lays ON the cushion; elsewhere she settles where she is
- if(chu.room==="living"){const[sx,sy]=ROOMS.living.spots.couch;
-   chuGo("living",[sx,sy],()=>{chu.x=120;
-     chu.y=pose==="lay"?382:388; // ON the cushion, in FRONT of the couch back (nick)
+ if(chu.room==="living"&&!furnGone("living","couch")){const[sx,sy]=ROOMS.living.spots.couch;
+   chuGo("living",[sx,sy],()=>{chu.x=sx;
+     chu.y=sy+(pose==="lay"?-6:0); // ON the cushion, in FRONT of the couch back (nick)
      chu.couchUntil=now()+18*60e3;chu.couchKind="relax";
      chu.couchEnergyAt=now();chu.activityUntil=chu.couchUntil;
      setPose(pose,18*60);busy(18*60);
@@ -8778,6 +8909,8 @@ const MEAL_LINES={
  juniper:["Mmm — five stars, would read again. 🦌🍽️","Good food, good company, good story.","Seconds? The library allows it.","That meal deserves a bookmark."]};
 function npcCook(npc,secs=25,line,done){
  if(isBedtime()||!isConscious(npc.id))return false;
+ if(furnGone(kitchenRoomOf(npc.id),"stove counter")){
+  if(done)done(null);return false;}
  const st=npcState[npc.id],v=S.villagers[npc.id];
  if(st.travel)return null; // still walking there: cook on arrival
  // bake from their own fridge/carried produce when a recipe is
@@ -8835,6 +8968,7 @@ function seatFor(room,side){ // [x,y] seats + table centre per room, following a
  return{seat:[base.seat[0]+ox,base.seat[1]+oy],table:[base.table[0]+ox,base.table[1]+oy]};}
 function sharedMeal(aId,bId,room,dish){
  if(!allConscious([aId,bId]))return null; // asleep = no meal, no chat log
+ if(furnGone(room,"table"))return null; // no table, no shared meal
  if(dish){const hostId=room==="kitchen"?"chu":friendIdOf(room);
    if(hostId&&totalCount(hostId,"products",dish.id)>0)
      consumeItem(hostId,"products",dish.id,1);}
@@ -9017,6 +9151,7 @@ function startCouch(aId,bId,hostId,kind,mins=COUCH_MINS){
  if(!allConscious(ids)||isBedtime())return false;
  if(ids.some(id=>committed(id)||actorOf(id).travel||onDuty(id)))return false;
  const room=hostId==="chu"?"living":NPCS.find(n=>n.id===hostId).home;
+ if(furnGone(room,"couch"))return false;
  const[cox,coy]=furnOff(room,"couch",true);
  const seats=(bId?COUCH_SEATS:[COUCH_CENTER]).map(([x,y])=>[x+cox,y+coy]);
  let arrived=0;
@@ -9177,7 +9312,9 @@ function anchorNpcInBed(npc,st){
  // ONE stable sleep anchor all night (nick, Dec 13): once asleep,
  // position/pose never change until morning — no standing flash,
  // no floor, no vanish cycle.
- st.room=friendSub(npc.id,"bed");{const sp=ROOMS[st.room].spots.sleep;st.x=sp[0];st.y=sp[1];}st.path=[];
+ st.room=friendSub(npc.id,"bed");
+ if(furnGone(st.room,"bed")){st.x=210;st.y=610;} // floor sleep, no bed
+ else{const sp=ROOMS[st.room].spots.sleep;st.x=sp[0];st.y=sp[1];}st.path=[];
  st.travel=null;st.face="front";st.sleeping=true;st.doorFade=1;
  st.airY=0;st.hopping=false;st._inSolid=0;st._stuck=null;
  if(st.sleepMemDay!==etDay()){st.sleepMemDay=etDay();
@@ -10081,10 +10218,8 @@ function xmasTreeUp(p){p=p||etParts();
    of every doorway — Chu's bottom-right (bedroom door at x386+,
    bookshelf ends y370), villagers' centre-right (growing-room door
    at x386+, bookshelf on the left wall). */
-const XMAS_TREE_SPOT={living:[205,652],
- "friend-mochi":[150,642],"friend-clover":[150,642],
- "friend-pip":[150,642],"friend-bramble":[150,642],"friend-penny":[150,642],
- "friend-juniper":[150,642]}; // moved Dec 15: TV console owns the right corner
+/* XMAS_TREE_SPOT is defined up with the birthday table (Dec 16) so
+   Move furniture can read it before this section runs. */
 function xmasGiftFor(id){
  if(id==="chu")return (S.inv.ball||0)<=0?"tennis-balls":"starlight-ball";
  return{mochi:"golden-whisk",clover:"rare-seeds",
@@ -10159,7 +10294,8 @@ function startSantaVisit(){
        santaDo(()=>{santa.room="libraryrow";santa.x=56;santa.y=508;});}
      santaWalk(row,99,544);
      santaDo(()=>{santa.room=npc.home;santa.x=210;santa.y=690;});
-     santaWalk(npc.home,218,600);
+     {const sp=xmasTreeSpot(npc.home)||[150,642];
+      santaWalk(npc.home,sp[0]+68,sp[1]-42);}
      santaWait(2.2,"santa-place");
      santaDo(()=>{xmasPlaceGift(npc.id);
        log("🎁 Santa left a gift under "+npc.name+"'s tree");});
@@ -10196,7 +10332,8 @@ function startSantaVisit(){
  santaWait(1.0,"santa-wave");
  santaWalk("garden",64,700);
  santaDo(()=>{santa.room="living";santa.x=64;santa.y=690;});
- santaWalk("living",252,612);
+ {const sp=xmasTreeSpot("living")||[205,652];
+  santaWalk("living",sp[0]+47,sp[1]-40);}
  santaWait(2.4,"santa-place");
  santaDo(()=>{xmasPlaceGift("chu");
    log("🎁 Santa left a gift under Chu's tree — last stop, as always 💙");});
@@ -10275,8 +10412,8 @@ function drawSanta(){
    ctx.fillText("🎅 Santa",santa.x,santa.y+20);}}
 /* decorated tree with twinkling lights; gift box under it once placed */
 function drawXmasTree(room){
- if(!xmasTreeUp())return;
- const spot=XMAS_TREE_SPOT[room];if(!spot)return;
+ if(!xmasTreeUp()||furnGone(room,"christmas tree"))return;
+ const spot=xmasTreeSpot(room);if(!spot)return;
  const[x,base]=spot,t=performance.now()/1000;
  const seedBase=room.length*7+room.charCodeAt(0);
  ctx.beginPath();ctx.ellipse(x,base+6,44,10,0,0,7);
@@ -10574,9 +10711,10 @@ function startBirthdayParty(ev){
    (ev.window[1]-(p.hour+p.minute/60))*3600e3);
  const ids=[host,...ALL_IDS.filter(id=>id!==host)];
  birthdayParty={key,host,room,endMs,lineT:14,platesFx:[],
-   guests:ids.map((id,i)=>({id,
-     spot:i===0?BDAY_SPOTS.host:BDAY_SPOTS.guests[i-1],
-     stage:"coming",stageAt:now(),stagger:i*4200,lastGo:0,nextSliceAt:0}))};
+   guests:ids.map((id,i)=>{const[ox,oy]=furnOff(room,"birthday table",true);
+     const base=i===0?BDAY_SPOTS.host:BDAY_SPOTS.guests[i-1];
+     return{id,spot:[base[0]+ox,base[1]+oy],
+     stage:"coming",stageAt:now(),stagger:i*4200,lastGo:0,nextSliceAt:0};})};
  eventGathered=key;
  try{stinger("birthday",room);}catch(e){}
  toast("🎂 "+ev.name+"! Party at "+(host==="chu"?"Chu's house":CHARNAME[host]+"'s house")+" — cake's on the table! 🍰");
@@ -10624,9 +10762,10 @@ function partyGrabPlate(g){
 function partyWalkTrash(g){
  const bp=birthdayParty,a=partyActor(g.id);
  g.stage="trash";g.stageAt=now();a.cakeFrame=5;a.eventSprite=null;
- if(a.room===bp.room)actorWalk(a,BDAY_BIN_SPOT[0],BDAY_BIN_SPOT[1],88);
- else if(g.id==="chu")chuGo(bp.room,BDAY_BIN_SPOT,null,{purpose:"trash plate"});
- else npcGo(NPCS.find(n=>n.id===g.id),bp.room,BDAY_BIN_SPOT,null,{purpose:"trash plate"});}
+ const binSpot=bdayBinSpot(bp.room);
+ if(a.room===bp.room)actorWalk(a,binSpot[0],binSpot[1],88);
+ else if(g.id==="chu")chuGo(bp.room,binSpot,null,{purpose:"trash plate"});
+ else npcGo(NPCS.find(n=>n.id===g.id),bp.room,binSpot,null,{purpose:"trash plate"});}
 function endBirthdayParty(){
  const bp=birthdayParty;if(!bp)return;
  birthdayParty=null;
@@ -10671,12 +10810,13 @@ function partyTick(dt){
    else if(g.stage==="trash"){
      a.cakeFrame=5;
      if(a.room===bp.room&&!a.travel&&!a.path.length
-        &&Math.hypot(a.x-BDAY_BIN_SPOT[0],a.y-BDAY_BIN_SPOT[1])<16){
+        &&Math.hypot(a.x-bdayBinSpot(bp.room)[0],a.y-bdayBinSpot(bp.room)[1])<16){
        g.stage="toss";g.stageAt=now();a.cakeFrame=6;a.face="front";
        sfx("bounce",bp.room);}}
    else if(g.stage==="toss"){
      if(e>0.95){g.stage="done";g.stageAt=now();a.cakeFrame=7;
-       partySparkle(BDAY_BIN[0]+13,BDAY_BIN[1]+8,bp.room,"✨");}}
+       const br=furnRect(bp.room,"party trash bin")||BDAY_BIN;
+       partySparkle(br[0]+13,br[1]+8,bp.room,"✨");}}
    else if(g.stage==="done"){
      if(e>1.7){g.stage="return";g.stageAt=now();a.cakeFrame=null;
        a.eventSprite=eventSpriteFor(g.id,{sprite:"birthday"});
@@ -10690,7 +10830,10 @@ function partyTick(dt){
  bp.platesFx=bp.platesFx.filter(fx=>(fx.t+=dt)<0.85);}
 /* temporary table + cake + plates + gifts, depth-sorted in the room */
 function drawBirthdayTable(host){
- const[tx,ty,tw,th]=BDAY_TABLE,cx=tx+tw/2,t=performance.now()/1000;
+ const room=birthdayRoomFor(host);
+ if(furnGone(room,"birthday table"))return;
+ const[tx,ty,tw,th]=furnRect(room,"birthday table")||BDAY_TABLE,
+  cx=tx+tw/2,t=performance.now()/1000;
  groundShadow(cx,ty+th+8,tw*.58);
  // legs + tablecloth with scalloped edge
  ctx.fillStyle="#6e4525";
@@ -10743,14 +10886,17 @@ function drawBirthdayTable(host){
    ctx.beginPath();ctx.arc(px,py-9,2.4,0,7);ctx.fillStyle="#e23b5e";ctx.fill();}
  // tossed plates arcing into the bin
  if(birthdayParty)for(const fx of birthdayParty.platesFx){
-   const k=fx.t/0.85,bx=BDAY_BIN[0]+13,by=BDAY_BIN[1]+8;
+   const k=fx.t/0.85,br=furnRect(room,"party trash bin")||BDAY_BIN,
+    bx=br[0]+13,by=br[1]+8;
    const px=fx.x+(bx-fx.x)*k,py=fx.y+(by-fx.y)*k-Math.sin(k*Math.PI)*36;
    ctx.save();ctx.translate(px,py);ctx.rotate(k*5);
    ctx.beginPath();ctx.ellipse(0,0,11,4.6,0,0,7);
    ctx.fillStyle="#ffffff";ctx.fill();
    ctx.strokeStyle="#c9d6e8";ctx.lineWidth=1.4;ctx.stroke();ctx.restore();}}
 function drawBirthdayBin(){
- const[bx,by,bw,bh]=BDAY_BIN;
+ const hostId=birthdayHostToday(),room=hostId?birthdayRoomFor(hostId):null;
+ if(room&&furnGone(room,"party trash bin"))return;
+ const[bx,by,bw,bh]=room?(furnRect(room,"party trash bin")||BDAY_BIN):BDAY_BIN;
  groundShadow(bx+bw/2,by+bh+4,bw*.62);
  rr(bx,by,bw,bh,5,vgrad(by,bh,"#8fd0ff","#3f8cff"));
  ctx.strokeStyle="#2b6cb8";ctx.lineWidth=2;
@@ -11436,7 +11582,9 @@ function brushDone(id,slot){S.brush=S.brush||{};
 function brushMark(id,slot){S.brush=S.brush||{};
  S.brush[id]=S.brush[id]||{};S.brush[id][slot]=etDay();save();}
 function chuBrush(slot){
- brushMark("chu",slot);busy(8);
+ brushMark("chu",slot);
+ if(furnGone("bathroom","sink"))return; // no sink, no brush trip
+ busy(8);
  say(slot==="am"?"Morning teeth time! 🪥":"Bedtime teeth time! 🪥",3.2);
  chuGo("bathroom",ROOMS.bathroom.spots.sink,()=>{
    chu.face="front";setPose("brush",6.2);busy(6.5);sfx("brush","bathroom");
@@ -11447,6 +11595,7 @@ function chuBrush(slot){
      afterCare();},6300);},{purpose:"brush teeth"});}
 function npcBrush(npc,slot){
  const st=npcState[npc.id];brushMark(npc.id,slot);
+ if(furnGone(friendSub(npc.id,"bath"),"sink"))return;
  st.visitUntil=now()+120000;
  if(st.room===chu.room)npcSay(npc.id,slot==="am"?"Teeth time! 🪥":"Brush before bed! 🪥",3);
  npcGo(npc,friendSub(npc.id,"bath"),ROOMS[friendSub(npc.id,"bath")].spots.sink,()=>{
@@ -11475,16 +11624,18 @@ function brushTick(dt){
    their own tub in the evening, staggered, bubbles all around. */
 const BATH_LINES={mochi:"Splish splash, warm whiskers! 🫧",clover:"Bubbles up to my ears! 🛁",pip:"Splash splash — bath song! 🎵🫧",bramble:"A good soak after shop hours. 🛁",penny:"Counted every bubble. Twice. 🫧",juniper:"Reading the bubbles like a story. 📚🫧"};
 function startVillagerBath(npc,secs=90){
+ if(furnGone(friendSub(npc.id,"bath"),"tub"))return false;
  const st=npcState[npc.id];
  S.bathDay=S.bathDay||{};S.bathDay[npc.id]=etDay();save();
  st.visitUntil=Math.max(st.visitUntil||0,now()+(secs+240)*1000);
  npcGo(npc,friendSub(npc.id,"bath"),ROOMS[friendSub(npc.id,"bath")].spots.tub,()=>{
-   st.x=115;st.y=368;st.face="front";st.path=[];st.bathUntil=now()+secs*1000;
+   const sp=ROOMS[friendSub(npc.id,"bath")].spots.tub;
+   st.x=sp[0];st.y=sp[1]-27;st.face="front";st.path=[];st.bathUntil=now()+secs*1000;
    st.activityUntil=st.bathUntil;
    const v=ensureVillagerNeeds(S.villagers[npc.id]);
    v.cleanliness=100;v.happiness=clamp(v.happiness+10,0,100);
    sfx("bath",st.room);if(st.room===viewRoom)npcSay(npc.id,BATH_LINES[npc.id],3.4);
-   hearts(115,240,6,"🫧",st.room);
+   hearts(sp[0],sp[1]-155,6,"🫧",st.room);
    logAct(npc.id,"bath",npc.name+" took a bubble bath 🛁🫧",120);
    save();updateHUD();
    setTimeout(()=>{st.bathUntil=0;},secs*1000+500);
@@ -11550,7 +11701,9 @@ function villagerCareTick(dt){
   st.activityUntil=0;
   const sayCare=kind=>{if(st.room===viewRoom||st.room===chu.room)
     npcSay(npc.id,CARE_LINES[kind][npc.id],3.4);};
-  if(need==="toilet"){sayCare("toilet");
+  if(need==="toilet"){
+    if(furnGone(friendSub(npc.id,"bath"),"toilet"))continue; // no toilet
+    sayCare("toilet");
     st.visitUntil=Math.max(st.visitUntil||0,now()+5*60e3);
     npcGo(npc,friendSub(npc.id,"bath"),ROOMS[friendSub(npc.id,"bath")].spots.toilet,()=>{
       st.face="front";st.path=[];st.toiletUntil=now()+45000;
@@ -11573,7 +11726,8 @@ function villagerCareTick(dt){
   }else if(need==="dirty"){sayCare("dirty");startVillagerBath(npc,90);
   }else if(need==="tired"){sayCare("tired");
     st.visitUntil=Math.max(st.visitUntil||0,now()+40*60e3);
-    {const sp=ROOMS[friendSub(npc.id,"bed")].spots.sleep;
+    {const sp=furnGone(friendSub(npc.id,"bed"),"bed")?[210,610]
+      :ROOMS[friendSub(npc.id,"bed")].spots.sleep;
     npcGo(npc,friendSub(npc.id,"bed"),sp,()=>{
       st.x=sp[0];st.y=sp[1];st.path=[];st.face="front";
       st.sleeping=true;st.powerNapUntil=now()+45*60e3;
