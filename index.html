@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.53";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.54";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -140,7 +140,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.53";
+const W=420,H=760,VERSION="1.35.54";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -1055,10 +1055,12 @@ function drawSouthPark(){
    ctx.moveTo(b.x-8,b.y+30);ctx.lineTo(cx,b.y-24);ctx.lineTo(b.x+b.w+8,b.y+30);
    ctx.lineTo(b.x+b.w,b.y+30);ctx.lineTo(cx,b.y-10);ctx.lineTo(b.x,b.y+30);
    ctx.closePath();ctx.fill();}
+  if(!furnGone("southpark","sign:comkitchen")){const[sox,soy]=furnOff("southpark","sign:comkitchen");
+  ctx.save();ctx.translate(sox,soy);
   rr(cx-86,b.y+32,172,24,8,"#fff8ec");
   ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;ctx.strokeRect(cx-86,b.y+32,172,24);
   ctx.fillStyle="#17365e";ctx.font="bold 14px sans-serif";
-  ctx.fillText("🍲 Community Kitchen",cx,b.y+45);
+  ctx.fillText("🍲 Community Kitchen",cx,b.y+45);ctx.restore();}
   for(const wx of[b.x+26,b.x+b.w-56]){
    rr(wx-3,b.y+70,36,46,6,"#8a5a33");
    rr(wx,b.y+73,30,40,4,lit?"#ffd98a":"#bfe9ff");
@@ -1071,6 +1073,8 @@ function drawSouthPark(){
    if(season()!=="winter"){ctx.font="11px serif";ctx.fillText("🌸🌼",wx+15,b.y+116);}}
   const open=doorIsOpen("southpark","comkitchen")||doorIsOpen("comkitchen","southpark");
   const dx=cx-18,dy=b.y+b.h-72;
+  if(!furnGone("southpark","door:comkitchen")){const[dox,doy]=furnOff("southpark","door:comkitchen");
+  ctx.save();ctx.translate(dox,doy);
   rr(dx-5,dy-6,46,78,8,"#8a5a33");
   rr(dx,dy,36,72,7,open?"#241a12":"#a9744f");
   if(open){rr(dx+29,dy+4,14,68,5,"#c99a68");ctx.font="16px serif";ctx.fillText("✨",cx,dy-14);}
@@ -1082,6 +1086,7 @@ function drawSouthPark(){
   for(let i=0;i<7;i++){ctx.fillStyle=i%2?"#fff":"#c94f6d";
    ctx.beginPath();ctx.moveTo(dx-12+i*10,dy-10);ctx.lineTo(dx-2+i*10,dy-10);
    ctx.lineTo(dx+2+i*10,dy+6);ctx.lineTo(dx-8+i*10,dy+6);ctx.fill();}
+  ctx.restore();}
  });
  if(!furnGone("southpark","bench-1")){const[a,b]=fp("southpark","bench-1",96,620);benchDraw(a,b);}
  if(!furnGone("southpark","bench-2")){const[a,b]=fp("southpark","bench-2",324,620);benchDraw(a,b);}
@@ -3259,8 +3264,30 @@ const OUT_PIECES={
 const OUT_LABELS=new Set(Object.values(OUT_PIECES).flatMap(o=>Object.keys(o)));
 const PAW_DEFAULT=[177,646,66,66]; // bottom-center above Town pills
 const furnRoomOk=room=>room!=="ar"&&!!ROOMS[room];
-const furnLabelName=l=>l.startsWith("door:")?"🚪 "+doorLabel(l.slice(5))+" door"
+const furnLabelName=l=>l.startsWith("doorslab:")?"🚪 "+doorLabel(l.slice(9))+" door"
+ :l.startsWith("door:")?"🚪 "+doorLabel(l.slice(5))+" door/sign"
+ :l.startsWith("sign:")?"🪧 "+doorLabel(l.slice(5))+" sign"
  :l==="paw button"?"🐾 paw button":l;
+const SIGN_PIECES={town:["shop","friend-mochi","friend-clover","friend-pip","friend-bramble"],
+ easttown:["bank","friend-penny"],libraryrow:["library","friend-juniper"],
+ southpark:["comkitchen"]};
+function signDefaultRect(room,next){
+ if(room==="town"){const b=TOWN_BUILDINGS[next];
+  return b?[b.x+b.w/2-46,b.y+30,92,22]:null;}
+ if(room==="easttown"&&next==="bank")return[138,204,144,26];
+ if(room==="libraryrow"&&next==="library")return[130,204,160,26];
+ if((room==="easttown"&&next==="friend-penny")||(room==="libraryrow"&&next==="friend-juniper"))
+  return[53,566,92,22];
+ if(room==="southpark"&&next==="comkitchen")return[124,282,172,24];
+ return null;}
+function doorSlabDefaultRect(room,next){
+ const pt=DOOR_POINTS[room]?.[next];if(!pt)return null;
+ const[dx,dy]=pt;
+ if(dy>=700)return null; // bottom doors are pills only
+ if(room==="town"||room==="southpark")return null; // building door is the door: piece
+ if(room==="easttown"&&(next==="bank"||next==="friend-penny"||next==="libraryrow"))return null;
+ if(room==="libraryrow"&&(next==="library"||next==="friend-juniper"))return null;
+ return[dx<100?0:W-24,dy-28,24,56];}
 function furnPos(){if(!S.furniturePos||typeof S.furniturePos!=="object")
   S.furniturePos={};return S.furniturePos;}
 function furnDefault(room,label){
@@ -3271,6 +3298,8 @@ function furnDefault(room,label){
  if(label==="birthday table")return[...BDAY_TABLE];
  if(label==="party trash bin")return[...BDAY_BIN];
  if(label==="paw button")return[...PAW_DEFAULT];
+ if(label.startsWith("doorslab:"))return doorSlabDefaultRect(room,label.slice(9));
+ if(label.startsWith("sign:"))return signDefaultRect(room,label.slice(5));
  if(label.startsWith("door:"))return doorDefaultRect(room,label.slice(5));
  if(OUT_PIECES[room]?.[label])return[...OUT_PIECES[room][label]];
  const c=(ROOMS[room]?.colliders||[]).find(c=>c[4]===label);
@@ -3339,8 +3368,9 @@ applyFurniture(); // saved places apply from the first frame
 function furnValid(room,label,x,y){
  const d=furnDefault(room,label);if(!d)return false;
  const w=d[2],h=d[3];
- if(label==="paw button"||label.startsWith("door:")) // UI pieces: below HUD, on screen
-  return x>=4&&x+w<=W-4&&y>=176&&y+h<=H-4;
+ if(label==="paw button"||label.startsWith("door:")||label.startsWith("doorslab:")
+    ||label.startsWith("sign:")) // door/sign/UI pieces: below HUD, on screen
+  return x>=0&&x+w<=W&&y>=168&&y+h<=H-2;
  if(OUT_PIECES[room]?.[label]){ // outdoor zoning (nick): off the road
   if(x<4||x+w>W-4||y<238||y+h>724)return false;
   if(["town","easttown","libraryrow"].includes(room)){
@@ -3366,8 +3396,10 @@ function furnPieces(room){
   .filter(l=>FURN_LABELS.has(l));
  for(const l of Object.keys(OUT_PIECES[room]||{}))
   if(!labels.includes(l))labels.push(l);
- for(const next of Object.keys(DOOR_POINTS[room]||{}))
+ for(const next of Object.keys(DOOR_POINTS[room]||{})){
   if(doorDefaultRect(room,next))labels.push("door:"+next);
+  if(doorSlabDefaultRect(room,next))labels.push("doorslab:"+next);}
+ for(const next of SIGN_PIECES[room]||[])labels.push("sign:"+next);
  if(room==="town")for(const sc of TOWN_SHORTCUTS)labels.push("door:"+sc.room);
  labels.push("paw button");
  const treeUp=(()=>{try{return xmasTreeUp()&&!!XMAS_TREE_SPOT[room];}
@@ -3384,12 +3416,12 @@ function furnPieces(room){
 function furnBarEl(){
  let el=$("furnBar");
  if(!el){el=document.createElement("div");el.id="furnBar";
-  el.style.cssText="position:absolute;top:calc(64px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:12;display:none;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;max-width:96vw;background:#10233fe8;border:2px solid #3f8cff;border-radius:16px;padding:8px 10px;box-shadow:0 6px 18px #0007";
+  el.style.cssText="position:absolute;top:calc(58px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:12;display:none;gap:5px;align-items:center;justify-content:center;flex-wrap:wrap;max-width:98vw;background:#10233fd9;border:2px solid #3f8cff;border-radius:14px;padding:5px 7px;box-shadow:0 6px 18px #0007;pointer-events:none";
   el.innerHTML='<span style="font-weight:900;font-size:14px">🛋️ Drag a piece</span>'
-   +'<button id="furnDelete" style="display:none;min-height:44px;padding:8px 12px;border-radius:12px;border:2px solid #fff;background:#b02a37;color:#fff;font-weight:900;cursor:pointer">🗑️ Delete</button>'
-   +'<button id="furnRestore" style="display:none;min-height:44px;padding:8px 12px;border-radius:12px;border:2px solid #fff;background:#7a5ac8;color:#fff;font-weight:900;cursor:pointer">♻️ Restore</button>'
-   +'<button id="furnReset" style="min-height:44px;padding:8px 12px;border-radius:12px;border:2px solid #fff;background:#5a4632;color:#fff;font-weight:900;cursor:pointer">↩️ Reset room</button>'
-   +'<button id="furnDone" style="min-height:44px;padding:8px 14px;border-radius:12px;border:2px solid #fff;background:#1b7a43;color:#fff;font-weight:900;cursor:pointer">✅ Done</button>';
+   +'<button id="furnDelete" style="display:none;min-height:38px;padding:6px 9px;pointer-events:auto;border-radius:12px;border:2px solid #fff;background:#b02a37;color:#fff;font-weight:900;cursor:pointer">🗑️ Delete</button>'
+   +'<button id="furnRestore" style="display:none;min-height:38px;padding:6px 9px;pointer-events:auto;border-radius:12px;border:2px solid #fff;background:#7a5ac8;color:#fff;font-weight:900;cursor:pointer">♻️ Restore</button>'
+   +'<button id="furnReset" style="min-height:38px;padding:6px 9px;pointer-events:auto;border-radius:12px;border:2px solid #fff;background:#5a4632;color:#fff;font-weight:900;cursor:pointer">↩️ Reset room</button>'
+   +'<button id="furnDone" style="min-height:38px;padding:6px 10px;pointer-events:auto;border-radius:12px;border:2px solid #fff;background:#1b7a43;color:#fff;font-weight:900;cursor:pointer">✅ Done</button>';
   $("stage").appendChild(el);
   $("furnReset").onclick=()=>{delete furnPos()[viewRoom];
    if(furnPos()._ui)delete furnPos()._ui["paw button"];applyPawPos();
@@ -3416,7 +3448,7 @@ function furnBarEl(){
    const gone=furnDeleted(viewRoom);
    panel.innerHTML='<span style="font-weight:900;font-size:14px">♻️ Add back:</span>'
     +(gone.length?gone.map(l=>'<button data-furn-restore="'+l
-      +'" style="min-height:44px;padding:8px 14px;border-radius:12px;border:2px solid #fff;background:#1b7a43;color:#fff;font-weight:900;cursor:pointer">+ '+l+'</button>').join("")
+      +'" style="min-height:38px;padding:6px 10px;pointer-events:auto;border-radius:12px;border:2px solid #fff;background:#1b7a43;color:#fff;font-weight:900;cursor:pointer">+ '+l+'</button>').join("")
      :'<span style="font-size:13px">nothing deleted here</span>');
    panel.querySelectorAll("[data-furn-restore]").forEach(b=>{
     b.onclick=()=>{const label=b.getAttribute("data-furn-restore");
@@ -3452,9 +3484,10 @@ function exitFurnMode(){
  const panel=$("furnRestorePanel");if(panel)panel.style.display="none";}
 function furnPointerDown(p){
  const hits=furnPieces(viewRoom)
-  .filter(({rect})=>p.x>=rect[0]-6&&p.x<=rect[0]+rect[2]+6
-   &&p.y>=rect[1]-6&&p.y<=rect[1]+rect[3]+6)
-  .sort((a,b)=>{const pr=l=>l==="paw button"?0:l.startsWith("door:")?1:2;
+  .filter(({label,rect})=>{const pad=/^(door:|doorslab:|sign:)/.test(label)?14:6;
+   return p.x>=rect[0]-pad&&p.x<=rect[0]+rect[2]+pad
+   &&p.y>=rect[1]-pad&&p.y<=rect[1]+rect[3]+pad;})
+  .sort((a,b)=>{const pr=l=>l==="paw button"?0:/^(door:|doorslab:|sign:)/.test(l)?1:2;
    return pr(a.label)-pr(b.label)||a.rect[2]*a.rect[3]-b.rect[2]*b.rect[3]});
  if(!hits.length)return;
  const{label,rect}=hits[0];
@@ -4001,7 +4034,8 @@ const DOOR_LABELS={living:"🏠 Home",kitchen:"🍳 Kitchen",bedroom:"🛏️ Be
    points/routes are unchanged. */
 function doorLabel(next){const sub=friendSubOf(next);
  return sub?({kitchen:"🍳 Kitchen",bath:"🛁 Bathroom",bed:"🛏️ Bedroom",grow:"🌱 Growing Room"}[sub])
-  :isFriendLiving(next)?"🛋️ Living Room":DOOR_LABELS[next]||ROOMNAMES[next]||next;}
+  :isFriendLiving(next)?"🛋️ "+(NPCS.find(n=>n.id===friendIdOf(next))?.name||"Friend")+"'s house"
+  :DOOR_LABELS[next]||ROOMNAMES[next]||next;}
 /* Area door pills are movable pieces (nick, Dec 16): default rect
    here, saved place in S.furniturePos[room]["door:"+next], one rect
    drives draw + tap exactly. Building doors (bank/penny/library/
@@ -4010,15 +4044,20 @@ function doorDefaultRect(room,next){
  if(room==="town"){const sc=TOWN_SHORTCUTS.find(x=>x.room===next);
   if(sc)return[...sc.r];
   if(next==="easttown")return[314,482,100,30];
-  return null;}
+  const b=TOWN_BUILDINGS[next]; // house/shop door itself is movable (nick Dec 16)
+  return b?[b.door[0]-23,b.y+b.h-78,46,78]:null;}
  if(room==="easttown"){
   if(next==="libraryrow")return[...LIBRARY_BTN];
   if(next==="town")return[28,480,64,24];
+  if(next==="bank")return[180,258,60,94];
+  if(next==="friend-penny")return[73,608,52,78];
   return null;}
  if(room==="libraryrow"){
   if(next==="easttown")return[28,480,84,24];
+  if(next==="library")return[180,258,60,94];
+  if(next==="friend-juniper")return[73,608,52,78];
   return null;}
- if(room==="southpark"&&next==="comkitchen")return null;
+ if(room==="southpark"&&next==="comkitchen")return[187,362,46,78];
  const pt=DOOR_POINTS[room]?.[next];if(!pt)return null;
  const[dx,dy]=pt,w=clamp([...doorLabel(next)].length*6+22,62,124);
  if(dy>=700)return[clamp(dx-w/2,4,W-w-4),716,w,32];
@@ -7720,11 +7759,13 @@ function drawRoom(){
        ctx.moveTo(b.x-6,b.y+30);ctx.lineTo(cx,b.y-20);ctx.lineTo(b.x+b.w+6,b.y+30);
        ctx.lineTo(b.x+b.w-2,b.y+30);ctx.lineTo(cx,b.y-8);ctx.lineTo(b.x+2,b.y+30);
        ctx.closePath();ctx.fill();}
-     // sign board with the name
+     // sign board with the name (movable sign: piece, nick Dec 16)
+     if(!furnGone("town","sign:"+room)){const[sox,soy]=furnOff("town","sign:"+room);
+     ctx.save();ctx.translate(sox,soy);
      rr(cx-46,b.y+30,92,22,8,"#fff8ec");
      ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;ctx.strokeRect(cx-46,b.y+30,92,22);
      ctx.fillStyle="#17365e";ctx.font="bold 13px sans-serif";
-     ctx.fillText(b.label,cx,b.y+42);
+     ctx.fillText(b.label,cx,b.y+42);ctx.restore();}
      // windows: frames, crossbars, curtains, warm light at night
      const lit=lampsOn();
      for(const wx of[b.x+10,b.x+b.w-34]){
@@ -7740,6 +7781,8 @@ function drawRoom(){
      // door: top row faces the street below; bottom row faces up to it
      const open=doorIsOpen("town",room)||doorIsOpen(room,"town");
      const dx=b.door[0]-18,dy=b.y+b.h-72; // door bottom at house base, every row (nick Dec 16)
+     if(!furnGone("town","door:"+room)){const[dox,doy]=furnOff("town","door:"+room);
+     ctx.save();ctx.translate(dox,doy);
      rr(dx-5,dy-6,46,78,8,"#8a5a33"); // frame, clear of both windows
      rr(dx,dy,36,72,7,open?"#241a12":"#a9744f");
      if(open){rr(dx+29,dy+4,14,68,5,"#c99a68");
@@ -7752,7 +7795,8 @@ function drawRoom(){
        for(let i=0;i<6;i++){ctx.fillStyle=i%2?"#fff":"#c94f6d";
          ctx.beginPath();ctx.moveTo(dx-8+i*10,dy-8);ctx.lineTo(dx+2+i*10,dy-8);
          ctx.lineTo(dx+6+i*10,dy+8);ctx.lineTo(dx-4+i*10,dy+8);ctx.fill();}
-       drawBizSign("shop",cx,b.y+61,88);}});} // OPEN/CLOSED just below the Paw Shop sign, above the awning
+       }ctx.restore();}else if(room==="shop")drawBizSign("shop",cx,b.y+61,88);
+     if(room==="shop"&&!furnGone("town","door:shop"))drawBizSign("shop",cx,b.y+61,88);});} // OPEN/CLOSED just below the Paw Shop sign
    // mailbox on the grass lot beside the stall (not in the street, off the doors)
    if(!furnGone("town","mailbox")){const[mx,my]=fp("town","mailbox",0,0);
    depthObj(702+my,()=>{rr(31+mx,686+my,10,16,3,"#5a4632");rr(21+mx,670+my,30,18,7,"#3f8cff");
@@ -7804,9 +7848,11 @@ function drawRoom(){
     if(sea==="winter"&&snowCoverAmt()>0.3){ctx.fillStyle="#ffffffdd";ctx.beginPath();
       ctx.moveTo(b.x-10,b.y+30);ctx.lineTo(cx2,b.y-20);ctx.lineTo(b.x+b.w+10,b.y+30);
       ctx.lineTo(b.x+b.w-2,b.y+30);ctx.lineTo(cx2,b.y-8);ctx.lineTo(b.x+2,b.y+30);ctx.closePath();ctx.fill();}
+    if(!furnGone("easttown","sign:friend-penny")){const[sox,soy]=furnOff("easttown","sign:friend-penny");
+    ctx.save();ctx.translate(sox,soy);
     rr(cx2-46,b.y+30,92,22,8,"#fff8ec");ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;
     ctx.strokeRect(cx2-46,b.y+30,92,22);ctx.fillStyle="#17365e";ctx.font="bold 13px sans-serif";
-    ctx.fillText("🦉 Penny",cx2,b.y+42);
+    ctx.fillText("🦉 Penny",cx2,b.y+42);ctx.restore();}
     for(const wx of[b.x+10,b.x+b.w-40]){
       rr(wx-3,b.y+58,36,40,6,"#8a5a33");rr(wx,b.y+61,30,34,4,lit2?"#ffd98a":"#bfe9ff");
       ctx.fillStyle="#ffffff88";ctx.fillRect(wx,b.y+61,8,34);
@@ -7816,12 +7862,14 @@ function drawRoom(){
       rr(wx-4,b.y+98,38,7,3,"#c99a68");
       if(sea!=="winter"){ctx.font="11px serif";ctx.fillText("🌸🌼",wx+15,b.y+100);}}
     const dx=cx2-21,dy=b.y+b.h-72; // door bottom at house base like Mochi/Clover (nick Dec 16)
+    if(!furnGone("easttown","door:friend-penny")){const[dox,doy]=furnOff("easttown","door:friend-penny");
+    ctx.save();ctx.translate(dox,doy);
     rr(dx-5,dy-6,52,78,8,"#8a5a33");rr(dx,dy,42,72,7,open2?"#241a12":"#7a5a38");
     if(open2){rr(dx+34,dy+4,16,68,5,"#a9744f");ctx.font="16px serif";ctx.fillText("✨",cx2,dy-14);}
     else{ctx.strokeStyle="#cbbfa3";ctx.lineWidth=2;
       ctx.strokeRect(dx+7,dy+8,28,24);ctx.strokeRect(dx+7,dy+40,28,24);
       ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(dx+34,dy+38,3.4,0,7);ctx.fill();
-      ctx.font="13px serif";ctx.fillText("🦉",dx+21,dy+20);}});
+      ctx.font="13px serif";ctx.fillText("🦉",dx+21,dy+20);}ctx.restore();}});
    if(!furnGone(r,"tree-1")){const[a,b]=fp(r,"tree-1",41,268);tree(a,b,.62);}
    if(!furnGone(r,"tree-2")){const[a,b]=fp(r,"tree-2",379,268);tree(a,b,.62);}
    // ---- the Paw Bank: stone facade, columns, pediment, coin crest
@@ -7846,11 +7894,13 @@ function drawRoom(){
    ctx.beginPath();ctx.arc(cx,by+14,17,0,7);ctx.fillStyle="#f5c542";ctx.fill();
    ctx.strokeStyle="#b8860b";ctx.lineWidth=2.5;ctx.stroke();
    ctx.font="17px serif";ctx.fillText("🐾",cx,by+15);
-   // sign board
+   // sign board (movable sign:bank)
+   if(!furnGone("easttown","sign:bank")){const[sox,soy]=furnOff("easttown","sign:bank");
+   ctx.save();ctx.translate(sox,soy);
    rr(cx-72,by+42,144,26,8,"#17365e");
    ctx.strokeStyle="#f5c542";ctx.lineWidth=2;ctx.strokeRect(cx-72,by+42,144,26);
    ctx.fillStyle="#ffe9a8";ctx.font="bold 16px sans-serif";
-   ctx.fillText("🏦 PAW BANK",cx,by+56);
+   ctx.fillText("🏦 PAW BANK",cx,by+56);ctx.restore();}
    // columns with capitals + bases
    for(const colX of[bx+22,bx+78,bx+bw-94,bx+bw-38]){
      rr(colX,by+78,16,bh-92,5,"#f4ecd8");
@@ -7869,6 +7919,8 @@ function drawRoom(){
      rr(wx-20,by+150,40,7,3,"#cbbfa3");}
    // grand door + steps (swings open while someone passes)
    const open=doorIsOpen("easttown","bank")||doorIsOpen("bank","easttown");
+   if(!furnGone("easttown","door:bank")){const[dox,doy]=furnOff("easttown","door:bank");
+   ctx.save();ctx.translate(dox,doy);
    rr(cx-30,by+96,60,94,8,"#7a6a4f");
    rr(cx-25,by+101,50,89,7,open?"#241a12":"#5a4632");
    if(open){rr(cx+16,by+105,18,85,5,"#8a6a4a");
@@ -7877,7 +7929,7 @@ function drawRoom(){
      ctx.strokeRect(cx-18,by+110,15,34);ctx.strokeRect(cx+3,by+110,15,34);
      ctx.strokeRect(cx-18,by+150,15,32);ctx.strokeRect(cx+3,by+150,15,32);
      ctx.fillStyle="#f5c542";ctx.beginPath();ctx.arc(cx-4,by+148,3.4,0,7);
-     ctx.arc(cx+4,by+148,3.4,0,7);ctx.fill();}
+     ctx.arc(cx+4,by+148,3.4,0,7);ctx.fill();};ctx.restore();}
    drawBizSign("bank",cx,by+82,88); // OPEN/CLOSED just below the PAW BANK sign, above the grand door
    rr(cx-44,by+bh-4,88,8,3,"#b8ab90");rr(cx-56,by+bh+3,112,8,3,"#a89a7e");});
    // coin sign by the bench lot + hours board
@@ -7973,9 +8025,11 @@ function drawRoom(){
     if(sea==="winter"&&snowCoverAmt()>0.3){ctx.fillStyle="#ffffffdd";ctx.beginPath();
       ctx.moveTo(b.x-10,b.y+30);ctx.lineTo(cx2,b.y-20);ctx.lineTo(b.x+b.w+10,b.y+30);
       ctx.lineTo(b.x+b.w-2,b.y+30);ctx.lineTo(cx2,b.y-8);ctx.lineTo(b.x+2,b.y+30);ctx.closePath();ctx.fill();}
+    if(!furnGone("libraryrow","sign:friend-juniper")){const[sox,soy]=furnOff("libraryrow","sign:friend-juniper");
+    ctx.save();ctx.translate(sox,soy);
     rr(cx2-46,b.y+30,92,22,8,"#fff8ec");ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;
     ctx.strokeRect(cx2-46,b.y+30,92,22);ctx.fillStyle="#17365e";ctx.font="bold 13px sans-serif";
-    ctx.fillText("🦌 Juniper",cx2,b.y+42);
+    ctx.fillText("🦌 Juniper",cx2,b.y+42);ctx.restore();}
     for(const wx of[b.x+10,b.x+b.w-40]){
       rr(wx-3,b.y+58,36,40,6,"#8a5a33");rr(wx,b.y+61,30,34,4,lit2?"#ffd98a":"#bfe9ff");
       ctx.fillStyle="#ffffff88";ctx.fillRect(wx,b.y+61,8,34);
@@ -7985,12 +8039,14 @@ function drawRoom(){
       rr(wx-4,b.y+98,38,7,3,"#c99a68");
       if(sea!=="winter"){ctx.font="11px serif";ctx.fillText("🌸🌼",wx+15,b.y+100);}}
     const dx=cx2-21,dy=b.y+b.h-72; // door bottom at house base like Mochi/Clover (nick Dec 16)
+    if(!furnGone("libraryrow","door:friend-juniper")){const[dox,doy]=furnOff("libraryrow","door:friend-juniper");
+    ctx.save();ctx.translate(dox,doy);
     rr(dx-5,dy-6,52,78,8,"#8a5a33");rr(dx,dy,42,72,7,open2?"#241a12":"#7a5a38");
     if(open2){rr(dx+34,dy+4,16,68,5,"#a9744f");ctx.font="16px serif";ctx.fillText("✨",cx2,dy-14);}
     else{ctx.strokeStyle="#cbbfa3";ctx.lineWidth=2;
       ctx.strokeRect(dx+7,dy+8,28,24);ctx.strokeRect(dx+7,dy+40,28,24);
       ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(dx+34,dy+38,3.4,0,7);ctx.fill();
-      ctx.font="13px serif";ctx.fillText("🦌",dx+21,dy+20);}});
+      ctx.font="13px serif";ctx.fillText("🦌",dx+21,dy+20);}ctx.restore();}});
    if(!furnGone("libraryrow","bench")){const[a,b]=fp("libraryrow","bench",290,658);benchDraw(a,b);}
    if(!furnGone(r,"tree-1")){const[a,b]=fp(r,"tree-1",41,268);tree(a,b,.62);}
    if(!furnGone(r,"tree-2")){const[a,b]=fp(r,"tree-2",379,268);tree(a,b,.62);}
@@ -8016,11 +8072,13 @@ function drawRoom(){
    ctx.beginPath();ctx.arc(cx,by+14,17,0,7);ctx.fillStyle="#fff8ec";ctx.fill();
    ctx.strokeStyle="#5a7a4a";ctx.lineWidth=2.5;ctx.stroke();
    ctx.font="16px serif";ctx.fillText("📖",cx,by+15);
-   // sign board
+   // sign board (movable sign:library)
+   if(!furnGone("libraryrow","sign:library")){const[sox,soy]=furnOff("libraryrow","sign:library");
+   ctx.save();ctx.translate(sox,soy);
    rr(cx-80,by+42,160,26,8,"#2e4a2e");
    ctx.strokeStyle="#f5c542";ctx.lineWidth=2;ctx.strokeRect(cx-80,by+42,160,26);
    ctx.fillStyle="#ffe9a8";ctx.font="bold 15px sans-serif";
-   ctx.fillText("📚 PAW LIBRARY",cx,by+56);
+   ctx.fillText("📚 PAW LIBRARY",cx,by+56);ctx.restore();}
    // columns with capitals + bases
    for(const colX of[bx+22,bx+78,bx+bw-94,bx+bw-38]){
      rr(colX,by+78,16,bh-92,5,"#f7efdc");
@@ -8041,6 +8099,8 @@ function drawRoom(){
      rr(wx-20,by+150,40,7,3,"#cbbfa3");}
    // grand door + steps (swings open while someone passes)
    const open=doorIsOpen("libraryrow","library")||doorIsOpen("library","libraryrow");
+   if(!furnGone("libraryrow","door:library")){const[dox,doy]=furnOff("libraryrow","door:library");
+   ctx.save();ctx.translate(dox,doy);
    rr(cx-30,by+96,60,94,8,"#7a6a4f");
    rr(cx-25,by+101,50,89,7,open?"#241a12":"#5a4632");
    if(open){rr(cx+16,by+105,18,85,5,"#8a6a4a");
@@ -8049,7 +8109,7 @@ function drawRoom(){
      ctx.strokeRect(cx-18,by+110,15,34);ctx.strokeRect(cx+3,by+110,15,34);
      ctx.strokeRect(cx-18,by+150,15,32);ctx.strokeRect(cx+3,by+150,15,32);
      ctx.fillStyle="#f5c542";ctx.beginPath();ctx.arc(cx-4,by+148,3.4,0,7);
-     ctx.arc(cx+4,by+148,3.4,0,7);ctx.fill();}
+     ctx.arc(cx+4,by+148,3.4,0,7);ctx.fill();};ctx.restore();}
    drawBizSign("library",cx,by+82,88); // OPEN 8-4 green / CLOSED red, below the PAW LIBRARY sign, above the door
    rr(cx-44,by+bh-4,88,8,3,"#b8ab90");rr(cx-56,by+bh+3,112,8,3,"#a89a7e");});
    // book sign by the bench lot
@@ -8285,9 +8345,12 @@ function drawRoom(){
    if(r==="libraryrow"&&(next==="library"||next==="friend-juniper"))continue; // real building doors already drawn
    if(r==="southpark"&&next==="comkitchen")continue; // real building door drawn on the kitchen
    if(r==="libraryrow"&&next==="easttown"){ // smaller Bank Row door, label beside it
+     if(!furnGone(r,"doorslab:"+next)){const[sox,soy]=furnOff(r,"doorslab:"+next);
+     ctx.save();ctx.translate(sox,soy);
      rr(0,dy-28,24,56,7,open?"#241a12":"#8a5a33");
      if(open)rr(15,dy-24,12,48,5,"#a9744f");
      else{ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(17,dy,3,0,7);ctx.fill();}
+     ctx.restore();}
      {const dr=doorRect(r,next);if(dr){
      rr(dr[0],dr[1],dr[2],dr[3],12,"#fff8ece6");
      ctx.strokeStyle="#8a5a33";ctx.lineWidth=1.5;
@@ -8295,9 +8358,12 @@ function drawRoom(){
      ctx.fillStyle="#17365e";ctx.font="bold 11.5px sans-serif";
      ctx.fillText("🏦 Bank Row",dr[0]+dr[2]/2,dr[1]+13);}}continue;}
    if(r==="easttown"&&next==="town"){ // smaller town door, label down beside it (nick)
+     if(!furnGone(r,"doorslab:"+next)){const[sox,soy]=furnOff(r,"doorslab:"+next);
+     ctx.save();ctx.translate(sox,soy);
      rr(0,dy-28,24,56,7,open?"#241a12":"#8a5a33");
      if(open)rr(15,dy-24,12,48,5,"#a9744f");
      else{ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(17,dy,3,0,7);ctx.fill();}
+     ctx.restore();}
      {const dr=doorRect(r,next);if(dr){
      rr(dr[0],dr[1],dr[2],dr[3],12,"#fff8ece6");
      ctx.strokeStyle="#8a5a33";ctx.lineWidth=1.5;
@@ -8306,10 +8372,13 @@ function drawRoom(){
      ctx.fillText("🏘️ Town",dr[0]+dr[2]/2,dr[1]+13);}}continue;}
    const label=doorLabel(next),dr2=doorRect(r,next);
    if(!dr2)continue;const[px,py,pw,ph]=dr2;
-   if(dy<700){const sideX=dx<100?0:W-24; // small side door slab, Bank Row size
+   if(dy<700&&!furnGone(r,"doorslab:"+next)){const sideX=dx<100?0:W-24; // small side door slab, Bank Row size
+     const[sox,soy]=furnOff(r,"doorslab:"+next);
+     ctx.save();ctx.translate(sox,soy);
      rr(sideX,dy-28,24,56,7,open?"#241a12":"#8a5a33");
      if(open)rr(sideX+(dx<100?15:-3),dy-24,12,48,5,"#a9744f");
-     else{ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(sideX+(dx<100?17:7),dy,3,0,7);ctx.fill();}}
+     else{ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(sideX+(dx<100?17:7),dy,3,0,7);ctx.fill();}
+     ctx.restore();}
    rr(px,py,pw,ph,ph/2,open?"#241a12":"#fff8ece6");
    ctx.strokeStyle="#8a5a33";ctx.lineWidth=1.5;
    ctx.beginPath();ctx.roundRect(px,py,pw,ph,ph/2);ctx.stroke();
@@ -14707,15 +14776,13 @@ cv.addEventListener("pointerdown",e=>{
      }else chatNPC(npc.id);
      return;}}
  // tap a labelled door: nick's camera goes through it (camera only)
- if(viewRoom!=="town"&&DOOR_POINTS[viewRoom])
-   for(const[next,[dx,dy]]of Object.entries(DOOR_POINTS[viewRoom])){
-     if(viewRoom==="easttown"&&next!=="town")continue; // tap the bank / Penny's house / Library sign itself
-     if(viewRoom==="libraryrow"&&next!=="easttown")continue; // tap the library / Juniper's house itself
-     if(viewRoom==="southpark"&&next!=="park")continue; // tap the kitchen building itself
-     const dr=doorRect(viewRoom,next);if(!dr)continue;
-     const[px,py,pw,ph]=dr;
-     const hit=(p.x>=px&&p.x<=px+pw&&p.y>=py&&p.y<=py+ph)
-        ||(dy<700&&(dx<100?p.x<=24:p.x>=W-24)&&Math.abs(p.y-dy)<=28);
+ if(DOOR_POINTS[viewRoom])
+   for(const next of Object.keys(DOOR_POINTS[viewRoom])){
+     const dr=doorRect(viewRoom,next);
+     const sr=furnRect(viewRoom,"doorslab:"+next,true);
+     const hit=(dr&&p.x>=dr[0]&&p.x<=dr[0]+dr[2]&&p.y>=dr[1]&&p.y<=dr[1]+dr[3])
+        ||(sr&&!furnGone(viewRoom,"doorslab:"+next)
+           &&p.x>=sr[0]&&p.x<=sr[0]+sr[2]&&p.y>=sr[1]&&p.y<=sr[1]+sr[3]);
      if(hit){browseRoom(next);return;}}
  // tap furniture / buildings (exact drawn rects): info + camera only.
  // Town buildings take nick's camera inside, even while Chu sleeps.
