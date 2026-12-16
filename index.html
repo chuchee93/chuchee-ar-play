@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.55";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.56";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -140,7 +140,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.55";
+const W=420,H=760,VERSION="1.35.56";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -2859,10 +2859,10 @@ let libraryT=40;
 function libraryTick(dt){ // rentals 8-4; reading nook visits any waking hour
  libraryT-=dt;if(libraryT>0)return;libraryT=rnd(180,300);
  if(isStorm()||isBedtime()||isWindDown())return;
- const cand=NPCS.filter(n=>!onDuty(n.id)&&isConscious(n.id)&&!committed(n.id)&&
-   ((bizOpen("library")&&libraryDueSoon(n.id))||
-    now()-(libraryState().lastVisit[n.id]||0)>6*3600*1000));
- if(cand.length)npcLibraryTrip(pick(cand));}
+ const cand=NPCS.filter(n=>!onDuty(n.id)&&isConscious(n.id)&&!committed(n.id)
+   &&libraryNeed(n.id));
+ if(cand.length){const npc=pick(cand);
+   if(npcLibraryTrip(npc))careMark(npc.id+"-library",6*3600);}}
 /* pick a basket of surplus: keep a small reserve unless coins are low */
 function planBasket(who,produce,products,coins){
  const keep=(coins+ghPending(who))<50?0:1,items=[];
@@ -12327,9 +12327,51 @@ function upcomingEvents(n=6){
    Each status is checked; at ~half a script activates with a spoken
    line ("I have to…"). AI tokens are only ever spent on conversation.
    Same scripted logic for villagers (routines + gardens + shops). */
-const careCd={};
-const careReady=(k,secs)=>{if(now()<(careCd[k]||0))return false;
-  careCd[k]=now()+secs*1000;return true;};
+/* Care cooldowns are absolute timestamps in the save (S.careCd),
+   so they survive close/reopen and ride the server-town sync —
+   reopening the game no longer resets every urge timer to zero
+   and sends Chu straight to the library / Paw Shop (nick, Dec 16).
+   careDue peeks without consuming; careMark starts the timer only
+   when a trip/action actually begins. */
+S.careCd=S.careCd&&typeof S.careCd==="object"?S.careCd:{};
+const careDue=k=>now()>=(S.careCd[k]||0);
+const careMark=(k,secs)=>{S.careCd[k]=now()+secs*1000;save();};
+const careReady=(k,secs)=>{if(!careDue(k))return false;
+  careMark(k,secs);return true;};
+/* Daily accounting (nick, Dec 16): before any urge becomes a trip,
+   count plots total/planted/empty, seeds owned, coins in wallet,
+   Greenhaven money incoming, and sellable surplus value. The
+   snapshot is kept in S.dailyAccount so her reasoning is in her
+   memory, not just in the moment. */
+function dailyAccount(id){
+ const plots=id==="chu"?S.plots:(S.villagers[id].plots||[]);
+ const seeds=id==="chu"?S.inv.seeds:(S.villagers[id].seeds||{});
+ const produce=id==="chu"?S.inv.produce:S.villagers[id].produce;
+ const products=id==="chu"?S.inv.products:(S.villagers[id].products||{});
+ const acct={day:etDay(),at:now(),plotsTotal:plots.length,
+  planted:plots.filter(pl=>pl).length,
+  empty:plots.filter(pl=>!pl).length,
+  seedsOwned:Object.values(seeds).reduce((a,b)=>a+(b||0),0),
+  seasonalSeeds:ALLPLANTS.filter(pl=>pl.seasons.includes(season()))
+    .reduce((a,pl)=>a+(seeds[pl.id]||0),0),
+  coins:coinsOf(id),pending:ghPending(id),
+  sellableValue:basketValue(planBasket(id,produce,products,coinsOf(id)))};
+ S.dailyAccount=S.dailyAccount||{};S.dailyAccount[id]=acct;
+ return acct;}
+/* Library need, checked BEFORE the urge: a borrowed unfinished
+   book means no trip; a finished/due book only travels while
+   Juniper's rental desk is open; borrowing needs an available
+   book, desk hours, and 6h since the last visit; a nook-only
+   visit (desk closed, no book) needs 12h since the last visit.
+   Returns the reason, or null = ignore the urge entirely. */
+function libraryNeed(id){
+ const held=borrowedBook(id),desk=bizOpen("library");
+ const since=now()-(libraryState().lastVisit[id]||0);
+ if(held&&(held.progress||0)>=100)return desk?"return-finished":null;
+ if(held&&libraryDueSoon(id))return desk?"return-due":null;
+ if(held)return null; // unfinished book in paws: read it, no trip
+ if(desk)return availableBooks().length&&since>6*3600*1000?"borrow":null;
+ return since>12*3600*1000?"nook":null;}
 function shopTrip(line,buyFn,after,returnRoom){
  // she physically goes shopping: walks to town, enters the Paw Shop
  // door, buys at the counter, walks out and back home. No teleporting.
@@ -12709,11 +12751,21 @@ function gardenAuto(){
    const seedId=ALLPLANTS.find(pl=>pl.seasons.includes(season())&&(S.inv.seeds[pl.id]||0)>0)?.id;
    if(seedId){say("I have to plant some "+plantById(seedId).name+"! 🌱",3.2);
      busy(2);actPlant(empty,seedId);return true;}
-   // empty plots + coins -> buy season-appropriate seeds herself
+   // Daily accounting BEFORE the urge (nick, Dec 16): empty plot,
+   // no seasonal seeds in paw, and wallet must cover seed + the
+   // 100-coin float. Sellable surplus / Greenhaven pending are
+   // counted in her memory but cannot be spent at the counter
+   // until the truck pays at 6 AM, so they never justify a trip
+   // she cannot actually buy on. Cannot afford = ignore the
+   // urge silently, no trip, no line, retry in an hour.
+   const acct=dailyAccount("chu");
    const pool=seasonalPlants().filter(pl=>pl.kind==="crop")
      .sort((a,b)=>(b.sell-b.seed)/b.days-(a.sell-a.seed)/a.days);
-   const pl=pool.find(pl=>S.coins>=pl.seed+100)||pool[pool.length-1];
-   if(pl&&bizCustomerEntry("shop")&&careReady("seedshop",3600)){
+   const pl=pool.find(pl=>acct.coins>=pl.seed+100);
+   acct.affordableSeed=pl?pl.id:null;save();
+   if(!pl){if(careDue("seedshop"))careMark("seedshop",3600);}
+   else if(bizCustomerEntry("shop")&&careDue("seedshop")){
+     careMark("seedshop",3600);
      shopTrip("Empty plots — I have to buy seeds! 🌱🛒",()=>{
        sellSurplus(pl.seed+100);
        let bought=0;
@@ -12873,11 +12925,12 @@ function selfCare(){
  // Paw Bank: low coin -> loan/withdraw; flush -> repay/deposit
  if(phase()!=="night"&&!isStorm()){
    const bk=bankNeeds("chu");
-   if(bk&&bizCustomerEntry("bank")&&careReady("bank",6*3600)&&chuBankTrip(bk))return true;}
+   if(bk&&bizCustomerEntry("bank")&&careDue("bank")&&chuBankTrip(bk)){
+     careMark("bank",6*3600);return true;}}
  // Paw Library: return a due book, borrow a new one, read a while
- if(!isStorm()&&!isBedtime()&&!isWindDown()
-    &&((bizOpen("library")&&libraryDueSoon("chu"))||Math.random()<0.4)
-    &&careReady("library",6*3600)&&chuLibraryTrip())return true;
+ if(!isStorm()&&!isBedtime()&&!isWindDown()&&libraryNeed("chu")
+    &&careDue("library")&&chuLibraryTrip()){
+   careMark("library",6*3600);return true;}
  // foraging: ripe berries/honey nearby -> walk over and pick herself
  if(!isStorm()&&phase()!=="night"&&careReady("forage",3*3600)){
    const node=pick(ripeNodes());
@@ -12897,13 +12950,15 @@ function selfCare(){
      },{purpose:"forage "+node.kind});
      return true;}}
  if(phase()!=="night"&&careReady("sell",7200)&&chuSellTrip())return true;
- if(foodStock()===0&&S.coins>=27&&bizCustomerEntry("shop")&&careReady("stockup",7200)){
+ if(foodStock()===0&&S.coins>=27&&bizCustomerEntry("shop")&&careDue("stockup")){
+   careMark("stockup",7200);
    shopTrip("Food stock is low — I have to stock up! 🛒",()=>{
      spendCoins("chu",20,"Bought a Cozy Meal");S.inv.food.meal=(S.inv.food.meal||0)+1;
      spendCoins("chu",7,"Bought a Berry Snack");S.inv.food.snack=(S.inv.food.snack||0)+1;
      say("Bramble: Meal + snack, stocked! 🍲🍓");log("Chu stocked up on food 🛒");});
    return true;}
- if((S.inv.ball||0)<=0&&bizCustomerEntry("shop")&&careReady("ballshop",900)){
+ if((S.inv.ball||0)<=0&&S.coins>=15&&bizCustomerEntry("shop")&&careDue("ballshop")){
+   careMark("ballshop",900);
    shopTrip("I have to buy a new tennis ball! 🎾🛒",()=>{
      sellSurplus(15);
      if(S.coins>=15){spendCoins("chu",15,"Bought a tennis ball");S.inv.ball=(S.inv.ball||0)+1;chu.sadUntil=0;
@@ -13032,7 +13087,7 @@ function villagerCareTick(dt){
     npcGo(npc,npc.home,[240,470],null,{purpose:"up from power nap"});
     continue;}
   if(!isConscious(npc.id)||st.travel)continue;
-  if(now()<(st.careCd||0))continue;
+  if(now()<(S.villagers[npc.id].careCdUntil||0))continue;
   if(st.cookUntil>now()||st.eatUntil>now()||st.bathUntil>now()
      ||st.brushUntil>now()||st.bandFrame!=null||st.cakeFrame!=null
      ||st.fishing||st.digging||st.toiletUntil>now())continue;
@@ -13048,8 +13103,8 @@ function villagerCareTick(dt){
   if(!need)continue;
   if(need==="sad"&&(isStorm()||h>=21))continue;
   if(need==="tired"&&h<20&&v.energy>25&&coffeeHourOK()){
-    st.careCd=now()+3*60e3;continue;} // coffee tick handles it first
-  st.careCd=now()+6*60e3;
+    v.careCdUntil=now()+3*60e3;save();continue;} // coffee tick handles it first
+  v.careCdUntil=now()+6*60e3;save();
   if(committed(npc.id))clearCouch(npc.id);
   st.activityUntil=0;
   const sayCare=kind=>{if(st.room===viewRoom||st.room===chu.room)
@@ -13099,7 +13154,7 @@ function villagerCareTick(dt){
     }else if(startCouch(npc.id,null,npc.id,"read",25)){
       v.happiness=clamp(v.happiness+6,0,100);
       logAct(npc.id,"cheer-up",npc.name+" felt low and curled up with a book 💙📖",360);
-    }else st.careCd=now()+3*60e3;
+    }else{v.careCdUntil=now()+3*60e3;save();}
   }
   return; // one care trip per tick keeps the town calm
  }}
@@ -13276,6 +13331,7 @@ function shoppingTick(dt){
    const v=S.villagers[npc.id],st=npcState[npc.id];
    if(onDuty(npc.id)||!isConscious(npc.id)||committed(npc.id)||st.travel)continue;
    const empty=v.plots.filter(pl=>!pl).length;
+   if(empty>=2)dailyAccount(npc.id);
    if(empty>=2&&bizCustomerEntry("shop")&&S.shopDay[npc.id+"-seeds"]!==today){
      const plant=pick(seasonalPlants());
      const count=Math.min(empty,4);
@@ -13334,8 +13390,8 @@ function lowCoinTick(dt){
    const a=actorOf(id);
    if(!isConscious(id)||onDuty(id)||committed(id)||a.travel||a.fishing)continue;
    if(id!=="chu"&&urgentNeed(id))continue;
-   if(now()<(a.lowCoinCd||0))continue;
-   a.lowCoinCd=now()+8*60e3;
+   if(!careDue(id+"-lowcoin"))continue;
+   careMark(id+"-lowcoin",8*60);
    const sayAs=t=>{if(id==="chu")say(t,3.6);else npcSay(id,t,3.6);};
    S.lowCoinDay=S.lowCoinDay||{};
    if(S.lowCoinDay[id]!==etDay()){S.lowCoinDay[id]=etDay();
@@ -13362,7 +13418,7 @@ function lowCoinTick(dt){
        if(got){hearts(a.x,a.y-116,6,"🌱",a.room);
          logAct(id,"harvest",CHARNAME[id]+" harvested ×"+got
            +" to rebuild coins 🌱🪙",240);save();}
-       a.lowCoinCd=0;};
+       S.careCd[id+"-lowcoin"]=0;save();};
      if(id==="chu")chuGo(grow,[210,560],arrive,{purpose:"harvest to earn"});
      else{a.visitUntil=Math.max(a.visitUntil||0,now()+4*60e3);
        npcGo(NPCS.find(n=>n.id===id),grow,[210,560],arrive,
@@ -13393,7 +13449,7 @@ function lowCoinTick(dt){
          if(got){produce[got]=(produce[got]||0)+1;
            logAct(id,"forage",CHARNAME[id]+" foraged "
              +plantById(got).name+" to earn coins 🫐🪙",240);save();}
-         a.lowCoinCd=0;},2600);
+         S.careCd[id+"-lowcoin"]=0;save();},2600);
      },{purpose:"forage to earn"});
      return;}
    // 5) bank loan last resort (existing rules, under 40)
@@ -14150,12 +14206,13 @@ function npcLife(dt){
  bankT-=dt;bankDaily();
  if(bankT<=0){bankT=rnd(150,260);
    if(!isStorm()&&!isBedtime()&&!isWindDown()&&bizOpen("bank")){
-     const needy=NPCS.filter(n=>bankNeeds(n.id)&&
+     const needy=NPCS.filter(n=>bankNeeds(n.id)&&careDue(n.id+"-bank")&&
        (bizCustomerEntry("bank")&&!onDuty(n.id)
        ||(n.id==="penny"&&npcState.penny.room==="bank")
        ||(n.id==="juniper"&&npcState.juniper.room==="library")));
      if(needy.length){const npc=pick(needy);
-       npcBankTrip(npc,bankNeeds(npc.id));}}}
+       if(npcBankTrip(npc,bankNeeds(npc.id)))
+         careMark(npc.id+"-bank",6*3600);}}}
  villagerMealTick(dt);villagerHungerTick(dt);villagerCoffeeTick(dt);fridgeTick(dt);
  meetT-=dt;if(meetT<=0){meetT=45;meetCheck();sleepyCheck();}
  friendEventT-=dt;
