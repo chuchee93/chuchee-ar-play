@@ -140,7 +140,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.43";
+const W=420,H=760,VERSION="1.35.44";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -775,7 +775,7 @@ function award(id){if(S.ach[id])return;S.ach[id]=now();const a=ACH.find(x=>x.id=
 var _etFmt=null,_etCache=null; // var+lazy: etParts is called before this line during state init (TDZ)
 function etParts(){const t=Date.now();
  if(_etCache&&_etCache.p&&t-_etCache.t<1000)return _etCache.p;
- if(!_etFmt)_etFmt=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",hour:"numeric",minute:"numeric",month:"numeric",day:"numeric",year:"numeric",hour12:false});
+ if(!_etFmt)_etFmt=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",hour:"numeric",minute:"numeric",second:"numeric",month:"numeric",day:"numeric",year:"numeric",hour12:false});
  const p={};for(const x of _etFmt.formatToParts(new Date(t)))p[x.type]=+x.value;
  _etCache={t,p};return p;}
 function etDay(){const p=etParts();return p.year+"-"+p.month+"-"+p.day;}
@@ -1702,7 +1702,7 @@ function spendCoins(who,amount,label){ // caller checks affordability
    and instantly into their wallet. One true ledger, lots move
    stockpile -> in-transit -> paid exactly once (idempotent by date,
    offline catch-up included). Specialist counter sales stay instant. */
-function ghState(){S.greenhaven=S.greenhaven||{stock:[],transit:[],lastPickup:null,lastPaid:null};
+function ghState(){S.greenhaven=S.greenhaven||{stock:[],transit:[],lastPickup:null,lastPaid:null,lastTruckDay:null};
  const g=S.greenhaven;g.stock=g.stock||[];g.transit=g.transit||[];return g;}
 const ghName=who=>who==="chu"?"Chu":(NPCS.find(n=>n.id===who)||{}).name||who;
 function ghPending(who){const g=ghState();
@@ -1716,8 +1716,14 @@ function ghStockAdd(who,coins,items,label){
  ledgerAdd(who,"stall",coins,(label||"Left goods at Town Sell Stall")
    +" — Greenhaven truck pays by 6 AM");
  return coins;}
-let ghTruck=null; // runtime only: {start} while the midnight run animates
-function ghPickup(animate){ // midnight: stockpile -> in-transit
+let ghTruck=null; // runtime only: {t0,items,depart} — t0/depart are ET-second offsets
+/* The truck comes EVERY midnight, goods or not (nick, Dec 16).
+   Nothing at the stall: it stops, checks the stand, and is gone
+   within 10 seconds. Something there: it stays loading until
+   12:01 AM, then drives away. Old bug: ghPickup returned early
+   when no lots were ready, so an empty stall meant no truck at
+   all — nick watched midnight in Town and saw nothing. */
+function ghPickup(){ // midnight: stockpile -> in-transit, exactly once
  const g=ghState(),today=etDay();
  const ready=g.stock.filter(l=>l.day<today);
  if(!ready.length)return 0;
@@ -1725,10 +1731,25 @@ function ghPickup(animate){ // midnight: stockpile -> in-transit
  for(const l of ready)g.transit.push({who:l.who,coins:l.coins,items:l.items,
    day:l.day,payDay:today});
  g.lastPickup=today;
- if(animate)ghTruck={start:performance.now()};
  log("🚚 The Greenhaven truck stopped at the market stall at midnight and loaded "
    +ready.reduce((t,l)=>t+l.items,0)+" item(s) for Greenhaven — payment by 6 AM");
- save();return ready.length;}
+ save();return ready.reduce((t,l)=>t+l.items,0);}
+function ghTruckRun(){ // start tonight's run if it hasn't run yet
+ const g=ghState(),today=etDay(),p=etParts();
+ if(g.lastTruckDay===today||ghTruck)return false;
+ if(p.hour%24!==0||p.minute!==0)return false; // the midnight minute only
+ const sec=p.second||0;
+ let items=ghPickup(); // 0 = empty stall, truck still checks it
+ if(!items)items=g.transit.filter(l=>l.payDay===today)
+   .reduce((t,l)=>t+l.items,0); // heartbeat already loaded it server-side
+ g.lastTruckDay=today;save();
+ // depart: empty = gone by :10; loaded = stays until 12:01
+ ghTruck={t0:sec,items,depart:items?60:6.5,seen:viewRoom==="town"};
+ if(!items)log("🚚 The Greenhaven truck checked the market stall at midnight — nothing waiting tonight");
+ if(viewRoom!=="town")try{toast(items
+   ?"🚚 The Greenhaven truck is loading at the stall — it leaves at 12:01!"
+   :"🚚 The Greenhaven truck just checked the stall — nothing waiting tonight");}catch(e){}
+ return true;}
 function ghPayDue(){ // 6 AM: bank account -> wallet, instantly, once
  const g=ghState(),today=etDay(),hour=etParts().hour%24;
  const due=g.transit.filter(l=>l.payDay<today||(l.payDay===today&&hour>=6));
@@ -1743,19 +1764,25 @@ function ghPayDue(){ // 6 AM: bank account -> wallet, instantly, once
  if(byWho.chu)try{toast("🚚 Greenhaven truck paid Chu 🪙"+byWho.chu+"!");}catch(e){}
  return due.length;}
 let ghTickT=0;
-function ghTick(dt){ghTickT-=dt;if(ghTickT>0)return;ghTickT=2;
- const hour=etParts().hour%24;
- ghPickup(hour===0); // live midnight animates; later catch-up is silent
+function ghTick(dt){ghTickT-=dt;if(ghTickT>0)return;ghTickT=0.5;
+ const p=etParts(),hour=p.hour%24;
+ if(hour===0&&p.minute===0)ghTruckRun(); // every midnight, goods or not
+ else if(hour===0||hour>0)ghPickup(); // silent catch-up if midnight was missed
+ // truck still on its run when nick comes back to Town: show it
+ if(ghTruck&&viewRoom==="town")ghTruck.seen=true;
  ghPayDue();}
 function drawGreenhavenTruck(){ // on the main road, headlights on
  if(!ghTruck)return;
- const t=(performance.now()-ghTruck.start)/1000;
- if(t>15){ghTruck=null;return;}
+ const p=etParts();
+ const t=(p.hour%24)*3600+p.minute*60+(p.second||0); // seconds since midnight ET
+ const arrive=3.5,depart=ghTruck.depart,exit=depart+3.5;
+ if(t>exit||t<0){ghTruck=null;return;}
  let x;const stopX=210;
- if(t<5)x=-90+(stopX+90)*(t/5);
- else if(t<10)x=stopX;
- else x=stopX+(510-stopX)*((t-10)/5);
- const y=STREET.y+38,bob=(t<5||t>=10)?Math.sin(t*22)*0.8:0;
+ if(t<arrive)x=-90+(stopX+90)*(t/arrive);
+ else if(t<depart)x=stopX;
+ else x=stopX+(510-stopX)*((t-depart)/3.5);
+ const parked=t>=arrive&&t<depart;
+ const y=STREET.y+38,bob=parked?0:Math.sin(t*22)*0.8;
  ctx.save();ctx.translate(x,y+bob);
  const beam=ctx.createLinearGradient(58,0,150,0);
  beam.addColorStop(0,"rgba(255,240,180,0.5)");beam.addColorStop(1,"rgba(255,240,180,0)");
@@ -1772,9 +1799,11 @@ function drawGreenhavenTruck(){ // on the main road, headlights on
  for(const wx of[-44,34]){ctx.fillStyle="#22262e";ctx.beginPath();
    ctx.arc(wx,8,11,0,7);ctx.fill();ctx.fillStyle="#9aa7b5";ctx.beginPath();
    ctx.arc(wx,8,4.5,0,7);ctx.fill();}
- if(t>=5&&t<10){ctx.font="17px serif";
-   for(let i=0;i<3;i++){const p=((t-5)/5+i/3)%1;
+ if(parked&&ghTruck.items){ctx.font="17px serif"; // crates hop in while loading
+   for(let i=0;i<3;i++){const p=((t-arrive)/5+i/3)%1;
      ctx.fillText("🧺",-6-p*34,-58-Math.sin(p*Math.PI)*22);}}
+ if(parked&&!ghTruck.items){ctx.font="15px serif"; // checking the empty stand
+   ctx.fillText("🔦",64,-26);}
  ctx.restore();}
 /* ---------- Paw Bank: loans + savings (nick, Dec 13) ----------
    Town expansion east: Bank Row + the Paw Bank. When Chu or a
@@ -2389,9 +2418,9 @@ const ROOMS={
  bedroom:{indoor:true,colliders:[[40,300,190,110,"bed"],[320,280,70,90,"dresser"],[333,540,32,52,"floor lamp"],[246,458,32,24,"slippers"]],
    spots:{bed:[135,440],lamp:[300,600]}},
  garden:{indoor:false,colliders:[[0,672,56,32,"bush"],[364,672,56,32,"bush"],[40,252,10,38,"tree trunk"],[370,250,12,48,"tree trunk"],[4,300,412,14,"fence"],[192,262,36,44,"scarecrow"],[304,586,28,84,"garden lantern"],[84,700,36,16,"flower bed"],[160,700,70,16,"flower bed"],[270,700,66,16,"flower bed"]],spots:{gate:[210,680]}},
- town:{indoor:false,colliders:[[14,195,104,150,"shop"],[158,195,104,150,"mochi house"],[302,195,104,150,"clover house"],[20,532,104,150,"pip house"],[296,532,104,150,"bramble house"],
+ town:{indoor:false,colliders:[[2,195,128,150,"shop"],[146,195,128,150,"mochi house"],[290,195,128,150,"clover house"],[8,532,128,150,"pip house"],[284,532,128,150,"bramble house"],
    [26,384,10,20,"lamp"],[384,384,10,20,"lamp"],[26,488,10,20,"lamp"],[384,488,10,20,"lamp"],
-   [114,330,62,40,"bush"],[244,330,62,40,"bush"],[162,550,96,62,"sell stall"] /* counter body only: slip spaces either side stay passable lanes (nick, Dec 13) */,[133,662,104,34,"bench"],[21,660,30,40,"mailbox"],
+   [128,330,20,40,"bush"],[272,330,20,40,"bush"],[162,550,96,62,"sell stall"] /* counter body only: slip spaces either side stay passable lanes (nick, Dec 13) */,[133,662,104,34,"bench"],[21,660,30,40,"mailbox"],
    [6,332,48,20,"fence"],[84,332,50,20,"fence"],[292,332,50,20,"fence"],[372,332,42,20,"fence"],[164,352,36,16,"flower bed"],[220,352,36,16,"flower bed"],
    [136,288,10,32,"tree trunk"],[280,288,10,32,"tree trunk"]],
    spots:{shop:[66,392],street:[210,490]}},
@@ -3038,11 +3067,17 @@ function setPose(pose,secs){chu.pose=pose;chu.poseStart=now();chu.poseSecs=secs;
    front of each row, paths from doors to the sidewalk, and ONE proper
    street running between the rows — no house sits in the road. */
 const TOWN_BUILDINGS={
- shop:{x:14,y:195,w:104,h:150,door:[66,392],label:"🐾 Paw Shop",roof:"#c94f6d",wall:"#f2c48d",row:"top"},
- "friend-mochi":{x:158,y:195,w:104,h:150,door:[210,392],label:"🐱 Mochi",roof:"#e07b39",wall:"#f7e3c8",row:"top"},
- "friend-clover":{x:302,y:195,w:104,h:150,door:[354,392],label:"🐰 Clover",roof:"#5aa469",wall:"#dff3e2",row:"top"},
- "friend-pip":{x:20,y:532,w:104,h:150,door:[72,512],label:"🐦 Pip",roof:"#5a7ac8",wall:"#d9ecf7",row:"bottom"},
- "friend-bramble":{x:296,y:532,w:104,h:150,door:[348,512],label:"🦊 Bramble",roof:"#b85c38",wall:"#f3ddc8",row:"bottom"}};
+ shop:{x:2,y:195,w:128,h:150,door:[66,392],label:"🐾 Paw Shop",roof:"#c94f6d",wall:"#f2c48d",row:"top"},
+ "friend-mochi":{x:146,y:195,w:128,h:150,door:[210,392],label:"🐱 Mochi",roof:"#e07b39",wall:"#f7e3c8",row:"top"},
+ "friend-clover":{x:290,y:195,w:128,h:150,door:[354,392],label:"🐰 Clover",roof:"#5aa469",wall:"#dff3e2",row:"top"},
+ "friend-pip":{x:8,y:532,w:128,h:150,door:[72,512],label:"🐦 Pip",roof:"#5a7ac8",wall:"#d9ecf7",row:"bottom"},
+ "friend-bramble":{x:284,y:532,w:128,h:150,door:[348,512],label:"🦊 Bramble",roof:"#b85c38",wall:"#f3ddc8",row:"bottom"}};
+/* Houses widened 104->128 (nick, Dec 16): the old narrow facades had
+   the 52px door frame overlapping both 36px windows. Now 30px window
+   frames + 46px door frame sit side by side with clear gaps, like
+   Penny's/Juniper's wider houses and the Paw Bank. Centers/doors
+   unchanged, roofs keep a 6px eave so neighbours never touch, lots
+   stay set back off the road (zoning). */
 const STREET={y:404,h:76}; // road band between the sidewalks
 const WORLD_GRAPH={
  living:["kitchen","bedroom","bathroom","garden","town"],
@@ -5783,7 +5818,7 @@ function drawLightingOverlay(room){
    lamp(SELL_STALL.x+34,548,84,.5*fl); // sell-stall lantern
    // warm windows in every house
    for(const b of Object.values(TOWN_BUILDINGS))
-     for(const wx of[b.x+25,b.x+b.w-25])
+     for(const wx of[b.x+22,b.x+b.w-22])
        drawGlow(wx,b.y+78,44,"255,205,120",.38);
  }else if(room==="easttown"||room==="libraryrow"){
    for(const[x,y]of[[31,520],[389,520]])lamp(x,y-64,92,.5);
@@ -6652,14 +6687,14 @@ function drawRoom(){
      ctx.fillStyle="#00000014"; // siding lines
      for(let yy=b.y+44;yy<b.y+b.h-12;yy+=16)ctx.fillRect(b.x+4,yy,b.w-8,2);
      // roof: shingles + ridge + chimney
-     ctx.beginPath();ctx.moveTo(b.x-10,b.y+30);ctx.lineTo(cx,b.y-20);
-     ctx.lineTo(b.x+b.w+10,b.y+30);ctx.closePath();ctx.fillStyle=b.roof;ctx.fill();
+     ctx.beginPath();ctx.moveTo(b.x-6,b.y+30);ctx.lineTo(cx,b.y-20);
+     ctx.lineTo(b.x+b.w+6,b.y+30);ctx.closePath();ctx.fillStyle=b.roof;ctx.fill();
      ctx.strokeStyle="#00000030";ctx.lineWidth=2;
      for(let i=1;i<4;i++){ctx.beginPath();
-       ctx.moveTo(b.x-10+i*13,b.y+30-i*12);ctx.lineTo(b.x+b.w+10-i*13,b.y+30-i*12);ctx.stroke();}
+       ctx.moveTo(b.x-6+i*16,b.y+30-i*12);ctx.lineTo(b.x+b.w+6-i*16,b.y+30-i*12);ctx.stroke();}
      rr(cx+24,b.y-8,16,26,3,"#a85a4a");rr(cx+22,b.y-12,20,7,3,"#8a4638");
      if(sea==="winter"&&snowCoverAmt()>0.3){ctx.fillStyle="#ffffffdd";ctx.beginPath();
-       ctx.moveTo(b.x-10,b.y+30);ctx.lineTo(cx,b.y-20);ctx.lineTo(b.x+b.w+10,b.y+30);
+       ctx.moveTo(b.x-6,b.y+30);ctx.lineTo(cx,b.y-20);ctx.lineTo(b.x+b.w+6,b.y+30);
        ctx.lineTo(b.x+b.w-2,b.y+30);ctx.lineTo(cx,b.y-8);ctx.lineTo(b.x+2,b.y+30);
        ctx.closePath();ctx.fill();}
      // sign board with the name
@@ -6669,27 +6704,27 @@ function drawRoom(){
      ctx.fillText(b.label,cx,b.y+42);
      // windows: frames, crossbars, curtains, warm light at night
      const lit=lampsOn();
-     for(const wx of[b.x+10,b.x+b.w-40]){
-       rr(wx-3,b.y+58,36,40,6,"#8a5a33");
-       rr(wx,b.y+61,30,34,4,lit?"#ffd98a":"#bfe9ff");
-       ctx.fillStyle="#ffffff88";ctx.fillRect(wx,b.y+61,8,34);
-       ctx.fillStyle="#ff9ec688";ctx.fillRect(wx,b.y+61,7,20);ctx.fillRect(wx+23,b.y+61,7,20);
+     for(const wx of[b.x+10,b.x+b.w-34]){
+       rr(wx-3,b.y+58,30,40,6,"#8a5a33");
+       rr(wx,b.y+61,24,34,4,lit?"#ffd98a":"#bfe9ff");
+       ctx.fillStyle="#ffffff88";ctx.fillRect(wx,b.y+61,7,34);
+       ctx.fillStyle="#ff9ec688";ctx.fillRect(wx,b.y+61,6,20);ctx.fillRect(wx+18,b.y+61,6,20);
        ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;
-       ctx.beginPath();ctx.moveTo(wx+15,b.y+61);ctx.lineTo(wx+15,b.y+95);
-       ctx.moveTo(wx,b.y+78);ctx.lineTo(wx+30,b.y+78);ctx.stroke();
-       rr(wx-4,b.y+98,38,7,3,"#c99a68"); // sill + flower box
-       if(sea!=="winter"){ctx.font="11px serif";ctx.fillText("🌸🌼",wx+15,b.y+100);}}
+       ctx.beginPath();ctx.moveTo(wx+12,b.y+61);ctx.lineTo(wx+12,b.y+95);
+       ctx.moveTo(wx,b.y+78);ctx.lineTo(wx+24,b.y+78);ctx.stroke();
+       rr(wx-4,b.y+98,32,7,3,"#c99a68"); // sill + flower box
+       if(sea!=="winter"){ctx.font="11px serif";ctx.fillText("🌸🌼",wx+12,b.y+100);}}
      // door: top row faces the street below; bottom row faces up to it
      const open=doorIsOpen("town",room)||doorIsOpen(room,"town");
-     const dx=b.door[0]-21,dy=b.row==="top"?b.y+b.h-72:b.y+58;
-     rr(dx-5,dy-6,52,78,8,"#8a5a33"); // frame
-     rr(dx,dy,42,72,7,open?"#241a12":"#a9744f");
-     if(open){rr(dx+34,dy+4,16,68,5,"#c99a68");
+     const dx=b.door[0]-18,dy=b.row==="top"?b.y+b.h-72:b.y+58;
+     rr(dx-5,dy-6,46,78,8,"#8a5a33"); // frame, clear of both windows
+     rr(dx,dy,36,72,7,open?"#241a12":"#a9744f");
+     if(open){rr(dx+29,dy+4,14,68,5,"#c99a68");
        ctx.font="16px serif";ctx.fillText("✨",b.door[0],dy-14);}
      else{ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;
-       ctx.strokeRect(dx+7,dy+8,28,24);ctx.strokeRect(dx+7,dy+40,28,24);
-       ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(dx+34,dy+38,3.4,0,7);ctx.fill();
-       ctx.font="13px serif";ctx.fillText("🌿",dx+21,dy+20);} // wreath
+       ctx.strokeRect(dx+6,dy+8,24,24);ctx.strokeRect(dx+6,dy+40,24,24);
+       ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(dx+29,dy+38,3.4,0,7);ctx.fill();
+       ctx.font="13px serif";ctx.fillText("🌿",dx+18,dy+20);} // wreath
      if(room==="shop"){ // striped awning over the Paw Shop door
        for(let i=0;i<6;i++){ctx.fillStyle=i%2?"#fff":"#c94f6d";
          ctx.beginPath();ctx.moveTo(dx-8+i*10,dy-8);ctx.lineTo(dx+2+i*10,dy-8);
