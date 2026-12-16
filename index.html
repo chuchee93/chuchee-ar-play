@@ -140,7 +140,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.46";
+const W=420,H=760,VERSION="1.35.47";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -8227,11 +8227,13 @@ function roomActions(){
    B("🌱 Growing room",()=>{browseRoom(friendSub(fid,"grow"));closeDrawer();});
    B("🏘️ Back to town",()=>{browseRoom("town");closeDrawer();});}
  if(r!==chu.room){ // nick is just looking around: nothing here moves her
-   if(r==="kitchen")B("🧑‍🍳 Recipe Book",()=>openPanel("recipes"),"gold");
+   if(r==="kitchen"){B("🧑‍🍳 Recipe Book",()=>openPanel("recipes"),"gold");
+     B("🎒 Inventory",()=>openPanel("inv"));}
    B("💙 Go to Chu ("+ROOMNAMES[chu.room]+")",()=>{viewChu();closeDrawer();},"pink");
    return a;}
  if(S.sleeping){B("☀️ Wake her",()=>wake());return a;}
- if(r==="kitchen"){B("🧑‍🍳 Recipe Book",()=>openPanel("recipes"),"gold");}
+ if(r==="kitchen"){B("🧑‍🍳 Recipe Book",()=>openPanel("recipes"),"gold");
+   B("🎒 Inventory",()=>openPanel("inv"));}
  if(r==="ar"){B("👀 Look around",()=>{startHop(30);
      say(pick(["Ooh, what's that? 👀💙","Your room is so cozy! 🛋️","*sniff sniff* I like it here. 💗",
        "Is that your stuff, nick? 👀","Best room ever. No contest. 💙"]),4);
@@ -8551,7 +8553,8 @@ function buildDrawer(){
  add("dTown","🔊 Louder",()=>{audioInit();audioSetVol(AU.vol+0.2);});
  add("dTown","🎒 Inventory",()=>openPanel("inv"));
  add("dTown","💗 Friends",()=>openPanel("friends"),"pink");
- add("dTown","🧑‍🍳 Recipe Book",()=>openPanel("recipes"),"gold");
+ /* Duplicate Recipe Book removed from Town & stuff (nick, Dec 16):
+    it stays in the Kitchen section with Inventory beside it. */
  add("dTown","📖 Care Book",()=>openPanel("care"));
  add("dTown","🌿 Almanac",()=>openPanel("almanac"));
  const _ev=activeEvent()||todaysEvents()[0];
@@ -8569,7 +8572,10 @@ $("pawBtn").onclick=()=>{buildDrawer();$("drawer").classList.toggle("open");};
 $("unfollowBtn").onclick=()=>{followTarget=null;followChu=false;updateHUD();
  toast("📍 Unfollowed — camera stays here");};
 /* ---------- panels ---------- */
-let panelKind=null,panelTab="buy";
+let panelKind=null,panelTab="buy",panelFridgeId="chu";
+/* Fridge tap opens inventory-style contents (nick, Dec 16) — Chu's
+   fridge and every villager's fridge, their household contents. */
+function openFridgePanel(id){panelFridgeId=id;openPanel("fridge");}
 function closePanel(){$("panel").classList.remove("open");panelKind=null;}
 $("panelClose").onclick=closePanel;
 function openPanel(kind){if(kind==="shop"||String(kind).startsWith("vshop-"))return; // no player shop menus: her money is hers
@@ -8646,7 +8652,24 @@ function memoriesHTML(){
  return h;}
 function renderPanel(){
  const body=$("panelBody");
- if(panelKind==="recipes"){$("panelTitle").textContent="🧑‍🍳 Recipe Book";tabs([]);
+ if(panelKind==="fridge"){const id=panelFridgeId;
+   $("panelTitle").textContent="🧊 "+MEM_NAMES[id]+"'s Fridge";tabs([]);
+   const items=fridgeItems(id),total=fridgeTotal(id);
+   const by={};
+   for(const l of items){const k=l.kind+":"+l.id;
+     by[k]=by[k]||{kind:l.kind,id:l.id,...itemMeta(l.kind,l.id),qty:0,oldest:l.storedAt};
+     by[k].qty+=l.qty;by[k].oldest=Math.min(by[k].oldest,l.storedAt);}
+   const fresh=x=>{const left=fridgeSpoilDays(x.kind,x.id)
+       -(now()-x.oldest)/864e5;
+     return left<=0?"⚠️ spoiling — will be tossed"
+       :left<1?"🟠 use today":left<2?"🟡 use soon"
+       :"🟢 fresh · ~"+Math.floor(left)+"d left";};
+   body.innerHTML=`<p class='small'>${total}/${FRIDGE_CAP} items · food lives here; ${MEM_NAMES[id]} opens the fridge, takes what is needed, and puts groceries away.</p>`
+    +(items.length?`<div class='grid2'>`+Object.values(by)
+      .sort((a,b)=>a.oldest-b.oldest)
+      .map(x=>`<div class="card">${x.icon} <b>${x.name}</b><br>× ${x.qty}<br><span class='ds'>${fresh(x)}</span></div>`).join("")+"</div>"
+      :`<div class="card">🧊 Empty fridge — nothing stored right now.</div>`);}
+ else if(panelKind==="recipes"){$("panelTitle").textContent="🧑‍🍳 Recipe Book";tabs([]);
    body.innerHTML="<p class='small'>Chuchee bakes garden crops in the kitchen oven herself — baked goods sell for more than the raw ingredients, fill her up more, and make great gifts. Recipes unlock as she grows their ingredients.</p>"+
    RECIPES.map(r=>{const known=recipeKnown(r);
      const ing=Object.entries(r.ing).map(([id,n])=>{const p=plantById(id);
@@ -13606,7 +13629,7 @@ const TAPZONES={
          {r:()=>furnRect("living","bookshelf"),info:true,fn:()=>toast("Her bookshelf 📖")},
          {r:()=>furnRect("living","flower pot"),info:true,fn:()=>{const[hx,hy]=fp("living","flower pot",360,540);say("My flower! 🌸");hearts(hx,hy,5,"🌸","living");}}],
  kitchen:[{r:()=>furnRect("kitchen","stove counter"),info:true,fn:()=>openPanel("recipes")},
-          {r:()=>furnRect("kitchen","fridge"),info:true,fn:()=>toast(fridgeContentsText("chu"))},
+          {r:()=>furnRect("kitchen","fridge"),info:true,fn:()=>openFridgePanel("chu")},
           {r:()=>furnRect("kitchen","food bowl"),info:true,fn:()=>say("My bowl! 🥣")}],
  bathroom:[{r:()=>furnRect("bathroom","tub"),info:true,fn:()=>say("Bubble bath later! 🫧")},{r:()=>furnRect("bathroom","toilet"),info:true,fn:()=>say("Privacy please! 🚪")}],
  bedroom:[{r:()=>furnRect("bedroom","bed"),info:true,fn:()=>toast("Chu's bed 🛏️")}],
@@ -13681,7 +13704,7 @@ cv.addEventListener("pointerdown",e=>{
  // tap a villager's fridge: contents toast
  if(friendSubOf(viewRoom)==="kitchen"){const fr=furnRect(viewRoom,"fridge");
     if(fr&&p.x>=fr[0]&&p.x<=fr[0]+fr[2]&&p.y>=fr[1]&&p.y<=fr[1]+fr[3]){
-   toast(fridgeContentsText(friendIdOf(viewRoom)));return;}}
+   openFridgePanel(friendIdOf(viewRoom));return;}}
  // tap NPC (drawn sprite rect at NPC_SCALE + name)
  for(const npc of NPCS){const st=npcState[npc.id],ns=NPC_SCALE[npc.id]||0.85;
    if(st.room===viewRoom&&Math.abs(p.x-st.x)<=22*ns+6&&p.y>st.y-(FIGH*ns+12)&&p.y<st.y+30){
