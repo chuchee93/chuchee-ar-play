@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.39";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.40";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -34,8 +34,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chuchee">
-<link rel="manifest" href="manifest.webmanifest?v=1.35.39">
-<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.39" fetchpriority="high">
+<link rel="manifest" href="manifest.webmanifest?v=1.35.40">
+<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.40" fetchpriority="high">
 <link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.17" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.17" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.17" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
@@ -140,7 +140,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.39";
+const W=420,H=760,VERSION="1.35.40";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -405,6 +405,187 @@ if(!S.bonds)S.bonds={"mochi-clover":2,"mochi-pip":1.5,"mochi-bramble":1,"clover-
 for(const n of NPCS){if(S.friends[n.id]===undefined)S.friends[n.id]=1;
  for(const m of NPCS)if(n.id<m.id&&S.bonds[[n.id,m.id].sort().join("-")]===undefined)
    S.bonds[[n.id,m.id].sort().join("-")]=1.5;}
+
+/* ---------- functional fridges (nick, Dec 15) ----------
+   Every household (Chu + each villager) has a real fridge in their
+   kitchen. Food lives in fridge lots with a stored date; carried
+   inventory is only what is in their paws/basket right now.
+   Putting away, taking out, cooking and eating are physical:
+   walk to the fridge, open the door, item in paws, close the door,
+   carry it to the counter/table. Nothing conjured, nothing doubled:
+   every transfer moves real counts between carried and fridge.
+   Spoilage is gentle: cooked/bought food 3 days, produce 5 days,
+   fish 2 days, honey/coffee beans 30 days. Spoiled food is tossed
+   with a memory + diary flag, never silently vanished. Flowers are
+   not fridge food and stay carried. Capacity 40 items per fridge;
+   overflow simply stays carried. Additive save fields only. */
+const FRIDGE_CAP=40;
+const fridgeSpoilDays=(kind,id)=>id==="honey"||id==="coffeebeans"?30
+  :(typeof fishById==="function"&&fishById(id))?2
+  :kind==="produce"?5:3;
+function fridgeOf(id){S.fridges=S.fridges||{};
+ if(!S.fridges[id]||!Array.isArray(S.fridges[id].items))
+  S.fridges[id]={items:[]};
+ return S.fridges[id];}
+const fridgeItems=id=>fridgeOf(id).items;
+const fridgeCount=(id,kind,item)=>fridgeItems(id)
+ .filter(l=>l.kind===kind&&l.id===item).reduce((t,l)=>t+l.qty,0);
+const fridgeTotal=id=>fridgeItems(id).reduce((t,l)=>t+l.qty,0);
+function bagOf(id,kind){
+ if(id==="chu")return kind==="food"?S.inv.food
+   :kind==="products"?S.inv.products:S.inv.produce;
+ const v=S.villagers[id];
+ if(kind==="food"){v.food=v.food||{};return v.food;}
+ if(kind==="products"){v.products=v.products||{};return v.products;}
+ v.produce=v.produce||{};return v.produce;}
+const carriedCount=(id,kind,item)=>bagOf(id,kind)[item]||0;
+const totalCount=(id,kind,item)=>carriedCount(id,kind,item)
+  +fridgeCount(id,kind,item);
+const fridgeFoodTotal=id=>fridgeItems(id)
+ .filter(l=>l.kind!=="produce"||isFridgeable(l.kind,l.id))
+ .reduce((t,l)=>t+l.qty,0);
+function isFridgeable(kind,id){
+ if(kind==="food"||kind==="products")return true;
+ if(kind!=="produce")return false;
+ const pl=plantById(id);
+ return !!pl&&pl.kind!=="flower";}
+function itemMeta(kind,id){
+ const m=kind==="food"?FOODS.find(f=>f.id===id)
+  :kind==="products"?recipeById(id):plantById(id);
+ return m?{icon:m.icon,name:m.name}:{icon:"🍽️",name:id};}
+function fridgeAdd(id,kind,item,qty,storedAt){
+ let left=qty;const fr=fridgeOf(id),at=storedAt||now();
+ const room=Math.max(0,FRIDGE_CAP-fridgeTotal(id));
+ const add=Math.min(left,room);left-=add;
+ if(add>0){const day=new Date(at).toDateString();
+  const lot=fr.items.find(l=>l.kind===kind&&l.id===item
+   &&new Date(l.storedAt).toDateString()===day);
+  if(lot)lot.qty+=add;
+  else fr.items.push({kind,id:item,qty:add,storedAt:at});}
+ return left;} // leftover stays carried (fridge full)
+function fridgeTake(id,kind,item,qty){ // oldest lot first
+ let left=qty;const fr=fridgeOf(id);
+ const lots=fr.items.filter(l=>l.kind===kind&&l.id===item)
+  .sort((a,b)=>a.storedAt-b.storedAt);
+ for(const lot of lots){if(left<=0)break;
+  const take=Math.min(left,lot.qty);lot.qty-=take;left-=take;}
+ fr.items=fr.items.filter(l=>l.qty>0);
+ return qty-left;}
+function consumeItem(id,kind,item,qty){ // fridge first, then carried
+ if(totalCount(id,kind,item)<qty)return false;
+ let left=qty-fridgeTake(id,kind,item,qty);
+ if(left>0)bagOf(id,kind)[item]-=left;
+ return true;}
+function addCarried(id,kind,item,qty){
+ const bag=bagOf(id,kind);bag[item]=(bag[item]||0)+qty;}
+function carriedFridgeables(id){const out=[];
+ for(const kind of["food","products","produce"])
+  for(const[item,n]of Object.entries(bagOf(id,kind)))
+   if(n>0&&isFridgeable(kind,item)
+     &&!(typeof fishById==="function"&&fishById(item)))
+    out.push({kind,id:item,qty:n,...itemMeta(kind,item)});
+ return out;}
+function migrateFridges(){
+ if(S.fridgeV>=1){for(const id of ALL_IDS)fridgeOf(id);return;}
+ for(const id of ALL_IDS){fridgeOf(id);
+  for(const kind of["food","products","produce"]){
+   const bag=bagOf(id,kind);
+   for(const[item,n]of Object.entries(bag)){
+    if(n>0&&isFridgeable(kind,item)){
+     const left=fridgeAdd(id,kind,item,n,now());
+     bag[item]=left;}}}} // counts preserved: fridge + carried
+ S.fridgeV=1;}
+function fridgeSpoilTick(){
+ let changed=false;
+ for(const id of ALL_IDS){const fr=fridgeOf(id);
+  for(const lot of[...fr.items]){
+   if(now()-lot.storedAt>fridgeSpoilDays(lot.kind,lot.id)*864e5){
+    fr.items.splice(fr.items.indexOf(lot),1);changed=true;
+    const m=itemMeta(lot.kind,lot.id);
+    try{log(MEM_NAMES[id]+" tossed spoiled "+m.name+" "+m.icon
+      +" from the fridge 🧊",[]);}catch(e){}
+    try{const d=needsDiary(),day=etDay();
+     d.days[day]=d.days[day]||{};d.days[day]["spoiled:"+id]=1;}catch(e){}}}}
+ if(changed)save();
+ return changed;}
+function fridgeContentsText(id){
+ const items=fridgeItems(id);
+ if(!items.length)return"🧊 "+MEM_NAMES[id]+"'s fridge is empty";
+ const by={};
+ for(const l of items){const k=l.kind+":"+l.id;
+  by[k]=by[k]||{...itemMeta(l.kind,l.id),qty:0,oldest:l.storedAt};
+  by[k].qty+=l.qty;by[k].oldest=Math.min(by[k].oldest,l.storedAt);}
+ return"🧊 "+MEM_NAMES[id]+"'s fridge: "+Object.values(by)
+  .map(x=>x.icon+" "+x.name+" ×"+x.qty).join(" · ")
+  +" ("+fridgeTotal(id)+"/"+FRIDGE_CAP+")";}
+migrateFridges();
+/* fridge door runtime state (not saved): ownerId -> open-until ms */
+const fridgeDoorOpen={};
+const kitchenRoomOf=id=>id==="chu"?"kitchen":friendSub(id,"kitchen");
+/* Physical fridge sequence: walk to own kitchen fridge, face it,
+   door opens (light + shelves + contents), items transfer with the
+   item visible in paws, door closes. mode "put": carried -> fridge.
+   mode "take": fridge -> carried. done(ok) always called. */
+function fridgeSeq(id,mode,items,done){
+ const a=actorOf(id);
+ const finish=ok=>{a.fridgeBusy=false;a.heldFood=null;
+  if(done)done(ok);};
+ if(!items.length||!isConscious(id)){finish(false);return false;}
+ if(a.fridgeBusy){finish(false);return false;}
+ a.fridgeBusy=true;
+ if(id==="chu")busy(25);
+ else a.visitUntil=Math.max(a.visitUntil||0,now()+40000);
+ const room=kitchenRoomOf(id);
+ const arrive=()=>{
+  if(!isConscious(id)){finish(false);return;}
+  a.x=132;a.y=420;a.path=[];a.face="left";
+  if(id==="chu")setPose("grab",3.2);else npcAnim(a,"flavor",3.2);
+  fridgeDoorOpen[id]=now()+2800;
+  sfx("door",room);
+  setTimeout(()=>{ // transfer while the door is open
+   if(!isConscious(id)){fridgeDoorOpen[id]=0;finish(false);return;}
+   let moved=0;
+   for(const it of items){
+    if(mode==="put"){
+     const have=Math.min(it.qty,carriedCount(id,it.kind,it.id));
+     if(have>0){bagOf(id,it.kind)[it.id]-=have;
+      const left=fridgeAdd(id,it.kind,it.id,have);
+      if(left>0)addCarried(id,it.kind,it.id,left);
+      moved+=have-left;}}
+    else{const took=fridgeTake(id,it.kind,it.id,it.qty);
+     if(took>0){addCarried(id,it.kind,it.id,took);moved+=took;}}}
+   a.heldFood={icon:items[0].icon||itemMeta(items[0].kind,items[0].id).icon,
+    name:items[0].name||itemMeta(items[0].kind,items[0].id).name};
+   hearts(80,330,4,a.heldFood.icon,room);
+   save();updateHUD();
+   setTimeout(()=>{fridgeDoorOpen[id]=0;sfx("door",room);
+    setTimeout(()=>finish(moved>0),450);},1500);
+  },900);};
+ if(id==="chu")chuGo(room,[132,420],arrive,{purpose:"fridge "+mode});
+ else npcGo(NPCS.find(n=>n.id===id),room,[132,420],arrive,
+  {purpose:"fridge "+mode});
+ return true;}
+function fridgePutAwayCarried(id,done){
+ const items=carriedFridgeables(id);
+ if(!items.length){if(done)done(false);return false;}
+ return fridgeSeq(id,"put",items,ok=>{
+  if(ok)logAct(id,"fridge-put",MEM_NAMES[id]
+   +" put groceries away in the fridge 🧊",240);
+  if(done)done(ok);});}
+let fridgeTickT=20;
+function fridgeTick(dt){
+ fridgeTickT-=dt;if(fridgeTickT>0)return;fridgeTickT=25;
+ fridgeSpoilTick();
+ if(isBedtime()||isWindDown())return;
+ for(const id of ALL_IDS){
+  const a=actorOf(id);
+  if(!a||a.fridgeBusy||a.travel||(a.path&&a.path.length))continue;
+  if(!isConscious(id)||committed(id)||onDuty(id))continue;
+  if(a.room==="ar"||a.cookUntil>now()||a.eatUntil>now())continue;
+  if(id==="chu"&&(chu.pose||now()<chu.busyUntil||chu.bakingUntil>now()))
+   continue;
+  if(carriedFridgeables(id).length){fridgePutAwayCarried(id);return;}}}
+
 /* ---------- foraging: berry bushes + beehives (scripted, zero tokens) ----------
    Bushes ripen spring-fall; beehives hang on trees spring+summer.
    Chu and villagers walk over and pick/collect autonomously when ripe;
@@ -1458,7 +1639,9 @@ const scheduledSleep=h=>h>=22||h<6||(h>=12&&h<14); // night + noon-2 nap
    harvest/bakes, buys food when stock is low, buys seasonal seeds for
    empty plots. Her money is hers: nick has no shop/buying UI at all. */
 const foodStock=()=>Object.values(S.inv.food).reduce((a,b)=>a+b,0)+
-  Object.values(S.inv.products).reduce((a,b)=>a+b,0);
+  Object.values(S.inv.products).reduce((a,b)=>a+b,0)+
+  fridgeItems("chu").filter(l=>l.kind!=="produce")
+   .reduce((t,l)=>t+l.qty,0);
 
 /* ---------- universal sell point: Town Sell Stall (nick, Dec 12) ----------
    A permanent stall/crate in the town square lot where Chu AND every
@@ -1921,8 +2104,12 @@ function planBasket(who,produce,products,coins){
    items.push({id,kind,icon:(recipeById(id)||plantById(id)).icon,
      price:isFish?(fv!=null?fv:stallPrice(id)):bestSellPrice(id,who).price,
      where:isFish?"stall":bestSellPrice(id,who).where});}};
- for(const[id,n]of Object.entries(products||{}))if(n>keep)add(id,n-keep,"products");
- for(const[id,n]of Object.entries(produce||{})){
+ const merged=(bag,kind)=>{const o={...(bag||{})};
+   for(const l of fridgeItems(who))if(l.kind===kind)
+     o[l.id]=(o[l.id]||0)+l.qty;return o;};
+ for(const[id,n]of Object.entries(merged(products,"products")))
+   if(n>keep)add(id,n-keep,"products");
+ for(const[id,n]of Object.entries(merged(produce,"produce"))){
    const k=fishById(id)?0:keep; // fish never held back: all go to stall
    if(n>k)add(id,n-k,"produce");}
  items.sort((a,b)=>b.price-a.price);
@@ -1943,8 +2130,8 @@ function sellDestination(who,items){ // premium trip only when worth it
 /* execute a basket sale at arrival: re-validate stock, pay out, ledger */
 function executeSale(who,items,produce,products,destLabel,destWhere){
  let total=0,sold=0;const icons=[];
- for(const i of items){const bag=i.kind==="products"?products:produce;
-   if((bag[i.id]||0)<=0)continue;bag[i.id]--;
+ for(const i of items){
+   if(!consumeItem(who,i.kind,i.id,1))continue;
    if(fishById(i.id)){if((fishValsOf(who)[i.id]||[]).length)fishValsOf(who)[i.id].shift();
     const fi=fishItemsOf(who),ix=fi.findIndex(x=>x.id===i.id);
     if(ix>=0)fi.splice(ix,1);}
@@ -1966,20 +2153,21 @@ function sellSurplus(targetCoins){ // stall goods -> Greenhaven pending (paid 6 
  // target counts wallet + incoming so she never over-sells waiting for the truck
  let guard=0;
  while(S.coins+ghPending("chu")<targetCoins&&guard++<60){
-   const pid=Object.keys(S.inv.products).find(k=>S.inv.products[k]>1)||
-     Object.keys(S.inv.products).find(k=>S.inv.products[k]>0);
-   const gid=Object.keys(S.inv.produce).find(k=>S.inv.produce[k]>0&&!fishById(k)); // fish only sell in person at the stall
-   if(pid){S.inv.products[pid]--;ghStockAdd("chu",stallPrice(pid),1,"Sold "+recipeById(pid).name+" at Town Sell Stall");S.counts.sell++;}
-   else if(gid){S.inv.produce[gid]--;ghStockAdd("chu",stallPrice(gid),1,"Sold "+plantById(gid).name+" at Town Sell Stall");S.counts.sell++;}
+   const pid=RECIPES.map(r=>r.id).find(k=>totalCount("chu","products",k)>1)||
+     RECIPES.map(r=>r.id).find(k=>totalCount("chu","products",k)>0);
+   const gid=[...ALLPLANTS,...FORAGE].map(p=>p.id)
+     .find(k=>totalCount("chu","produce",k)>0&&!fishById(k)); // fish only sell in person at the stall
+   if(pid){consumeItem("chu","products",pid,1);ghStockAdd("chu",stallPrice(pid),1,"Sold "+recipeById(pid).name+" at Town Sell Stall");S.counts.sell++;}
+   else if(gid){consumeItem("chu","produce",gid,1);ghStockAdd("chu",stallPrice(gid),1,"Sold "+plantById(gid).name+" at Town Sell Stall");S.counts.sell++;}
    else break;}
  return S.coins;}
 function scriptedEat(){ // abstract eat for offline sim; returns true if fed
  const n=S.needs;
- const prod=RECIPES.filter(r=>(S.inv.products[r.id]||0)>0).sort((a,b)=>b.hunger-a.hunger)[0];
- const food=FOODS.filter(f=>(S.inv.food[f.id]||0)>0).sort((a,b)=>b.hunger-a.hunger)[0];
- if(prod&&( !food||prod.hunger>=food.hunger)){S.inv.products[prod.id]--;
+ const prod=RECIPES.filter(r=>totalCount("chu","products",r.id)>0).sort((a,b)=>b.hunger-a.hunger)[0];
+ const food=FOODS.filter(f=>totalCount("chu","food",f.id)>0).sort((a,b)=>b.hunger-a.hunger)[0];
+ if(prod&&( !food||prod.hunger>=food.hunger)){consumeItem("chu","products",prod.id,1);
    n.hunger=clamp(n.hunger+prod.hunger,0,100);n.happiness=clamp(n.happiness+prod.happy,0,100);}
- else if(food){S.inv.food[food.id]--;
+ else if(food){consumeItem("chu","food",food.id,1);
    n.hunger=clamp(n.hunger+food.hunger,0,100);n.happiness=clamp(n.happiness+food.happy,0,100);
    if(food.bladder)n.bathroom=clamp(n.bathroom+food.bladder,0,100);}
  else{ // low stock: sell harvest, buy food herself
@@ -1988,18 +2176,20 @@ function scriptedEat(){ // abstract eat for offline sim; returns true if fed
    else if(S.coins>=20){spendCoins("chu",20,"Bought a Cozy Meal");n.hunger=clamp(n.hunger+60,0,100);}
    else if(S.coins>=12){spendCoins("chu",12,"Bought a muffin");n.hunger=clamp(n.hunger+35,0,100);}
    else if(S.coins>=7){spendCoins("chu",7,"Bought a Berry Snack");n.hunger=clamp(n.hunger+18,0,100);}
-   else{const gid=Object.keys(S.inv.produce).find(k=>S.inv.produce[k]>0);
-     if(gid){S.inv.produce[gid]--;n.hunger=clamp(n.hunger+25,0,100);}
+   else{const gid=[...ALLPLANTS,...FORAGE].map(p=>p.id)
+       .find(k=>totalCount("chu","produce",k)>0&&isFridgeable("produce",k));
+     if(gid){consumeItem("chu","produce",gid,1);n.hunger=clamp(n.hunger+25,0,100);}
      else return false;}}
  S.counts.feed++;return true;}
 function villagerScriptedEat(id){ // abstract eat for offline villager sim
  const v=ensureVillagerNeeds(S.villagers[id]);
- const prod=RECIPES.filter(r=>(v.products?.[r.id]||0)>0).sort((a,b)=>b.hunger-a.hunger)[0];
- if(prod){v.products[prod.id]--;
+ const prod=RECIPES.filter(r=>totalCount(id,"products",r.id)>0).sort((a,b)=>b.hunger-a.hunger)[0];
+ if(prod){consumeItem(id,"products",prod.id,1);
    v.hunger=clamp(v.hunger+prod.hunger,0,100);
    v.happiness=clamp(v.happiness+prod.happy,0,100);return true;}
- const gid=Object.keys(v.produce||{}).find(k=>v.produce[k]>0);
- if(gid){v.produce[gid]--;v.hunger=clamp(v.hunger+25,0,100);
+ const gid=[...ALLPLANTS,...FORAGE].map(p=>p.id)
+   .find(k=>totalCount(id,"produce",k)>0&&isFridgeable("produce",k));
+ if(gid){consumeItem(id,"produce",gid,1);v.hunger=clamp(v.hunger+25,0,100);
    v.happiness=clamp(v.happiness+4,0,100);return true;}
  if(v.coins>=20){spendCoins(id,20,"Bought a Cozy Meal");
    v.hunger=clamp(v.hunger+60,0,100);v.happiness=clamp(v.happiness+5,0,100);return true;}
@@ -2019,10 +2209,10 @@ function scriptedGarden(days,at=now()){ // offline: water x2/day, harvest, retil
      p.waterCount=2;p.moisture=100;}} // both waterings done
  // bake what she can (sellable + edible), up to one per day away
  for(let d=0;d<Math.min(3,Math.ceil(days));d++){
-   const r=RECIPES.find(r=>recipeInSeason(r)&&Object.entries(r.ing).every(([id,n])=>(S.inv.produce[id]||0)>=n));
+   const r=RECIPES.find(r=>recipeInSeason(r)&&Object.entries(r.ing).every(([id,n])=>totalCount("chu","produce",id)>=n));
    if(!r)break;
-   for(const[id,n]of Object.entries(r.ing))S.inv.produce[id]-=n;
-   S.inv.products[r.id]=(S.inv.products[r.id]||0)+1;S.counts.bake++;stats.baked++;}
+   for(const[id,n]of Object.entries(r.ing))consumeItem("chu","produce",id,n);
+   addCarried("chu","products",r.id,1);S.counts.bake++;stats.baked++;}
  sellSurplus(160); // convert harvest to cash, keep a food-buying float from harvest sales
  for(let i=0;i<S.plots.length;i++){if(S.plots[i])continue;
    let seedId=ALLPLANTS.find(pl=>pl.seasons.includes(season())&&(S.inv.seeds[pl.id]||0)>0)?.id;
@@ -4529,8 +4719,37 @@ function drawFloorLamp(x,y){ // base at (x,y), shade above; lit at dusk/night
  if(lit){ctx.beginPath();ctx.ellipse(x,y-62*s,24,5,0,0,7);
    ctx.fillStyle="#fff6d8";ctx.fill();}
  ctx.beginPath();ctx.arc(x,y-106*s,4,0,7);ctx.fillStyle="#8a6a3a";ctx.fill();}
-function drawFridge(x,y,w,h){
+function drawFridge(x,y,w,h,ownerId){
  groundShadow(x+w/2,y+h+6,w*.6);
+ const open=ownerId&&fridgeDoorOpen[ownerId]>now();
+ if(open){ // door swung open: lit interior, shelves, real contents
+  rr(x,y,w,h,14,vgrad(y,h,"#cfe8f7","#8fb8d4"));
+  ctx.strokeStyle="#8fa9bd";ctx.lineWidth=2.4;
+  ctx.beginPath();ctx.roundRect(x,y,w,h,14);ctx.stroke();
+  const glow=ctx.createRadialGradient(x+w/2,y+h*.4,6,x+w/2,y+h*.4,w);
+  glow.addColorStop(0,"rgba(255,246,200,.40)");
+  glow.addColorStop(1,"rgba(255,246,200,0)");
+  ctx.fillStyle=glow;ctx.fillRect(x-14,y-10,w+52,h+20);
+  const items=fridgeItems(ownerId);
+  for(let sh=0;sh<3;sh++){const sy=y+h*(.34+sh*.24);
+   ctx.strokeStyle="#5f87a3";ctx.lineWidth=3.4;
+   ctx.beginPath();ctx.moveTo(x+6,sy);ctx.lineTo(x+w-6,sy);ctx.stroke();
+   const row=items.slice(sh*3,sh*3+3);
+   ctx.font="23px serif";ctx.textAlign="center";
+   row.forEach((l,i)=>ctx.fillText(itemMeta(l.kind,l.id).icon,
+     x+18+i*27,sy-13));}
+  if(!items.length){ctx.font="15px serif";ctx.fillStyle="#7d97ab";
+   ctx.fillText("empty…",x+w/2,y+h*.55);}
+  // swung door panel to the right, magnets still on it
+  ctx.beginPath();
+  ctx.moveTo(x+w,y+4);ctx.lineTo(x+w+34,y+18);
+  ctx.lineTo(x+w+34,y+h-12);ctx.lineTo(x+w,y+h-4);ctx.closePath();
+  ctx.fillStyle=vgrad(y,h,"#f4f9fd","#c3d5e4");ctx.fill();
+  ctx.strokeStyle="#5f87a3";ctx.lineWidth=2.6;ctx.stroke();
+  ctx.font="17px serif";ctx.fillText("🧲",x+w+17,y+h*.3);
+  ctx.fillText("🐾",x+w+17,y+h*.55);
+  rr(x+8,y+h,10,8,3,"#7d97ab");rr(x+w-18,y+h,10,8,3,"#7d97ab");
+  return;}
  rr(x,y,w,h,14,vgrad(y,h,"#f4f9fd","#c3d5e4"));
  ctx.strokeStyle="#8fa9bd";ctx.lineWidth=2.4;
  ctx.beginPath();ctx.roundRect(x,y,w,h,14);ctx.stroke();
@@ -4549,6 +4768,16 @@ function drawFridge(x,y,w,h){
  ctx.font="19px serif";ctx.fillText("🐾",x+w*.72,y+h*.52);
  ctx.fillText("🌸",x+w*.30,y+h*.78);
  rr(x+8,y+h,10,8,3,"#7d97ab");rr(x+w-18,y+h,10,8,3,"#7d97ab");}
+function drawPrepItems(room){ // ingredients on the counter while prepping
+ for(const id of ALL_IDS){const a=actorOf(id);
+  if(!a||a.room!==room||!(a.prepUntil>now())||!a.prepItems)continue;
+  const cx=room==="kitchen"?220:220,cy=room==="kitchen"?292:292;
+  ctx.font="20px serif";ctx.textAlign="center";
+  a.prepItems.forEach((ic,i)=>ctx.fillText(ic,
+    cx+(i-(a.prepItems.length-1)/2)*26,cy-6));
+  const t=performance.now()/1000;
+  ctx.font="17px serif";
+  ctx.fillText("🔪",cx+34,cy-16-Math.abs(Math.sin(t*7))*9);}}
 function drawStoveCounter(x,y,w,h,baking){
  groundShadow(x+w/2,y+h+6,w*.55);
  // cabinets with panel doors + knobs
@@ -5634,7 +5863,7 @@ function drawRoom(){
    const npc=NPCS.find(n=>n.id===fid),v=S.villagers[fid];
    const wall={mochi:"#f7e3c8",clover:"#dff3e2",pip:"#d9ecf7",bramble:"#f3ddc8",penny:"#e6ddcf",juniper:"#e8dcc4"}[fid];
    if(sub==="kitchen"){wallRoom("#f7ecd2","#cbb28a");
-     drawFridge(20,240,90,150);drawStoveCounter(150,288,140,72,false);
+     drawFridge(20,240,90,150,fid);drawStoveCounter(150,288,140,72,false);drawPrepItems(r);
      drawKitchenTable(145,455,130,62);
      ctx.fillStyle="#17365e";ctx.font="bold 15px sans-serif";
      ctx.fillText("🍳 "+npc.name+"'s kitchen",210,255);}
@@ -5681,7 +5910,7 @@ function drawRoom(){
            ctx.font="22px serif";ctx.fillText("🥀⚡",x,y-14);}
          else if(canWater(pl)&&pl.moisture<35&&st<3){ctx.font="13px serif";ctx.fillText("💧?",x-34,y-38);}}});}}}
  else if(r==="kitchen"){wallRoom("#f7ecd2","#cbb28a");
-   drawFridge(20,240,90,150);
+   drawFridge(20,240,90,150,"chu");drawPrepItems(r);
    // stove + counter with oven (glows while baking)
    const baking=chu.bakingUntil>now();
    drawStoveCounter(150,288,140,72,baking);
@@ -6576,6 +6805,8 @@ function drawChu(){
  drawBasket(chu.x,chu.y-lift*AS,chu.face,chu.carryBasket,0.5*AS);
  if(chu.carryBag){ctx.font="26px serif";ctx.fillText("🛍️",chu.x+30,chu.y-52-lift*AS);
    ctx.font="15px serif";ctx.fillText(chu.carryBag.icon,chu.x+30,chu.y-76-lift*AS);}
+ if(chu.heldFood){ctx.font="24px serif";ctx.textAlign="center";
+   ctx.fillText(chu.heldFood.icon,chu.x+26,chu.y-54-lift*AS);}
  if(chu.coffeeUntil>now())drawCoffeeMug(chu.x,chu.y-lift,FIGH/101);
  if(chu.pose==="brush")drawToothbrush(chu.x,chu.y-lift,FIGH/101,chu.poseStart);
  if(chu.pose==="sleep"){ctx.font="bold 24px sans-serif";ctx.fillStyle="#cfe6ff";
@@ -6651,6 +6882,9 @@ function drawNPCs(){
      ctx.fillText("🛍️",st.x+28*ns,st.y-50*ns-lift);
      ctx.font=Math.round(14*ns)+"px serif";
      ctx.fillText(st.carryBag.icon,st.x+28*ns,st.y-72*ns-lift);}
+   if(st.heldFood){ctx.font=Math.round(22*ns)+"px serif";
+     ctx.textAlign="center";
+     ctx.fillText(st.heldFood.icon,st.x+24*ns,st.y-52*ns-lift);}
    if(st.coffeeUntil>now())drawCoffeeMug(st.x,st.y-lift,FIGH*ns/101);
    if(st.brushUntil>now())drawToothbrush(st.x,st.y-lift,FIGH*ns/101,st.brushStart);
    if(st.carryBall){ctx.font=Math.round(15*ns)+"px serif";ctx.textAlign="center";
@@ -6690,55 +6924,86 @@ function convince(actionName,doIt){
 function afterCare(){save();updateHUD();}
 function actEat(foodId){
  const food=FOODS.find(f=>f.id===foodId)||FOODS[0];
- if((S.inv.food[food.id]||0)<=0){toast("No "+food.name+" — Chu will shop for herself 🛒");say("We're out… I'll go shopping myself! 🛒");return;}
+ if(totalCount("chu","food",food.id)<=0){toast("No "+food.name+" — Chu will shop for herself 🛒");say("We're out… I'll go shopping myself! 🛒");return;}
  convince("eat",()=>{
    busy(1);
-   chuGo("kitchen",[300,605],()=>{chu.x=300;chu.y=605;setPose("eatmeal",4.2);
+   const eatIt=()=>chuGo("kitchen",[300,605],()=>{chu.x=300;chu.y=605;setPose("eatmeal",4.2);
      mealState={room:"kitchen",table:[345,500],until:now()+4200};
      sfx("eat","kitchen");say("Nom nom nom! "+food.icon);
-     S.inv.food[food.id]--;S.needs.hunger=clamp(S.needs.hunger+food.hunger,0,100);
+     consumeItem("chu","food",food.id,1);chu.heldFood=null;
+     S.needs.hunger=clamp(S.needs.hunger+food.hunger,0,100);
      if(food.energy)S.needs.energy=clamp(S.needs.energy+food.energy,0,100);
      gainHappy(food.happy);
      if(food.bladder)S.needs.bathroom=clamp(S.needs.bathroom+food.bladder,0,100);
      S.counts.feed++;award("first-feed");hearts(chu.x,chu.y-120,5,"💙");
-     logChu("eat","Chu ate "+food.name+" "+food.icon,45);afterCare();});});}
-function canBake(r){return recipeInSeason(r)&&Object.entries(r.ing).every(([id,n])=>(S.inv.produce[id]||0)>=n);}
+     logChu("eat","Chu ate "+food.name+" "+food.icon,45);afterCare();});
+   if(fridgeCount("chu","food",food.id)>0)
+     fridgeSeq("chu","take",[{kind:"food",id:food.id,qty:1,
+       icon:food.icon,name:food.name}],eatIt);
+   else eatIt();});}
+function canBake(r){return recipeInSeason(r)&&Object.entries(r.ing).every(([id,n])=>totalCount("chu","produce",id)>=n);}
 function recipeKnown(r){return (S.counts.bake>0&&S.inv.products[r.id]!=null)||
- Object.keys(r.ing).some(id=>(S.grown[id]||0)>0||(S.inv.produce[id]||0)>0);}
+ Object.keys(r.ing).some(id=>(S.grown[id]||0)>0||totalCount("chu","produce",id)>0);}
 function actBake(recipeId){
  const r=recipeById(recipeId);if(!r)return;
  if(chu.bakingUntil>now()){toast("Already baking! ♨️");return;}
  if(!canBake(r)){toast("Missing ingredients for "+r.name);say("Need more from the garden! 🌱");return;}
  closePanel();
  convince("bake",()=>{
-   const[ox,oy]=ROOMS.kitchen.spots.oven;busy(1);
-   chuGo("kitchen",[ox,oy],()=>{if(!canBake(r))return;
-     for(const[id,n]of Object.entries(r.ing))S.inv.produce[id]-=n;
-     chu.face="front";chu.bakingUntil=now()+5200;setPose("cook",5.2);
-     sfx("cook","kitchen");say("Cooking "+r.name+"… stir stir! ♨️",3.6);
-     // ingredient crop icons hop into the pot
-     Object.keys(r.ing).forEach((id,i)=>{for(let k=0;k<r.ing[id];k++)
-       setTimeout(()=>hearts(chu.x-30+k*28,chu.y-96,1,plantById(id)?.icon||"🌱"),400+i*700+k*350);});
-     hearts(chu.x,chu.y-130,5,"♨️");afterCare();
-     setTimeout(()=>{chu.bakingUntil=0;chu.face="front";
-       S.inv.products[r.id]=(S.inv.products[r.id]||0)+1;
-       S.counts.bake++;award("first-bake");startHop(34);
-       sfx("ding","kitchen");say("Ding! "+r.icon+" "+r.name+" ready!");toast("♨️ Baked "+r.icon+" "+r.name);
-       log("Baked "+r.name,"chu");hearts(chu.x,chu.y-140,8,"✨");afterCare();
-       maybeCookTogether(r);},5300);
-   });});}
-function actEatProduct(id){const r=recipeById(id);if(!r||(S.inv.products[id]||0)<=0)return;
+   busy(1);
+   const cookIt=()=>{ // ingredients in paws -> counter prep -> stove
+     const[ox,oy]=ROOMS.kitchen.spots.oven;
+     chuGo("kitchen",[ox,oy],()=>{if(!canBake(r))return;
+       for(const[id,n]of Object.entries(r.ing))
+         consumeItem("chu","produce",id,n);
+       chu.heldFood=null;chu.face="front";
+       chu.prepItems=Object.keys(r.ing)
+         .map(id=>plantById(id)?.icon||"🌱");
+       chu.prepUntil=now()+2800;setPose("cook",8.2);busy(9);
+       sfx("cook","kitchen");
+       say("Chop chop… prep first! 🔪",3);
+       hearts(chu.x,chu.y-130,4,"🔪");
+       setTimeout(()=>{ // prep done: into the oven/stove
+         chu.prepUntil=0;chu.prepItems=null;
+         chu.bakingUntil=now()+5200;
+         say("Cooking "+r.name+"… stir stir! ♨️",3.6);
+         hearts(chu.x,chu.y-130,5,"♨️");afterCare();
+         setTimeout(()=>{chu.bakingUntil=0;chu.face="front";
+           addCarried("chu","products",r.id,1);
+           S.counts.bake++;award("first-bake");startHop(34);
+           sfx("ding","kitchen");say("Ding! "+r.icon+" "+r.name+" ready!");
+           toast("♨️ Baked "+r.icon+" "+r.name);
+           log("Baked "+r.name,"chu");hearts(chu.x,chu.y-140,8,"✨");
+           afterCare();
+           // finished dish goes in the fridge, then friends may join
+           fridgePutAwayCarried("chu",()=>maybeCookTogether(r));
+         },5300);
+       },2800);
+     });};
+   const fromFridge=Object.entries(r.ing)
+     .filter(([id])=>fridgeCount("chu","produce",id)>0)
+     .map(([id,n])=>({kind:"produce",id,
+       qty:Math.min(n,fridgeCount("chu","produce",id)),
+       icon:plantById(id)?.icon,name:plantById(id)?.name}));
+   if(fromFridge.length)fridgeSeq("chu","take",fromFridge,cookIt);
+   else cookIt();});}
+function actEatProduct(id){const r=recipeById(id);if(!r||totalCount("chu","products",id)<=0)return;
  closePanel();
  convince("eat",()=>{
    busy(1);
-   chuGo("kitchen",[300,605],()=>{chu.x=300;chu.y=605;setPose("eatmeal",4.2);
+   const eatIt=()=>chuGo("kitchen",[300,605],()=>{chu.x=300;chu.y=605;setPose("eatmeal",4.2);
      mealState={room:"kitchen",table:[345,500],until:now()+4200};
      sfx("eat","kitchen");say("Mmm! "+r.icon+" "+r.name+"!");
-     S.inv.products[id]--;S.needs.hunger=clamp(S.needs.hunger+r.hunger,0,100);
+     consumeItem("chu","products",id,1);chu.heldFood=null;
+     S.needs.hunger=clamp(S.needs.hunger+r.hunger,0,100);
      if(r.energy)S.needs.energy=clamp(S.needs.energy+r.energy,0,100);
      gainHappy(r.happy);
      S.counts.feed++;award("first-feed");hearts(chu.x,chu.y-120,7,"💙");
-     logChu("eat","Chu ate her "+r.name+" "+r.icon,45);afterCare();});});}
+     logChu("eat","Chu ate her "+r.name+" "+r.icon,45);afterCare();});
+   if(fridgeCount("chu","products",id)>0)
+     fridgeSeq("chu","take",[{kind:"products",id,qty:1,
+       icon:r.icon,name:r.name}],eatIt);
+   else eatIt();});}
 function actBath(){convince("bath",()=>{
   const[tx,ty]=ROOMS.bathroom.spots.tub;busy(1);
   chuGo("bathroom",[tx,ty],()=>{chu.x=115;chu.y=368;chu.bathUntil=now()+20000;setPose("bath",20);busy(20);sfx("bath","bathroom");say("Splash splash! 🫧");
@@ -7576,11 +7841,11 @@ function renderPanel(){
    body.innerHTML="<p class='small'>Chuchee bakes garden crops in the kitchen oven herself — baked goods sell for more than the raw ingredients, fill her up more, and make great gifts. Recipes unlock as she grows their ingredients.</p>"+
    RECIPES.map(r=>{const known=recipeKnown(r);
      const ing=Object.entries(r.ing).map(([id,n])=>{const p=plantById(id);
-       const have=S.inv.produce[id]||0;
+       const have=totalCount("chu","produce",id);
        return `<span style="color:${have>=n?"#7ee08a":"#ffb347"}">${p.icon} ${p.name} ${have}/${n}</span>`;}).join(" · ");
      return `<div class="shopitem"><div class="ic">${known?r.icon:"❔"}</div><div class="inf">
        <div class="nm">${known?r.name:"??? Recipe"}</div>
-       <div class="ds">${known?r.desc+"<br>"+ing+"<br>Stall sells 🪙"+stallPrice(r.id)+" today (raw 🪙"+Object.entries(r.ing).reduce((t,[id,n])=>t+stallPrice(id)*n,0)+") · +"+r.hunger+" hunger · owned "+(S.inv.products[r.id]||0)
+       <div class="ds">${known?r.desc+"<br>"+ing+"<br>Stall sells 🪙"+stallPrice(r.id)+" today (raw 🪙"+Object.entries(r.ing).reduce((t,[id,n])=>t+stallPrice(id)*n,0)+") · +"+r.hunger+" hunger · owned "+totalCount("chu","products",r.id)
          :"Grow "+Object.keys(r.ing).map(id=>plantById(id).seasons.join("/")+" crops").join(" / ")+" to discover this one."}</div></div>
        ${known&&r.seasons?`<span class="ds">${recipeInSeason(r)?"🌿 In season ("+r.seasons.join("/")+")":"🔒 Seasonal: "+r.seasons.join("/")+" only"}</span>`:""}
        ${known&&canBake(r)?`<span class="ds">♨️ She can bake this herself!</span>`:""}</div>`;}).join("");}
@@ -7598,8 +7863,10 @@ function renderPanel(){
      h+=`<div class="card">${f.icon} <b>${f.name}</b> (caught)<br>${detail}<br><span class='ds'>Sell at the Town Sell Stall 🧺</span></div>`;}}
    if(baitOf("chu").worms)h+=card("🪱","Worm bait",baitOf("chu").worms);
    if(baitOf("chu").fancy)h+=card("✨","Fancy bait",baitOf("chu").fancy);
-   for(const f of FOODS)if(S.inv.food[f.id])h+=card(f.icon,f.name,S.inv.food[f.id]);
-   for(const r of RECIPES)if(S.inv.products[r.id])h+=card(r.icon,r.name+" 🧑‍🍳",S.inv.products[r.id]);
+   for(const f of FOODS)if(totalCount("chu","food",f.id))h+=card(f.icon,f.name,totalCount("chu","food",f.id));
+   for(const r of RECIPES)if(totalCount("chu","products",r.id))h+=card(r.icon,r.name+" 🧑‍🍳",totalCount("chu","products",r.id));
+   h+="<div class='card'>"+fridgeContentsText("chu")
+     +"<br><span class='ds'>Food lives in the fridge; she opens it, takes what she needs, and puts groceries away herself.</span></div>";
    for(const t of TOYS)if(S.inv.toys[t.id])h+=card(t.icon,t.name,S.inv.toys[t.id]);
    {const gx=xmasState().gifts.chu;
     if(gx&&gx.placed)h+=`<div class="card">🎄 <b>Santa's gift</b><br>${gx.opened?XMAS_GIFTS[gx.gift].icon+" "+XMAS_GIFTS[gx.gift].name+"<br><span class='ds'>"+XMAS_GIFTS[gx.gift].card+"</span>":"🎁 Wrapped, under the tree… open Christmas morning!"}</div>`;}
@@ -7830,39 +8097,66 @@ const MEAL_LINES={
  bramble:["Now THAT is a fine meal. 🦊","Worth every coin — and it's free!","Good food, good company.","Bramble approved. Five stars."],
  penny:["Exquisite. Logged under 'best meals'. 🦉","Good food, good company — priceless.","Seconds? The ledger allows it.","Hoo, that was lovely."],
  juniper:["Mmm — five stars, would read again. 🦌🍽️","Good food, good company, good story.","Seconds? The library allows it.","That meal deserves a bookmark."]};
-function npcCook(npc,secs=25,line){
+function npcCook(npc,secs=25,line,done){
  if(isBedtime()||!isConscious(npc.id))return false;
  const st=npcState[npc.id],v=S.villagers[npc.id];
  if(st.travel)return null; // still walking there: cook on arrival
- st.cookStart=now();st.cookSecs=secs;st.cookUntil=now()+secs*1000;
- st.visitUntil=Math.max(st.visitUntil||0,now()+(secs+14)*1000);st.path=[];
- st.face="front";
- // bake from their own garden produce when a recipe is possible
- const r=RECIPES.find(rc=>recipeInSeason(rc)&&Object.entries(rc.ing).every(([id,n])=>(v.produce[id]||0)>=n));
- if(r){for(const[id,n]of Object.entries(r.ing))v.produce[id]-=n;
-   st.cookDish=r;v.products=v.products||{};
-   v.products[r.id]=(v.products[r.id]||0)+1;} // sold later at the stall
- else st.cookDish=pick(RECIPES);
- if(st.room===chu.room)npcSay(npc.id,line||pick(COOK_LINES[npc.id]),3.4);
- // ingredient icons into the pot
- Object.keys(st.cookDish.ing).forEach((id,i)=>
-   setTimeout(()=>{if(st.room===chu.room)hearts(st.x-24+i*26,st.y-92,1,plantById(id)?.icon||"🌱",st.room);},500+i*800));
- setTimeout(()=>{if(st.room===chu.room){
-   npcSay(npc.id,"Ding! "+st.cookDish.icon+" "+st.cookDish.name+" ready!",3.2);
-   hearts(st.x,st.y-130,6,"✨",st.room);}},secs*1000);
- ensureVillagerNeeds(v);
- v.hunger=clamp(v.hunger+45,0,100);
- v.happiness=clamp(v.happiness+6,0,100);
- v.bathroom=clamp(v.bathroom+8,0,100);
- log(npc.name+" cooked "+st.cookDish.name+" 🍳",npc.id);
- logAct(npc.id,"eat",npc.name+" ate "+st.cookDish.name+" "+st.cookDish.icon,45);save();
- return st.cookDish;}
+ // bake from their own fridge/carried produce when a recipe is
+ // possible — no ingredients, no conjured dish (nick: nothing faked)
+ const r=RECIPES.find(rc=>recipeInSeason(rc)&&Object.entries(rc.ing)
+   .every(([id,n])=>totalCount(npc.id,"produce",id)>=n));
+ if(!r){st.cookDish=null;if(done)done(null);return false;}
+ st.cookDish=r;
+ const room=kitchenRoomOf(npc.id);
+ const cookIt=()=>{
+  npcGo(npc,room,[220,430],()=>{
+   if(!isConscious(npc.id)){if(done)done(null);return;}
+   st.x=220;st.y=430;st.path=[];st.face="front";
+   for(const[id,n]of Object.entries(r.ing))
+     consumeItem(npc.id,"produce",id,n);
+   st.heldFood=null;
+   st.prepItems=Object.keys(r.ing).map(id=>plantById(id)?.icon||"🌱");
+   st.prepUntil=now()+2800;
+   st.cookStart=now();st.cookSecs=secs+2.8;
+   st.cookUntil=now()+(secs+2.8)*1000;
+   st.visitUntil=Math.max(st.visitUntil||0,now()+(secs+16)*1000);
+   if(st.room===chu.room)npcSay(npc.id,
+     line||pick(COOK_LINES[npc.id]),3.4);
+   setTimeout(()=>{st.prepUntil=0;st.prepItems=null;
+     if(st.room===chu.room)hearts(st.x,st.y-110,4,"♨️",st.room);
+   },2800);
+   setTimeout(()=>{
+     addCarried(npc.id,"products",r.id,1);
+     ensureVillagerNeeds(v);
+     v.hunger=clamp(v.hunger+45,0,100);
+     v.happiness=clamp(v.happiness+6,0,100);
+     v.bathroom=clamp(v.bathroom+8,0,100);
+     if(st.room===chu.room){
+       npcSay(npc.id,"Ding! "+r.icon+" "+r.name+" ready!",3.2);
+       hearts(st.x,st.y-130,6,"✨",st.room);}
+     log(npc.name+" cooked "+r.name+" 🍳",npc.id);
+     logAct(npc.id,"eat",npc.name+" ate "+r.name+" "+r.icon,45);
+     save();
+     fridgePutAwayCarried(npc.id,()=>{if(done)done(r);});
+   },(secs+2.8)*1000);
+  },{purpose:"cook at counter"});};
+ const fromFridge=Object.entries(r.ing)
+   .filter(([id])=>fridgeCount(npc.id,"produce",id)>0)
+   .map(([id,n])=>({kind:"produce",id,
+     qty:Math.min(n,fridgeCount(npc.id,"produce",id)),
+     icon:plantById(id)?.icon,name:plantById(id)?.name}));
+ if(fromFridge.length)fridgeSeq(npc.id,"take",fromFridge,cookIt);
+ else cookIt();
+ return r;}
 function seatFor(room,side){ // [x,y] seats + table centre per room
  if(room==="kitchen")return side?{seat:[388,605],table:[345,500]}:{seat:[300,605],table:[345,500]};
  if(friendSubOf(room)==="kitchen")return side?{seat:[282,600],table:[210,500]}:{seat:[138,600],table:[210,500]};
  return side?{seat:[282,545],table:[210,472]}:{seat:[138,545],table:[210,472]};}
 function sharedMeal(aId,bId,room,dish){
  if(!allConscious([aId,bId]))return null; // asleep = no meal, no chat log
+ if(dish){const hostId=room==="kitchen"?"chu":friendIdOf(room);
+   if(hostId&&totalCount(hostId,"products",dish.id)>0)
+     consumeItem(hostId,"products",dish.id,1);}
  // both sit at the table, eat with offset bite/chew/talk cycles,
  // alternating scripted meal dialogue, friendship/bond boost
  const secs=30,until=now()+secs*1000;
@@ -7923,12 +8217,18 @@ function startCookTogether(aId,bId,room,spots){
      st.visitUntil=Math.max(st.visitUntil||0,now()+30000);}};
  set(aId,spots[0]);set(bId,spots[1]);
  let dish=null;
- if(aId!=="chu")dish=npcCook(NPCS.find(n=>n.id===aId),9);
- if(bId!=="chu")dish=npcCook(NPCS.find(n=>n.id===bId),9)||dish;
+ const hostId=room==="kitchen"?"chu":friendIdOf(room);
+ const cookId=hostId!=="chu"?hostId:(aId!=="chu"?aId:bId);
+ if(cookId&&cookId!=="chu")
+   dish=npcCook(NPCS.find(n=>n.id===cookId),9);
+ const helperId=cookId===aId?bId:aId;
+ if(helperId&&helperId!=="chu"){
+   const hs=npcState[helperId];
+   hs.cookStart=now();hs.cookSecs=11.8;hs.cookUntil=now()+11800;}
  if(chu.room===room){if(aId==="chu")say(pick(COOK_LINES.chu),3.4);
    setTimeout(()=>{if(chu.room===room&&bId!=="chu")npcSay(bId,pick(COOK_LINES[bId]),3.4);},3200);
    setTimeout(()=>{if(chu.room===room&&aId==="chu")say("Taste test… mmm! 💙",3);},6200);}
- setTimeout(()=>sharedMeal(aId,bId,room,dish),9600);
+ setTimeout(()=>sharedMeal(aId,bId,room,dish),12500);
  log(CHARNAME[aId]+" & "+CHARNAME[bId]+" cooked together 🍳💗",[aId,bId]);save();
  return{room};}
 let cookTogetherCd=0;
@@ -7981,7 +8281,7 @@ const COUCH_SEATS=[[78,388],[162,388]],COUCH_CENTER=[120,388];
 const COUCH_MINS=35; // a proper sit-down, not a blink
 const actorOf=id=>id==="chu"?chu:npcState[id];
 const committed=id=>{const a=actorOf(id);
- return !!a&&(a.couchUntil>now()||a.activityUntil>now());};
+ return !!a&&(a.couchUntil>now()||a.activityUntil>now()||a.fridgeBusy);};
 function urgentNeed(id){
  if(id==="chu"){const n=S.needs;
   return n.bathroom>=85||n.hunger<=25||n.cleanliness<=25||n.energy<=25;}
@@ -8923,7 +9223,7 @@ function diaryPrune(d){
  for(const k of Object.keys(d.days))if(today-diaryDayNum(k)>10)delete d.days[k];
  d.wishes=d.wishes.filter(w=>w&&today-diaryDayNum(w.day)<=21).slice(-30);}
 function diaryTick(force){
- try{
+ try{fridgeSpoilTick();
   const d=needsDiary(),t=Date.now();
   if(!force&&t-(d.lastSample||0)<25*60*1000)return; // ~2 samples/hour max
   d.lastSample=t;
@@ -8952,8 +9252,12 @@ function diaryTick(force){
      let best=0;for(const o of ALL_IDS)if(o!==id)best=Math.max(best,bondScore(id,o)||0);
      if(best<1.5)mark("lonely:"+id);}}
   if(typeof foodStock==="function"&&foodStock()===0)mark("noFood:chu");
+  for(const id of ALL_IDS)
+   if(fridgeFoodTotal(id)===0)mark("emptyFridge:"+id);
   const mochi=(S.villagers||{}).mochi;
-  if(mochi&&Object.values(mochi.products||{}).reduce((a,b)=>a+(b||0),0)===0)mark("bakeryEmpty");
+  if(mochi&&Object.values(mochi.products||{}).reduce((a,b)=>a+(b||0),0)
+     +fridgeItems("mochi").filter(l=>l.kind==="products")
+      .reduce((t,l)=>t+l.qty,0)===0)mark("bakeryEmpty");
   if(typeof isRaining==="function"&&isRaining())mark("rainDay");
   if(typeof isSnowing==="function"&&isSnowing())mark("snowDay");
   if(typeof pondFrozenNow==="function"&&pondFrozenNow())mark("pondIce");
@@ -8971,6 +9275,8 @@ const DIARY_LABELS={
  dryGarden:(n,d)=>n+"'s garden keeps going dry and thirsty ("+d+" of the last 7 days)",
  emptyGarden:(n,d)=>n+"'s garden has sat mostly empty on "+d+" of the last 7 days",
  noFood:(n,d)=>n+" has had no food stocked at home on "+d+" of the last 7 days",
+ emptyFridge:(n,d)=>n+"'s fridge has sat empty on "+d+" of the last 7 days",
+ spoiled:(n,d)=>n+" has had food spoil in the fridge on "+d+" of the last 7 days",
  bakeryEmpty:(n,d)=>"Mochi's bakery shelves have been empty on "+d+" of the last 7 days",
  rainDay:(n,d)=>"it has rained on "+d+" of the last 7 days and there is nowhere dry for everyone to gather",
  snowDay:(n,d)=>"it has snowed on "+d+" of the last 7 days",
@@ -9892,6 +10198,12 @@ function chuSellTrip(force){
    busy(5);actBake(r.id);return true;}
  const dest=sellDestination("chu",items);
  const origin=["town","shop","ar"].includes(chu.room)?"living":chu.room;
+ const fromFridge=items.filter(i=>fridgeCount("chu",i.kind,i.id)>0)
+   .map(i=>({kind:i.kind,id:i.id,
+     qty:Math.min(1,fridgeCount("chu",i.kind,i.id)),icon:i.icon}));
+ if(fromFridge.length&&!chu.fridgeBusy){
+   fridgeSeq("chu","take",fromFridge,()=>chuSellTrip(force));
+   return true;}
  chu.sellTrip=true;chu.carryBasket=items;busy(4);
  say(dest.where==="stall"?"Basket's full — selling at the Town Sell Stall! 🧺🪙"
    :"Premium prices at "+dest.label+" today! 🧺🪙",3.6);
@@ -9921,6 +10233,12 @@ function npcSellTrip(npc,force){
  const items=planBasket(npc.id,v.produce,v.products,v.coins);
  if(!(force&&items.length>=1||items.length>=3||(v.coins+ghPending(npc.id)<60&&items.length>=2)||(v.coins+ghPending(npc.id)<50&&items.length>=1)))return false;
  const dest=sellDestination(npc.id,items);
+ const fromFridge=items.filter(i=>fridgeCount(npc.id,i.kind,i.id)>0)
+   .map(i=>({kind:i.kind,id:i.id,
+     qty:Math.min(1,fridgeCount(npc.id,i.kind,i.id)),icon:i.icon}));
+ if(fromFridge.length&&!st.fridgeBusy){
+   fridgeSeq(npc.id,"take",fromFridge,()=>npcSellTrip(npc,force));
+   return true;}
  st.sellTrip=true;st.carryBasket=items;st.visitUntil=now()+150000;
  if(st.room===chu.room)npcSay(npc.id,dest.where==="stall"
    ?"Off to the Town Sell Stall! 🧺":"Premium buyer today! 🧺🪙",3.2);
@@ -9987,22 +10305,20 @@ function villagerCanBuyFood(id){return S.villagers[id].coins>=7;}
 /* what a helper can share right now: a baked meal first, then shop
    food (Chu), then fresh ingredients, then a bought meal */
 function pickShare(helperId){
- const inv=helperId==="chu"
-   ?{food:S.inv.food,produce:S.inv.produce,products:S.inv.products,coins:S.coins}
-   :{food:{},produce:S.villagers[helperId].produce,
-     products:S.villagers[helperId].products||{},coins:S.villagers[helperId].coins};
- const prod=RECIPES.filter(r=>(inv.products[r.id]||0)>0)
+ const coins=helperId==="chu"?S.coins:S.villagers[helperId].coins;
+ const prod=RECIPES.filter(r=>totalCount(helperId,"products",r.id)>0)
    .sort((a,b)=>b.hunger-a.hunger)[0];
  if(prod)return{kind:"product",id:prod.id,icon:prod.icon,name:prod.name,hunger:prod.hunger};
- const food=FOODS.filter(f=>(inv.food[f.id]||0)>0)
+ const food=FOODS.filter(f=>totalCount(helperId,"food",f.id)>0)
    .sort((a,b)=>b.hunger-a.hunger)[0];
  if(food)return{kind:"food",id:food.id,icon:food.icon,name:food.name,hunger:food.hunger};
- const ing=Object.entries(inv.produce).filter(([,n])=>n>0)
-   .sort((a,b)=>(plantById(b[0])?.sell||0)-(plantById(a[0])?.sell||0))[0];
- if(ing){const pl=plantById(ing[0]);
-   return{kind:"ingredient",id:ing[0],icon:pl.icon,name:pl.name,
-     count:Math.min(2,ing[1]),hunger:32};}
- if(inv.coins>=12)return{kind:"bought",id:"meal",icon:"🍲",
+ const ing=[...ALLPLANTS,...FORAGE].map(p=>p.id)
+   .filter(k=>totalCount(helperId,"produce",k)>0&&isFridgeable("produce",k))
+   .sort((a,b)=>(plantById(b)?.sell||0)-(plantById(a)?.sell||0))[0];
+ if(ing){const pl=plantById(ing);
+   return{kind:"ingredient",id:ing,icon:pl.icon,name:pl.name,
+     count:Math.min(2,totalCount(helperId,"produce",ing)),hunger:32};}
+ if(coins>=12)return{kind:"bought",id:"meal",icon:"🍲",
    name:"Cozy Meal",hunger:60};
  return null;}
 function applyShare(askerId,helperId,share){
@@ -10010,13 +10326,9 @@ function applyShare(askerId,helperId,share){
  if(share.kind==="bought"){
    if(helperId==="chu")spendCoins("chu",12,"Bought a meal for a hungry friend");
    else spendCoins(helperId,12,"Bought a meal for a hungry friend");}
- else if(helperId==="chu"){
-   if(share.kind==="product")S.inv.products[share.id]--;
-   else if(share.kind==="food")S.inv.food[share.id]--;
-   else S.inv.produce[share.id]-=share.count;}
- else{const v=S.villagers[helperId];v.products=v.products||{};
-   if(share.kind==="product")v.products[share.id]--;
-   else v.produce[share.id]-=share.count;}
+ else if(share.kind==="product")consumeItem(helperId,"products",share.id,1);
+ else if(share.kind==="food")consumeItem(helperId,"food",share.id,1);
+ else consumeItem(helperId,"produce",share.id,share.count);
  // feed the asker (ingredients: one eaten fresh, the rest kept)
  if(askerId==="chu"){
    S.needs.hunger=clamp(S.needs.hunger+share.hunger,0,100);gainHappy(8);
@@ -10128,6 +10440,43 @@ function npcAskForFood(npc){
  return true;}
 /* villager hunger: a slow real-time cycle, reset by cooking, shared
    meals and emergency shares. Hungry + no food + can't buy -> ask. */
+function npcFridgeEat(npc){ // hungry: fridge -> table -> eat, physical
+ const st=npcState[npc.id],v=ensureVillagerNeeds(S.villagers[npc.id]);
+ const prod=RECIPES.filter(r=>totalCount(npc.id,"products",r.id)>0)
+   .sort((a,b)=>b.hunger-a.hunger)[0];
+ const food=FOODS.filter(f=>totalCount(npc.id,"food",f.id)>0)
+   .sort((a,b)=>b.hunger-a.hunger)[0];
+ const ingId=[...ALLPLANTS,...FORAGE].map(p=>p.id)
+   .find(k=>totalCount(npc.id,"produce",k)>0&&isFridgeable("produce",k)
+     &&!fishById(k));
+ const pickItem=prod?{kind:"products",id:prod.id,icon:prod.icon,
+    name:prod.name,hunger:prod.hunger,happy:prod.happy}
+   :food?{kind:"food",id:food.id,icon:food.icon,name:food.name,
+    hunger:food.hunger,happy:food.happy}
+   :ingId?{kind:"produce",id:ingId,icon:plantById(ingId).icon,
+    name:plantById(ingId).name,hunger:25,happy:4}:null;
+ if(!pickItem)return false;
+ const room=kitchenRoomOf(npc.id);
+ const eatIt=()=>npcGo(npc,room,[138,600],()=>{
+   st.x=138;st.y=600;st.path=[];st.face="front";
+   st.eatStart=now();st.eatOff=0;st.eatUntil=now()+6000;
+   st.visitUntil=Math.max(st.visitUntil||0,now()+20000);
+   consumeItem(npc.id,pickItem.kind,pickItem.id,1);
+   st.heldFood=null;
+   v.hunger=clamp(v.hunger+pickItem.hunger,0,100);
+   v.happiness=clamp(v.happiness+(pickItem.happy||5),0,100);
+   v.bathroom=clamp(v.bathroom+8,0,100);
+   if(st.room===chu.room){npcSay(npc.id,
+     "Mmm! "+pickItem.icon+" "+pickItem.name+"!",3.2);
+     hearts(st.x,st.y-110,5,"💙",st.room);}
+   logAct(npc.id,"eat",npc.name+" ate "+pickItem.name+" "
+     +pickItem.icon+" from the fridge 🧊",45);
+   save();},{purpose:"eat at table"});
+ if(fridgeCount(npc.id,pickItem.kind,pickItem.id)>0)
+   fridgeSeq(npc.id,"take",[{kind:pickItem.kind,id:pickItem.id,qty:1,
+     icon:pickItem.icon,name:pickItem.name}],eatIt);
+ else eatIt();
+ return true;}
 let foodHelpT=25;
 function villagerHungerTick(dt){
  // hunger decay lives in applyDecay now (same rate as Chu)
@@ -10136,14 +10485,19 @@ function villagerHungerTick(dt){
  if(isBedtime()||isWindDown()||isStorm())return;
  for(const npc of NPCS){const v=S.villagers[npc.id],st=npcState[npc.id];
    const stock=Object.values(v.products||{}).reduce((a,b)=>a+b,0)+
-     Object.values(v.produce||{}).reduce((a,b)=>a+b,0);
+     Object.values(v.produce||{}).reduce((a,b)=>a+b,0)+fridgeTotal(npc.id);
+   if((v.hunger??70)<=50&&stock>0&&!st.travel&&!onDuty(npc.id)
+      &&!committed(npc.id)&&st.cookUntil<=now()&&st.eatUntil<=now()
+      &&!st.fridgeBusy&&now()>(v.fridgeEatCd||0)){
+     v.fridgeEatCd=now()+45*60*1000;
+     if(npcFridgeEat(npc))return;}
    if((v.hunger??70)<=35&&stock===0&&!villagerCanBuyFood(npc.id)
       &&!st.travel&&st.cookUntil<=now()&&st.eatUntil<=now()
       &&now()>st.visitUntil){
      if(npcAskForFood(npc))return;}}}
 function eatAuto(){
- const prod=RECIPES.filter(r=>(S.inv.products[r.id]||0)>0).sort((a,b)=>b.hunger-a.hunger)[0];
- const food=FOODS.filter(f=>(S.inv.food[f.id]||0)>0).sort((a,b)=>b.hunger-a.hunger)[0];
+ const prod=RECIPES.filter(r=>totalCount("chu","products",r.id)>0).sort((a,b)=>b.hunger-a.hunger)[0];
+ const food=FOODS.filter(f=>totalCount("chu","food",f.id)>0).sort((a,b)=>b.hunger-a.hunger)[0];
  say(pick(["I have to eat! 🍽️","Tummy's rumbling… food time!","I'm hungry — snack o'clock! 🧁"]),3.2);
  if(prod&&(!food||prod.hunger>=food.hunger))return actEatProduct(prod.id);
  if(food)return actEat(food.id);
@@ -10163,7 +10517,8 @@ function eatAuto(){
    else if(S.coins>=7){spendCoins("chu",7,"Bought a Berry Snack");S.inv.food.snack=(S.inv.food.snack||0)+1;
      say("Bramble: Berry Snack! 🍓");}
    log("Chu bought her own food 🛒");
- },()=>{if(foodStock()>0)eatAuto();});}
+ },()=>{fridgePutAwayCarried("chu",()=>{
+     if(foodStock()>0)eatAuto();});});}
 function gardenAuto(){
  const mature=maturePlots();
  if(mature.length){say("I have to harvest! 🌟🌻",3.2);
@@ -10219,14 +10574,14 @@ function chuCoffee(){
  if(!coffeeHourOK()||S.sleeping||chu.travel||chu.pose)return false;
  if(S.needs.energy>55||!careReady("coffee",6*3600))return false;
  const r=recipeById("homebrew-coffee");
- if((S.inv.food.coffee||0)>0){ // already have a cup: kitchen table sip
+ if(totalCount("chu","food","coffee")>0){ // already have a cup: kitchen table sip
    say("Energy's dipping… coffee time! ☕",3.2);busy(3);
-   chuGo("kitchen",[300,605],()=>{S.inv.food.coffee--;sipCoffeeChu();},
+   chuGo("kitchen",[300,605],()=>{consumeItem("chu","food","coffee",1);sipCoffeeChu();},
      {purpose:"coffee at home"});return true;}
  if(canBake(r)){ // home-brew from beans
    say("I'll brew coffee at home! ☕🫘",3.2);busy(6);actBake(r.id);
-   setTimeout(()=>{if((S.inv.products[r.id]||0)>0&&coffeeHourOK()){
-     S.inv.products[r.id]--;sipCoffeeChu("Home-brewed! ☕💙");}},9000);
+   setTimeout(()=>{if(totalCount("chu","products",r.id)>0&&coffeeHourOK()){
+     consumeItem("chu","products",r.id,1);sipCoffeeChu("Home-brewed! ☕💙");}},12500);
    return true;}
  if(S.coins>=COFFEE_PRICE){ // Mochi's bakery sells it
    say("Sleepy… Mochi's coffee will fix it! ☕🥐",3.4);busy(4);
@@ -10242,8 +10597,8 @@ function chuCoffee(){
      S.inv.produce.coffeebeans=(S.inv.produce.coffeebeans||0)+2;
      say("Bramble: Fresh beans! 🫘🦊");log("Chu bought coffee beans 🫘");
    },()=>{if(canBake(r)&&coffeeHourOK()){busy(6);actBake(r.id);
-     setTimeout(()=>{if((S.inv.products[r.id]||0)>0&&coffeeHourOK()){
-       S.inv.products[r.id]--;sipCoffeeChu("Home-brewed! ☕💙");}},9000);}});
+     setTimeout(()=>{if(totalCount("chu","products",r.id)>0&&coffeeHourOK()){
+       consumeItem("chu","products",r.id,1);sipCoffeeChu("Home-brewed! ☕💙");}},12500);}});
    return true;}
  return false;}
 /* villagers: slow energy cycle; evening dip -> coffee (Mochi brews
@@ -11605,7 +11960,7 @@ function npcLife(dt){
        ||(n.id==="juniper"&&npcState.juniper.room==="library")));
      if(needy.length){const npc=pick(needy);
        npcBankTrip(npc,bankNeeds(npc.id));}}}
- villagerMealTick(dt);villagerHungerTick(dt);villagerCoffeeTick(dt);
+ villagerMealTick(dt);villagerHungerTick(dt);villagerCoffeeTick(dt);fridgeTick(dt);
  meetT-=dt;if(meetT<=0){meetT=45;meetCheck();sleepyCheck();}
  friendEventT-=dt;
  if(friendEventT<=0){friendEventT=rnd(180,300);friendshipEvent();}
@@ -12408,7 +12763,7 @@ const TAPZONES={
          {r:[300,250,90,120],info:true,fn:()=>toast("Her bookshelf 📖")},
          {r:[330,520,60,64],info:true,fn:()=>{say("My flower! 🌸");hearts(360,540,5,"🌸","living");}}],
  kitchen:[{r:[150,288,140,72],info:true,fn:()=>openPanel("recipes")},
-          {r:[20,240,90,150],info:true,fn:()=>say("Snacks live here! I'll eat when I'm hungry 🍽️")},
+          {r:[20,240,90,150],info:true,fn:()=>toast(fridgeContentsText("chu"))},
           {r:[38,564,84,36],info:true,fn:()=>say("My bowl! 🥣")}],
  bathroom:[{r:[30,282,170,88],info:true,fn:()=>say("Bubble bath later! 🫧")},{r:[310,270,70,114],info:true,fn:()=>say("Privacy please! 🚪")}],
  bedroom:[{r:[40,300,190,110],info:true,fn:()=>toast("Chu's bed 🛏️")}],
@@ -12479,6 +12834,10 @@ cv.addEventListener("pointerdown",e=>{
        toast(pl?(pl.withered?"🥀 Withered — "+NPCS.find(n=>n.id===fid).name+" will retill it"
          :plantById(pl.id).icon+" "+plantById(pl.id).name+" · stage "+(growthStage(pl)+1)+"/4 · watered "+(pl.waterCount||0)+"/2 today")
          :"Empty plot 🌱");return;}}}
+ // tap a villager's fridge: contents toast
+ if(friendSubOf(viewRoom)==="kitchen"
+    &&p.x>=20&&p.x<=110&&p.y>=240&&p.y<=390){
+   toast(fridgeContentsText(friendIdOf(viewRoom)));return;}
  // tap NPC (drawn sprite rect at NPC_SCALE + name)
  for(const npc of NPCS){const st=npcState[npc.id],ns=NPC_SCALE[npc.id]||0.85;
    if(st.room===viewRoom&&Math.abs(p.x-st.x)<=22*ns+6&&p.y>st.y-(FIGH*ns+12)&&p.y<st.y+30){
