@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.52";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.53";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -140,7 +140,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.52";
+const W=420,H=760,VERSION="1.35.53";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -725,7 +725,7 @@ function startCraftJob(force,opts={}){
  craftReserve(who);
  if(repair||!Object.keys(missing).length){
   craftJob.stage="stall";
-  craftGo(who,"town",CRAFT_STALL.spot,"craft stall");
+  craftGo(who,"town",craftStall().spot,"craft stall");
   charSay(who,repair?"My kite's broken — Pip can fix it! 🪁"
    :"Craft time! Making a "+cr.name+" "+cr.icon,3.6);}
  else if(craftCoinsOf(who)>=cost&&bizOpen("shop")){
@@ -753,7 +753,7 @@ function craftFinishUse(job){
    const p=actorPos(job.giftTo);
    craftGo(who,p.room,[clamp(p.x-52,44,W-44),p.y],"gift craft");return;}}
  else if(dup&&roll<0.8){job.stage="sell";job.stageAt=now();
-  craftGo(who,SELL_STALL.room,SELL_STALL.spot,"sell craft");return;}
+  craftGo(who,sellStall().room,sellStall().spot,"sell craft");return;}
  job.stage="done";}
 function craftTick(dt){
  if(!wishFlipDone){wishFlipDone=true;
@@ -788,25 +788,25 @@ function craftTick(dt){
       charSay("bramble","Fine materials! Happy crafting! 🦊",3.2);}
     craftUnlockCheck(who);save();
     job.stage="stall";job.stageAt=now();
-    craftGo(who,"town",CRAFT_STALL.spot,"craft stall");}
+    craftGo(who,"town",craftStall().spot,"craft stall");}
    return;}
   if(job.stage==="stall"){
    // Pip comes to help at her stall when she's free
    if(who!=="pip"&&!job.pipHelps&&craftFree("pip")
       &&actorPos("pip").room!=="town"){
     job.pipHelps=true;craftReserve("pip",6);
-    craftGo("pip","town",CRAFT_STALL.pipSpot,"craft stall help");}
+    craftGo("pip","town",craftStall().pipSpot,"craft stall help");}
    else if(who!=="pip"&&actorPos("pip").room==="town"&&isConscious("pip"))
     job.pipHelps=true;
-   if((craftArrived(who,"town",CRAFT_STALL.spot,70)
+   if((craftArrived(who,"town",craftStall().spot,70)
       &&(!job.pipHelps||actorPos("pip").room==="town"||now()-job.stageAt>45000))
       ||now()-job.stageAt>110000){
-    a.travel=null;a.path=[];a.x=CRAFT_STALL.spot[0];a.y=CRAFT_STALL.spot[1];
+    a.travel=null;a.path=[];a.x=craftStall().spot[0];a.y=craftStall().spot[1];
     a.face="left";a.craftPose=job.craft;
     if(job.pipHelps&&actorPos("pip").room!=="town")job.pipHelps=false;
     if(job.pipHelps&&isConscious("pip")){
      const pa=actorOf("pip");pa.travel=null;pa.path=[];
-     pa.x=CRAFT_STALL.pipSpot[0];pa.y=CRAFT_STALL.pipSpot[1];pa.face="back";
+     pa.x=craftStall().pipSpot[0];pa.y=craftStall().pipSpot[1];pa.face="back";
      charSay("pip",job.repair?"Broken kite? I can fix that! 🪁"
       :"I'll help you craft! ✂️🎀",3.4);}
     job.stage="crafting";job.stageAt=now();job.nextAt=now()+9000;}
@@ -873,7 +873,7 @@ function craftTick(dt){
     if(job.pipHelps)craftRelease("pip");craftJob=null;save();updateHUD();}
    return;}
   if(job.stage==="sell"){
-   if(craftArrived(who,SELL_STALL.room,SELL_STALL.spot,64)||now()-job.stageAt>90000){
+   if(craftArrived(who,sellStall().room,sellStall().spot,64)||now()-job.stageAt>90000){
     const c=craftState(who);
     if((c.items[cr.id]||0)>0){c.items[cr.id]--;
      const price=stallPrice(cr.id);
@@ -1029,8 +1029,11 @@ function comMealTick(dt){
 function drawSouthPark(){
  drawSky("southpark");ground();
  pathStones(210,716,210,470);
- tree(52,330,1.0);tree(368,330,1.0);tree(96,560,.7);tree(330,580,.7);
- flowerBed(70,470,90);flowerBed(260,470,90);
+ if(!furnGone("southpark","tree-1")){const[a,b]=fp("southpark","tree-1",52,330);tree(a,b,1.0);}
+ if(!furnGone("southpark","tree-2")){const[a,b]=fp("southpark","tree-2",368,330);tree(a,b,1.0);}
+ tree(96,560,.7);tree(330,580,.7);
+ if(!furnGone("southpark","flower-bed-1")){const[a,b]=fp("southpark","flower-bed-1",70,470);flowerBed(a,b,90);}
+ if(!furnGone("southpark","flower-bed-2")){const[a,b]=fp("southpark","flower-bed-2",260,470);flowerBed(a,b,90);}
  // the Community Kitchen building, set back on its plot off the path
  depthObj(440,()=>{
   const b={x:70,y:250,w:280,h:190},cx=210,lit=lampsOn();
@@ -1080,7 +1083,8 @@ function drawSouthPark(){
    ctx.beginPath();ctx.moveTo(dx-12+i*10,dy-10);ctx.lineTo(dx-2+i*10,dy-10);
    ctx.lineTo(dx+2+i*10,dy+6);ctx.lineTo(dx-8+i*10,dy+6);ctx.fill();}
  });
- benchDraw(96,620);benchDraw(324,620);
+ if(!furnGone("southpark","bench-1")){const[a,b]=fp("southpark","bench-1",96,620);benchDraw(a,b);}
+ if(!furnGone("southpark","bench-2")){const[a,b]=fp("southpark","bench-2",324,620);benchDraw(a,b);}
  ctx.font="26px serif";ctx.fillText("🧺",150,660);ctx.fillText("🌻",280,668);}
 function drawComKitchen(){
  wallRoom("#f7ecd2","#cbb28a");
@@ -1112,7 +1116,7 @@ function drawComKitchen(){
   ctx.fillText(comMeal.dish.icon,210,500);drawSteam(210,478);}}
 /* ---------- drawing: craft stall + craft sprites ---------- */
 function drawCraftStall(){
- const{x,y,w,h}=CRAFT_STALL;
+ if(craftStall().gone)return;const{x,y,w,h}=craftStall();
  depthObj(y+h,()=>{
   ctx.fillStyle="#00000026";ctx.beginPath();
   ctx.ellipse(x+w/2,y+h+4,w/2+6,8,0,0,7);ctx.fill();
@@ -2438,9 +2442,9 @@ function ghTruckRun(){ // start tonight's run if it hasn't run yet
    .reduce((t,l)=>t+l.items,0); // heartbeat already loaded it server-side
  g.lastTruckDay=today;save();
  // depart: empty = gone by :10; loaded = stays until 12:01
- ghTruck={t0:sec,items,depart:items?60:6.5,seen:viewRoom===SELL_STALL.room};
+ ghTruck={t0:sec,items,depart:items?60:6.5,seen:viewRoom===sellStall().room};
  if(!items)log("🚚 The Greenhaven truck checked the market stall at midnight — nothing waiting tonight");
- if(viewRoom!==SELL_STALL.room)try{toast(items
+ if(viewRoom!==sellStall().room)try{toast(items
    ?"🚚 The Greenhaven truck is loading at the stall — it leaves at 12:01!"
    :"🚚 The Greenhaven truck just checked the stall — nothing waiting tonight");}catch(e){}
  return true;}
@@ -2463,7 +2467,7 @@ function ghTick(dt){ghTickT-=dt;if(ghTickT>0)return;ghTickT=0.5;
  if(hour===0&&p.minute===0)ghTruckRun(); // every midnight, goods or not
  else if(hour===0||hour>0)ghPickup(); // silent catch-up if midnight was missed
  // truck still on its run when nick comes back to Town: show it
- if(ghTruck&&viewRoom===SELL_STALL.room)ghTruck.seen=true;
+ if(ghTruck&&viewRoom===sellStall().room)ghTruck.seen=true;
  ghPayDue();}
 function drawGreenhavenTruck(){ // on the main road, headlights on
  if(!ghTruck)return;
@@ -2471,7 +2475,7 @@ function drawGreenhavenTruck(){ // on the main road, headlights on
  const t=(p.hour%24)*3600+p.minute*60+(p.second||0); // seconds since midnight ET
  const arrive=3.5,depart=ghTruck.depart,exit=depart+3.5;
  if(t>exit||t<0){ghTruck=null;return;}
- let x;const stopX=SELL_STALL.x; // stops on Bank Row road in front of the stall
+ let x;const stopX=sellStall().x; // stops on Bank Row road in front of the stall
  if(t<arrive)x=-90+(stopX+90)*(t/arrive);
  else if(t<depart)x=stopX;
  else x=stopX+(510-stopX)*((t-depart)/3.5);
@@ -2847,7 +2851,7 @@ function planBasket(who,produce,products,coins){
 const basketValue=items=>items.reduce((t,i)=>t+i.price,0);
 function sellDestination(who,items){ // premium trip only when worth it
  if(items.some(i=>fishById(i.id)))
-  return{where:"stall",room:SELL_STALL.room,spot:SELL_STALL.spot,label:"Town Sell Stall"};
+  return{where:"stall",room:sellStall().room,spot:sellStall().spot,label:"Town Sell Stall"};
  const prem={};let stallTotal=0;
  for(const i of items){stallTotal+=stallPrice(i.id);
    if(i.where!=="stall")prem[i.where]=(prem[i.where]||0)+i.price-stallPrice(i.id);}
@@ -2856,7 +2860,7 @@ function sellDestination(who,items){ // premium trip only when worth it
   return{where:best[0],
    room:best[0]==="bramble"?"shop":"friend-"+best[0],spot:[210,470],
    label:SHOPS[best[0]].title};
- return{where:"stall",room:SELL_STALL.room,spot:SELL_STALL.spot,label:"Town Sell Stall"};}
+ return{where:"stall",room:sellStall().room,spot:sellStall().spot,label:"Town Sell Stall"};}
 /* execute a basket sale at arrival: re-validate stock, pay out, ledger */
 function executeSale(who,items,produce,products,destLabel,destWhere){
  let total=0,sold=0;const icons=[];
@@ -3119,18 +3123,18 @@ const ROOMS={
    spots:{bed:[135,440],lamp:[300,600]}},
  garden:{indoor:false,colliders:[[0,672,56,32,"bush"],[364,672,56,32,"bush"],[40,252,10,38,"tree trunk"],[370,250,12,48,"tree trunk"],[4,300,412,14,"fence"],[192,262,36,44,"scarecrow"],[304,586,28,84,"garden lantern"],[84,700,36,16,"flower bed"],[160,700,70,16,"flower bed"],[270,700,66,16,"flower bed"]],spots:{gate:[210,680]}},
  town:{indoor:false,colliders:[[2,195,128,150,"shop"],[146,195,128,150,"mochi house"],[290,195,128,150,"clover house"],[8,532,128,150,"pip house"],[284,532,128,150,"bramble house"],
-   [26,384,10,20,"lamp"],[384,384,10,20,"lamp"],[26,488,10,20,"lamp"],[384,488,10,20,"lamp"],
+   [26,384,10,20,"lamp-1"],[384,384,10,20,"lamp-2"],[26,488,10,20,"lamp-3"],[384,488,10,20,"lamp-4"],
    [128,330,20,40,"bush"],[272,330,20,40,"bush"],[148,626,84,40,"craft stall"] /* counter body only: slip spaces either side stay passable lanes (nick, Dec 13) */,[133,662,104,34,"bench"],[21,660,30,40,"mailbox"],
    [6,332,48,20,"fence"],[84,332,50,20,"fence"],[292,332,50,20,"fence"],[372,332,42,20,"fence"],[164,352,36,16,"flower bed"],[220,352,36,16,"flower bed"],
-   [136,288,10,32,"tree trunk"],[280,288,10,32,"tree trunk"]],
+   [136,288,10,32,"tree-1"],[280,288,10,32,"tree-2"]],
    spots:{shop:[66,392],street:[210,490]}},
  shop:{indoor:true,colliders:[[40,288,340,72,"counter"],[30,180,80,90,"shelf"],[310,180,80,90,"shelf"]],
    spots:{counter:[210,410]}},
  /* Town expansion east (nick, Dec 13): Bank Row, right of town —
     the Paw Bank stands here; tap it to look inside, everyone walks
     town -> Bank Row -> through the bank door to the teller counter. */
- easttown:{indoor:false,colliders:[[70,162,280,190,"bank"],[26,488,10,20,"lamp"],[384,488,10,20,"lamp"],
-   [36,268,10,32,"tree trunk"],[374,268,10,32,"tree trunk"],
+ easttown:{indoor:false,colliders:[[70,162,280,190,"bank"],[26,488,10,20,"lamp-1"],[384,488,10,20,"lamp-2"],
+   [36,268,10,32,"tree-1"],[374,268,10,32,"tree-2"],
    [6,324,58,20,"fence"],[356,324,58,20,"fence"],[96,356,72,16,"flower bed"],[252,356,72,16,"flower bed"],
    [24,536,150,150,"penny house"],[234,574,96,62,"sell stall"],
    [356,606,34,44,"coin sign"]],
@@ -3141,8 +3145,8 @@ const ROOMS={
  /* Town expansion further east (nick, Dec 13): Library Row, right of
     Bank Row — the Paw Library stands here with Juniper's house at the
     bottom, mirroring Bank Row / Penny. */
- libraryrow:{indoor:false,colliders:[[70,162,280,190,"library"],[26,488,10,20,"lamp"],[384,488,10,20,"lamp"],
-   [36,268,10,32,"tree trunk"],[374,268,10,32,"tree trunk"],
+ libraryrow:{indoor:false,colliders:[[70,162,280,190,"library"],[26,488,10,20,"lamp-1"],[384,488,10,20,"lamp-2"],
+   [36,268,10,32,"tree-1"],[374,268,10,32,"tree-2"],
    [6,324,58,20,"fence"],[356,324,58,20,"fence"],[96,356,72,16,"flower bed"],[252,356,72,16,"flower bed"],
    [24,536,150,150,"juniper house"],[220,560,80,16,"flower bed"],
    [230,640,120,34,"bench"],[356,606,34,44,"book sign"]],
@@ -3153,13 +3157,13 @@ const ROOMS={
    [28,612,70,54,"reading chair"],[322,612,70,54,"reading chair"],
    [34,566,30,40,"plant"],[356,566,30,40,"plant"]],
    spots:{counter:[210,425],read:[144,548]}},
- park:{indoor:false,colliders:[[63,330,14,58,"tree trunk"],[343,330,14,58,"tree trunk"],[205,300,10,42,"tree trunk"],[158,558,104,37,"bench"],[279,601,112,68,"pond"],
+ park:{indoor:false,colliders:[[63,330,14,58,"tree-1"],[343,330,14,58,"tree-2"],[205,300,10,42,"tree-3"],[158,558,104,37,"bench"],[279,601,112,68,"pond"],
    /* Corner bushes collide at their core only, and the park fences
       stop short at both ends: the lanes around the OUTSIDE of the
       bandstand pillars stay passable, so everyone can walk behind
       the pillars (depth layer y=458 draws pillars/roof over them)
       to the beehives hanging under the eaves (nick, Dec 13). */
-   [56,456,16,20,"bush"],[348,456,16,20,"bush"],[178,670,64,44,"bush"],[43,514,10,60,"lamp"],[367,514,10,60,"lamp"],
+   [56,456,16,20,"bush"],[348,456,16,20,"bush"],[178,670,64,44,"bush"],[43,514,10,60,"lamp-1"],[367,514,10,60,"lamp-2"],
    [64,376,56,20,"fence"],[300,376,56,20,"fence"],[120,404,180,16,"flower bed"],[98,564,8,34,"park sign post"],[84,638,28,28,"picnic basket"],
    [60,448,12,76,"bandstand post"],[348,448,12,76,"bandstand post"],
    // stage railing colliders are FULL: back + both sides + front,
@@ -3175,7 +3179,7 @@ const ROOMS={
  "friend-bramble":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"shop counter"],[18,536,80,104,"bookshelf"],[245,382,120,82,"TV console"]],spots:{couch:[120,388],counter:[322,420]}},
  "friend-penny":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"ledger desk"],[18,536,80,104,"bookshelf"],[245,382,120,82,"TV console"]],spots:{couch:[120,388],counter:[322,420]}},
  "friend-juniper":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"library desk"],[18,536,80,104,"bookshelf"],[245,382,120,82,"TV console"]],spots:{couch:[120,388],counter:[322,420]}},
- southpark:{indoor:false,colliders:[[70,250,280,190,"community kitchen"],[40,300,24,40,"tree trunk"],[356,300,24,40,"tree trunk"],[70,440,90,18,"flower bed"],[260,440,90,18,"flower bed"],[52,596,88,30,"bench"],[280,596,88,30,"bench"],[26,488,10,20,"lamp"],[384,488,10,20,"lamp"]],
+ southpark:{indoor:false,colliders:[[70,250,280,190,"community kitchen"],[40,300,24,40,"tree-1"],[356,300,24,40,"tree-2"],[70,440,90,18,"flower-bed-1"],[260,440,90,18,"flower-bed-2"],[52,596,88,30,"bench-1"],[280,596,88,30,"bench-2"],[26,488,10,20,"lamp-1"],[384,488,10,20,"lamp-2"]],
    spots:{door:[210,470],grass:[210,600]}},
  comkitchen:{indoor:true,colliders:[[20,240,90,150,"fridge"],[140,288,150,72,"stove counter"],[70,470,280,64,"table"],[316,250,74,110,"shelf"]],
    spots:{fridge:[132,420],oven:[215,420],table:[210,578]}},
@@ -3232,8 +3236,31 @@ const FURN_LABELS=new Set(["couch","bookshelf","coffee table","fireplace",
  "table","food bowl","tub","toilet","sink","bed","dresser","slippers",
  "shop counter","ledger desk","library desk",
  "christmas tree","birthday table","party trash bin"]);
-const furnRoomOk=room=>["living","kitchen","bathroom","bedroom","comkitchen"].includes(room)
- ||(isFriendRoom(room)&&friendSubOf(room)!=="grow");
+/* Outdoor movable pieces (nick, Dec 16: "move everything outside
+   like I can inside") — stalls, benches, lamps, signs, trees,
+   picnic, scarecrow. Houses/buildings stay put (structures).
+   Area door pills and the paw button are pieces too (below). */
+const OUT_PIECES={
+ town:{"craft stall":[148,626,84,40],bench:[133,662,104,34],mailbox:[21,660,30,40],
+  "lamp-1":[26,384,10,20],"lamp-2":[384,384,10,20],"lamp-3":[26,488,10,20],"lamp-4":[384,488,10,20],
+  "tree-1":[136,288,10,32],"tree-2":[280,288,10,32]},
+ easttown:{"sell stall":[234,574,96,62],"lamp-1":[26,488,10,20],"lamp-2":[384,488,10,20],
+  "coin sign":[356,606,34,44],"tree-1":[36,268,10,32],"tree-2":[374,268,10,32]},
+ libraryrow:{bench:[230,640,120,34],"lamp-1":[26,488,10,20],"lamp-2":[384,488,10,20],
+  "book sign":[356,606,34,44],"tree-1":[36,268,10,32],"tree-2":[374,268,10,32]},
+ park:{bench:[158,558,104,37],"lamp-1":[43,514,10,60],"lamp-2":[367,514,10,60],
+  "park sign":[60,540,84,58],"picnic blanket":[52,624,92,58],"picnic basket":[84,638,28,28],
+  "tree-1":[63,330,14,58],"tree-2":[343,330,14,58],"tree-3":[205,300,10,42]},
+ southpark:{"bench-1":[52,596,88,30],"bench-2":[280,596,88,30],
+  "lamp-1":[26,488,10,20],"lamp-2":[384,488,10,20],
+  "tree-1":[40,300,24,40],"tree-2":[356,300,24,40],
+  "flower-bed-1":[70,440,90,18],"flower-bed-2":[260,440,90,18]},
+ garden:{scarecrow:[192,262,36,44],"garden lantern":[304,586,28,84]}};
+const OUT_LABELS=new Set(Object.values(OUT_PIECES).flatMap(o=>Object.keys(o)));
+const PAW_DEFAULT=[177,646,66,66]; // bottom-center above Town pills
+const furnRoomOk=room=>room!=="ar"&&!!ROOMS[room];
+const furnLabelName=l=>l.startsWith("door:")?"🚪 "+doorLabel(l.slice(5))+" door"
+ :l==="paw button"?"🐾 paw button":l;
 function furnPos(){if(!S.furniturePos||typeof S.furniturePos!=="object")
   S.furniturePos={};return S.furniturePos;}
 function furnDefault(room,label){
@@ -3243,6 +3270,9 @@ function furnDefault(room,label){
   return t?[t[0]-52,t[1]-63,104,69]:null;}
  if(label==="birthday table")return[...BDAY_TABLE];
  if(label==="party trash bin")return[...BDAY_BIN];
+ if(label==="paw button")return[...PAW_DEFAULT];
+ if(label.startsWith("door:"))return doorDefaultRect(room,label.slice(5));
+ if(OUT_PIECES[room]?.[label])return[...OUT_PIECES[room][label]];
  const c=(ROOMS[room]?.colliders||[]).find(c=>c[4]===label);
  return c?[c[0],c[1],c[2],c[3]]:null;}
 /* Deleted pieces (nick, Dec 16): S.furniturePos[room][label] =
@@ -3259,7 +3289,7 @@ function furnRect(room,label,ignoreDrag){
  if(!ignoreDrag&&furnDrag&&furnDrag.room===room&&furnDrag.label===label)
   return[furnDrag.x,furnDrag.y,d[2],d[3]];
  if(furnGone(room,label))return null; // deleted: no rect, no collider
- const p=furnPos()[room]?.[label];
+ const p=label==="paw button"?furnPos()._ui?.["paw button"]:furnPos()[room]?.[label];
  return Array.isArray(p)&&isFinite(p[0])&&isFinite(p[1])?[p[0],p[1],d[2],d[3]]:d;}
 function furnOff(room,label,ignoreDrag){
  const d=furnDefault(room,label),r=furnRect(room,label,ignoreDrag);
@@ -3294,11 +3324,33 @@ function applyFurniture(){
   for(const[spot,base]of Object.entries(_spotDefaults[r])){
    const[ox,oy]=links[spot]?furnOff(r,links[spot],true):[0,0];
    def.spots[spot]=[base[0]+ox,base[1]+oy];}}
- _collCache={t:0,map:{}};}
+ _collCache={t:0,map:{}};
+ try{applyPawPos();}catch(e){}}
+/* Paw button place (nick, Dec 16): draggable in Move mode, saved
+   in S.furniturePos._ui as canvas coords; ballRestSpot anchors to
+   its live rect, so the fetch ball follows above it automatically.
+   Reset room restores bottom-center above the Town pills. */
+function applyPawPos(){const b=$("pawBtn");if(!b)return;
+ const p=furnPos()._ui?.["paw button"];
+ if(Array.isArray(p)){b.style.left=(p[0]/W*100)+"%";b.style.top=(p[1]/H*100)+"%";
+  b.style.bottom="auto";b.style.transform="none";}
+ else{b.style.left="50%";b.style.top="";b.style.bottom="";b.style.transform="";}}
 applyFurniture(); // saved places apply from the first frame
 function furnValid(room,label,x,y){
  const d=furnDefault(room,label);if(!d)return false;
  const w=d[2],h=d[3];
+ if(label==="paw button"||label.startsWith("door:")) // UI pieces: below HUD, on screen
+  return x>=4&&x+w<=W-4&&y>=176&&y+h<=H-4;
+ if(OUT_PIECES[room]?.[label]){ // outdoor zoning (nick): off the road
+  if(x<4||x+w>W-4||y<238||y+h>724)return false;
+  if(["town","easttown","libraryrow"].includes(room)){
+   if(y<480&&y+h>404)return false; // never in the road
+   if((label==="sell stall"||label==="craft stall")
+      &&y<504&&y+h>380)return false;} // stalls off sidewalk+road too
+  for(const c of collidersFor(room)){
+   if(c[4]===label||c[4]==="snowman")continue;
+   if(x<c[0]+c[2]-2&&x+w>c[0]+2&&y<c[1]+c[3]-2&&y+h>c[1]+2)return false;}
+  return true;}
  if(x<6||x+w>W-6||y<232||y+h>706)return false; // inside the room
  for(const c of collidersFor(room)){ // no stacking on another piece
   if(c[4]===label)continue;
@@ -3312,13 +3364,19 @@ function furnPieces(room){
  if(!furnRoomOk(room))return[];
  const labels=(ROOMS[room]?.colliders||[]).map(c=>c[4])
   .filter(l=>FURN_LABELS.has(l));
+ for(const l of Object.keys(OUT_PIECES[room]||{}))
+  if(!labels.includes(l))labels.push(l);
+ for(const next of Object.keys(DOOR_POINTS[room]||{}))
+  if(doorDefaultRect(room,next))labels.push("door:"+next);
+ if(room==="town")for(const sc of TOWN_SHORTCUTS)labels.push("door:"+sc.room);
+ labels.push("paw button");
  const treeUp=(()=>{try{return xmasTreeUp()&&!!XMAS_TREE_SPOT[room];}
   catch(e){return false;}})();
  if(treeUp)labels.push("christmas tree");
  try{const bh=birthdayHostToday();
   if(bh&&birthdayRoomFor(bh)===room)
    labels.push("birthday table","party trash bin");}catch(e){}
- return labels
+ return [...new Set(labels)]
   .filter(l=>!furnGone(room,l))
   .filter(l=>!(treeUp&&l==="flower pot")) // pot hides behind the tree
   .map(label=>({label,rect:furnRect(room,label,true)}))
@@ -3334,6 +3392,7 @@ function furnBarEl(){
    +'<button id="furnDone" style="min-height:44px;padding:8px 14px;border-radius:12px;border:2px solid #fff;background:#1b7a43;color:#fff;font-weight:900;cursor:pointer">✅ Done</button>';
   $("stage").appendChild(el);
   $("furnReset").onclick=()=>{delete furnPos()[viewRoom];
+   if(furnPos()._ui)delete furnPos()._ui["paw button"];applyPawPos();
    furnDrag=null;furnSel=null;applyFurniture();save();
    try{validateAllPositions();}catch(e){}
    furnBarRefresh();
@@ -3371,26 +3430,32 @@ function furnBarEl(){
 function furnBarRefresh(){
  const del=$("furnDelete"),res=$("furnRestore");
  if(del){del.style.display=furnSel?"":"none";
-  if(furnSel)del.textContent="🗑️ Delete "+furnSel;}
+  if(furnSel)del.textContent="🗑️ Delete "+furnLabelName(furnSel);
+  if(furnSel==="paw button")del.style.display="none";} // paw never deletes
  if(res){const n=furnDeleted(viewRoom).length;
   res.style.display=n?"":"none";
   res.textContent="♻️ Restore ("+n+")";}}
 function enterFurnMode(){
  if(!furnRoomOk(viewRoom)){
-  toast("🏠 Open a house room first (paw menu → Look around), then Move furniture");return;}
+  toast("🏠 Open an area first (paw menu → Look around), then Move furniture");return;}
  furnMode=true;furnDrag=null;furnSel=null;closeDrawer();
  followTarget=null;followChu=false;updateHUD(); // camera stays in this room while rearranging
  furnBarEl().style.display="flex";furnBarRefresh();
- toast("🛋️ Move furniture: drag a piece to move it, tap it to delete it — where you drop it is where it stays"); }
+ const pb=$("pawBtn");if(pb){pb.style.pointerEvents="none";
+  pb.style.boxShadow="0 0 0 3px #ffcf4d,0 6px 18px #0007";}
+ toast("🛋️ Move mode: drag furniture, stalls, benches, lamps, 🚪 door pills or the 🐾 paw button — where you drop it is where it stays"); }
 function exitFurnMode(){
  furnMode=false;furnDrag=null;furnSel=null;
+ const pb=$("pawBtn");if(pb){pb.style.pointerEvents="";pb.style.boxShadow="";}
+ applyPawPos();
  const el=$("furnBar");if(el)el.style.display="none";
  const panel=$("furnRestorePanel");if(panel)panel.style.display="none";}
 function furnPointerDown(p){
  const hits=furnPieces(viewRoom)
   .filter(({rect})=>p.x>=rect[0]-6&&p.x<=rect[0]+rect[2]+6
    &&p.y>=rect[1]-6&&p.y<=rect[1]+rect[3]+6)
-  .sort((a,b)=>a.rect[2]*a.rect[3]-b.rect[2]*b.rect[3]);
+  .sort((a,b)=>{const pr=l=>l==="paw button"?0:l.startsWith("door:")?1:2;
+   return pr(a.label)-pr(b.label)||a.rect[2]*a.rect[3]-b.rect[2]*b.rect[3]});
  if(!hits.length)return;
  const{label,rect}=hits[0];
  furnDrag={room:viewRoom,label,x:rect[0],y:rect[1],
@@ -3398,7 +3463,10 @@ function furnPointerDown(p){
 function furnPointerMove(p){
  if(!furnDrag)return;
  furnDrag.x=Math.round(p.x-furnDrag.dx);
- furnDrag.y=Math.round(p.y-furnDrag.dy);}
+ furnDrag.y=Math.round(p.y-furnDrag.dy);
+ if(furnDrag.label==="paw button"){const b=$("pawBtn");
+  if(b){b.style.left=(furnDrag.x/W*100)+"%";b.style.top=(furnDrag.y/H*100)+"%";
+   b.style.bottom="auto";b.style.transform="none";}}}
 function furnPointerUp(){
  if(!furnDrag)return;
  const{room,label,x,y,sx,sy}=furnDrag;furnDrag=null;
@@ -3406,18 +3474,31 @@ function furnPointerUp(){
  const movedPx=Math.hypot(x-(furnRect(room,label,true)?.[0]??x),
   y-(furnRect(room,label,true)?.[1]??y));
  if(movedPx<7){furnSel=furnSel===label?null:label;furnBarRefresh();
-  if(furnSel)toast("🛋️ "+label+" selected — drag to move it, or 🗑️ Delete above");
+  if(furnSel)toast("🛋️ "+furnLabelName(label)+" selected — drag to move it"
+   +(label==="paw button"?"":" , or 🗑️ Delete above"));
   return;}
  furnSel=null;furnBarRefresh();
  if(furnValid(room,label,x,y)){
-  const pos=furnPos();pos[room]=pos[room]||{};
+  const pos=furnPos();
+  const store=label==="paw button"?(pos._ui=pos._ui||{}):(pos[room]=pos[room]||{});
   const d=furnDefault(room,label);
-  if(x===d[0]&&y===d[1])delete pos[room][label];
-  else pos[room][label]=[x,y];
+  if(x===d[0]&&y===d[1])delete store[label];
+  else store[label]=[x,y];
+  if(label==="paw button")applyPawPos();
   applyFurniture();save(); // saved now: reopening keeps this place
   try{validateAllPositions();}catch(e){}
-  toast("🛋️ "+label+" placed — it'll stay right there, even after you close the game 💙");
- }else toast("🚫 Can't put the "+label+" there — it needs its own space, clear of doors");}
+  toast("🛋️ "+furnLabelName(label)+" placed — it'll stay right there, even after you close the game 💙");
+ }else{applyPawPos();
+  toast("🚫 Can't put the "+furnLabelName(label)+" there — clear of the road, buildings and other pieces");}}
+/* Live stall places: dragging the stall moves its sign, counter,
+   seller spot, tap zone, lantern and the Greenhaven truck stop. */
+function sellStall(){const[ox,oy]=furnOff("easttown","sell stall",true);
+ return{room:"easttown",x:282+ox,dy:24+oy,spot:[282+ox,668+oy],
+  rect:[220+ox,516+oy,124,124],gone:furnGone("easttown","sell stall")};}
+function craftStall(){const[ox,oy]=furnOff("town","craft stall",true);
+ return{x:148+ox,y:626+oy,w:84,h:40,spot:[252+ox,656+oy],
+  pipSpot:[190+ox,704+oy],rect:[140+ox,580+oy,100,88],
+  gone:furnGone("town","craft stall")};}
 function drawFurnOverlay(){
  if(!furnMode||!furnRoomOk(viewRoom))return;
  ctx.save();ctx.lineWidth=2.5;ctx.setLineDash([7,5]);
@@ -3435,7 +3516,7 @@ function collidersFor(room){
  if(t-_collCache.t>1000)_collCache={t,map:{}};
  if(_collCache.map[room])return _collCache.map[room];
  const c=(ROOMS[room]?.colliders||[]).flatMap(col=>{
-  if(furnRoomOk(room)&&FURN_LABELS.has(col[4])){
+  if(furnRoomOk(room)&&(FURN_LABELS.has(col[4])||OUT_LABELS.has(col[4]))){
    if(furnGone(room,col[4]))return[]; // deleted: walk right through
    const r=furnRect(room,col[4],true);
    if(r)return[[r[0],r[1],r[2],r[3],col[4]]];}
@@ -3921,7 +4002,36 @@ const DOOR_LABELS={living:"🏠 Home",kitchen:"🍳 Kitchen",bedroom:"🛏️ Be
 function doorLabel(next){const sub=friendSubOf(next);
  return sub?({kitchen:"🍳 Kitchen",bath:"🛁 Bathroom",bed:"🛏️ Bedroom",grow:"🌱 Growing Room"}[sub])
   :isFriendLiving(next)?"🛋️ Living Room":DOOR_LABELS[next]||ROOMNAMES[next]||next;}
-function doorPillRect(next,dx,dy){
+/* Area door pills are movable pieces (nick, Dec 16): default rect
+   here, saved place in S.furniturePos[room]["door:"+next], one rect
+   drives draw + tap exactly. Building doors (bank/penny/library/
+   juniper/community kitchen/town houses) are structures, not pills. */
+function doorDefaultRect(room,next){
+ if(room==="town"){const sc=TOWN_SHORTCUTS.find(x=>x.room===next);
+  if(sc)return[...sc.r];
+  if(next==="easttown")return[314,482,100,30];
+  return null;}
+ if(room==="easttown"){
+  if(next==="libraryrow")return[...LIBRARY_BTN];
+  if(next==="town")return[28,480,64,24];
+  return null;}
+ if(room==="libraryrow"){
+  if(next==="easttown")return[28,480,84,24];
+  return null;}
+ if(room==="southpark"&&next==="comkitchen")return null;
+ const pt=DOOR_POINTS[room]?.[next];if(!pt)return null;
+ const[dx,dy]=pt,w=clamp([...doorLabel(next)].length*6+22,62,124);
+ if(dy>=700)return[clamp(dx-w/2,4,W-w-4),716,w,32];
+ return dx<100?[28,dy-12,w,24]:[W-28-w,dy-12,w,24];}
+function doorRect(room,next){
+ const d=doorDefaultRect(room,next);if(!d)return null;
+ if(furnGone(room,"door:"+next))return null;
+ if(furnDrag&&furnDrag.room===room&&furnDrag.label==="door:"+next)
+  return[furnDrag.x,furnDrag.y,d[2],d[3]];
+ const p=furnPos()[room]?.["door:"+next];
+ return Array.isArray(p)?[p[0],p[1],d[2],d[3]]:d;}
+function doorPillRect(next,dx,dy,room){
+ if(room)return doorRect(room,next);
  const w=clamp([...doorLabel(next)].length*6+22,62,124);
  if(dy>=700)return[clamp(dx-w/2,4,W-w-4),716,w,32];
  return dx<100?[28,dy-12,w,24]:[W-28-w,dy-12,w,24];}
@@ -6687,15 +6797,18 @@ function drawLightingOverlay(room){
        treeGlow();}}
    if(isFriendLiving(room))tvGlow();
  }else if(room==="town"){
-   for(const[x,y]of[[31,426],[389,426],[31,520],[389,520]])lamp(x,y-64,92,.5);
-   lamp(CRAFT_STALL.x+CRAFT_STALL.w-12,634,64,.42*fl); // craft stall candle
+   [[31,426,"lamp-1"],[389,426,"lamp-2"],[31,520,"lamp-3"],[389,520,"lamp-4"]]
+    .forEach(([x,y,l])=>{if(furnGone("town",l))return;
+     const[a,b]=fp("town",l,x,y);lamp(a,b-64,92,.5);});
+   if(!craftStall().gone)lamp(craftStall().x+craftStall().w-12,craftStall().y+8,64,.42*fl); // craft stall candle follows it
    // warm windows in every house
    for(const b of Object.values(TOWN_BUILDINGS))
      for(const wx of[b.x+22,b.x+b.w-22])
        drawGlow(wx,b.y+78,44,"255,205,120",.38);
  }else if(room==="easttown"||room==="libraryrow"){
-   for(const[x,y]of[[31,520],[389,520]])lamp(x,y-64,92,.5);
-   if(room==="easttown")lamp(SELL_STALL.x+34,548+SELL_STALL.dy,84,.5*fl); // sell-stall lantern, Bank Row lot
+   [[31,520,"lamp-1"],[389,520,"lamp-2"]].forEach(([x,y,l])=>{
+    if(furnGone(room,l))return;const[a,b]=fp(room,l,x,y);lamp(a,b-64,92,.5);});
+   if(room==="easttown"&&!sellStall().gone)lamp(sellStall().x+34,548+sellStall().dy,84,.5*fl); // sell-stall lantern follows it
    for(const wx of[120,210,300])drawGlow(wx,330,52,"255,205,120",.42);
    for(const wx of[49,149])drawGlow(wx,614,40,"255,205,120",.38); // Penny's / Juniper's windows
  }else if(room==="library"){
@@ -6703,9 +6816,11 @@ function drawLightingOverlay(room){
  }else if(room==="bank"){
    if(L.lampsOn){lamp(210,300,170,.5);lamp(120,430,90,.4);lamp(300,430,90,.4);}
  }else if(room==="park"){
-   for(const[x,y]of[[31,574],[389,574]])lamp(x,y-64,92,.5);
+   [[31,574,"lamp-1"],[389,574,"lamp-2"]].forEach(([x,y,l])=>{
+    if(furnGone(room,l))return;const[a,b]=fp(room,l,x,y);lamp(a,b-64,92,.5);});
  }else if(room==="southpark"){
-   for(const[x,y]of[[31,520],[389,520]])lamp(x,y-64,92,.5);
+   [[31,520,"lamp-1"],[389,520,"lamp-2"]].forEach(([x,y,l])=>{
+    if(furnGone(room,l))return;const[a,b]=fp(room,l,x,y);lamp(a,b-64,92,.5);});
    for(const wx of[111,309])drawGlow(wx,345,46,"255,205,120",.4);
    lamp(210,400,70,.42*fl); // kitchen door lantern
  }else if(room==="comkitchen"){
@@ -6715,7 +6830,7 @@ function drawLightingOverlay(room){
      const o=at("stove counter",215,326);
      if(o)drawGlow(o[0],o[1],86*fl,"255,150,50",.5*fl);}
  }else if(room==="garden"){
-   lamp(368,664,80,.42*fl); // garden lantern by the bucket
+   if(!furnGone("garden","garden lantern")){const[a,b]=fp("garden","garden lantern",368,664);lamp(a,b,80,.42*fl);} // garden lantern glow follows it
  }}
 function _lerpCol(a,b,t){
  const parse=c=>c.startsWith("#")?[1,3,5].map(i=>parseInt(c.slice(i,i+2),16))
@@ -7042,14 +7157,16 @@ function flowerBed(x,y,w){rr(x,y,w,16,8,"#6b4a2e");
  const icons=sea==="fall"?["🍂","🌼"]:["🌼","🌸","🌷"];
  for(let i=0;i<Math.floor(w/22);i++){ctx.font="14px serif";
    ctx.fillText(icons[i%icons.length],x+12+i*22,y+2);}}
-function drawParkSign(){ // Paw Park sign: lower-left open ground, clear of
+function drawParkSign(){if(furnGone("park","park sign"))return;
+ const[ox,oy]=furnOff("park","park sign");ctx.save();ctx.translate(ox,oy);
+ // Paw Park sign: lower-left open ground, clear of
  // the bandstand, lamp, bench and picnic blanket (nick, Dec 12)
  ctx.fillStyle="#00000022";ctx.beginPath();
  ctx.ellipse(102,600,34,6,0,0,7);ctx.fill();
  rr(98,564,8,34,3,"#8a5a33");rr(60,540,84,24,8,"#a9744f");
  ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;ctx.strokeRect(60,540,84,24);
  ctx.fillStyle="#fff8ec";ctx.font="bold 13px sans-serif";
- ctx.fillText("🌳 Paw Park",102,553);}
+ ctx.fillText("🌳 Paw Park",102,553);ctx.restore();}
 function benchDraw(x,y){ctx.fillStyle="#00000022";
  ctx.beginPath();ctx.ellipse(x,y+16,52,8,0,0,7);ctx.fill();
  rr(x-52,y-16,104,10,5,"#8a5a33");rr(x-52,y-2,104,9,4,"#a9744f");
@@ -7067,8 +7184,9 @@ function pathStones(x0,y0,x1,y1){const d=Math.hypot(x1-x0,y1-y0),n=Math.max(2,Ma
    lot — striped canopy, counter, crates of goods, coin jar.
    Always buys, so nobody depends on a neighbour's coin purse. */
 function drawSellStall(){
- const cx=SELL_STALL.x;
- ctx.save();ctx.translate(0,SELL_STALL.dy); // Bank Row lot beside Penny (nick Dec 16)
+ if(sellStall().gone)return;
+ const cx=sellStall().x;
+ ctx.save();ctx.translate(0,sellStall().dy); // Bank Row lot beside Penny (nick Dec 16)
  ctx.fillStyle="#00000026";ctx.beginPath();
  ctx.ellipse(cx,616,62,10,0,0,7);ctx.fill();
  // posts
@@ -7116,11 +7234,14 @@ function foregroundDecor(room){
  const items=[];
  const add=(y,fn)=>items.push({y,fn});
  if(room==="town"){
-   for(const[x,y]of[[31,404],[389,404],[31,508],[389,508]])add(y,()=>lampPost(x,y)); // bases on sidewalks, never in the road
+   [[31,404,"lamp-1"],[389,404,"lamp-2"],[31,508,"lamp-3"],[389,508,"lamp-4"]]
+    .forEach(([x,y,l])=>{if(furnGone("town",l))return;
+     const[lx,ly]=fp("town",l,x,y);add(ly,()=>lampPost(lx,ly));});
    for(const nd of FORAGE_NODES.filter(n=>n.room==="town"))
      add(nd.y+16,()=>berryBush(nd.x,nd.y,nd));
-   add(666,()=>drawCraftStall()); // Pip's craft stall by her house (stays in town)
-   add(696,()=>benchDraw(185,678));} // bench above shortcut pills, clear of doors
+   add(craftStall().y+40,()=>drawCraftStall()); // Pip's craft stall, movable
+   if(!furnGone("town","bench")){const[bx,by]=fp("town","bench",185,678);
+    add(by+18,()=>benchDraw(bx,by));}}
  if(room==="park"){
    /* Depth layers by base/feet y (nick, Dec 12): fences sit behind
       anyone south of them and in front of anyone north; the bandstand
@@ -7134,19 +7255,25 @@ function foregroundDecor(room){
    add(458,()=>drawBandstandBack()); // platform/back rail/roof
    add(520,()=>drawBandstandFront()); // front+side rails/steps/stands
    add(598,()=>drawParkSign()); // lower-left open spot, clear of the bandstand (nick)
-   for(const[x,y]of[[48,574],[372,574]])add(y,()=>lampPost(x,y));
+   [[48,574,"lamp-1"],[372,574,"lamp-2"]].forEach(([x,y,l])=>{
+    if(furnGone("park",l))return;const[lx,ly]=fp("park",l,x,y);
+    add(ly,()=>lampPost(lx,ly));});
    for(const nd of FORAGE_NODES.filter(n=>n.room==="park"&&n.kind==="wildberry"))
      add(nd.y+16,()=>berryBush(nd.x,nd.y,nd));}
  if(room==="southpark"){
-   for(const[x,y]of[[31,508],[389,508]])add(y,()=>lampPost(x,y));}
+   [[31,508,"lamp-1"],[389,508,"lamp-2"]].forEach(([x,y,l])=>{
+    if(furnGone(room,l))return;const[lx,ly]=fp(room,l,x,y);
+    add(ly,()=>lampPost(lx,ly));});}
  if(room==="living"||isFriendLiving(room))drawPlacedCrafts(room);
  if(room==="garden"){
    for(const nd of FORAGE_NODES.filter(n=>n.room==="garden"&&n.kind==="wildberry"))
      add(nd.y+16,()=>berryBush(nd.x,nd.y,nd));}
  if(room==="easttown"||room==="libraryrow"){
-   for(const[x,y]of[[31,508],[389,508]])add(y,()=>lampPost(x,y));}
+   [[31,508,"lamp-1"],[389,508,"lamp-2"]].forEach(([x,y,l])=>{
+    if(furnGone(room,l))return;const[lx,ly]=fp(room,l,x,y);
+    add(ly,()=>lampPost(lx,ly));});}
  if(room==="easttown"){
-   add(638,()=>drawSellStall()); // universal sell point, Bank Row lot beside Penny
+   add(638+furnOff("easttown","sell stall",true)[1],()=>drawSellStall()); // movable sell stall
    if(ghTruck)add(478,()=>drawGreenhavenTruck());} // midnight run stops on Bank Row road
  /* Christmas tree depth-sorted by its base (nick, Dec 12): anyone
     behind it (feet above the base) is hidden behind the tree,
@@ -7510,9 +7637,10 @@ function drawRoom(){
    // (nick Dec 15): depth 414 sits just south of the top plot row's
    // base (408) and north of the second row, so kale leaves never
    // cover its body, while south rows/actors still pass in front.
-   depthObj(414,()=>{ctx.fillStyle="#8a5a33";ctx.fillRect(207,278,6,26);ctx.fillRect(188,286,44,5);
-   ctx.font="22px serif";ctx.fillText("🎃",210,272);
-   rr(194,282,32,22,7,"#5a7ac8");ctx.font="13px serif";ctx.fillText("🌾",190,292);ctx.fillText("🌾",230,292);});
+   if(!furnGone("garden","scarecrow")){const[ox,oy]=furnOff("garden","scarecrow");
+   depthObj(414+oy,()=>{ctx.fillStyle="#8a5a33";ctx.fillRect(207+ox,278+oy,6,26);ctx.fillRect(188+ox,286+oy,44,5);
+   ctx.font="22px serif";ctx.fillText("🎃",210+ox,272+oy);
+   rr(194+ox,282+oy,32,22,7,"#5a7ac8");ctx.font="13px serif";ctx.fillText("🌾",190+ox,292+oy);ctx.fillText("🌾",230+ox,292+oy);});}
    for(let i=0;i<12;i++){const[x,y]=PLOTPOS[i];const p=S.plots[i];
     depthObj(y+26,()=>{ // plot+crop depth-sorted by its base edge
      // tilled soil visibly darkens as moisture rises (watering or rain)
@@ -7538,12 +7666,13 @@ function drawRoom(){
          ctx.globalAlpha=1;}
        if(canWater(p)&&p.moisture<35&&st<3){ctx.font="14px serif";ctx.fillText("💧?",x-26,y-34);}}});}
    // garden lantern post by the bucket, lit at dusk/night (clear of the park door)
-   depthObj(677,()=>{rr(313,612,6,42,3,"#3a4452");
-   rr(304,588,24,26,6,"#2c3542");
-   rr(308,592,16,17,4,lampsOn()?"#ffe6a3":"#cfdde8");
-   if(lampsOn()){ctx.beginPath();ctx.arc(316,600,4,0,7);
+   if(!furnGone("garden","garden lantern")){const[ox,oy]=furnOff("garden","garden lantern");
+   depthObj(677+oy,()=>{rr(313+ox,612+oy,6,42,3,"#3a4452");
+   rr(304+ox,588+oy,24,26,6,"#2c3542");
+   rr(308+ox,592+oy,16,17,4,lampsOn()?"#ffe6a3":"#cfdde8");
+   if(lampsOn()){ctx.beginPath();ctx.arc(316+ox,600+oy,4,0,7);
      ctx.fillStyle="#fff6d8";ctx.fill();}
-   drawBucket(316,678,1.5);});}
+   drawBucket(316+ox,678+oy,1.5);});}}
  else if(r==="town"){drawSky(r);ground();
    const sea=season();
    // lots: mowed stripes behind each row of houses
@@ -7567,7 +7696,8 @@ function drawRoom(){
    // fences + flower beds along the lots
    fenceRun(6,48,352);fenceRun(84,128,352);fenceRun(292,336,352);fenceRun(372,408,352); // gate gaps at shop/clover door paths
    flowerBed(164,352,36);flowerBed(220,352,36); // flanking Mochi door path
-   tree(140,288,.62);tree(284,288,.62); // street trees between top lots
+   if(!furnGone("town","tree-1")){const[a,b]=fp("town","tree-1",140,288);tree(a,b,.62);}
+   if(!furnGone("town","tree-2")){const[a,b]=fp("town","tree-2",284,288);tree(a,b,.62);}
    // every building is real: the Paw Shop + each friend's own house,
    // each with its own door she visibly walks through
    for(const[room,b]of Object.entries(TOWN_BUILDINGS)){
@@ -7624,21 +7754,24 @@ function drawRoom(){
          ctx.lineTo(dx+6+i*10,dy+8);ctx.lineTo(dx-4+i*10,dy+8);ctx.fill();}
        drawBizSign("shop",cx,b.y+61,88);}});} // OPEN/CLOSED just below the Paw Shop sign, above the awning
    // mailbox on the grass lot beside the stall (not in the street, off the doors)
-   depthObj(702,()=>{rr(31,686,10,16,3,"#5a4632");rr(21,670,30,18,7,"#3f8cff");
-   ctx.font="12px serif";ctx.fillText("✉️",36,680);});
-   for(const sc of TOWN_SHORTCUTS){const[x,y,w,h]=sc.r;
+   if(!furnGone("town","mailbox")){const[mx,my]=fp("town","mailbox",0,0);
+   depthObj(702+my,()=>{rr(31+mx,686+my,10,16,3,"#5a4632");rr(21+mx,670+my,30,18,7,"#3f8cff");
+   ctx.font="12px serif";ctx.fillText("✉️",36+mx,680+my);});}
+   for(const sc of TOWN_SHORTCUTS){const dr=doorRect("town",sc.room);if(!dr)continue;
+     const[x,y,w,h]=dr;
      rr(x,y,w,h,16,"#fff8ece6");
      ctx.strokeStyle="#8a5a33";ctx.lineWidth=1.5;
      ctx.beginPath();ctx.roundRect(x,y,w,h,16);ctx.stroke();
      ctx.fillStyle="#17365e";ctx.font="bold 11.5px sans-serif";
      ctx.fillText(sc.label,x+w/2,y+h/2);}
    // expansion signpost at the right end of the street: Bank Row ->
-   depthObj(536,()=>{rr(384,492,8,44,3,"#5a4632");
-   rr(314,482,100,30,15,"#fff8ece6");
+   {const dr=doorRect("town","easttown");
+   if(dr)depthObj(dr[1]+54,()=>{rr(dr[0]+70,dr[1]+10,8,44,3,"#5a4632");
+   rr(dr[0],dr[1],dr[2],dr[3],15,"#fff8ece6");
    ctx.strokeStyle="#8a5a33";ctx.lineWidth=1.5;
-   ctx.beginPath();ctx.roundRect(314,482,100,30,15);ctx.stroke();
+   ctx.beginPath();ctx.roundRect(dr[0],dr[1],dr[2],dr[3],15);ctx.stroke();
    ctx.fillStyle="#17365e";ctx.font="bold 12px sans-serif";
-   ctx.fillText("🏦 Bank →",364,498);});}
+   ctx.fillText("🏦 Bank →",dr[0]+dr[2]/2,dr[1]+16);});}}
  else if(r==="easttown"){drawSky(r);ground();
    const sea=season();
    ctx.fillStyle="#00000010";
@@ -7689,7 +7822,8 @@ function drawRoom(){
       ctx.strokeRect(dx+7,dy+8,28,24);ctx.strokeRect(dx+7,dy+40,28,24);
       ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(dx+34,dy+38,3.4,0,7);ctx.fill();
       ctx.font="13px serif";ctx.fillText("🦉",dx+21,dy+20);}});
-   tree(41,268,.62);tree(379,268,.62);
+   if(!furnGone(r,"tree-1")){const[a,b]=fp(r,"tree-1",41,268);tree(a,b,.62);}
+   if(!furnGone(r,"tree-2")){const[a,b]=fp(r,"tree-2",379,268);tree(a,b,.62);}
    // ---- the Paw Bank: stone facade, columns, pediment, coin crest
    depthObj(363,()=>{const bx=70,by=162,bw=280,bh=190,cx=210; // set back: base352, front yard+sidewalk clear of road404
    ctx.fillStyle="#00000026";ctx.beginPath();
@@ -7747,18 +7881,20 @@ function drawRoom(){
    drawBizSign("bank",cx,by+82,88); // OPEN/CLOSED just below the PAW BANK sign, above the grand door
    rr(cx-44,by+bh-4,88,8,3,"#b8ab90");rr(cx-56,by+bh+3,112,8,3,"#a89a7e");});
    // coin sign by the bench lot + hours board
-   depthObj(666,()=>{rr(368,632,10,34,3,"#5a4632");rr(348,606,52,30,8,"#17365e");
+   if(!furnGone("easttown","coin sign")){const[ox,oy]=furnOff("easttown","coin sign");
+   depthObj(666+oy,()=>{rr(368+ox,632+oy,10,34,3,"#5a4632");rr(348+ox,606+oy,52,30,8,"#17365e");
    ctx.fillStyle="#ffe9a8";ctx.font="bold 11px sans-serif";
-   ctx.fillText("🪙 Loans",374,617);ctx.fillText("Savings",374,630);});
+   ctx.fillText("🪙 Loans",374+ox,617+oy);ctx.fillText("Savings",374+ox,630+oy);});}
    // Library nav pill on the TOP sidewalk above the road, right side
    // (nick Dec 16) — LIBRARY_BTN is the exact drawn + tap rect
-   depthObj(410,()=>{const[bx,by,bw,bh]=LIBRARY_BTN;
+   {const dr=doorRect("easttown","libraryrow");
+   if(dr)depthObj(dr[1]+36,()=>{const[bx,by,bw,bh]=dr;
    rr(384,by+bh-4,8,10,3,"#5a4632"); // short post stub to the sidewalk
    rr(bx,by,bw,bh,15,"#fff8ece6");
    ctx.strokeStyle="#8a5a33";ctx.lineWidth=1.5;
    ctx.beginPath();ctx.roundRect(bx,by,bw,bh,15);ctx.stroke();
    ctx.fillStyle="#17365e";ctx.font="bold 12px sans-serif";
-   ctx.fillText("📚 Library →",bx+bw/2,by+bh/2+1);});}
+   ctx.fillText("📚 Library →",bx+bw/2,by+bh/2+1);});}}
  else if(r==="bank"){wallRoom("#e8dfca","#8a7a5c");
    rr(60,420,300,120,24,"#17365e33"); // rug
    ctx.strokeStyle="#f5c54266";ctx.lineWidth=3;
@@ -7855,8 +7991,9 @@ function drawRoom(){
       ctx.strokeRect(dx+7,dy+8,28,24);ctx.strokeRect(dx+7,dy+40,28,24);
       ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(dx+34,dy+38,3.4,0,7);ctx.fill();
       ctx.font="13px serif";ctx.fillText("🦌",dx+21,dy+20);}});
-   benchDraw(290,658);
-   tree(41,268,.62);tree(379,268,.62);
+   if(!furnGone("libraryrow","bench")){const[a,b]=fp("libraryrow","bench",290,658);benchDraw(a,b);}
+   if(!furnGone(r,"tree-1")){const[a,b]=fp(r,"tree-1",41,268);tree(a,b,.62);}
+   if(!furnGone(r,"tree-2")){const[a,b]=fp(r,"tree-2",379,268);tree(a,b,.62);}
    // ---- the Paw Library: warm stone facade, columns, pediment, book crest
    depthObj(363,()=>{const bx=70,by=162,bw=280,bh=190,cx=210; // set back: base352, front yard+sidewalk clear of road404
    ctx.fillStyle="#00000026";ctx.beginPath();
@@ -7916,9 +8053,10 @@ function drawRoom(){
    drawBizSign("library",cx,by+82,88); // OPEN 8-4 green / CLOSED red, below the PAW LIBRARY sign, above the door
    rr(cx-44,by+bh-4,88,8,3,"#b8ab90");rr(cx-56,by+bh+3,112,8,3,"#a89a7e");});
    // book sign by the bench lot
-   depthObj(666,()=>{rr(368,632,10,34,3,"#5a4632");rr(348,606,52,30,8,"#2e4a2e");
+   if(!furnGone("libraryrow","book sign")){const[ox,oy]=furnOff("libraryrow","book sign");
+   depthObj(666+oy,()=>{rr(368+ox,632+oy,10,34,3,"#5a4632");rr(348+ox,606+oy,52,30,8,"#2e4a2e");
    ctx.fillStyle="#ffe9a8";ctx.font="bold 11px sans-serif";
-   ctx.fillText("📚 Books",374,617);ctx.fillText("Reading",374,630);});}
+   ctx.fillText("📚 Books",374+ox,617+oy);ctx.fillText("Reading",374+ox,630+oy);});}}
  else if(r==="library"){wallRoom("#efe3cc","#8a6a4a");
    rr(60,420,300,150,24,"#2e4a2e33"); // rug
    ctx.strokeStyle="#f5c54266";ctx.lineWidth=3;
@@ -7976,8 +8114,10 @@ function drawRoom(){
    drawShopCounter(40,288,340,72,"bramble");} // no interior title/subtitle/open sign (nick)
  else if(r==="southpark")drawSouthPark();
  else if(r==="comkitchen")drawComKitchen();
- else if(r==="park"){drawSky(r);ground();tree(70,330,1.1);tree(350,330,1.1);
-   tree(210,300,.8);
+ else if(r==="park"){drawSky(r);ground();
+   if(!furnGone(r,"tree-1")){const[a,b]=fp(r,"tree-1",70,330);tree(a,b,1.1);}
+   if(!furnGone(r,"tree-2")){const[a,b]=fp(r,"tree-2",350,330);tree(a,b,1.1);}
+   if(!furnGone(r,"tree-3")){const[a,b]=fp(r,"tree-3",210,300);tree(a,b,.8);}
    beehive(98,338,FORAGE_NODES.find(n=>n.id==="park-hive1")); // under the eaves; collect spot reached behind the pillar
    beehive(322,338,FORAGE_NODES.find(n=>n.id==="park-hive2"));
    pathStones(64,716,150,620);pathStones(150,620,210,560);
@@ -7988,10 +8128,13 @@ function drawRoom(){
    // picnic blanket + basket
    // picnic blanket is FLAT ground decor: drawn under everyone,
    // never depth-sorted over a walker crossing it (nick Dec 15)
-   rr(52,624,92,58,8,"#e86a8a");ctx.fillStyle="#ffffff66";
-   for(let i=0;i<4;i++)ctx.fillRect(52+i*24,624,12,58);
-   ctx.font="24px serif";ctx.fillText("🧺",98,652);
-   benchDraw(210,574);drawFishingGear();
+   if(!furnGone("park","picnic blanket")){const[ox,oy]=furnOff("park","picnic blanket");
+   rr(52+ox,624+oy,92,58,8,"#e86a8a");ctx.fillStyle="#ffffff66";
+   for(let i=0;i<4;i++)ctx.fillRect(52+ox+i*24,624+oy,12,58);}
+   if(!furnGone("park","picnic basket")){const[ox,oy]=furnOff("park","picnic basket");
+   ctx.font="24px serif";ctx.fillText("🧺",98+ox,652+oy);}
+   if(!furnGone("park","bench")){const[a,b]=fp("park","bench",210,574);benchDraw(a,b);}
+   drawFishingGear();
    const sea=season();
    ctx.beginPath();ctx.ellipse(335,635,56,34,0,0,7);
    const iceT=pondIceThick(),pondFrozen=iceT>=1;
@@ -8145,21 +8288,24 @@ function drawRoom(){
      rr(0,dy-28,24,56,7,open?"#241a12":"#8a5a33");
      if(open)rr(15,dy-24,12,48,5,"#a9744f");
      else{ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(17,dy,3,0,7);ctx.fill();}
-     rr(28,dy-12,84,24,12,"#fff8ece6");
+     {const dr=doorRect(r,next);if(dr){
+     rr(dr[0],dr[1],dr[2],dr[3],12,"#fff8ece6");
      ctx.strokeStyle="#8a5a33";ctx.lineWidth=1.5;
-     ctx.beginPath();ctx.roundRect(28,dy-12,84,24,12);ctx.stroke();
+     ctx.beginPath();ctx.roundRect(dr[0],dr[1],dr[2],dr[3],12);ctx.stroke();
      ctx.fillStyle="#17365e";ctx.font="bold 11.5px sans-serif";
-     ctx.fillText("🏦 Bank Row",70,dy+1);continue;}
+     ctx.fillText("🏦 Bank Row",dr[0]+dr[2]/2,dr[1]+13);}}continue;}
    if(r==="easttown"&&next==="town"){ // smaller town door, label down beside it (nick)
      rr(0,dy-28,24,56,7,open?"#241a12":"#8a5a33");
      if(open)rr(15,dy-24,12,48,5,"#a9744f");
      else{ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(17,dy,3,0,7);ctx.fill();}
-     rr(28,dy-12,64,24,12,"#fff8ece6");
+     {const dr=doorRect(r,next);if(dr){
+     rr(dr[0],dr[1],dr[2],dr[3],12,"#fff8ece6");
      ctx.strokeStyle="#8a5a33";ctx.lineWidth=1.5;
-     ctx.beginPath();ctx.roundRect(28,dy-12,64,24,12);ctx.stroke();
+     ctx.beginPath();ctx.roundRect(dr[0],dr[1],dr[2],dr[3],12);ctx.stroke();
      ctx.fillStyle="#17365e";ctx.font="bold 11.5px sans-serif";
-     ctx.fillText("🏘️ Town",60,dy+1);continue;}
-   const label=doorLabel(next),[px,py,pw,ph]=doorPillRect(next,dx,dy);
+     ctx.fillText("🏘️ Town",dr[0]+dr[2]/2,dr[1]+13);}}continue;}
+   const label=doorLabel(next),dr2=doorRect(r,next);
+   if(!dr2)continue;const[px,py,pw,ph]=dr2;
    if(dy<700){const sideX=dx<100?0:W-24; // small side door slab, Bank Row size
      rr(sideX,dy-28,24,56,7,open?"#241a12":"#8a5a33");
      if(open)rr(sideX+(dx<100?15:-3),dy-24,12,48,5,"#a9744f");
@@ -11875,6 +12021,7 @@ function shopTrip(line,buyFn,after,returnRoom){
 /* visible sell trips: basket in hand, walk to the stall (or a premium
    specialist), items hop into the crate, coins land, walk home */
 function chuSellTrip(force){
+ if(sellStall().gone)return false;
  if(chu.sellTrip||S.sleeping||isBedtime()||isStorm())return false;
  const items=planBasket("chu",S.inv.produce,S.inv.products,S.coins);
  const value=basketValue(items);
@@ -11914,6 +12061,7 @@ function chuSellTrip(force){
  },{purpose:"sell at "+dest.label});
  return true;}
 function npcSellTrip(npc,force){
+ if(sellStall().gone)return false;
  const st=npcState[npc.id],v=S.villagers[npc.id];
  if(onDuty(npc.id))return false; // running the Paw Shop / Paw Bank
  if(st.sellTrip||st.travel||isBedtime()||isWindDown()||isStorm())return false;
@@ -14468,19 +14616,19 @@ const TAPZONES={
  bedroom:[{r:()=>furnRect("bedroom","bed"),info:true,fn:()=>toast("Chu's bed 🛏️")}],
  // tapping a town building: nick's camera goes inside to look around
  // (whoever is there) — Chu is never sent; she goes only if she decides
- town:[{r:[148,580,84,88],info:true,fn:()=>toast("✂️ Pip's Craft Stall — villagers craft scarves, kites, plushies and more here; Pip helps and repairs broken kites 🪁")},
+ town:[{r:()=>craftStall().rect,info:true,fn:()=>toast("✂️ Pip's Craft Stall — villagers craft scarves, kites, plushies and more here; Pip helps and repairs broken kites 🪁")},
        ...Object.entries(TOWN_BUILDINGS).map(([room,b])=>({r:[b.x,b.y-16,b.w,b.h+16],
         info:true,fn:()=>browseRoom(room)})),
-       {r:[314,482,100,30],info:true,fn:()=>browseRoom("easttown")}],
- easttown:[{r:LIBRARY_BTN,info:true,fn:()=>browseRoom("libraryrow")},
+       {r:()=>doorRect("town","easttown")||[-99,-99,1,1],info:true,fn:()=>browseRoom("easttown")}],
+ easttown:[{r:()=>doorRect("easttown","libraryrow")||[-99,-99,1,1],info:true,fn:()=>browseRoom("libraryrow")},
        {r:[56,136,308,232],info:true,fn:()=>browseRoom("bank")},
        {r:[14,516,170,176],info:true,fn:()=>browseRoom("friend-penny")},
-       {r:SELL_STALL.rect,info:true,fn:()=>toast("🧺 Town Sell Stall — always buys! 🚚 Greenhaven truck loads at midnight, pays by 6 AM. Today: "+
+       {r:()=>sellStall().rect,info:true,fn:()=>toast("🧺 Town Sell Stall — always buys! 🚚 Greenhaven truck loads at midnight, pays by 6 AM. Today: "+
         Object.entries(SELL_CATS).map(([c,n])=>n+" "+Math.round(stallWobble(c)*100)+"%").join(" · "))},
-       {r:[28,480,64,24],info:true,fn:()=>browseRoom("town")}],
+       {r:()=>doorRect("easttown","town")||[-99,-99,1,1],info:true,fn:()=>browseRoom("town")}],
  libraryrow:[{r:[56,136,308,232],info:true,fn:()=>browseRoom("library")},
        {r:[14,516,170,176],info:true,fn:()=>browseRoom("friend-juniper")},
-       {r:[28,480,84,24],info:true,fn:()=>browseRoom("easttown")}],
+       {r:()=>doorRect("libraryrow","easttown")||[-99,-99,1,1],info:true,fn:()=>browseRoom("easttown")}],
  library:[{r:[44,292,332,64],info:true,fn:()=>toast("📚 Paw Library ("+bizStatus("library")+") — Juniper the deer librarian runs the counter; books borrow for a week 🦌")},
        {r:[16,420,64,120],info:true,fn:()=>toast("📚 Tall bookshelves — every story in its place")},
        {r:[340,420,64,120],info:true,fn:()=>toast("📚 Tall bookshelves — Juniper knows them all by heart")},
@@ -14498,7 +14646,7 @@ const TAPZONES={
  park:[{r:[44,222,332,310],info:true,fn:()=>toast(bandState().formed?
         "🎶 Paw Park Bandstand — Chu 🎸 Mochi 🎻 Clover 🪈 Pip 🎺 · skill: "+bandSkillLabel()+" · concert Saturdays 🎵"
         :"🎶 Paw Park Bandstand — Chu wished for this! 💙")},
-       {r:[150,556,120,42],info:true,fn:()=>toast("Park bench 🌳")},
+       {r:()=>furnRect("park","bench",true)||[-99,-99,1,1],info:true,fn:()=>toast("Park bench 🌳")},
        {r:[279,601,112,68],info:true,fn:()=>{if(pondFrozenNow()){say("The pond's frozen over! ❄️");hearts(335,610,5,"❄️","park");}
        else if(pondSkinIce()){say("Skin ice on the pond… too cold for fish. 🧊🎣");hearts(335,610,5,"🧊","park");}
        else if(WX.temp!=null&&WX.temp<=50){say("Too cold, fish aren't biting much. 🥶🎣");hearts(335,610,5,"🎣","park");}
@@ -14511,7 +14659,8 @@ cv.addEventListener("pointerdown",e=>{
     Math.hypot(p.x-ball.x,p.y-(ball.y-12))<44){
    ball.state="held";ball.rest=false;ball.z=44;ballDrag={samples:[{x:p.x,y:p.y,t:performance.now()}]};
    say("Throw it throw it! 🎾",2.4);return;}
- if(viewRoom==="town")for(const sc of TOWN_SHORTCUTS){const[x,y,w,h]=sc.r;
+ if(viewRoom==="town")for(const sc of TOWN_SHORTCUTS){const dr=doorRect("town",sc.room);if(!dr)continue;
+   const[x,y,w,h]=dr;
    if(p.x>=x&&p.x<=x+w&&p.y>=y&&p.y<=y+h){browseRoom(sc.room);return;}}
  const rc=chuRect();
  if(chu.room===viewRoom&&p.x>rc.left-8&&p.x<rc.right+8&&p.y>rc.top-8&&p.y<rc.bottom){
@@ -14563,10 +14712,9 @@ cv.addEventListener("pointerdown",e=>{
      if(viewRoom==="easttown"&&next!=="town")continue; // tap the bank / Penny's house / Library sign itself
      if(viewRoom==="libraryrow"&&next!=="easttown")continue; // tap the library / Juniper's house itself
      if(viewRoom==="southpark"&&next!=="park")continue; // tap the kitchen building itself
-     const[px,py,pw,ph]=doorPillRect(next,dx,dy);
-     const hit=(viewRoom==="easttown"||viewRoom==="libraryrow")
-       ?((p.x<=28&&Math.abs(p.y-dy)<=28)||(p.x>=28&&p.x<=112&&Math.abs(p.y-dy)<=12))
-       :(p.x>=px&&p.x<=px+pw&&p.y>=py&&p.y<=py+ph)
+     const dr=doorRect(viewRoom,next);if(!dr)continue;
+     const[px,py,pw,ph]=dr;
+     const hit=(p.x>=px&&p.x<=px+pw&&p.y>=py&&p.y<=py+ph)
         ||(dy<700&&(dx<100?p.x<=24:p.x>=W-24)&&Math.abs(p.y-dy)<=28);
      if(hit){browseRoom(next);return;}}
  // tap furniture / buildings (exact drawn rects): info + camera only.
