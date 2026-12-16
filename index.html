@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.41";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.42";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -34,8 +34,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chuchee">
-<link rel="manifest" href="manifest.webmanifest?v=1.35.41">
-<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.41" fetchpriority="high">
+<link rel="manifest" href="manifest.webmanifest?v=1.35.42">
+<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.42" fetchpriority="high">
 <link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.17" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.17" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.17" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
@@ -140,7 +140,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.41";
+const W=420,H=760,VERSION="1.35.42";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -2380,7 +2380,7 @@ const BDAY_BIN_SPOT=[331,440];
 /* ---------- rooms & colliders ---------- */
 // collider: [x,y,w,h,label]
 const ROOMS={
- living:{indoor:true,colliders:[[30,282,180,88,"couch"],[300,250,90,120,"bookshelf"],[20,520,70,50,"coffee table"],[143,500,134,126,"fireplace"] /* incl. mantel shelf + decor: nobody stands on the mantel (nick, Dec 13) */,[382,592,18,52,"floor lamp"],[38,622,92,36,"dog bed"],[338,540,44,44,"flower pot"]],
+ living:{indoor:true,colliders:[[30,282,180,88,"couch"],[300,250,90,120,"bookshelf"],[20,520,70,50,"coffee table"],[143,500,134,126,"fireplace"] /* incl. mantel shelf + decor: nobody stands on the mantel (nick, Dec 13) */,[382,592,18,52,"floor lamp"],[38,622,92,36,"dog bed"],[338,610,44,44,"flower pot"],[245,382,120,82,"TV console"]],
    spots:{couch:[120,388],read:[345,400],flower:[250,645],window:[252,300]}},
  kitchen:{indoor:true,colliders:[[20,240,90,150,"fridge"],[150,288,140,72,"stove counter"],[300,480,90,70,"table"],[38,569,84,32,"food bowl"]],
    spots:{fridge:[132,420],table:[345,580],bowl:[142,592],oven:[220,398]}},
@@ -2440,12 +2440,12 @@ const ROOMS={
    [52,490,130,34,"bandstand front rail"],[238,490,130,34,"bandstand front rail"],
    [120,486,12,6,"music stand"],[176,486,12,6,"music stand"],[232,486,12,6,"music stand"],[288,486,12,6,"music stand"]],
    spots:{bench:[210,620],pond:[250,620],grass:[210,610],bandstand:[210,545]}},
- "friend-mochi":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"shop counter"],[18,536,80,104,"bookshelf"]],spots:{couch:[120,388],counter:[322,420]}},
- "friend-clover":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"shop counter"],[18,536,80,104,"bookshelf"]],spots:{couch:[120,388],counter:[322,420]}},
- "friend-pip":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"shop counter"],[18,536,80,104,"bookshelf"]],spots:{couch:[120,388],counter:[322,420]}},
- "friend-bramble":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"shop counter"],[18,536,80,104,"bookshelf"]],spots:{couch:[120,388],counter:[322,420]}},
- "friend-penny":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"ledger desk"],[18,536,80,104,"bookshelf"]],spots:{couch:[120,388],counter:[322,420]}},
- "friend-juniper":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"library desk"],[18,536,80,104,"bookshelf"]],spots:{couch:[120,388],counter:[322,420]}},
+ "friend-mochi":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"shop counter"],[18,536,80,104,"bookshelf"],[245,382,120,82,"TV console"]],spots:{couch:[120,388],counter:[322,420]}},
+ "friend-clover":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"shop counter"],[18,536,80,104,"bookshelf"],[245,382,120,82,"TV console"]],spots:{couch:[120,388],counter:[322,420]}},
+ "friend-pip":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"shop counter"],[18,536,80,104,"bookshelf"],[245,382,120,82,"TV console"]],spots:{couch:[120,388],counter:[322,420]}},
+ "friend-bramble":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"shop counter"],[18,536,80,104,"bookshelf"],[245,382,120,82,"TV console"]],spots:{couch:[120,388],counter:[322,420]}},
+ "friend-penny":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"ledger desk"],[18,536,80,104,"bookshelf"],[245,382,120,82,"TV console"]],spots:{couch:[120,388],counter:[322,420]}},
+ "friend-juniper":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"library desk"],[18,536,80,104,"bookshelf"],[245,382,120,82,"TV console"]],spots:{couch:[120,388],counter:[322,420]}},
  ar:{indoor:false,colliders:[],spots:{}}};
 /* Garden grid tightened + shifted south (nick, Dec 15): spacing
    80x88 (was 85x105), top row y=382 so soil top (356) clears the
@@ -2748,6 +2748,7 @@ function npcSprite(npc,st){
  // (two-frame blanket rise/fall) — never sitting awake (nick, Dec 12)
  if(npcAsleep(id))return{name:"npc-"+id+"-sleep-"+(Math.floor(performance.now()/2800)%2)};
  if(st.bathUntil>now()&&!st.path.length)return{name:"npc-"+id+"-bath-"+[0,1,2,1][Math.floor(performance.now()/450)%4]}; // splish-splash in own tub
+ if(st.tvSit)return{name:"npc-"+id+"-back"}; // cross-legged at the TV, back to camera (nick, Dec 15)
  if(st.room==="ar"&&st.ar){ // AR guest poses: furniture sit/cuddle, walk cycle
    if(st.ar.pose==="cuddle")return{name:"npc-"+id+"-cuddle-"+(st.ar.cuddleSide||0)};
    if(st.ar.pose==="sit")return{name:"npc-"+id+"-sit"};
@@ -4120,6 +4121,482 @@ function storyTick(dt){
   if(isRaining())chance=Math.min(0.6,chance+0.1); // drizzle = story weather
   s.rollYes=Math.random()<chance;save();}
  if(s.rollYes)startStoryNight(false);}
+/* ---------- TV console mini-games (nick, Dec 15) ----------
+   Every living room has a TV + console + two controllers, screen
+   facing the viewer. Villagers ask each other to hang out and play,
+   walk over, grab a controller, sit cross-legged on the floor with
+   their backs to the camera, and the TV shows the real mini-game
+   simulation live. Two-player take-turns: player 1 plays until they
+   lose, player 2 tries to beat that score. Solo plays vs own best.
+   Games: Juice Pong (bounce + rim + orange sink), Wack-a-Mole,
+   Six-Shooter Showdown, Lasso Dodge. Sleepers are never invited;
+   urgent needs / bedtime / duty end a session gracefully. */
+const TV_STAND=[245,382,120,82]; // x,y,w,h in every living room
+const TV_SCREEN=[253,390,104,52];
+const TV_CTRL_SPOTS=[[276,480],[340,480]];
+const TV_SIT_SPOTS=[[252,548],[342,548]];
+const TV_GAMES={
+ pong:{name:"Juice Pong",icon:"🍺"},
+ mole:{name:"Wack-a-Mole",icon:"🐹"},
+ shooter:{name:"Six-Shooter Showdown",icon:"🤠"},
+ lasso:{name:"Lasso Dodge",icon:"🪢"}};
+let tvGame=null,tvCheckT=25;
+function tvState(){
+ if(!S.tvGames||typeof S.tvGames!=="object")
+  S.tvGames={best:{},played:0,lastAt:0,day:null,dayCount:0,last:null};
+ const s=S.tvGames;
+ if(!s.best||typeof s.best!=="object")s.best={};
+ return s;}
+function tvBest(id,game){const b=tvState().best[id];return b?(b[game]||0):0;}
+function tvFree(id){
+ if(!isConscious(id)||onDuty(id)||urgentNeed(id))return false;
+ const a=actorOf(id);if(!a||a.tvReserved)return false;
+ const p=actorPos(id);if(p.room==="ar")return false;
+ if(a.travel||a.path.length)return false;
+ if(a.couchUntil>now()||a.activityUntil>now())return false;
+ if(id==="chu")return !chu.pose&&!chu.fishing;
+ return !(a.cookUntil>now())&&!(a.eatUntil>now())&&!(a.bathUntil>now())
+  &&!a.fishing&&a.bandFrame==null&&!a.eventSprite&&a.cakeFrame==null;}
+function tvReserve(id,role){
+ const a=actorOf(id);a.tvReserved=true;a.tvRole=role;
+ a.activityUntil=now()+12*60e3;
+ if(id!=="chu")a.visitUntil=now()+12*60e3;
+ if(id==="chu")busy(12*60);}
+function tvRelease(id){
+ const a=actorOf(id);if(!a)return;
+ a.tvReserved=false;a.tvRole=null;a.tvSit=false;a.tvController=false;
+ a.activityUntil=0;
+ if(id==="chu"){if(chu.pose==="tvgame")chu.pose=null;chu.busyUntil=0;}
+ else a.visitUntil=now()+6000;}
+function tvSay(id,text,secs=3.6){
+ if(!isConscious(id))return;
+ charSay(id,text,secs);
+ if(tvGame)tvGame.spoken.push({who:id,text});}
+function tvGo(id,room,spot,purpose){
+ endFishing(id);
+ if(id==="chu")chuGo(room,spot,null,{purpose});
+ else npcGo(NPCS.find(n=>n.id===id),room,spot,null,{purpose});}
+function tvArrived(id,room,spot,dist=46){
+ const a=actorOf(id),p=actorPos(id);
+ return p.room===room&&!a.travel&&!a.path.length
+  &&Math.hypot(p.x-spot[0],p.y-spot[1])<dist;}
+const TV_ASK=["Want to hang out and play games on the TV? 🎮",
+ "Game night at my place? I have two controllers! 🎮",
+ "Come play {game} with me — loser makes cocoa! 🎮"];
+const TV_ACCEPT=["Yes! I call player two — beat your score! 🎮",
+ "Deal! Let me grab a controller! 🎮",
+ "Ooh, {game}! You're on! 🎮"];
+function startTvGame(force,opts={}){
+ if(tvGame||storyNight||bandPerf||bandForming||snowFight||birthdayParty)
+  return false;
+ if(isBedtime()||isWindDown()||S.sleeping||isNapTime())return false;
+ const s=tvState(),h=etParts().hour+etParts().minute/60;
+ if(!force){
+  if(h<9||h>20.5)return false;
+  if(s.day!==etDay()){s.day=etDay();s.dayCount=0;}
+  if(s.dayCount>=3)return false;
+  if(now()-s.lastAt<75*60e3)return false;}
+ const free=ALL_IDS.filter(tvFree);
+ if(!free.length)return false;
+ let host=opts.host&&free.includes(opts.host)?opts.host:pick(free);
+ let partner=null;
+ if(opts.partner&&opts.partner!==host&&free.includes(opts.partner))
+  partner=opts.partner;
+ else if(!opts.solo&&Math.random()>(force?0.05:0.2)){
+  const others=free.filter(id=>id!==host);
+  const sameRoom=others.filter(id=>actorPos(id).room===actorPos(host).room);
+  partner=sameRoom.length&&Math.random()<0.7?pick(sameRoom)
+   :(others.length?pick(others):null);}
+ const game=opts.game&&TV_GAMES[opts.game]?opts.game
+  :pick(Object.keys(TV_GAMES));
+ const room=host==="chu"?"living":NPCS.find(n=>n.id===host).home;
+ tvGame={host,partner,game,room,stage:partner?"invite-go":"solo-talk",
+  startedAt:now(),stageAt:now(),nextAt:0,line:0,spoken:[],
+  scores:[null,null],turn:0,sim:null,skill:{},reactAt:0};
+ tvGame.skill[host]=0.45+Math.random()*0.45;
+ if(partner)tvGame.skill[partner]=0.45+Math.random()*0.45;
+ tvReserve(host,"host");if(partner)tvReserve(partner,"partner");
+ if(partner){
+  const pp=actorPos(partner);
+  if(pp.room===actorPos(host).room){tvGame.stage="invite-talk";
+   tvGame.nextAt=now()+600;}
+  else tvGo(host,pp.room,[clamp(pp.x+56,50,W-50),pp.y],"tv invite");}
+ else tvGame.nextAt=now()+600;
+ return true;}
+function tvCancel(reason){
+ const f=tvGame;if(!f)return;tvGame=null;
+ const ids=[f.host,f.partner].filter(Boolean);
+ if(f.stage.startsWith("play")||f.scores[0]!=null)
+  log("🎮 "+ids.map(id=>CHAR_NAMES[id]).join(" and ")
+   +" played "+TV_GAMES[f.game].name+" on the TV ("+reason+")",ids);
+ ids.forEach(tvRelease);save();}
+function tvFinish(){
+ const f=tvGame,g=TV_GAMES[f.game],s=tvState();
+ const ids=[f.host,f.partner].filter(Boolean);
+ let winner=null;
+ if(f.partner){
+  if(f.scores[0]>f.scores[1])winner=f.host;
+  else if(f.scores[1]>f.scores[0])winner=f.partner;}
+ const prevBest=tvBest(f.host,f.game);
+ for(const[id,i]of ids.map((id,i)=>[id,i])){
+  if(!s.best[id])s.best[id]={};
+  s.best[id][f.game]=Math.max(s.best[id][f.game]||0,f.scores[i]||0);}
+ s.played=(s.played||0)+1;s.lastAt=now();
+ if(s.day!==etDay()){s.day=etDay();s.dayCount=0;}
+ s.dayCount=(s.dayCount||0)+1;
+ s.last={game:f.game,host:f.host,partner:f.partner,
+  scores:[...f.scores],winner,at:now()};
+ for(const id of ids){
+  const gain=winner===id?5:4;
+  if(id==="chu")gainHappy(gain);
+  else{const v=ensureVillagerNeeds(S.villagers[id]);
+   v.happiness=clamp(v.happiness+gain,0,100);}}
+ if(f.partner){
+  if(f.host==="chu")S.friends[f.partner]=
+   clamp((S.friends[f.partner]||0)+0.15,0,10);
+  else if(f.partner==="chu")S.friends[f.host]=
+   clamp((S.friends[f.host]||0)+0.15,0,10);
+  else S.bonds[bondKey(f.host,f.partner)]=
+   clamp(bondOf(f.host,f.partner)+0.3,0,10);}
+ const msg=f.partner
+  ?"🎮 "+CHAR_NAMES[f.host]+" ("+f.scores[0]+") vs "
+   +CHAR_NAMES[f.partner]+" ("+f.scores[1]+") at "+g.name
+   +(winner?" — "+CHAR_NAMES[winner]+" won!":" — a tie!")
+  :"🎮 "+CHAR_NAMES[f.host]+" scored "+f.scores[0]+" at "+g.name
+   +(f.scores[0]>prevBest?" — new personal best!":" (best "+prevBest+")");
+ log(msg,ids);
+ if(f.spoken.length>=2)
+  logConversation(f.spoken,ROOMNAMES[f.room]||"Living Room",false,
+   "tv games: "+g.name);
+ hearts(305,455,8,"🎮",f.room);
+ f.winner=winner;f.stage="react";f.stageAt=now();
+ f.nextAt=now()+800;f.line=0;save();updateHUD();}
+function tvSimInit(game,skill){
+ const sim={game,skill,t:0,score:0,event:null,done:false};
+ if(game==="pong"){
+  sim.cups=[];[1,2,3,4].forEach((n,r)=>{
+   for(let i=0;i<n;i++)sim.cups.push(
+    {x:52+(i-(n-1)/2)*11,y:7+r*6,active:true});});
+  sim.throws=0;sim.misses=0;sim.ball=null;sim.wait=0.7;}
+ else if(game==="mole"){sim.mole=-1;sim.moleT=0;sim.bonkT=0;
+  sim.dur=30;sim.hits=0;}
+ else if(game==="shooter"){sim.px=52;sim.foes=[];sim.bullets=[];
+  sim.spawn=0;sim.shoot=0;sim.lives=3;sim.dur=42;}
+ else{sim.px=52;sim.lassos=[];sim.spawn=0;sim.lives=3;sim.dur=36;}
+ return sim;}
+function tvSimStep(sim,dt){
+ if(sim.done)return;
+ sim.t+=dt;const sk=sim.skill;
+ if(sim.game==="pong"){
+  if(!sim.ball){
+   sim.wait-=dt;
+   if(sim.wait<=0){
+    if(sim.throws>=10||sim.misses>=3){sim.done=true;return;}
+    const alive=sim.cups.filter(c=>c.active);
+    if(!alive.length){sim.done=true;return;}
+    const target=pick(alive),err=(1-sk)*14;
+    sim.throws++;
+    sim.ball={x:52,y:49,vx:(target.x-52)*0.32+rnd(-err,err)*0.22,
+     vy:-(13+Math.random()*4),z:0,vz:15+Math.random()*5,bounces:0};}}
+  else{
+   const b=sim.ball;b.x+=b.vx*dt;b.y+=b.vy*dt;
+   b.z+=b.vz*dt;b.vz-=42*dt;
+   if(b.z<=0){b.z=0;let rim=false;
+    for(const c of sim.cups){if(!c.active)continue;
+     const d=Math.hypot(b.x-c.x,b.y-c.y);
+     if(d<3.6){c.active=false;sim.score+=100;sim.event="sink";
+      sim.ball=null;sim.wait=0.8;break;}
+     if(d<8.5){const a=Math.atan2(b.y-c.y,b.x-c.x);
+      b.vx=Math.cos(a)*9;b.vy=Math.sin(a)*9;
+      b.vz=Math.max(-b.vz*0.5,6);rim=true;sim.event="rim";break;}}
+    if(sim.ball&&!rim){
+     b.bounces++;
+     if(b.bounces>4||Math.abs(b.vy)<2.2){
+      sim.misses++;sim.event="miss";sim.ball=null;sim.wait=0.8;}
+     else{b.vz=Math.max(-b.vz*0.62,4.5);b.vx*=0.86;b.vy*=0.86;}}}
+   if(sim.ball&&(b.y<-4||b.y>58||b.x<-4||b.x>108)){
+    sim.misses++;sim.event="miss";sim.ball=null;sim.wait=0.8;}}}
+ else if(sim.game==="mole"){
+  if(sim.t>=sim.dur){sim.done=true;return;}
+  sim.moleT-=dt;
+  if(sim.mole<0&&sim.moleT<=0){
+   sim.mole=Math.floor(Math.random()*9);
+   sim.moleT=0.75+Math.random()*0.5;
+   sim.bonkT=0.65-sk*0.38;}
+  else if(sim.mole>=0){
+   sim.bonkT-=dt;
+   if(sim.bonkT<=0){
+    if(Math.random()<sk+0.3){sim.score+=100;sim.hits++;
+     sim.event="bonk";}
+    else sim.event="whiff";
+    sim.mole=-1;sim.moleT=0.25+Math.random()*0.45;}
+   else if(sim.moleT<=0){sim.mole=-1;sim.moleT=0.2;}}}
+ else if(sim.game==="shooter"){
+  if(sim.t>=sim.dur||sim.lives<=0){sim.done=true;return;}
+  sim.spawn-=dt;sim.shoot-=dt;
+  if(sim.spawn<=0){sim.spawn=1.15-sk*0.35;
+   sim.foes.push({x:8+Math.random()*88,y:-4,
+    s:7+Math.random()*6,e:pick(["🌵","🦂","🐍","🦅"])});}
+  const near=sim.foes.slice().sort((a,b)=>b.y-a.y)[0];
+  if(near)sim.px+=clamp(near.x-sim.px,-46*dt,46*dt);
+  if(sim.shoot<=0&&near){sim.shoot=0.42;
+   sim.bullets.push({x:sim.px,y:42});}
+  sim.bullets.forEach(b=>b.y-=62*dt);
+  sim.foes.forEach(f=>f.y+=f.s*dt);
+  for(const b of sim.bullets)for(const f of sim.foes)
+   if(Math.abs(b.x-f.x)<5&&Math.abs(b.y-f.y)<5){
+    f.y=999;b.y=-999;sim.score+=50;sim.event="hit";}
+  sim.bullets=sim.bullets.filter(b=>b.y>-6);
+  const before=sim.foes.length;
+  sim.foes=sim.foes.filter(f=>f.y<900);
+  for(const f of sim.foes)if(f.y>46){f.y=999;sim.lives--;
+   sim.event="ouch";}
+  sim.foes=sim.foes.filter(f=>f.y<900);}
+ else{ // lasso dodge
+  if(sim.t>=sim.dur||sim.lives<=0){sim.done=true;return;}
+  sim.score+=Math.round(dt*12);
+  sim.spawn-=dt;
+  if(sim.spawn<=0){sim.spawn=1.05-sk*0.3;
+   sim.lassos.push({x:8+Math.random()*88,y:-5,
+    s:16+Math.random()*10,passed:false});}
+  const danger=sim.lassos.filter(l=>l.y>14&&l.y<44)
+   .sort((a,b)=>Math.abs(a.x-sim.px)-Math.abs(b.x-sim.px))[0];
+  if(danger&&Math.abs(danger.x-sim.px)<15)
+   sim.px+=clamp(sim.px<danger.x?-52*dt:52*dt,-52*dt,52*dt);
+  else sim.px+=clamp(52-sim.px,-18*dt,18*dt);
+  sim.px=clamp(sim.px,7,97);
+  sim.lassos.forEach(l=>l.y+=l.s*dt);
+  for(const l of sim.lassos){
+   if(!l.passed&&l.y>46){l.passed=true;
+    if(Math.abs(l.x-sim.px)<7){sim.lives--;sim.event="lassoed";}
+    else{sim.score+=25;sim.event="dodge";}}}
+  sim.lassos=sim.lassos.filter(l=>l.y<60);}}
+const TV_REACT={sink:["SUNK! 🍺","Clean in the orange!","Bounce shot!"],
+ rim:["Off the rim! 😖","So close!"],miss:["Airball…","Next one!"],
+ bonk:["Bonk! 🐹","Got him!"],whiff:["He ducked!"],
+ hit:["Pow! 🤠","Down it goes!"],ouch:["They got me!"],
+ dodge:["Too slow, rope!","Dodge! 🪢"],lassoed:["Lassoed! 😵"]};
+function tvTick(dt){
+ if(tvGame){
+  const f=tvGame,ids=[f.host,f.partner].filter(Boolean);
+  // graceful interruption: sleepers never play, needs come first
+  if(isBedtime()||isWindDown()
+   ||ids.some(id=>!isConscious(id)||urgentNeed(id)||onDuty(id))){
+   tvCancel("life called them away");return;}
+  for(const id of ids){const a=actorOf(id);
+   a.activityUntil=now()+12*60e3;
+   if(id!=="chu")a.visitUntil=now()+12*60e3;}
+  if(now()-f.startedAt>12*60e3){tvCancel("game time ran long");return;}
+  const g=TV_GAMES[f.game];
+  if(f.stage==="invite-go"){
+   const pp=actorPos(f.partner),pa=actorOf(f.partner);
+   pa.path=[]; // partner waits while host comes to ask in person
+   if(tvArrived(f.host,pp.room,[pp.x,pp.y],95)
+    ||now()-f.stageAt>75000){
+    f.stage="invite-talk";f.stageAt=now();f.line=0;
+    f.nextAt=now()+500;}
+   return;}
+  if(f.stage==="invite-talk"||f.stage==="solo-talk"){
+   if(now()<f.nextAt)return;
+   const lines=f.partner?[
+    [f.host,pick(TV_ASK).replace("{game}",g.name)],
+    [f.partner,pick(TV_ACCEPT).replace("{game}",g.name)],
+    [f.host,"My living room — "+g.name+" first! "+g.icon]]
+    :[[f.host,"TV game time — "+g.name+" vs my best score! "+g.icon]];
+   if(f.line<lines.length){
+    tvSay(lines[f.line][0],lines[f.line][1],3.6);
+    f.line++;f.nextAt=now()+3800;return;}
+   f.stage="go-tv";f.stageAt=now();
+   ids.forEach((id,i)=>tvGo(id,f.room,TV_CTRL_SPOTS[i],"tv games"));
+   return;}
+  if(f.stage==="go-tv"){
+   if(ids.every((id,i)=>tvArrived(id,f.room,TV_CTRL_SPOTS[i]))
+    ||now()-f.stageAt>100000){
+    f.stage="grab";f.stageAt=now();f.nextAt=now()+1300;
+    ids.forEach(id=>{const a=actorOf(id);
+     a.travel=null;a.path=[];a.face="back";a.tvController=true;});
+    tvSay(f.host,"Got my controller! 🎮",3);}
+   return;}
+  if(f.stage==="grab"){
+   if(now()<f.nextAt)return;
+   f.stage="sit";f.stageAt=now();
+   ids.forEach((id,i)=>tvGo(id,f.room,TV_SIT_SPOTS[i],"tv games sit"));
+   return;}
+  if(f.stage==="sit"){
+   if(ids.every((id,i)=>tvArrived(id,f.room,TV_SIT_SPOTS[i],60))
+    ||now()-f.stageAt>45000){
+    ids.forEach((id,i)=>{const a=actorOf(id);
+     a.travel=null;a.path=[];a.room=f.room;
+     a.x=TV_SIT_SPOTS[i][0];a.y=TV_SIT_SPOTS[i][1];
+     a.face="back";a.tvSit=true;});
+    f.stage="play";f.turn=0;f.stageAt=now();
+    f.sim=tvSimInit(f.game,f.skill[f.host]);
+    tvSay(f.host,"Player one — me first! "+g.icon,3.4);}
+   return;}
+  if(f.stage==="play"){
+   const player=f.turn===0?f.host:f.partner;
+   tvSimStep(f.sim,dt);
+   if(f.sim.event&&now()>f.reactAt){
+    const lines=TV_REACT[f.sim.event];
+    if(lines&&Math.random()<0.55)
+     tvSay(player,pick(lines),2.6);
+    f.reactAt=now()+5200;}
+   f.sim.event=null;
+   if(f.sim.done){
+    f.scores[f.turn]=f.sim.score;
+    if(f.partner&&f.turn===0){
+     f.stage="swap";f.stageAt=now();f.line=0;f.nextAt=now()+700;}
+    else tvFinish();}
+   return;}
+  if(f.stage==="swap"){
+   if(now()<f.nextAt)return;
+   const lines=[
+    [f.host,"I got "+f.scores[0]+"! Beat that! 🎮"],
+    [f.partner,"Watch me — player two, go! "+g.icon]];
+   if(f.line<lines.length){
+    tvSay(lines[f.line][0],lines[f.line][1],3.6);
+    f.line++;f.nextAt=now()+3800;return;}
+   f.stage="play";f.turn=1;f.stageAt=now();
+   f.sim=tvSimInit(f.game,f.skill[f.partner]);
+   return;}
+  if(f.stage==="react"){
+   if(now()<f.nextAt)return;
+   if(f.line===0){
+    if(f.partner){
+     if(f.winner)tvSay(f.winner,"I win! Great game! 🏆🎮",3.8);
+     else tvSay(f.host,"A tie! Rematch someday! 🎮",3.8);}
+    else tvSay(f.host,"Final score "+f.scores[0]+"! 🎮",3.8);
+    f.line++;f.nextAt=now()+4000;return;}
+   if(f.line===1){
+    if(f.partner){
+     const loser=f.winner===f.host?f.partner:f.host;
+     if(f.winner)tvSay(loser,"Good game — I'll get you next time! 💙",3.8);}
+    f.line++;f.nextAt=now()+4000;return;}
+   const done=f;tvGame=null;
+   ids.forEach(id=>{tvRelease(id);
+    const a=actorOf(id);a.face="front";
+    if(done.winner===id){
+     if(id==="chu")try{startHop(30);}catch(e){}
+     else npcHop(a,30);}});
+   save();return;}
+  return;}
+ tvCheckT-=dt;if(tvCheckT>0)return;tvCheckT=40;
+ if(Math.random()<0.5)startTvGame(false);}
+/* --- TV drawing: stand, console, controllers, live screen --- */
+function drawController(x,y,s=1,active=false){
+ ctx.save();ctx.translate(x,y);ctx.scale(s,s);
+ rr(-13,-6,26,12,6,active?"#3a4452":"#596273");
+ ctx.fillStyle="#22262e";
+ ctx.beginPath();ctx.arc(-7,0,2.6,0,7);ctx.fill();
+ ctx.fillStyle="#ff5a6e";ctx.beginPath();ctx.arc(7,-2.4,2,0,7);ctx.fill();
+ ctx.fillStyle="#ffd94d";ctx.beginPath();ctx.arc(10.4,1.4,2,0,7);ctx.fill();
+ ctx.fillStyle="#6fc3ff";ctx.beginPath();ctx.arc(3.6,1.4,2,0,7);ctx.fill();
+ ctx.restore();}
+function drawTvSim(sim){
+ // local coords: 0..104 x 0..52 inside the screen
+ if(sim.game==="pong"){
+  ctx.fillStyle="#1d5c38";ctx.fillRect(0,0,104,52);
+  ctx.strokeStyle="#ffffff44";ctx.lineWidth=1;
+  ctx.strokeRect(3,3,98,46);
+  for(const c of sim.cups){if(!c.active)continue;
+   ctx.beginPath();ctx.arc(c.x,c.y,4.4,0,7);
+   ctx.fillStyle="#d90429";ctx.fill();
+   ctx.beginPath();ctx.arc(c.x,c.y,2.6,0,7);
+   ctx.fillStyle="#f4a259";ctx.fill();}
+  if(sim.ball){const b=sim.ball;
+   ctx.beginPath();ctx.ellipse(b.x,b.y,3,1.4,0,0,7);
+   ctx.fillStyle="#00000055";ctx.fill();
+   ctx.beginPath();ctx.arc(b.x,b.y-b.z*0.55,2.8,0,7);
+   ctx.fillStyle="#fff";ctx.fill();}}
+ else if(sim.game==="mole"){
+  ctx.fillStyle="#7ec850";ctx.fillRect(0,0,104,52);
+  for(let i=0;i<9;i++){
+   const hx=20+(i%3)*32,hy=13+Math.floor(i/3)*15;
+   ctx.beginPath();ctx.ellipse(hx,hy+4,10,4,0,0,7);
+   ctx.fillStyle="#5a3a22";ctx.fill();
+   if(sim.mole===i){ctx.font="15px serif";ctx.fillText("🐹",hx,hy-2);}}}
+ else if(sim.game==="shooter"){
+  const gr=ctx.createLinearGradient(0,0,0,52);
+  gr.addColorStop(0,"#f7c873");gr.addColorStop(1,"#d98e4a");
+  ctx.fillStyle=gr;ctx.fillRect(0,0,104,52);
+  ctx.font="11px serif";
+  for(const f of sim.foes)ctx.fillText(f.e,f.x,f.y);
+  ctx.fillStyle="#222";
+  for(const b of sim.bullets)ctx.fillRect(b.x-0.8,b.y-3,1.6,4);
+  ctx.font="15px serif";ctx.fillText("🤠",sim.px,47);}
+ else{
+  ctx.fillStyle="#2e8b57";ctx.fillRect(0,0,104,52);
+  ctx.strokeStyle="#f5deb3";ctx.lineWidth=1.6;
+  for(const l of sim.lassos){
+   ctx.beginPath();ctx.arc(l.x,l.y,5.5,0,7);ctx.stroke();
+   ctx.beginPath();ctx.moveTo(l.x,l.y-5.5);
+   ctx.lineTo(l.x,l.y-13);ctx.stroke();}
+  ctx.font="15px serif";ctx.fillText("🤠",sim.px,47);}}
+function drawTvConsole(room){
+ const[x,y,w,h]=TV_STAND,[sx,sy,sw,sh]=TV_SCREEN;
+ const f=tvGame&&tvGame.room===room?tvGame:null;
+ depthObj(y+h,()=>{
+  // stand
+  rr(x,y+58,w,24,5,"#8a5a3b");rr(x+4,y+62,w-8,16,4,"#a9744f");
+  ctx.fillStyle="#6e4526";
+  ctx.fillRect(x+8,y+80,8,6);ctx.fillRect(x+w-16,y+80,8,6);
+  // TV frame + screen, facing the viewer
+  rr(sx-5,sy-5,sw+10,sh+12,7,"#22262e");
+  ctx.save();ctx.beginPath();ctx.rect(sx,sy,sw,sh);ctx.clip();
+  ctx.translate(sx,sy);ctx.textAlign="center";ctx.textBaseline="middle";
+  if(f&&(f.stage==="play"||f.stage==="swap")&&f.sim){
+   drawTvSim(f.sim);
+   const player=f.turn===0?f.host:f.partner;
+   ctx.fillStyle="#00000088";ctx.fillRect(0,0,104,10);
+   ctx.fillStyle="#fff";ctx.font="bold 7.5px sans-serif";
+   ctx.fillText((f.turn===0?"P1 ":"P2 ")+CHAR_NAMES[player]
+    +"  "+f.sim.score+(f.turn===1?"  beat "+f.scores[0]:""),52,5.5);}
+  else if(f&&f.stage==="react"){
+   ctx.fillStyle="#17365e";ctx.fillRect(0,0,104,52);
+   ctx.font="17px serif";ctx.fillText("🏆",52,17);
+   ctx.fillStyle="#fff";ctx.font="bold 8.5px sans-serif";
+   ctx.fillText(f.winner?CHAR_NAMES[f.winner]+" wins!"
+    :(f.partner?"It's a tie!":"Score "+f.scores[0]),52,34);
+   ctx.font="7.5px sans-serif";
+   ctx.fillText(TV_GAMES[f.game].name,52,44);}
+  else if(f){
+   ctx.fillStyle="#17365e";ctx.fillRect(0,0,104,52);
+   ctx.font="18px serif";ctx.fillText(TV_GAMES[f.game].icon,52,18);
+   ctx.fillStyle="#fff";ctx.font="bold 8.5px sans-serif";
+   ctx.fillText(TV_GAMES[f.game].name,52,36);
+   ctx.font="7px sans-serif";ctx.fillText("get ready…",52,45);}
+  else{
+   const gr=ctx.createLinearGradient(0,0,0,52);
+   gr.addColorStop(0,"#274b73");gr.addColorStop(1,"#17365e");
+   ctx.fillStyle=gr;ctx.fillRect(0,0,104,52);
+   ctx.font="16px serif";ctx.fillText("🎮",52,17);
+   ctx.fillStyle="#cfe6ff";ctx.font="bold 8px sans-serif";
+   ctx.fillText("PAW PLAY",52,33);
+   ctx.font="10px serif";ctx.fillText("🍺 🐹 🤠 🪢",52,45);}
+  ctx.restore();
+  // console under the TV with a glowing light
+  rr(x+34,y+64,52,11,3,"#3a4452");
+  ctx.fillStyle=f?"#7ee08a":"#596273";
+  ctx.beginPath();ctx.arc(x+80,y+69.5,2.2,0,7);ctx.fill();
+  // controllers resting on the stand when nobody holds them
+  const held=f?[f.host,f.partner].filter(Boolean)
+   .filter(id=>actorOf(id).tvController).length:0;
+  if(held<1)drawController(x+17,y+69,0.85,false);
+  if(held<2)drawController(x+w-17,y+69,0.85,false);});}
+const TV_LEG_COLORS={chu:"#2b3a55",mochi:"#7a4a2b",clover:"#7fc8a9",
+ pip:"#3a6ea8",bramble:"#5a4632",penny:"#4a5a6e",juniper:"#6e8a5a"};
+function drawTvSeated(id,x,y,active){
+ // cross-legged on the floor, back to camera, controller in paws
+ const col=TV_LEG_COLORS[id]||"#555";
+ ctx.save();ctx.translate(x,y);
+ ctx.fillStyle=col;
+ ctx.beginPath();ctx.ellipse(-15,-4,19,7.5,0.5,0,7);ctx.fill();
+ ctx.beginPath();ctx.ellipse(15,-4,19,7.5,-0.5,0,7);ctx.fill();
+ ctx.fillStyle="#00000022";
+ ctx.beginPath();ctx.ellipse(0,-2,16,5,0,0,7);ctx.fill();
+ drawController(0,-17,1.05,active);
+ ctx.restore();}
+
 /* bandstand drawing: gazebo center of Paw Park facing the pond/audience.
    Two depth layers (foregroundDecor): back structure + roof at y=458
    (behind performers on stage, in front of anyone behind the stage),
@@ -5841,6 +6318,7 @@ function drawRoom(){
    ctx.strokeStyle="#c94f6d55";ctx.lineWidth=3;
    ctx.beginPath();ctx.roundRect(84,452,252,66,18);ctx.stroke();
    drawCouch(30,282,180,88); // detailed couch, same footprint
+   drawTvConsole(r); // TV + console + controllers, screen facing viewer (nick, Dec 15)
    {const decor=decorOf(fid||"chu"); // bought decor/gifts on the wall shelf
     if(decor.length){rr(36,258,150,8,4,"#8a5a3b");
       ctx.font="22px serif";
@@ -5851,7 +6329,7 @@ function drawRoom(){
         else if(d.icon==="🫖")drawTeapot(dx,256,.9);
         else ctx.fillText(d.icon,dx,244);});}}
    if(r==="living"){drawBookshelf(300,250,90,120);
-     if(!xmasTreeUp())depthObj(584,()=>{rr(338,540,44,44,8,"#c96f4a");ctx.font="34px serif";ctx.fillText("🌸",360,560);});
+     if(!xmasTreeUp())depthObj(654,()=>{rr(338,610,44,44,8,"#c96f4a");ctx.font="34px serif";ctx.fillText("🌸",360,630);});
      drawCoffeeTable(20,520,70,50);}
    else{const npc=NPCS.find(n=>n.id===fid),v=S.villagers[fid];
      // living/shop front room: couch + their shop stand/counter.
@@ -6631,6 +7109,7 @@ function currentSprite(){
  const t=performance.now()/1000;
  if(S.sleeping&&chu.room==="bedroom")return{name:"chu-sleep-"+(Math.floor(performance.now()/2800)%2)}; // head on pillow, blanket over body, breathing frames (nick, Dec 12)
  if(S.sleeping)return{name:"pose-3"}; // asleep elsewhere = sleeping pose, never standing
+ if(chu.tvSit)return{name:"dir-back"}; // cross-legged at the TV, back to camera (nick, Dec 15)
  if(chu.pose==="band"){const t2=performance.now()/1000;
    return{name:"chu-band-"+[1,2,1,2,0][Math.floor(t2*2.4)%5]};}
  if(chu.pose==="bandfinale")return{name:"chu-band-3"};
@@ -6795,7 +7274,7 @@ function drawChu(){
  const shW=(chu.pose==="lay"||chu.pose==="sleep"?32:21)*AS;
  if(!name.startsWith("chu-sleep"))drawActorShadow(chu.x,chu.y,shW,lift*AS); // in bed under blanket: no floor shadow
  const snowBuildScale=(snowBuilding&&snowBuilding.who==="chu")?0.8:1; // building sequence: 60% smaller than original
- if(!drawSprite(name,chu.x,chu.y-lift*AS,FIGH*AS*snowBuildScale*(name.startsWith("chu-sleep")?1.18:1),flip,sx,sy))
+ if(!drawSprite(name,chu.x,chu.y-lift*AS,FIGH*AS*snowBuildScale*(chu.tvSit?0.72:1)*(name.startsWith("chu-sleep")?1.18:1),flip,sx,sy))
   drawSprite("dir-front",chu.x,chu.y-lift*AS,FIGH*AS,false,sx,sy); // never invisible: missing art falls back to standing Chu
  if(chu.pose==="bath"){ // tub front occludes her lower body: she sits IN the tub
    ctx.beginPath();ctx.moveTo(34,312);ctx.lineTo(196,312);
@@ -6808,6 +7287,8 @@ function drawChu(){
    ctx.fillStyle="#ffffffdd";
    for(let i=0;i<16;i++){ctx.beginPath();ctx.arc(chu.x-52+(i*37)%104,chu.y-16-(i*17)%36,7+(i%3)*4,0,7);ctx.fill();}
    ctx.font="22px serif";ctx.fillText("🫧",chu.x+52,chu.y-fh-4);}
+ if(chu.tvSit)drawTvSeated("chu",chu.x,chu.y,!!(tvGame&&(tvGame.turn===0?tvGame.host:tvGame.partner)==="chu"));
+ else if(chu.tvController)drawController(chu.x+26,chu.y-52,0.95,true);
  if(chu.carryBall){ctx.font=Math.round(15*AS)+"px serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("🎾",chu.x+17*AS,chu.y-46*AS);}
  drawBasket(chu.x,chu.y-lift*AS,chu.face,chu.carryBasket,0.5*AS);
  if(chu.carryBag){ctx.font="26px serif";ctx.fillText("🛍️",chu.x+30,chu.y-52-lift*AS);
@@ -6854,7 +7335,7 @@ function drawNPCs(){
      ctx.fillStyle="#cfe6ff";const zz=Math.floor(performance.now()/900)%3;
      ctx.fillText("z".repeat(zz+1),st.x-34,st.y-58);}
    const lift=st.airY||0;
-   const ns=(NPC_SCALE[npc.id]||0.85)*(st.room==="ar"&&st.ar?st.ar.scale:1);
+   const ns=(NPC_SCALE[npc.id]||0.85)*(st.room==="ar"&&st.ar?st.ar.scale:1)*(st.tvSit?0.72:1);
    // AR guests likewise always render fully over everything (nick).
    ctx.globalAlpha=st.doorFade??1; // stepping through a door
    if(!npcAsleep(npc.id))drawActorShadow(st.x,st.y,17*ns,lift);
@@ -6884,6 +7365,8 @@ function drawNPCs(){
    if(st.couchUntil>now()&&st.couchKind==="cuddle"&&!st.path.length
       &&now()>(st._cuddleHeartAt||0)){st._cuddleHeartAt=now()+900;
      hearts(st.x,st.y-104*ns,1,"💗",st.room);}
+   if(st.tvSit)drawTvSeated(npc.id,st.x,st.y,!!(tvGame&&(tvGame.turn===0?tvGame.host:tvGame.partner)===npc.id));
+   else if(st.tvController)drawController(st.x+24*ns,st.y-50*ns,0.9,true);
    drawBasket(st.x,st.y-lift,st.face,st.carryBasket,ns*0.5);
    if(st.carryBag){ctx.font=Math.round(24*ns)+"px serif";
      ctx.fillText("🛍️",st.x+28*ns,st.y-50*ns-lift);
@@ -7897,6 +8380,7 @@ function renderPanel(){
        return `<div class="card">${n.emoji} <b>${n.name}</b><br>🍽️ ${Math.round(v.hunger)}% · 💙 ${Math.round(v.happiness)}% · ⚡ ${Math.round(v.energy)}%<br>🫧 ${Math.round(v.cleanliness)}% · 🚽 ${Math.round(v.bathroom)}% · ❤️ ${Math.round(v.health)}%${fc?`<br>🎣 ${fc} fish in inventory — for the Town Sell Stall`:""}</div>`;}).join("")}
      <div class="card">🎾 Fetch ×${S.counts.fetch}<br>🌱 Harvests ×${S.counts.harvest}<br>🧑‍🍳 Baked ×${S.counts.bake||0}</div>
      <div class="card">📖 Bandstand story nights ×${storyState().told||0}${storyState().lastTitle?`<br>Last tale: '${storyState().lastTitle}' told by ${CHAR_NAMES[storyState().lastTeller]||""}`:"<br>No tale told yet — some evening soon, at the park"}<br><span class="ds">One tale a night at most, never back-to-back nights</span></div>
+     <div class="card">🎮 TV console games ×${tvState().played||0}${tvState().last?`<br>Last: ${TV_GAMES[tvState().last.game].name} — ${CHAR_NAMES[tvState().last.host]} ${tvState().last.scores[0]}${tvState().last.partner?` vs ${CHAR_NAMES[tvState().last.partner]} ${tvState().last.scores[1]}`:" (solo)"}`:"<br>No game night yet — someone will ask soon"}<br><span class="ds">Two controllers, take turns, beat the score</span></div>
      <div class="card">📷💙 AR hangout desire<br><span class="bar" style="display:inline-block;width:90px;vertical-align:middle"><span class="fill" style="display:block;width:${arDesireMeter()}%"></span></span> ${arDesireMeter()}%<br>${arDesire().active?"She's asking to visit your world! 🥺":arDesire().wistful?"A little wistful… maybe later 💙":"Content for now 💙"} · asked ${arDesire().asks}/2 today · hangouts ×${arDesire().hangouts}</div></div>`+
      (maturePlots().length?`<h3 style="color:#ffe9a8">🌟 Ready to harvest</h3>`+
        maturePlots().map(i=>`<div class="card" style="margin-bottom:6px">🌟 ${plantById(S.plots[i].id).icon} <b>${plantById(S.plots[i].id).name}</b> is ready in the garden!</div>`).join(""):"")+
@@ -8288,7 +8772,7 @@ const COUCH_SEATS=[[78,388],[162,388]],COUCH_CENTER=[120,388];
 const COUCH_MINS=35; // a proper sit-down, not a blink
 const actorOf=id=>id==="chu"?chu:npcState[id];
 const committed=id=>{const a=actorOf(id);
- return !!a&&(a.couchUntil>now()||a.activityUntil>now()||a.fridgeBusy);};
+ return !!a&&(a.couchUntil>now()||a.activityUntil>now()||a.fridgeBusy||a.tvReserved);};
 function urgentNeed(id){
  if(id==="chu"){const n=S.needs;
   return n.bathroom>=85||n.hunger<=25||n.cleanliness<=25||n.energy<=25;}
@@ -9312,7 +9796,7 @@ function diaryRememberWish(key,label){
   d.wishes.push({key:String(key||label||"wish").slice(0,80),
     label:String(label||key||"").slice(0,120),day:etDay()});
   diaryPrune(d);if(typeof save==="function")save();}catch(e){}}
-const TOWN_HAS="Mochi's bakery, Clover's flower stand, Pip's toy and gift stand, the Paw Shop, the Paw Bank, the Paw Library, the park with its bandstand and fishing pond, the Town Sell Stall, home gardens and greenhouses, berry bushes and beehives";
+const TOWN_HAS="TV game consoles with two controllers in every living room (Juice Pong, Wack-a-Mole, Six-Shooter, Lasso Dodge), Mochi's bakery, Clover's flower stand, Pip's toy and gift stand, the Paw Shop, the Paw Bank, the Paw Library, the park with its bandstand and fishing pond, the Town Sell Stall, home gardens and greenhouses, berry bushes and beehives";
 const JOY_HOOKS={chu:"Chu loves her garden, muffins and fetch",
  mochi:"Mochi loves baking and cozy food",clover:"Clover loves flowers and hopping races",
  pip:"Pip loves songs, kites and the sky",bramble:"Bramble loves his shop and fair prices",
@@ -9333,6 +9817,11 @@ function townBriefing(aId,bId){
      [JOY_HOOKS[aId],JOY_HOOKS[bId]].filter(Boolean).join("; ")+
      (ev?". Coming up: "+ev:"")+". ";}
  text+="Greenhaven is a distant town they trade with but can never visit: goods left at the Town Sell Stall are picked up by the Greenhaven truck at about midnight and paid into bank accounts, then wallets, by 6 AM. Never invent other place names, orders, letters or suppliers. ";
+ try{const tl=tvState().last;
+  if(tl&&Date.now()-tl.at<3*864e5&&(tl.host===aId||tl.host===bId||tl.partner===aId||tl.partner===bId))
+   text+="Recent TV game: "+CHAR_NAMES[tl.host]+" scored "+tl.scores[0]
+    +(tl.partner?" vs "+CHAR_NAMES[tl.partner]+" "+tl.scores[1]:" solo")
+    +" at "+TV_GAMES[tl.game].name+(tl.winner?", "+CHAR_NAMES[tl.winner]+" won":"")+". They may tease or praise each other about it. ";}catch(e){}
  text+="The town already has: "+TOWN_HAS+". Never wish for those again.";
  return{text:text.slice(0,1050),topStruggle:top,struggles};}
 /* NEEDS-DIARY-END */
@@ -9401,10 +9890,10 @@ function xmasTreeUp(p){p=p||etParts();
    of every doorway — Chu's bottom-right (bedroom door at x386+,
    bookshelf ends y370), villagers' centre-right (growing-room door
    at x386+, bookshelf on the left wall). */
-const XMAS_TREE_SPOT={living:[320,610],
- "friend-mochi":[292,592],"friend-clover":[292,592],
- "friend-pip":[292,592],"friend-bramble":[292,592],"friend-penny":[292,592],
- "friend-juniper":[292,592]};
+const XMAS_TREE_SPOT={living:[205,652],
+ "friend-mochi":[150,642],"friend-clover":[150,642],
+ "friend-pip":[150,642],"friend-bramble":[150,642],"friend-penny":[150,642],
+ "friend-juniper":[150,642]}; // moved Dec 15: TV console owns the right corner
 function xmasGiftFor(id){
  if(id==="chu")return (S.inv.ball||0)<=0?"tennis-balls":"starlight-ball";
  return{mochi:"golden-whisk",clover:"rare-seeds",
@@ -12923,7 +13412,7 @@ function frameBody(t){
  if(chu.path.length&&!S.sleeping)sfx("step",chu.room);
  stepPhysics(dt);stepBall(dt);
  travelTick(chu,dt,true);
- bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);villagerCareTick(dt);shoppingTick(dt);lowCoinTick(dt);readingTick(dt);moonTick(dt);skyChatterTick(dt);meteorGatherTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);stormBehaviorTick();fishingTick();xmasTick(dt);eventsTick(dt);bandTick(dt);storyTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);ghTick(dt);
+ bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);villagerCareTick(dt);shoppingTick(dt);lowCoinTick(dt);readingTick(dt);moonTick(dt);skyChatterTick(dt);meteorGatherTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);stormBehaviorTick();fishingTick();xmasTick(dt);eventsTick(dt);bandTick(dt);storyTick(dt);tvTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);ghTick(dt);
  decayT+=dt;if(decayT>20){decayT=0;applyDecay();stormRoll();}
  hudT+=dt;if(hudT>2){hudT=0;updateHUD();checkMatureCrops();}
  xrTick(dt);arGuestsTick(dt); // tracked AR + guests (desires/play/fetch)
