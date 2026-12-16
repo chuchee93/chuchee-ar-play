@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.51";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.52";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -140,7 +140,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.51";
+const W=420,H=760,VERSION="1.35.52";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -753,7 +753,7 @@ function craftFinishUse(job){
    const p=actorPos(job.giftTo);
    craftGo(who,p.room,[clamp(p.x-52,44,W-44),p.y],"gift craft");return;}}
  else if(dup&&roll<0.8){job.stage="sell";job.stageAt=now();
-  craftGo(who,"town",SELL_STALL.spot,"sell craft");return;}
+  craftGo(who,SELL_STALL.room,SELL_STALL.spot,"sell craft");return;}
  job.stage="done";}
 function craftTick(dt){
  if(!wishFlipDone){wishFlipDone=true;
@@ -873,7 +873,7 @@ function craftTick(dt){
     if(job.pipHelps)craftRelease("pip");craftJob=null;save();updateHUD();}
    return;}
   if(job.stage==="sell"){
-   if(craftArrived(who,"town",SELL_STALL.spot,64)||now()-job.stageAt>90000){
+   if(craftArrived(who,SELL_STALL.room,SELL_STALL.spot,64)||now()-job.stageAt>90000){
     const c=craftState(who);
     if((c.items[cr.id]||0)>0){c.items[cr.id]--;
      const price=stallPrice(cr.id);
@@ -2344,7 +2344,7 @@ const foodStock=()=>Object.values(S.inv.food).reduce((a,b)=>a+b,0)+
    .reduce((t,l)=>t+l.qty,0);
 
 /* ---------- universal sell point: Town Sell Stall (nick, Dec 12) ----------
-   A permanent stall/crate in the town square lot where Chu AND every
+   A permanent stall/crate in the Bank Row lot beside Penny's house where Chu AND every
    villager sell produce, flowers, forage and baked goods for coins.
    It ALWAYS buys — nobody's income depends on a fellow villager having
    coins to spend. Specialist shops (Mochi/Clover) still pay a premium
@@ -2353,7 +2353,8 @@ const foodStock=()=>Object.values(S.inv.food).reduce((a,b)=>a+b,0)+
    Prices wobble daily per category (deterministic per Eastern day).
    Decisions are scripted (zero AI tokens): sell surplus when inventory
    is high or coins are low; bake first when a bake beats raw value. */
-const SELL_STALL={x:210,y:586,spot:[210,648],rect:[158,516,104,96]};
+const SELL_STALL={room:"easttown",x:282,dy:24,spot:[282,668],rect:[220,516,124,124]}; // Bank Row lot beside Penny (nick Dec 16)
+const LIBRARY_BTN=[306,374,104,30]; // Library nav pill on the top sidewalk, above the road (nick Dec 16) — one rect drives draw + tap
 const SELL_CATS={crop:"🥕 Crops",flower:"🌸 Flowers",forage:"🫐 Forage",fish:"🎣 Fish",baked:"🧁 Baked"};
 function sellCatOf(id){if(recipeById(id))return"baked";
  const p=plantById(id);return p?p.kind:"crop";}
@@ -2437,9 +2438,9 @@ function ghTruckRun(){ // start tonight's run if it hasn't run yet
    .reduce((t,l)=>t+l.items,0); // heartbeat already loaded it server-side
  g.lastTruckDay=today;save();
  // depart: empty = gone by :10; loaded = stays until 12:01
- ghTruck={t0:sec,items,depart:items?60:6.5,seen:viewRoom==="town"};
+ ghTruck={t0:sec,items,depart:items?60:6.5,seen:viewRoom===SELL_STALL.room};
  if(!items)log("🚚 The Greenhaven truck checked the market stall at midnight — nothing waiting tonight");
- if(viewRoom!=="town")try{toast(items
+ if(viewRoom!==SELL_STALL.room)try{toast(items
    ?"🚚 The Greenhaven truck is loading at the stall — it leaves at 12:01!"
    :"🚚 The Greenhaven truck just checked the stall — nothing waiting tonight");}catch(e){}
  return true;}
@@ -2462,7 +2463,7 @@ function ghTick(dt){ghTickT-=dt;if(ghTickT>0)return;ghTickT=0.5;
  if(hour===0&&p.minute===0)ghTruckRun(); // every midnight, goods or not
  else if(hour===0||hour>0)ghPickup(); // silent catch-up if midnight was missed
  // truck still on its run when nick comes back to Town: show it
- if(ghTruck&&viewRoom==="town")ghTruck.seen=true;
+ if(ghTruck&&viewRoom===SELL_STALL.room)ghTruck.seen=true;
  ghPayDue();}
 function drawGreenhavenTruck(){ // on the main road, headlights on
  if(!ghTruck)return;
@@ -2470,7 +2471,7 @@ function drawGreenhavenTruck(){ // on the main road, headlights on
  const t=(p.hour%24)*3600+p.minute*60+(p.second||0); // seconds since midnight ET
  const arrive=3.5,depart=ghTruck.depart,exit=depart+3.5;
  if(t>exit||t<0){ghTruck=null;return;}
- let x;const stopX=210;
+ let x;const stopX=SELL_STALL.x; // stops on Bank Row road in front of the stall
  if(t<arrive)x=-90+(stopX+90)*(t/arrive);
  else if(t<depart)x=stopX;
  else x=stopX+(510-stopX)*((t-depart)/3.5);
@@ -2846,7 +2847,7 @@ function planBasket(who,produce,products,coins){
 const basketValue=items=>items.reduce((t,i)=>t+i.price,0);
 function sellDestination(who,items){ // premium trip only when worth it
  if(items.some(i=>fishById(i.id)))
-  return{where:"stall",room:"town",spot:SELL_STALL.spot,label:"Town Sell Stall"};
+  return{where:"stall",room:SELL_STALL.room,spot:SELL_STALL.spot,label:"Town Sell Stall"};
  const prem={};let stallTotal=0;
  for(const i of items){stallTotal+=stallPrice(i.id);
    if(i.where!=="stall")prem[i.where]=(prem[i.where]||0)+i.price-stallPrice(i.id);}
@@ -2855,7 +2856,7 @@ function sellDestination(who,items){ // premium trip only when worth it
   return{where:best[0],
    room:best[0]==="bramble"?"shop":"friend-"+best[0],spot:[210,470],
    label:SHOPS[best[0]].title};
- return{where:"stall",room:"town",spot:SELL_STALL.spot,label:"Town Sell Stall"};}
+ return{where:"stall",room:SELL_STALL.room,spot:SELL_STALL.spot,label:"Town Sell Stall"};}
 /* execute a basket sale at arrival: re-validate stock, pay out, ledger */
 function executeSale(who,items,produce,products,destLabel,destWhere){
  let total=0,sold=0;const icons=[];
@@ -3119,7 +3120,7 @@ const ROOMS={
  garden:{indoor:false,colliders:[[0,672,56,32,"bush"],[364,672,56,32,"bush"],[40,252,10,38,"tree trunk"],[370,250,12,48,"tree trunk"],[4,300,412,14,"fence"],[192,262,36,44,"scarecrow"],[304,586,28,84,"garden lantern"],[84,700,36,16,"flower bed"],[160,700,70,16,"flower bed"],[270,700,66,16,"flower bed"]],spots:{gate:[210,680]}},
  town:{indoor:false,colliders:[[2,195,128,150,"shop"],[146,195,128,150,"mochi house"],[290,195,128,150,"clover house"],[8,532,128,150,"pip house"],[284,532,128,150,"bramble house"],
    [26,384,10,20,"lamp"],[384,384,10,20,"lamp"],[26,488,10,20,"lamp"],[384,488,10,20,"lamp"],
-   [128,330,20,40,"bush"],[272,330,20,40,"bush"],[162,550,96,62,"sell stall"],[148,626,84,40,"craft stall"] /* counter body only: slip spaces either side stay passable lanes (nick, Dec 13) */,[133,662,104,34,"bench"],[21,660,30,40,"mailbox"],
+   [128,330,20,40,"bush"],[272,330,20,40,"bush"],[148,626,84,40,"craft stall"] /* counter body only: slip spaces either side stay passable lanes (nick, Dec 13) */,[133,662,104,34,"bench"],[21,660,30,40,"mailbox"],
    [6,332,48,20,"fence"],[84,332,50,20,"fence"],[292,332,50,20,"fence"],[372,332,42,20,"fence"],[164,352,36,16,"flower bed"],[220,352,36,16,"flower bed"],
    [136,288,10,32,"tree trunk"],[280,288,10,32,"tree trunk"]],
    spots:{shop:[66,392],street:[210,490]}},
@@ -3131,8 +3132,8 @@ const ROOMS={
  easttown:{indoor:false,colliders:[[70,162,280,190,"bank"],[26,488,10,20,"lamp"],[384,488,10,20,"lamp"],
    [36,268,10,32,"tree trunk"],[374,268,10,32,"tree trunk"],
    [6,324,58,20,"fence"],[356,324,58,20,"fence"],[96,356,72,16,"flower bed"],[252,356,72,16,"flower bed"],
-   [24,536,150,150,"penny house"],[220,560,80,16,"flower bed"],
-   [230,640,120,34,"bench"],[356,606,34,44,"coin sign"]],
+   [24,536,150,150,"penny house"],[234,574,96,62,"sell stall"],
+   [356,606,34,44,"coin sign"]],
    spots:{bank:[210,370],street:[210,492]}},
  bank:{indoor:true,colliders:[[50,300,320,64,"teller counter"],[302,470,88,104,"vault"],[30,480,96,58,"desk"],
    [150,560,120,40,"queue bench"],[34,600,36,44,"plant"],[352,600,36,44,"plant"]],
@@ -6687,7 +6688,6 @@ function drawLightingOverlay(room){
    if(isFriendLiving(room))tvGlow();
  }else if(room==="town"){
    for(const[x,y]of[[31,426],[389,426],[31,520],[389,520]])lamp(x,y-64,92,.5);
-   lamp(SELL_STALL.x+34,548,84,.5*fl); // sell-stall lantern
    lamp(CRAFT_STALL.x+CRAFT_STALL.w-12,634,64,.42*fl); // craft stall candle
    // warm windows in every house
    for(const b of Object.values(TOWN_BUILDINGS))
@@ -6695,6 +6695,7 @@ function drawLightingOverlay(room){
        drawGlow(wx,b.y+78,44,"255,205,120",.38);
  }else if(room==="easttown"||room==="libraryrow"){
    for(const[x,y]of[[31,520],[389,520]])lamp(x,y-64,92,.5);
+   if(room==="easttown")lamp(SELL_STALL.x+34,548+SELL_STALL.dy,84,.5*fl); // sell-stall lantern, Bank Row lot
    for(const wx of[120,210,300])drawGlow(wx,330,52,"255,205,120",.42);
    for(const wx of[49,149])drawGlow(wx,614,40,"255,205,120",.38); // Penny's / Juniper's windows
  }else if(room==="library"){
@@ -7062,11 +7063,12 @@ function pathStones(x0,y0,x1,y1){const d=Math.hypot(x1-x0,y1-y0),n=Math.max(2,Ma
    base is below an actor's feet correctly overlaps them; one behind
    them stays behind. */
 
-/* Town Sell Stall: permanent universal sell point in the town square
+/* Town Sell Stall: permanent universal sell point on Bank Row beside Penny
    lot — striped canopy, counter, crates of goods, coin jar.
    Always buys, so nobody depends on a neighbour's coin purse. */
 function drawSellStall(){
  const cx=SELL_STALL.x;
+ ctx.save();ctx.translate(0,SELL_STALL.dy); // Bank Row lot beside Penny (nick Dec 16)
  ctx.fillStyle="#00000026";ctx.beginPath();
  ctx.ellipse(cx,616,62,10,0,0,7);ctx.fill();
  // posts
@@ -7107,7 +7109,7 @@ function drawSellStall(){
  rr(cx-signW/2,492,signW,24,8,"#fff8ec");
  ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;ctx.strokeRect(cx-signW/2,492,signW,24);
  ctx.fillStyle="#17365e";
- ctx.fillText("🧺 Town Sell Stall",cx,505);}
+ ctx.fillText("🧺 Town Sell Stall",cx,505);ctx.restore();}
  // sell-price % banner removed (nick, Dec 15) — prices still in
  // the stall tap toast and Care Book
 function foregroundDecor(room){
@@ -7117,9 +7119,7 @@ function foregroundDecor(room){
    for(const[x,y]of[[31,404],[389,404],[31,508],[389,508]])add(y,()=>lampPost(x,y)); // bases on sidewalks, never in the road
    for(const nd of FORAGE_NODES.filter(n=>n.room==="town"))
      add(nd.y+16,()=>berryBush(nd.x,nd.y,nd));
-   add(614,()=>drawSellStall()); // universal sell point, depth-sorted
-   add(666,()=>drawCraftStall()); // Pip's craft stall by her house
-   if(ghTruck)add(478,()=>drawGreenhavenTruck()); // midnight run on the main road
+   add(666,()=>drawCraftStall()); // Pip's craft stall by her house (stays in town)
    add(696,()=>benchDraw(185,678));} // bench above shortcut pills, clear of doors
  if(room==="park"){
    /* Depth layers by base/feet y (nick, Dec 12): fences sit behind
@@ -7145,6 +7145,9 @@ function foregroundDecor(room){
      add(nd.y+16,()=>berryBush(nd.x,nd.y,nd));}
  if(room==="easttown"||room==="libraryrow"){
    for(const[x,y]of[[31,508],[389,508]])add(y,()=>lampPost(x,y));}
+ if(room==="easttown"){
+   add(638,()=>drawSellStall()); // universal sell point, Bank Row lot beside Penny
+   if(ghTruck)add(478,()=>drawGreenhavenTruck());} // midnight run stops on Bank Row road
  /* Christmas tree depth-sorted by its base (nick, Dec 12): anyone
     behind it (feet above the base) is hidden behind the tree,
     anyone in front renders over it — never flat over everyone. */
@@ -7620,8 +7623,6 @@ function drawRoom(){
          ctx.beginPath();ctx.moveTo(dx-8+i*10,dy-8);ctx.lineTo(dx+2+i*10,dy-8);
          ctx.lineTo(dx+6+i*10,dy+8);ctx.lineTo(dx-4+i*10,dy+8);ctx.fill();}
        drawBizSign("shop",cx,b.y+61,88);}});} // OPEN/CLOSED just below the Paw Shop sign, above the awning
-   // stone path from the crosswalk to the Town Sell Stall
-   pathStones(210,504,210,640);
    // mailbox on the grass lot beside the stall (not in the street, off the doors)
    depthObj(702,()=>{rr(31,686,10,16,3,"#5a4632");rr(21,670,30,18,7,"#3f8cff");
    ctx.font="12px serif";ctx.fillText("✉️",36,680);});
@@ -7655,7 +7656,7 @@ function drawRoom(){
    pathStones(99,528,99,504);
    fenceRun(6,64,344);fenceRun(356,414,344);
    flowerBed(96,356,72);flowerBed(252,356,72); // front-yard beds flanking the door path
-   flowerBed(220,560,80);
+   pathStones(282,504,282,660); // stone path from sidewalk to the Town Sell Stall lot
    // Penny's house, bottom of Bank Row (nick): owl banker lives here
    depthObj(536,()=>{const b={x:24,y:536,w:150,h:150},cx2=99,lit2=lampsOn(),open2=doorIsOpen("easttown","friend-penny")||doorIsOpen("friend-penny","easttown");
     ctx.fillStyle="#00000026";ctx.beginPath();ctx.ellipse(cx2,b.y+b.h+4,b.w/2+6,10,0,0,7);ctx.fill();
@@ -7688,7 +7689,6 @@ function drawRoom(){
       ctx.strokeRect(dx+7,dy+8,28,24);ctx.strokeRect(dx+7,dy+40,28,24);
       ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(dx+34,dy+38,3.4,0,7);ctx.fill();
       ctx.font="13px serif";ctx.fillText("🦉",dx+21,dy+20);}});
-   benchDraw(290,658);
    tree(41,268,.62);tree(379,268,.62);
    // ---- the Paw Bank: stone facade, columns, pediment, coin crest
    depthObj(363,()=>{const bx=70,by=162,bw=280,bh=190,cx=210; // set back: base352, front yard+sidewalk clear of road404
@@ -7750,13 +7750,15 @@ function drawRoom(){
    depthObj(666,()=>{rr(368,632,10,34,3,"#5a4632");rr(348,606,52,30,8,"#17365e");
    ctx.fillStyle="#ffe9a8";ctx.font="bold 11px sans-serif";
    ctx.fillText("🪙 Loans",374,617);ctx.fillText("Savings",374,630);});
-   // expansion signpost at the right end of the street: Library Row ->
-   depthObj(536,()=>{rr(384,492,8,44,3,"#5a4632");
-   rr(306,482,104,30,15,"#fff8ece6");
+   // Library nav pill on the TOP sidewalk above the road, right side
+   // (nick Dec 16) — LIBRARY_BTN is the exact drawn + tap rect
+   depthObj(410,()=>{const[bx,by,bw,bh]=LIBRARY_BTN;
+   rr(384,by+bh-4,8,10,3,"#5a4632"); // short post stub to the sidewalk
+   rr(bx,by,bw,bh,15,"#fff8ece6");
    ctx.strokeStyle="#8a5a33";ctx.lineWidth=1.5;
-   ctx.beginPath();ctx.roundRect(306,482,104,30,15);ctx.stroke();
+   ctx.beginPath();ctx.roundRect(bx,by,bw,bh,15);ctx.stroke();
    ctx.fillStyle="#17365e";ctx.font="bold 12px sans-serif";
-   ctx.fillText("📚 Library →",358,498);});}
+   ctx.fillText("📚 Library →",bx+bw/2,by+bh/2+1);});}
  else if(r==="bank"){wallRoom("#e8dfca","#8a7a5c");
    rr(60,420,300,120,24,"#17365e33"); // rug
    ctx.strokeStyle="#f5c54266";ctx.lineWidth=3;
@@ -9567,7 +9569,7 @@ function renderPanel(){
        <button id="townRestoreBtn" style="min-height:44px;width:100%;margin-top:6px;border-radius:12px;border:1.5px solid #ffffff3d;background:#ffffff1c;color:#fff;font-weight:700;cursor:pointer">Restore town from code</button>
       </div>`+
      `<h3 style="color:#ffe9a8">🧺 Town Sell Stall & Ledger</h3>
-      <div class="card" style="margin-bottom:6px">🐾 <b>Paw Shop</b> is open <b>8 AM–3 PM</b> (${bizStatus("shop")}) with Bramble at the counter; outside hours nobody goes inside — customers leave before close, Bramble leaves at close, and even your camera is turned away. The stall in the town square <b>always buys</b> — Chu and every villager sell there, so nobody depends on a neighbour having coins. Goods wait in the stall stockpile until the <b>🚚 Greenhaven truck</b> drives the main road at about midnight, loads everything, and drives back to distant Greenhaven; by <b>6 AM</b> the money lands in each seller's bank account and instantly into their wallet. Mochi & Clover still pay premium bonuses instantly at their counters for their favourites.<br>
+      <div class="card" style="margin-bottom:6px">🐾 <b>Paw Shop</b> is open <b>8 AM–3 PM</b> (${bizStatus("shop")}) with Bramble at the counter; outside hours nobody goes inside — customers leave before close, Bramble leaves at close, and even your camera is turned away. The stall on Bank Row beside Penny's house <b>always buys</b> — Chu and every villager sell there, so nobody depends on a neighbour having coins. Goods wait in the stall stockpile until the <b>🚚 Greenhaven truck</b> drives the main road at about midnight, loads everything, and drives back to distant Greenhaven; by <b>6 AM</b> the money lands in each seller's bank account and instantly into their wallet. Mochi & Clover still pay premium bonuses instantly at their counters for their favourites.<br>
       <b>Today's prices:</b> ${Object.entries(SELL_CATS).map(([c,n])=>n+" "+Math.round(stallWobble(c)*100)+"%").join(" · ")}</div>
       <div class="grid2">
        <div class="card">💙 <b>Chuchee</b><br>🪙 ${S.coins} coins${ghPending("chu")?`<br>🚚 Awaiting Greenhaven truck: 🪙${ghPending("chu")} (paid by 6 AM)`:""}<br>Earned 🪙${ledgerOf("chu").earned} · Spent 🪙${ledgerOf("chu").spent}</div>
@@ -10978,7 +10980,7 @@ function diaryRememberWish(key,label){
   d.wishes.push({key:String(key||label||"wish").slice(0,80),
     label:String(label||key||"").slice(0,120),day:etDay()});
   diaryPrune(d);if(typeof save==="function")save();}catch(e){}}
-const TOWN_HAS="a Community Kitchen south of the park where everyone brings ingredients, cooks together and shares meals at a long table (Mochi's wish, nick built it), Pip's craft stall in town where villagers craft scarves, bows, plushies, candles and kites and Pip repairs broken kites (Pip's wish, nick built it), TV game consoles with two controllers in every living room (Juice Pong, Wack-a-Mole, Six-Shooter, Lasso Dodge), Mochi's bakery, Clover's flower stand, Pip's toy and gift stand, the Paw Shop, the Paw Bank, the Paw Library, the park with its bandstand and fishing pond, the Town Sell Stall, home gardens and greenhouses, berry bushes and beehives";
+const TOWN_HAS="a Community Kitchen south of the park where everyone brings ingredients, cooks together and shares meals at a long table (Mochi's wish, nick built it), Pip's craft stall in town where villagers craft scarves, bows, plushies, candles and kites and Pip repairs broken kites (Pip's wish, nick built it), TV game consoles with two controllers in every living room (Juice Pong, Wack-a-Mole, Six-Shooter, Lasso Dodge), Mochi's bakery, Clover's flower stand, Pip's toy and gift stand, the Paw Shop, the Paw Bank, the Paw Library, the park with its bandstand and fishing pond, the Town Sell Stall on Bank Row beside Penny's house, home gardens and greenhouses, berry bushes and beehives";
 const JOY_HOOKS={chu:"Chu loves her garden, muffins and fetch",
  mochi:"Mochi loves baking and cozy food",clover:"Clover loves flowers and hopping races",
  pip:"Pip loves songs, kites and the sky",bramble:"Bramble loves his shop and fair prices",
@@ -14467,14 +14469,14 @@ const TAPZONES={
  // tapping a town building: nick's camera goes inside to look around
  // (whoever is there) — Chu is never sent; she goes only if she decides
  town:[{r:[148,580,84,88],info:true,fn:()=>toast("✂️ Pip's Craft Stall — villagers craft scarves, kites, plushies and more here; Pip helps and repairs broken kites 🪁")},
-       {r:SELL_STALL.rect,info:true,fn:()=>toast("🧺 Town Sell Stall — always buys! 🚚 Greenhaven truck loads at midnight, pays by 6 AM. Today: "+
-        Object.entries(SELL_CATS).map(([c,n])=>n+" "+Math.round(stallWobble(c)*100)+"%").join(" · "))},
        ...Object.entries(TOWN_BUILDINGS).map(([room,b])=>({r:[b.x,b.y-16,b.w,b.h+16],
         info:true,fn:()=>browseRoom(room)})),
        {r:[314,482,100,30],info:true,fn:()=>browseRoom("easttown")}],
- easttown:[{r:[56,136,308,232],info:true,fn:()=>browseRoom("bank")},
+ easttown:[{r:LIBRARY_BTN,info:true,fn:()=>browseRoom("libraryrow")},
+       {r:[56,136,308,232],info:true,fn:()=>browseRoom("bank")},
        {r:[14,516,170,176],info:true,fn:()=>browseRoom("friend-penny")},
-       {r:[306,482,104,30],info:true,fn:()=>browseRoom("libraryrow")},
+       {r:SELL_STALL.rect,info:true,fn:()=>toast("🧺 Town Sell Stall — always buys! 🚚 Greenhaven truck loads at midnight, pays by 6 AM. Today: "+
+        Object.entries(SELL_CATS).map(([c,n])=>n+" "+Math.round(stallWobble(c)*100)+"%").join(" · "))},
        {r:[28,480,64,24],info:true,fn:()=>browseRoom("town")}],
  libraryrow:[{r:[56,136,308,232],info:true,fn:()=>browseRoom("library")},
        {r:[14,516,170,176],info:true,fn:()=>browseRoom("friend-juniper")},
