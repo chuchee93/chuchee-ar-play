@@ -140,7 +140,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.45";
+const W=420,H=760,VERSION="1.35.46";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -6839,7 +6839,7 @@ function drawRoom(){
        if(sea!=="winter"){ctx.font="11px serif";ctx.fillText("🌸🌼",wx+12,b.y+100);}}
      // door: top row faces the street below; bottom row faces up to it
      const open=doorIsOpen("town",room)||doorIsOpen(room,"town");
-     const dx=b.door[0]-18,dy=b.row==="top"?b.y+b.h-72:b.y+58;
+     const dx=b.door[0]-18,dy=b.y+b.h-72; // door bottom at house base, every row (nick Dec 16)
      rr(dx-5,dy-6,46,78,8,"#8a5a33"); // frame, clear of both windows
      rr(dx,dy,36,72,7,open?"#241a12":"#a9744f");
      if(open){rr(dx+29,dy+4,14,68,5,"#c99a68");
@@ -6914,7 +6914,7 @@ function drawRoom(){
       ctx.moveTo(wx+15,b.y+61);ctx.lineTo(wx+15,b.y+95);ctx.moveTo(wx,b.y+78);ctx.lineTo(wx+30,b.y+78);ctx.stroke();
       rr(wx-4,b.y+98,38,7,3,"#c99a68");
       if(sea!=="winter"){ctx.font="11px serif";ctx.fillText("🌸🌼",wx+15,b.y+100);}}
-    const dx=cx2-21,dy=b.y+58;
+    const dx=cx2-21,dy=b.y+b.h-72; // door bottom at house base like Mochi/Clover (nick Dec 16)
     rr(dx-5,dy-6,52,78,8,"#8a5a33");rr(dx,dy,42,72,7,open2?"#241a12":"#7a5a38");
     if(open2){rr(dx+34,dy+4,16,68,5,"#a9744f");ctx.font="16px serif";ctx.fillText("✨",cx2,dy-14);}
     else{ctx.strokeStyle="#cbbfa3";ctx.lineWidth=2;
@@ -7079,7 +7079,7 @@ function drawRoom(){
       ctx.moveTo(wx+15,b.y+61);ctx.lineTo(wx+15,b.y+95);ctx.moveTo(wx,b.y+78);ctx.lineTo(wx+30,b.y+78);ctx.stroke();
       rr(wx-4,b.y+98,38,7,3,"#c99a68");
       if(sea!=="winter"){ctx.font="11px serif";ctx.fillText("🌸🌼",wx+15,b.y+100);}}
-    const dx=cx2-21,dy=b.y+58;
+    const dx=cx2-21,dy=b.y+b.h-72; // door bottom at house base like Mochi/Clover (nick Dec 16)
     rr(dx-5,dy-6,52,78,8,"#8a5a33");rr(dx,dy,42,72,7,open2?"#241a12":"#7a5a38");
     if(open2){rr(dx+34,dy+4,16,68,5,"#a9744f");ctx.font="16px serif";ctx.fillText("✨",cx2,dy-14);}
     else{ctx.strokeStyle="#cbbfa3";ctx.lineWidth=2;
