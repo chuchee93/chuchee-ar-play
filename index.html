@@ -140,7 +140,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.42";
+const W=420,H=760,VERSION="1.35.43";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -2484,11 +2484,147 @@ for(const n of NPCS){
  ROOMNAMES[friendSub(n.id,"grow")]=n.name+"'s Growing Room";
 }
 let _collCache={t:0,map:{}};
+/* ---------- move furniture (nick, Dec 15) ----------
+   Nick can drag house furniture to a new spot; the place is saved
+   immediately (S.furniturePos, additive: room -> label -> [x,y] of
+   the piece's collider rect) so reopening the game — and the server
+   town sync, which carries the whole save — keeps it exactly there.
+   No saved position = original layout, so old saves load unchanged.
+   Colliders, interaction spots (couch/fridge/bed/TV/table...), tap
+   zones and drawing all read the moved rect. Placement is refused
+   outside the room, overlapping another piece, or blocking a door. */
+let furnMode=false,furnDrag=null;
+const FURN_LABELS=new Set(["couch","bookshelf","coffee table","fireplace",
+ "floor lamp","dog bed","flower pot","TV console","fridge","stove counter",
+ "table","food bowl","tub","toilet","sink","bed","dresser","slippers",
+ "shop counter","ledger desk","library desk"]);
+const furnRoomOk=room=>["living","kitchen","bathroom","bedroom"].includes(room)
+ ||(isFriendRoom(room)&&friendSubOf(room)!=="grow");
+function furnPos(){if(!S.furniturePos||typeof S.furniturePos!=="object")
+  S.furniturePos={};return S.furniturePos;}
+function furnDefault(room,label){
+ const c=(ROOMS[room]?.colliders||[]).find(c=>c[4]===label);
+ return c?[c[0],c[1],c[2],c[3]]:null;}
+function furnRect(room,label,ignoreDrag){
+ const d=furnDefault(room,label);if(!d)return null;
+ if(!ignoreDrag&&furnDrag&&furnDrag.room===room&&furnDrag.label===label)
+  return[furnDrag.x,furnDrag.y,d[2],d[3]];
+ const p=furnPos()[room]?.[label];
+ return p&&isFinite(p[0])&&isFinite(p[1])?[p[0],p[1],d[2],d[3]]:d;}
+function furnOff(room,label,ignoreDrag){
+ const d=furnDefault(room,label),r=furnRect(room,label,ignoreDrag);
+ return d&&r?[r[0]-d[0],r[1]-d[1]]:[0,0];}
+const fp=(room,label,x,y)=>{const[ox,oy]=furnOff(room,label);return[x+ox,y+oy];};
+function furnSpotLinks(room){
+ if(room==="living")return{couch:"couch",read:"bookshelf",flower:"flower pot"};
+ if(room==="kitchen")return{fridge:"fridge",table:"table",bowl:"food bowl",oven:"stove counter"};
+ if(room==="bathroom")return{tub:"tub",toilet:"toilet",sink:"sink"};
+ if(room==="bedroom")return{bed:"bed",lamp:"floor lamp"};
+ const sub=friendSubOf(room),fid=friendIdOf(room);
+ if(!sub)return{couch:"couch",counter:fid==="penny"?"ledger desk"
+   :fid==="juniper"?"library desk":"shop counter"};
+ if(sub==="kitchen")return{fridge:"fridge",oven:"stove counter",table:"table",counter:"stove counter"};
+ if(sub==="bath")return{tub:"tub",toilet:"toilet",sink:"sink"};
+ if(sub==="bed")return{bed:"bed",sleep:"bed",lamp:"floor lamp"};
+ return{};}
+let _spotDefaults=null;
+function applyFurniture(){
+ if(!_spotDefaults){_spotDefaults={};
+  for(const[r,def]of Object.entries(ROOMS))
+   if(def.spots)_spotDefaults[r]=JSON.parse(JSON.stringify(def.spots));}
+ for(const[r,def]of Object.entries(ROOMS)){
+  if(!def.spots||!_spotDefaults[r])continue;
+  const links=furnSpotLinks(r);
+  for(const[spot,base]of Object.entries(_spotDefaults[r])){
+   const[ox,oy]=links[spot]?furnOff(r,links[spot],true):[0,0];
+   def.spots[spot]=[base[0]+ox,base[1]+oy];}}
+ _collCache={t:0,map:{}};}
+applyFurniture(); // saved places apply from the first frame
+function furnValid(room,label,x,y){
+ const d=furnDefault(room,label);if(!d)return false;
+ const w=d[2],h=d[3];
+ if(x<6||x+w>W-6||y<232||y+h>706)return false; // inside the room
+ for(const c of collidersFor(room)){ // no stacking on another piece
+  if(c[4]===label)continue;
+  if(["christmas tree","birthday table","party trash bin","snowman"].includes(c[4]))continue;
+  if(x<c[0]+c[2]-2&&x+w>c[0]+2&&y<c[1]+c[3]-2&&y+h>c[1]+2)return false;}
+ for(const[dx,dy]of Object.values(DOOR_POINTS[room]||{})){ // doors stay clear
+  const z=dy>=700?[dx-36,664,72,52]:[dx<100?0:W-40,dy-30,40,60];
+  if(x<z[0]+z[2]&&x+w>z[0]&&y<z[1]+z[3]&&y+h>z[1])return false;}
+ return true;}
+function furnPieces(room){
+ if(!furnRoomOk(room))return[];
+ return(ROOMS[room]?.colliders||[]).filter(c=>FURN_LABELS.has(c[4]))
+  .map(c=>({label:c[4],rect:furnRect(room,c[4],true)}));}
+function furnBarEl(){
+ let el=$("furnBar");
+ if(!el){el=document.createElement("div");el.id="furnBar";
+  el.style.cssText="position:absolute;top:calc(64px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:12;display:none;gap:8px;align-items:center;background:#10233fe8;border:2px solid #3f8cff;border-radius:16px;padding:8px 10px;box-shadow:0 6px 18px #0007;white-space:nowrap";
+  el.innerHTML='<span style="font-weight:900;font-size:14px">🛋️ Drag a piece</span>'
+   +'<button id="furnReset" style="min-height:44px;padding:8px 12px;border-radius:12px;border:2px solid #fff;background:#5a4632;color:#fff;font-weight:900;cursor:pointer">↩️ Reset room</button>'
+   +'<button id="furnDone" style="min-height:44px;padding:8px 14px;border-radius:12px;border:2px solid #fff;background:#1b7a43;color:#fff;font-weight:900;cursor:pointer">✅ Done</button>';
+  $("stage").appendChild(el);
+  $("furnReset").onclick=()=>{delete furnPos()[viewRoom];
+   furnDrag=null;applyFurniture();save();
+   try{validateAllPositions();}catch(e){}
+   toast("↩️ "+(ROOMNAMES[viewRoom]||"Room")+" furniture back to its original places");};
+  $("furnDone").onclick=()=>exitFurnMode();}
+ return el;}
+function enterFurnMode(){
+ if(!furnRoomOk(viewRoom)){
+  toast("🏠 Open a house room first (paw menu → Look around), then Move furniture");return;}
+ furnMode=true;furnDrag=null;closeDrawer();
+ followTarget=null;followChu=false;updateHUD(); // camera stays in this room while rearranging
+ furnBarEl().style.display="flex";
+ toast("🛋️ Move furniture: drag any piece in this room — where you drop it is where it stays"); }
+function exitFurnMode(){
+ furnMode=false;furnDrag=null;
+ const el=$("furnBar");if(el)el.style.display="none";}
+function furnPointerDown(p){
+ const hits=furnPieces(viewRoom)
+  .filter(({rect})=>p.x>=rect[0]-6&&p.x<=rect[0]+rect[2]+6
+   &&p.y>=rect[1]-6&&p.y<=rect[1]+rect[3]+6)
+  .sort((a,b)=>a.rect[2]*a.rect[3]-b.rect[2]*b.rect[3]);
+ if(!hits.length)return;
+ const{label,rect}=hits[0];
+ furnDrag={room:viewRoom,label,x:rect[0],y:rect[1],
+  dx:p.x-rect[0],dy:p.y-rect[1]};}
+function furnPointerMove(p){
+ if(!furnDrag)return;
+ furnDrag.x=Math.round(p.x-furnDrag.dx);
+ furnDrag.y=Math.round(p.y-furnDrag.dy);}
+function furnPointerUp(){
+ if(!furnDrag)return;
+ const{room,label,x,y}=furnDrag;furnDrag=null;
+ if(furnValid(room,label,x,y)){
+  const pos=furnPos();pos[room]=pos[room]||{};
+  const d=furnDefault(room,label);
+  if(x===d[0]&&y===d[1])delete pos[room][label];
+  else pos[room][label]=[x,y];
+  applyFurniture();save(); // saved now: reopening keeps this place
+  try{validateAllPositions();}catch(e){}
+  toast("🛋️ "+label+" placed — it'll stay right there, even after you close the game 💙");
+ }else toast("🚫 Can't put the "+label+" there — it needs its own space, clear of doors");}
+function drawFurnOverlay(){
+ if(!furnMode||!furnRoomOk(viewRoom))return;
+ ctx.save();ctx.lineWidth=2.5;ctx.setLineDash([7,5]);
+ for(const{label,rect}of furnPieces(viewRoom)){
+  const drag=furnDrag&&furnDrag.label===label;
+  const r=drag?[furnDrag.x,furnDrag.y,rect[2],rect[3]]:rect;
+  ctx.strokeStyle=drag?(furnValid(viewRoom,label,r[0],r[1])?"#7ee08a":"#ff6b6b"):"#ffffffaa";
+  ctx.beginPath();ctx.roundRect(r[0]-3,r[1]-3,r[2]+6,r[3]+6,10);ctx.stroke();
+  if(drag){ctx.fillStyle=drag&&furnValid(viewRoom,label,r[0],r[1])?"#7ee08a33":"#ff6b6b33";
+   ctx.beginPath();ctx.roundRect(r[0]-3,r[1]-3,r[2]+6,r[3]+6,10);ctx.fill();}}
+ ctx.restore();}
 function collidersFor(room){
  const t=now();
  if(t-_collCache.t>1000)_collCache={t,map:{}};
  if(_collCache.map[room])return _collCache.map[room];
- const c=[...(ROOMS[room]?.colliders||[])];
+ const c=(ROOMS[room]?.colliders||[]).map(col=>{
+  if(furnRoomOk(room)&&FURN_LABELS.has(col[4])){
+   const r=furnRect(room,col[4],true);
+   if(r)return[r[0],r[1],r[2],r[3],col[4]];}
+  return[...col];});
  /* Garden plots are the ONE walk-through exception (nick, Dec 12):
     she tends them standing in the soil. Everything else is solid. */
  try{if(xmasTreeUp()&&XMAS_TREE_SPOT[room]){const[tx,ty]=XMAS_TREE_SPOT[room];
@@ -2882,7 +3018,7 @@ function viewChu(){setFollow("chu");}
 function ensureChuInBed(){
  if(!S.sleeping||chu.room==="ar")return;
  endFishing("chu");cancelTravel(chu);chu.room="bedroom";S.room="bedroom";
- chu.x=135;chu.y=386; // aligned: sprite pillow on bed pillow, blanket over body, bottom above footboard
+ {const[box,boy]=furnOff("bedroom","bed",true);chu.x=135+box;chu.y=386+boy;} // aligned: sprite pillow on bed pillow, blanket over body, bottom above footboard
  chu.path=[];chu.face="front";chu._inSolid=0;chu._stuck=null;chu.doorFade=1;chu.airY=0;chu.hopping=false;
  chu.pose="sleep";chu.poseStart=now();chu.poseSecs=9999;chu.poseUntil=now()+9999*1000;
  hushChu();} // in bed = zzz only, any live bubble dies here
@@ -4135,6 +4271,8 @@ const TV_STAND=[245,382,120,82]; // x,y,w,h in every living room
 const TV_SCREEN=[253,390,104,52];
 const TV_CTRL_SPOTS=[[276,480],[340,480]];
 const TV_SIT_SPOTS=[[252,548],[342,548]];
+const tvSpots=(room,base)=>{const[ox,oy]=furnOff(room,"TV console",true);
+ return base.map(([x,y])=>[x+ox,y+oy]);}; // sit/grab spots follow a moved TV
 const TV_GAMES={
  pong:{name:"Juice Pong",icon:"🍺"},
  mole:{name:"Wack-a-Mole",icon:"🐹"},
@@ -4268,7 +4406,7 @@ function tvFinish(){
  if(f.spoken.length>=2)
   logConversation(f.spoken,ROOMNAMES[f.room]||"Living Room",false,
    "tv games: "+g.name);
- hearts(305,455,8,"🎮",f.room);
+ {const[hx,hy]=fp(f.room,"TV console",305,455);hearts(hx,hy,8,"🎮",f.room);}
  f.winner=winner;f.stage="react";f.stageAt=now();
  f.nextAt=now()+800;f.line=0;save();updateHUD();}
 function tvSimInit(game,skill){
@@ -4407,10 +4545,10 @@ function tvTick(dt){
     tvSay(lines[f.line][0],lines[f.line][1],3.6);
     f.line++;f.nextAt=now()+3800;return;}
    f.stage="go-tv";f.stageAt=now();
-   ids.forEach((id,i)=>tvGo(id,f.room,TV_CTRL_SPOTS[i],"tv games"));
+   ids.forEach((id,i)=>tvGo(id,f.room,tvSpots(f.room,TV_CTRL_SPOTS)[i],"tv games"));
    return;}
   if(f.stage==="go-tv"){
-   if(ids.every((id,i)=>tvArrived(id,f.room,TV_CTRL_SPOTS[i]))
+   if(ids.every((id,i)=>tvArrived(id,f.room,tvSpots(f.room,TV_CTRL_SPOTS)[i]))
     ||now()-f.stageAt>100000){
     f.stage="grab";f.stageAt=now();f.nextAt=now()+1300;
     ids.forEach(id=>{const a=actorOf(id);
@@ -4420,14 +4558,14 @@ function tvTick(dt){
   if(f.stage==="grab"){
    if(now()<f.nextAt)return;
    f.stage="sit";f.stageAt=now();
-   ids.forEach((id,i)=>tvGo(id,f.room,TV_SIT_SPOTS[i],"tv games sit"));
+   ids.forEach((id,i)=>tvGo(id,f.room,tvSpots(f.room,TV_SIT_SPOTS)[i],"tv games sit"));
    return;}
   if(f.stage==="sit"){
-   if(ids.every((id,i)=>tvArrived(id,f.room,TV_SIT_SPOTS[i],60))
+   if(ids.every((id,i)=>tvArrived(id,f.room,tvSpots(f.room,TV_SIT_SPOTS)[i],60))
     ||now()-f.stageAt>45000){
     ids.forEach((id,i)=>{const a=actorOf(id);
      a.travel=null;a.path=[];a.room=f.room;
-     a.x=TV_SIT_SPOTS[i][0];a.y=TV_SIT_SPOTS[i][1];
+     const sp=tvSpots(f.room,TV_SIT_SPOTS)[i];a.x=sp[0];a.y=sp[1];
      a.face="back";a.tvSit=true;});
     f.stage="play";f.turn=0;f.stageAt=now();
     f.sim=tvSimInit(f.game,f.skill[f.host]);
@@ -4533,7 +4671,8 @@ function drawTvSim(sim){
    ctx.lineTo(l.x,l.y-13);ctx.stroke();}
   ctx.font="15px serif";ctx.fillText("🤠",sim.px,47);}}
 function drawTvConsole(room){
- const[x,y,w,h]=TV_STAND,[sx,sy,sw,sh]=TV_SCREEN;
+ const[x,y,w,h]=furnRect(room,"TV console")||TV_STAND;
+ const sx=x+8,sy=y+8,sw=104,sh=52;
  const f=tvGame&&tvGame.room===room?tvGame:null;
  depthObj(y+h,()=>{
   // stand
@@ -5255,7 +5394,7 @@ function drawFridge(x,y,w,h,ownerId){
 function drawPrepItems(room){ // ingredients on the counter while prepping
  for(const id of ALL_IDS){const a=actorOf(id);
   if(!a||a.room!==room||!(a.prepUntil>now())||!a.prepItems)continue;
-  const cx=room==="kitchen"?220:220,cy=room==="kitchen"?292:292;
+  const sr=furnRect(room,"stove counter");const cx=sr?sr[0]+70:220,cy=sr?sr[1]+4:292;
   ctx.font="20px serif";ctx.textAlign="center";
   a.prepItems.forEach((ic,i)=>ctx.fillText(ic,
     cx+(i-(a.prepItems.length-1)/2)*26,cy-6));
@@ -6317,7 +6456,7 @@ function drawRoom(){
    rr(76,446,268,78,22,"#c94f6d26");
    ctx.strokeStyle="#c94f6d55";ctx.lineWidth=3;
    ctx.beginPath();ctx.roundRect(84,452,252,66,18);ctx.stroke();
-   drawCouch(30,282,180,88); // detailed couch, same footprint
+   {const[cx,cy]=fp(r,"couch",30,282);drawCouch(cx,cy,180,88);} // detailed couch, same footprint
    drawTvConsole(r); // TV + console + controllers, screen facing viewer (nick, Dec 15)
    {const decor=decorOf(fid||"chu"); // bought decor/gifts on the wall shelf
     if(decor.length){rr(36,258,150,8,4,"#8a5a3b");
@@ -6328,19 +6467,22 @@ function drawRoom(){
         else if(d.icon==="🏺")drawVase(dx,256,.95);
         else if(d.icon==="🫖")drawTeapot(dx,256,.9);
         else ctx.fillText(d.icon,dx,244);});}}
-   if(r==="living"){drawBookshelf(300,250,90,120);
-     if(!xmasTreeUp())depthObj(654,()=>{rr(338,610,44,44,8,"#c96f4a");ctx.font="34px serif";ctx.fillText("🌸",360,630);});
-     drawCoffeeTable(20,520,70,50);}
+   if(r==="living"){{const[bx,by]=fp(r,"bookshelf",300,250);drawBookshelf(bx,by,90,120);}
+     if(!xmasTreeUp()){const[fx,fy]=fp(r,"flower pot",338,610);
+       depthObj(fy+44,()=>{rr(fx,fy,44,44,8,"#c96f4a");ctx.font="34px serif";ctx.fillText("🌸",fx+22,fy+20);});}
+     {const[tx,ty]=fp(r,"coffee table",20,520);drawCoffeeTable(tx,ty,70,50);}}
    else{const npc=NPCS.find(n=>n.id===fid),v=S.villagers[fid];
      // living/shop front room: couch + their shop stand/counter.
      // Bedroom, bathroom, kitchen and growing room are through doors.
-     drawShopCounter(252,288,140,66,fid);
-     ctx.fillStyle="#17365e";ctx.font="bold 15px sans-serif";
-     ctx.fillText(SHOPS[fid].title,322,272);
-     ctx.font="bold 13px sans-serif";ctx.fillText("🪙 "+v.coins,322,380);
+     {const cl=fid==="penny"?"ledger desk":fid==="juniper"?"library desk":"shop counter";
+      const[cx,cy]=fp(r,cl,252,288);drawShopCounter(cx,cy,140,66,fid);
+      const[tx,ty]=fp(r,cl,322,272),[kx,ky]=fp(r,cl,322,380);
+      ctx.fillStyle="#17365e";ctx.font="bold 15px sans-serif";
+      ctx.fillText(SHOPS[fid].title,tx,ty);
+      ctx.font="bold 13px sans-serif";ctx.fillText("🪙 "+v.coins,kx,ky);}
      // bookshelf on the left wall below the bedroom door — separated
      // from the Christmas tree, clear of every doorway (nick, Dec 12)
-     drawBookshelf(18,536,80,104);
+     {const[bx,by]=fp(r,"bookshelf",18,536);drawBookshelf(bx,by,80,104);}
      ctx.font="26px serif";ctx.fillText(npc.emoji,70,500);
      ctx.fillStyle="#17365e";ctx.font="bold 13px sans-serif";
      ctx.fillText(npc.name+"'s living room",165,535);}}
@@ -6348,21 +6490,26 @@ function drawRoom(){
    const npc=NPCS.find(n=>n.id===fid),v=S.villagers[fid];
    const wall={mochi:"#f7e3c8",clover:"#dff3e2",pip:"#d9ecf7",bramble:"#f3ddc8",penny:"#e6ddcf",juniper:"#e8dcc4"}[fid];
    if(sub==="kitchen"){wallRoom("#f7ecd2","#cbb28a");
-     drawFridge(20,240,90,150,fid);drawStoveCounter(150,288,140,72,false);drawPrepItems(r);
-     drawKitchenTable(145,455,130,62);
+     {const[fx,fy]=fp(r,"fridge",20,240);drawFridge(fx,fy,90,150,fid);}
+     {const[sx,sy]=fp(r,"stove counter",150,288);drawStoveCounter(sx,sy,140,72,false);}
+     drawPrepItems(r);
+     {const[tx,ty]=fp(r,"table",145,455);drawKitchenTable(tx,ty,130,62);}
      ctx.fillStyle="#17365e";ctx.font="bold 15px sans-serif";
      ctx.fillText("🍳 "+npc.name+"'s kitchen",210,255);}
    else if(sub==="bath"){wallRoom("#cfeef5","#a8d4e0");
      ctx.strokeStyle="#ffffff66";for(let i=0;i<7;i++){ctx.beginPath();ctx.moveTo(i*64,0);ctx.lineTo(i*64,330);ctx.stroke();}
-     drawBathtub(30,282,170,88);drawToilet(314,292,62,92);drawSinkVanity(300,480,90,60);
+     {const[ax,ay]=fp(r,"tub",30,282);drawBathtub(ax,ay,170,88);}
+     {const[ax,ay]=fp(r,"toilet",314,292);drawToilet(ax,ay,62,92);}
+     {const[ax,ay]=fp(r,"sink",300,480);drawSinkVanity(ax,ay,90,60);}
      ctx.fillStyle="#17365e";ctx.font="bold 15px sans-serif";
      ctx.fillText("🛁 "+npc.name+"'s bathroom",210,255);}
    else if(sub==="bed"){wallRoom(wall,"#9a7ab8");
-     drawBed(35,330,190,100,
+     {const[bx,by]=fp(r,"bed",35,330);drawBed(bx,by,190,100,
        {mochi:"#ffb35e",clover:"#8fe0a8",pip:"#8fc9f5",bramble:"#e8a87a",penny:"#c9b8e8",juniper:"#a8c8a0"}[fid],
-       {mochi:"#e08a30",clover:"#4fae72",pip:"#4a90d8",bramble:"#c47a48",penny:"#7a5ac8",juniper:"#5a8a4a"}[fid]);
-     ctx.font="18px serif";ctx.fillText("🌙",205,352);
-     drawDresser(320,280,70,90);drawFloorLamp(349,588);
+       {mochi:"#e08a30",clover:"#4fae72",pip:"#4a90d8",bramble:"#c47a48",penny:"#7a5ac8",juniper:"#5a8a4a"}[fid]);}
+     {const[mx,my]=fp(r,"bed",205,352);ctx.font="18px serif";ctx.fillText("🌙",mx,my);}
+     {const[dx,dy]=fp(r,"dresser",320,280);drawDresser(dx,dy,70,90);}
+     {const[lx,ly]=fp(r,"floor lamp",349,588);drawFloorLamp(lx,ly);}
      rr(70,560,280,96,30,"#7a5ac855");
      ctx.fillStyle="#17365e";ctx.font="bold 15px sans-serif";
      ctx.fillText("🛏️ "+npc.name+"'s bedroom",210,255);}
@@ -6395,33 +6542,35 @@ function drawRoom(){
            ctx.font="22px serif";ctx.fillText("🥀⚡",x,y-14);}
          else if(canWater(pl)&&pl.moisture<35&&st<3){ctx.font="13px serif";ctx.fillText("💧?",x-34,y-38);}}});}}}
  else if(r==="kitchen"){wallRoom("#f7ecd2","#cbb28a");
-   drawFridge(20,240,90,150,"chu");drawPrepItems(r);
+   {const[fx,fy]=fp(r,"fridge",20,240);drawFridge(fx,fy,90,150,"chu");}drawPrepItems(r);
    // stove + counter with oven (glows while baking)
    const baking=chu.bakingUntil>now();
-   drawStoveCounter(150,288,140,72,baking);
+   {const[sx,sy]=fp(r,"stove counter",150,288);drawStoveCounter(sx,sy,140,72,baking);}
    // pendant lamp over the table, lit at dusk/night
+   {const[px,py]=fp(r,"table",345,330); // pendant lamp hangs over the table, wherever it sits
    ctx.strokeStyle="#5a4632";ctx.lineWidth=2.6;
-   ctx.beginPath();ctx.moveTo(345,330);ctx.lineTo(345,398);ctx.stroke();
-   ctx.beginPath();ctx.moveTo(322,424);ctx.lineTo(368,424);
-   ctx.lineTo(356,398);ctx.lineTo(334,398);ctx.closePath();
-   ctx.fillStyle=vgrad(398,26,lampsOn()?"#ffe9b0":"#f2d492",
+   ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(px,py+68);ctx.stroke();
+   ctx.beginPath();ctx.moveTo(px-23,py+94);ctx.lineTo(px+23,py+94);
+   ctx.lineTo(px+11,py+68);ctx.lineTo(px-11,py+68);ctx.closePath();
+   ctx.fillStyle=vgrad(py+68,26,lampsOn()?"#ffe9b0":"#f2d492",
      lampsOn()?"#f5b95e":"#c9a44a");ctx.fill();
    ctx.strokeStyle="rgba(140,95,30,.5)";ctx.lineWidth=1.6;ctx.stroke();
-   if(lampsOn()){ctx.beginPath();ctx.ellipse(345,424,21,4.6,0,0,7);
-     ctx.fillStyle="#fff6d8";ctx.fill();}
-   drawKitchenTable(300,480,90,70);
-   ctx.beginPath();ctx.ellipse(80,585,42,16,0,0,7);ctx.fillStyle="#3f8cff";ctx.fill(); // flat rug under actors
-   ctx.beginPath();ctx.ellipse(80,580,34,11,0,0,7);ctx.fillStyle="#8a5a33";ctx.fill();}
+   if(lampsOn()){ctx.beginPath();ctx.ellipse(px,py+94,21,4.6,0,0,7);
+     ctx.fillStyle="#fff6d8";ctx.fill();}}
+   {const[tx,ty]=fp(r,"table",300,480);drawKitchenTable(tx,ty,90,70);}
+   {const[bx,by]=fp(r,"food bowl",80,585);
+   ctx.beginPath();ctx.ellipse(bx,by,42,16,0,0,7);ctx.fillStyle="#3f8cff";ctx.fill(); // flat rug under actors
+   ctx.beginPath();ctx.ellipse(bx,by-5,34,11,0,0,7);ctx.fillStyle="#8a5a33";ctx.fill();}}
  else if(r==="bathroom"){wallRoom("#cfeef5","#a8d4e0");
    ctx.strokeStyle="#ffffff66";for(let i=0;i<7;i++){ctx.beginPath();ctx.moveTo(i*64,0);ctx.lineTo(i*64,330);ctx.stroke();}
-   drawBathtub(30,282,170,88);
-   drawToilet(314,292,62,92);
-   drawSinkVanity(300,480,90,60);}
+   {const[ax,ay]=fp(r,"tub",30,282);drawBathtub(ax,ay,170,88);}
+   {const[ax,ay]=fp(r,"toilet",314,292);drawToilet(ax,ay,62,92);}
+   {const[ax,ay]=fp(r,"sink",300,480);drawSinkVanity(ax,ay,90,60);}}
  else if(r==="bedroom"){wallRoom("#e3d5f2","#9a7ab8");
-   drawBed(40,300,190,110);
+   {const[bx,by]=fp(r,"bed",40,300);drawBed(bx,by,190,110);}
    ctx.font="24px serif";ctx.fillText("⭐ 🌙",175,252);
-   drawDresser(320,280,70,90); // dresser with teddy on top
-   drawFloorLamp(349,588);}
+   {const[dx,dy]=fp(r,"dresser",320,280);drawDresser(dx,dy,70,90);} // dresser with teddy on top
+   {const[lx,ly]=fp(r,"floor lamp",349,588);drawFloorLamp(lx,ly);}}
  else if(r==="garden"){drawSky(r);ground();
    pathStones(210,716,210,640);pathStones(210,640,120,600);pathStones(210,640,300,600);
    tree(376,250,.9);tree(44,252,.7);
@@ -6992,12 +7141,13 @@ function drawRoom(){
      for(let i=0;i<9;i++){const t=i/8,bx=30+t*360,by=44+Math.sin(t*Math.PI)*26;
        ctx.fillStyle=cols[i%5];ctx.beginPath();
        ctx.moveTo(bx-11,by);ctx.lineTo(bx+11,by);ctx.lineTo(bx,by+20);ctx.fill();}
-     ctx.font="22px serif";ctx.fillText("🩰",262,470);}
+     {const[sx,sy]=fp("bedroom","slippers",262,470);ctx.font="22px serif";ctx.fillText("🩰",sx,sy);}}
    if(r==="living"){ // detailed fireplace + floor lamp + dog bed
-     drawFireplace(150,540,120,86);
-     drawFloorLamp(390,640);
-     ctx.beginPath();ctx.ellipse(84,640,46,18,0,0,7);ctx.fillStyle="#5a7ac8";ctx.fill(); // flat dog bed/rug under actors
-     ctx.beginPath();ctx.ellipse(84,636,36,13,0,0,7);ctx.fillStyle="#9fd0ff";ctx.fill();}
+     {const[fx,fy]=fp(r,"fireplace",150,540);drawFireplace(fx,fy,120,86);}
+     {const[lx,ly]=fp(r,"floor lamp",390,640);drawFloorLamp(lx,ly);}
+     {const[bx,by]=fp(r,"dog bed",84,640);
+     ctx.beginPath();ctx.ellipse(bx,by,46,18,0,0,7);ctx.fillStyle="#5a7ac8";ctx.fill(); // flat dog bed/rug under actors
+     ctx.beginPath();ctx.ellipse(bx,by-4,36,13,0,0,7);ctx.fillStyle="#9fd0ff";ctx.fill();}}
    if(r==="shop"){ // bunting + jar shelves + rug
      rr(60,560,300,90,24,"#c94f6d33");
      const cols=["#ff9ec6","#ffd94d","#7ee08a","#6fc3ff"];
@@ -7418,7 +7568,7 @@ function actEat(foodId){
  convince("eat",()=>{
    busy(1);
    const eatIt=()=>chuGo("kitchen",[300,605],()=>{chu.x=300;chu.y=605;setPose("eatmeal",4.2);
-     mealState={room:"kitchen",table:[345,500],until:now()+4200};
+     mealState={room:"kitchen",table:seatFor("kitchen",0).table,until:now()+4200};
      sfx("eat","kitchen");say("Nom nom nom! "+food.icon);
      consumeItem("chu","food",food.id,1);chu.heldFood=null;
      S.needs.hunger=clamp(S.needs.hunger+food.hunger,0,100);
@@ -7482,7 +7632,7 @@ function actEatProduct(id){const r=recipeById(id);if(!r||totalCount("chu","produ
  convince("eat",()=>{
    busy(1);
    const eatIt=()=>chuGo("kitchen",[300,605],()=>{chu.x=300;chu.y=605;setPose("eatmeal",4.2);
-     mealState={room:"kitchen",table:[345,500],until:now()+4200};
+     mealState={room:"kitchen",table:seatFor("kitchen",0).table,until:now()+4200};
      sfx("eat","kitchen");say("Mmm! "+r.icon+" "+r.name+"!");
      consumeItem("chu","products",id,1);chu.heldFood=null;
      S.needs.hunger=clamp(S.needs.hunger+r.hunger,0,100);
@@ -8244,7 +8394,10 @@ function buildDrawer(){
     stuff — drawer is height-capped and scrolls, so no existing
     button moves. Badge counts unseen wishes. */
  const _nw=wishUnseenCount();
- add("dTown","💡 Wishes"+(_nw?" · "+_nw+" new":""),()=>openPanel("wishes"),_nw?"gold":"ghost");}
+ add("dTown","💡 Wishes"+(_nw?" · "+_nw+" new":""),()=>openPanel("wishes"),_nw?"gold":"ghost");
+ /* Move furniture (nick, Dec 15): appended last in the scrollable
+    drawer like Wishes — no existing button moves. */
+ add("dTown","🛋️ Move furniture",()=>enterFurnMode(),"ghost");}
 function closeDrawer(){$("drawer").classList.remove("open");}
 $("pawBtn").onclick=()=>{buildDrawer();$("drawer").classList.toggle("open");};
 $("unfollowBtn").onclick=()=>{followTarget=null;followChu=false;updateHUD();
@@ -8639,10 +8792,12 @@ function npcCook(npc,secs=25,line,done){
  if(fromFridge.length)fridgeSeq(npc.id,"take",fromFridge,cookIt);
  else cookIt();
  return r;}
-function seatFor(room,side){ // [x,y] seats + table centre per room
- if(room==="kitchen")return side?{seat:[388,605],table:[345,500]}:{seat:[300,605],table:[345,500]};
- if(friendSubOf(room)==="kitchen")return side?{seat:[282,600],table:[210,500]}:{seat:[138,600],table:[210,500]};
- return side?{seat:[282,545],table:[210,472]}:{seat:[138,545],table:[210,472]};}
+function seatFor(room,side){ // [x,y] seats + table centre per room, following a moved table
+ const base=room==="kitchen"?(side?{seat:[388,605],table:[345,500]}:{seat:[300,605],table:[345,500]})
+  :friendSubOf(room)==="kitchen"?(side?{seat:[282,600],table:[210,500]}:{seat:[138,600],table:[210,500]})
+  :(side?{seat:[282,545],table:[210,472]}:{seat:[138,545],table:[210,472]});
+ const[ox,oy]=furnOff(room,"table",true);
+ return{seat:[base.seat[0]+ox,base.seat[1]+oy],table:[base.table[0]+ox,base.table[1]+oy]};}
 function sharedMeal(aId,bId,room,dish){
  if(!allConscious([aId,bId]))return null; // asleep = no meal, no chat log
  if(dish){const hostId=room==="kitchen"?"chu":friendIdOf(room);
@@ -8827,7 +8982,8 @@ function startCouch(aId,bId,hostId,kind,mins=COUCH_MINS){
  if(!allConscious(ids)||isBedtime())return false;
  if(ids.some(id=>committed(id)||actorOf(id).travel||onDuty(id)))return false;
  const room=hostId==="chu"?"living":NPCS.find(n=>n.id===hostId).home;
- const seats=bId?COUCH_SEATS:[COUCH_CENTER];
+ const[cox,coy]=furnOff(room,"couch",true);
+ const seats=(bId?COUCH_SEATS:[COUCH_CENTER]).map(([x,y])=>[x+cox,y+coy]);
  let arrived=0;
  const begin=()=>{if(++arrived<ids.length)return;
    if(!allConscious(ids)||isBedtime())return;
@@ -8986,7 +9142,7 @@ function anchorNpcInBed(npc,st){
  // ONE stable sleep anchor all night (nick, Dec 13): once asleep,
  // position/pose never change until morning — no standing flash,
  // no floor, no vanish cycle.
- st.room=friendSub(npc.id,"bed");st.x=130;st.y=405;st.path=[];
+ st.room=friendSub(npc.id,"bed");{const sp=ROOMS[st.room].spots.sleep;st.x=sp[0];st.y=sp[1];}st.path=[];
  st.travel=null;st.face="front";st.sleeping=true;st.doorFade=1;
  st.airY=0;st.hopping=false;st._inSolid=0;st._stuck=null;
  if(st.sleepMemDay!==etDay()){st.sleepMemDay=etDay();
@@ -11376,18 +11532,20 @@ function villagerCareTick(dt){
     if(stock===0&&!villagerCanBuyFood(npc.id))continue; // emergency-ask system handles it
     sayCare("hungry");
     st.visitUntil=Math.max(st.visitUntil||0,now()+6*60e3);
-    npcGo(npc,friendSub(npc.id,"kitchen"),[220,430],()=>{
-      st.x=220;st.y=430;npcCook(npc,9);},{purpose:"home to eat"});
+    {const cp=ROOMS[friendSub(npc.id,"kitchen")].spots.counter;
+    npcGo(npc,friendSub(npc.id,"kitchen"),cp,()=>{
+      st.x=cp[0];st.y=cp[1];npcCook(npc,9);},{purpose:"home to eat"});}
   }else if(need==="dirty"){sayCare("dirty");startVillagerBath(npc,90);
   }else if(need==="tired"){sayCare("tired");
     st.visitUntil=Math.max(st.visitUntil||0,now()+40*60e3);
-    npcGo(npc,friendSub(npc.id,"bed"),[130,405],()=>{
-      st.x=130;st.y=405;st.path=[];st.face="front";
+    {const sp=ROOMS[friendSub(npc.id,"bed")].spots.sleep;
+    npcGo(npc,friendSub(npc.id,"bed"),sp,()=>{
+      st.x=sp[0];st.y=sp[1];st.path=[];st.face="front";
       st.sleeping=true;st.powerNapUntil=now()+45*60e3;
       st.activityUntil=st.powerNapUntil;
       logAct(npc.id,"power-nap",npc.name+" took a power nap 💤",240);
       save();
-    },{purpose:"power nap"});
+    },{purpose:"power nap"});}
   }else if(need==="sad"){sayCare("sad");
     const friend=NPCS.filter(n=>n.id!==npc.id&&isConscious(n.id)
       &&!onDuty(n.id)&&!committed(n.id)&&!npcState[n.id].travel)
@@ -13255,14 +13413,14 @@ function stagePos(e){const r=$("stage").getBoundingClientRect();
  return{x:(t.clientX-r.left)/r.width*W,y:(t.clientY-r.top)/r.height*H};}
 // Furniture/object tap zones = the exact rectangles drawn on screen.
 const TAPZONES={
- living:[{r:[30,282,180,88],info:true,fn:()=>toast("Chu's couch 🛋️")},
-         {r:[300,250,90,120],info:true,fn:()=>toast("Her bookshelf 📖")},
-         {r:[330,520,60,64],info:true,fn:()=>{say("My flower! 🌸");hearts(360,540,5,"🌸","living");}}],
- kitchen:[{r:[150,288,140,72],info:true,fn:()=>openPanel("recipes")},
-          {r:[20,240,90,150],info:true,fn:()=>toast(fridgeContentsText("chu"))},
-          {r:[38,564,84,36],info:true,fn:()=>say("My bowl! 🥣")}],
- bathroom:[{r:[30,282,170,88],info:true,fn:()=>say("Bubble bath later! 🫧")},{r:[310,270,70,114],info:true,fn:()=>say("Privacy please! 🚪")}],
- bedroom:[{r:[40,300,190,110],info:true,fn:()=>toast("Chu's bed 🛏️")}],
+ living:[{r:()=>furnRect("living","couch"),info:true,fn:()=>toast("Chu's couch 🛋️")},
+         {r:()=>furnRect("living","bookshelf"),info:true,fn:()=>toast("Her bookshelf 📖")},
+         {r:()=>furnRect("living","flower pot"),info:true,fn:()=>{const[hx,hy]=fp("living","flower pot",360,540);say("My flower! 🌸");hearts(hx,hy,5,"🌸","living");}}],
+ kitchen:[{r:()=>furnRect("kitchen","stove counter"),info:true,fn:()=>openPanel("recipes")},
+          {r:()=>furnRect("kitchen","fridge"),info:true,fn:()=>toast(fridgeContentsText("chu"))},
+          {r:()=>furnRect("kitchen","food bowl"),info:true,fn:()=>say("My bowl! 🥣")}],
+ bathroom:[{r:()=>furnRect("bathroom","tub"),info:true,fn:()=>say("Bubble bath later! 🫧")},{r:()=>furnRect("bathroom","toilet"),info:true,fn:()=>say("Privacy please! 🚪")}],
+ bedroom:[{r:()=>furnRect("bedroom","bed"),info:true,fn:()=>toast("Chu's bed 🛏️")}],
  // tapping a town building: nick's camera goes inside to look around
  // (whoever is there) — Chu is never sent; she goes only if she decides
  town:[{r:SELL_STALL.rect,info:true,fn:()=>toast("🧺 Town Sell Stall — always buys! 🚚 Greenhaven truck loads at midnight, pays by 6 AM. Today: "+
@@ -13297,6 +13455,7 @@ const TAPZONES={
          else{say("Hi ducky! 🦆");hearts(335,610,5,"💙","park");}}}]};
 cv.addEventListener("pointerdown",e=>{
  const p=stagePos(e);
+ if(furnMode){furnPointerDown(p);return;}
  if(typeof xr!=="undefined"&&xr.active&&xr.placing&&viewRoom==="ar"){xrPlaceAt(p.x/W,p.y/H);return;}
  if(ball&&ball.room===viewRoom&&ball.state==="idle"&&
     Math.hypot(p.x-ball.x,p.y-(ball.y-12))<44){
@@ -13331,9 +13490,9 @@ cv.addEventListener("pointerdown",e=>{
          :plantById(pl.id).icon+" "+plantById(pl.id).name+" · stage "+(growthStage(pl)+1)+"/4 · watered "+(pl.waterCount||0)+"/2 today")
          :"Empty plot 🌱");return;}}}
  // tap a villager's fridge: contents toast
- if(friendSubOf(viewRoom)==="kitchen"
-    &&p.x>=20&&p.x<=110&&p.y>=240&&p.y<=390){
-   toast(fridgeContentsText(friendIdOf(viewRoom)));return;}
+ if(friendSubOf(viewRoom)==="kitchen"){const fr=furnRect(viewRoom,"fridge");
+    if(fr&&p.x>=fr[0]&&p.x<=fr[0]+fr[2]&&p.y>=fr[1]&&p.y<=fr[1]+fr[3]){
+   toast(fridgeContentsText(friendIdOf(viewRoom)));return;}}
  // tap NPC (drawn sprite rect at NPC_SCALE + name)
  for(const npc of NPCS){const st=npcState[npc.id],ns=NPC_SCALE[npc.id]||0.85;
    if(st.room===viewRoom&&Math.abs(p.x-st.x)<=22*ns+6&&p.y>st.y-(FIGH*ns+12)&&p.y<st.y+30){
@@ -13358,23 +13517,25 @@ cv.addEventListener("pointerdown",e=>{
      if(hit){browseRoom(next);return;}}
  // tap furniture / buildings (exact drawn rects): info + camera only.
  // Town buildings take nick's camera inside, even while Chu sleeps.
- for(const z of TAPZONES[viewRoom]||[]){const[x,y,w,h]=z.r;
+ for(const z of TAPZONES[viewRoom]||[]){const[x,y,w,h]=typeof z.r==="function"?z.r():z.r;
    if(p.x>=x&&p.x<=x+w&&p.y>=y&&p.y<=y+h){z.fn();return;}}
  // tapping the floor does nothing — she walks where she decides to walk
 });
 cv.addEventListener("pointermove",e=>{const p=stagePos(e);
+ if(furnMode){furnPointerMove(p);return;}
  if(ballDrag&&ball&&ball.state==="held"){
    ball.x=clamp(p.x,20,W-20);ball.y=clamp(p.y+12,300,H-36);ball.z=44;
    ballDrag.samples.push({x:p.x,y:p.y,t:performance.now()});
    ballDrag.samples=ballDrag.samples.filter(q=>performance.now()-q.t<160);}});
 cv.addEventListener("pointerup",e=>{
+ if(furnMode){furnPointerUp();return;}
  if(ballDrag&&ball&&ball.state==="held"){
    const sm=ballDrag.samples;ballDrag=null;
    let vx=0,vy=0;
    if(sm.length>1){const a=sm[0],b=sm[sm.length-1],dt=Math.max(0.016,(b.t-a.t)/1000);
      vx=(b.x-a.x)/dt;vy=(b.y-a.y)/dt;}
    throwBall(vx,vy);}});
-cv.addEventListener("pointercancel",()=>{if(ballDrag&&ball&&ball.state==="held"){
+cv.addEventListener("pointercancel",()=>{furnDrag=null;if(ballDrag&&ball&&ball.state==="held"){
   ball.state="drop";ball.z=44;ball.vz=0;}ballDrag=null;});
 /* ---------- main loop ---------- */
 let lastT=performance.now(),decayT=0,hudT=0;
@@ -13455,6 +13616,7 @@ function frameBody(t){
  drawSnowballs();
  drawLightingOverlay(viewRoom);
  drawParticles(dt);
+ drawFurnOverlay();
  arActors.forEach(d=>d.fn());}
 function drawNPCsOne(npc){const saveRoom=chu.room;
  // draw single NPC by temporarily filtering
