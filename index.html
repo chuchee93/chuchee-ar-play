@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.49";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.50";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -97,7 +97,7 @@ button.act.ghost{background:#ffffff1c}
 .panel .close{align-self:flex-end}
 .shopitem{display:flex;align-items:center;gap:10px;background:#ffffff14;border:1.5px solid #ffffff33;border-radius:14px;padding:9px 11px;margin-bottom:8px}
 .shopitem .ic{font-size:28px;width:40px;text-align:center}
-.shopitem .inf{flex:1}.shopitem .nm{font-weight:800;font-size:16px}.shopitem .ds{font-size:12.5px;color:#c6dcff;line-height:1.3}
+.shopitem .inf{flex:1;min-width:0}.shopitem .nm{font-weight:800;font-size:16px}.shopitem .ds{font-size:12.5px;color:#c6dcff;line-height:1.3}
 .tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
 .tabs button{flex:1}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -140,7 +140,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.49";
+const W=420,H=760,VERSION="1.35.50";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -8722,9 +8722,9 @@ function renderPanel(){
        <div class="nm">${known?r.name:oid==="chu"?"??? Recipe":"🔒 "+r.name}</div>
        <div class="ds">${known?r.desc+"<br>"+ing+"<br>Stall sells 🪙"+stallPrice(r.id)+" today (raw 🪙"+Object.entries(r.ing).reduce((t,[id,n])=>t+stallPrice(id)*n,0)+") · +"+r.hunger+" hunger · owned "+totalCount(oid,"products",r.id)
          :oid==="chu"?"Grow "+Object.keys(r.ing).map(id=>plantById(id).seasons.join("/")+ " crops").join(" / ")+" to discover this one."
-         :"🔒 Locked — "+oname+" unlocks this by gathering its ingredients ("+ing+") or learning from a similar dish."}</div></div>
-       ${known&&r.seasons?`<span class="ds">${recipeInSeason(r)?"🌿 In season ("+r.seasons.join("/")+")":"🔒 Seasonal: "+r.seasons.join("/")+" only"}</span>`:""}
-       ${known&&canBake(r,oid)?`<span class="ds">♨️ ${oid==="chu"?"She":oname} can bake this!</span>`:""}</div>`;}).join("");}
+         :"🔒 Locked — "+oname+" unlocks this by gathering its ingredients ("+ing+") or learning from a similar dish."}
+       ${known&&r.seasons?`<br><span class="ds">${recipeInSeason(r)?"🌿 In season ("+r.seasons.join("/")+")":"🔒 Seasonal: "+r.seasons.join("/")+" only"}</span>`:""}
+       ${known&&canBake(r,oid)?`<br><span class="ds">♨️ ${oid==="chu"?"She":oname} can bake this!</span>`:""}</div></div></div>`;}).join("");}
  else if(panelKind==="inv"){$("panelTitle").textContent="🎒 Inventory";tabs([]);
    let h="<div class='grid2'>";
    const card=(ic,nm,ct)=>`<div class="card">${ic} <b>${nm}</b><br>× ${ct}</div>`;
