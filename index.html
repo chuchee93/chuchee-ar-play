@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.48";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.49";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -140,7 +140,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.48";
+const W=420,H=760,VERSION="1.35.49";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -7740,9 +7740,41 @@ function actEat(foodId){
      fridgeSeq("chu","take",[{kind:"food",id:food.id,qty:1,
        icon:food.icon,name:food.name}],eatIt);
    else eatIt();});}
-function canBake(r){return recipeInSeason(r)&&Object.entries(r.ing).every(([id,n])=>totalCount("chu","produce",id)>=n);}
+function canBake(r,owner="chu"){return recipeInSeason(r)&&Object.entries(r.ing).every(([id,n])=>totalCount(owner,"produce",id)>=n);}
 function recipeKnown(r){return (S.counts.bake>0&&S.inv.products[r.id]!=null)||
  Object.keys(r.ing).some(id=>(S.grown[id]||0)>0||totalCount("chu","produce",id)>0);}
+/* Per-household recipe unlocks (nick, Dec 16): villager stoves show
+   THEIR recipe book, not Chu's. Each villager starts with signature
+   recipes matching their character, unlocks more by gathering a
+   recipe's ingredients or learning a variation from a similar dish
+   they cooked. Persisted additive S.recipeUnlocks; Chu unchanged. */
+const SIGNATURE_RECIPES={
+ mochi:["strawberry-muffin","pumpkin-pie","honey-cake","cornbread"],
+ clover:["carrot-cake","honey-carrots","snowpea-stirfry","tomato-soup"],
+ pip:["berry-jam","wild-berry-pie","berry-honey-jam","strawberry-muffin"],
+ bramble:["winter-stew","cornbread","pond-fish-dinner","tomato-soup"],
+ penny:["homebrew-coffee","tomato-soup","frost-tart","bass-stew"],
+ juniper:["frost-tart","wild-berry-pie","homebrew-coffee","snowpea-stirfry"]};
+function recipeUnlocks(id){if(!S.recipeUnlocks||typeof S.recipeUnlocks!=="object")
+   S.recipeUnlocks={};
+  if(!Array.isArray(S.recipeUnlocks[id]))
+   S.recipeUnlocks[id]=[...(SIGNATURE_RECIPES[id]||[])];
+  return S.recipeUnlocks[id];}
+function recipeUnlockedFor(id,r){return id==="chu"?recipeKnown(r)
+  :recipeUnlocks(id).includes(r.id);}
+function unlockRecipe(id,r,why){const u=recipeUnlocks(id);
+  if(u.includes(r.id))return false;u.push(r.id);
+  log(MEM_NAMES[id]+" unlocked "+r.icon+" "+r.name+" ("+why+") 🧑‍🍳",id);
+  toast("🧑‍🍳 "+MEM_NAMES[id]+" unlocked "+r.icon+" "+r.name+"!");
+  save();return true;}
+function recipeIngredientUnlockCheck(id){if(id==="chu")return;
+  for(const r of RECIPES)if(!recipeUnlocks(id).includes(r.id)&&
+    Object.entries(r.ing).every(([i,n])=>totalCount(id,"produce",i)>=n))
+    unlockRecipe(id,r,"gathered the ingredients");}
+function learnFromCooking(id,cooked){if(id==="chu")return;
+  const next=RECIPES.find(r=>!recipeUnlocks(id).includes(r.id)&&
+    Object.keys(r.ing).some(i=>cooked.ing[i]));
+  if(next)unlockRecipe(id,next,"learned from "+cooked.name);}
 function actBake(recipeId){
  const r=recipeById(recipeId);if(!r)return;
  if(furnGone("kitchen","stove counter")){
@@ -8231,7 +8263,8 @@ function roomActions(){
  // fridge button (stove=recipes, fridge=food inventory).
  const kitchenOwner=r==="kitchen"?"chu":friendSubOf(r)==="kitchen"?friendIdOf(r):null;
  const kitchenBtns=()=>{if(!kitchenOwner)return;
-   B("🧑‍🍳 Recipe Book",()=>openPanel("recipes"),"gold");
+   B("🧑‍🍳 "+(kitchenOwner==="chu"?"Recipe Book":MEM_NAMES[kitchenOwner]+"'s Recipe Book"),
+     ()=>openRecipePanel(kitchenOwner),"gold");
    B("🧊 "+MEM_NAMES[kitchenOwner]+"'s Fridge",()=>openFridgePanel(kitchenOwner));};
  if(r!==chu.room){ // nick is just looking around: nothing here moves her
    kitchenBtns();
@@ -8577,10 +8610,11 @@ $("pawBtn").onclick=()=>{buildDrawer();$("drawer").classList.toggle("open");};
 $("unfollowBtn").onclick=()=>{followTarget=null;followChu=false;updateHUD();
  toast("📍 Unfollowed — camera stays here");};
 /* ---------- panels ---------- */
-let panelKind=null,panelTab="buy",panelFridgeId="chu";
+let panelKind=null,panelTab="buy",panelFridgeId="chu",panelRecipeId="chu";
 /* Fridge tap opens inventory-style contents (nick, Dec 16) — Chu's
    fridge and every villager's fridge, their household contents. */
 function openFridgePanel(id){panelFridgeId=id;openPanel("fridge");}
+function openRecipePanel(id){panelRecipeId=id;recipeIngredientUnlockCheck(id);openPanel("recipes");}
 function closePanel(){$("panel").classList.remove("open");panelKind=null;}
 $("panelClose").onclick=closePanel;
 function openPanel(kind){if(kind==="shop"||String(kind).startsWith("vshop-"))return; // no player shop menus: her money is hers
@@ -8674,18 +8708,23 @@ function renderPanel(){
       .sort((a,b)=>a.oldest-b.oldest)
       .map(x=>`<div class="card">${x.icon} <b>${x.name}</b><br>× ${x.qty}<br><span class='ds'>${fresh(x)}</span></div>`).join("")+"</div>"
       :`<div class="card">🧊 Empty fridge — nothing stored right now.</div>`);}
- else if(panelKind==="recipes"){$("panelTitle").textContent="🧑‍🍳 Recipe Book";tabs([]);
-   body.innerHTML="<p class='small'>Chuchee bakes garden crops in the kitchen oven herself — baked goods sell for more than the raw ingredients, fill her up more, and make great gifts. Recipes unlock as she grows their ingredients.</p>"+
-   RECIPES.map(r=>{const known=recipeKnown(r);
+ else if(panelKind==="recipes"){const oid=panelRecipeId,oname=MEM_NAMES[oid];
+   $("panelTitle").textContent="🧑‍🍳 "+(oid==="chu"?"Recipe Book":oname+"'s Recipe Book");tabs([]);
+   body.innerHTML="<p class='small'>"+(oid==="chu"
+     ?"Chuchee bakes garden crops in the kitchen oven herself — baked goods sell for more than the raw ingredients, fill her up more, and make great gifts. Recipes unlock as she grows their ingredients."
+     :oname+"'s own recipe book — signature recipes plus ones unlocked by gathering ingredients or learning from a similar dish. "+oname+" only cooks recipes unlocked here.")
+     +" ("+RECIPES.filter(r=>recipeUnlockedFor(oid,r)).length+"/"+RECIPES.length+" unlocked)</p>"+
+   RECIPES.map(r=>{const known=recipeUnlockedFor(oid,r);
      const ing=Object.entries(r.ing).map(([id,n])=>{const p=plantById(id);
-       const have=totalCount("chu","produce",id);
+       const have=totalCount(oid,"produce",id);
        return `<span style="color:${have>=n?"#7ee08a":"#ffb347"}">${p.icon} ${p.name} ${have}/${n}</span>`;}).join(" · ");
-     return `<div class="shopitem"><div class="ic">${known?r.icon:"❔"}</div><div class="inf">
-       <div class="nm">${known?r.name:"??? Recipe"}</div>
-       <div class="ds">${known?r.desc+"<br>"+ing+"<br>Stall sells 🪙"+stallPrice(r.id)+" today (raw 🪙"+Object.entries(r.ing).reduce((t,[id,n])=>t+stallPrice(id)*n,0)+") · +"+r.hunger+" hunger · owned "+totalCount("chu","products",r.id)
-         :"Grow "+Object.keys(r.ing).map(id=>plantById(id).seasons.join("/")+" crops").join(" / ")+" to discover this one."}</div></div>
+     return `<div class="shopitem" style="${known?"":"opacity:.45;filter:grayscale(1)"}"><div class="ic">${known||oid!=="chu"?r.icon:"❔"}</div><div class="inf">
+       <div class="nm">${known?r.name:oid==="chu"?"??? Recipe":"🔒 "+r.name}</div>
+       <div class="ds">${known?r.desc+"<br>"+ing+"<br>Stall sells 🪙"+stallPrice(r.id)+" today (raw 🪙"+Object.entries(r.ing).reduce((t,[id,n])=>t+stallPrice(id)*n,0)+") · +"+r.hunger+" hunger · owned "+totalCount(oid,"products",r.id)
+         :oid==="chu"?"Grow "+Object.keys(r.ing).map(id=>plantById(id).seasons.join("/")+ " crops").join(" / ")+" to discover this one."
+         :"🔒 Locked — "+oname+" unlocks this by gathering its ingredients ("+ing+") or learning from a similar dish."}</div></div>
        ${known&&r.seasons?`<span class="ds">${recipeInSeason(r)?"🌿 In season ("+r.seasons.join("/")+")":"🔒 Seasonal: "+r.seasons.join("/")+" only"}</span>`:""}
-       ${known&&canBake(r)?`<span class="ds">♨️ She can bake this herself!</span>`:""}</div>`;}).join("");}
+       ${known&&canBake(r,oid)?`<span class="ds">♨️ ${oid==="chu"?"She":oname} can bake this!</span>`:""}</div>`;}).join("");}
  else if(panelKind==="inv"){$("panelTitle").textContent="🎒 Inventory";tabs([]);
    let h="<div class='grid2'>";
    const card=(ic,nm,ct)=>`<div class="card">${ic} <b>${nm}</b><br>× ${ct}</div>`;
@@ -8943,7 +8982,8 @@ function npcCook(npc,secs=25,line,done){
  if(st.travel)return null; // still walking there: cook on arrival
  // bake from their own fridge/carried produce when a recipe is
  // possible — no ingredients, no conjured dish (nick: nothing faked)
- const r=RECIPES.find(rc=>recipeInSeason(rc)&&Object.entries(rc.ing)
+ recipeIngredientUnlockCheck(npc.id);
+ const r=RECIPES.find(rc=>recipeUnlockedFor(npc.id,rc)&&recipeInSeason(rc)&&Object.entries(rc.ing)
    .every(([id,n])=>totalCount(npc.id,"produce",id)>=n));
  if(!r){st.cookDish=null;if(done)done(null);return false;}
  st.cookDish=r;
@@ -8975,6 +9015,7 @@ function npcCook(npc,secs=25,line,done){
        npcSay(npc.id,"Ding! "+r.icon+" "+r.name+" ready!",3.2);
        hearts(st.x,st.y-130,6,"✨",st.room);}
      log(npc.name+" cooked "+r.name+" 🍳",npc.id);
+     learnFromCooking(npc.id,r);
      logAct(npc.id,"eat",npc.name+" ate "+r.name+" "+r.icon,45);
      save();
      fridgePutAwayCarried(npc.id,()=>{if(done)done(r);});
@@ -13633,7 +13674,7 @@ const TAPZONES={
  living:[{r:()=>furnRect("living","couch"),info:true,fn:()=>toast("Chu's couch 🛋️")},
          {r:()=>furnRect("living","bookshelf"),info:true,fn:()=>toast("Her bookshelf 📖")},
          {r:()=>furnRect("living","flower pot"),info:true,fn:()=>{const[hx,hy]=fp("living","flower pot",360,540);say("My flower! 🌸");hearts(hx,hy,5,"🌸","living");}}],
- kitchen:[{r:()=>furnRect("kitchen","stove counter"),info:true,fn:()=>openPanel("recipes")},
+ kitchen:[{r:()=>furnRect("kitchen","stove counter"),info:true,fn:()=>openRecipePanel("chu")},
           {r:()=>furnRect("kitchen","fridge"),info:true,fn:()=>openFridgePanel("chu")},
           {r:()=>furnRect("kitchen","food bowl"),info:true,fn:()=>say("My bowl! 🥣")}],
  bathroom:[{r:()=>furnRect("bathroom","tub"),info:true,fn:()=>say("Bubble bath later! 🫧")},{r:()=>furnRect("bathroom","toilet"),info:true,fn:()=>say("Privacy please! 🚪")}],
@@ -13706,10 +13747,13 @@ cv.addEventListener("pointerdown",e=>{
        toast(pl?(pl.withered?"🥀 Withered — "+NPCS.find(n=>n.id===fid).name+" will retill it"
          :plantById(pl.id).icon+" "+plantById(pl.id).name+" · stage "+(growthStage(pl)+1)+"/4 · watered "+(pl.waterCount||0)+"/2 today")
          :"Empty plot 🌱");return;}}}
- // tap a villager's fridge: contents toast
+ // tap a villager's fridge/stove: their contents / their recipe book
  if(friendSubOf(viewRoom)==="kitchen"){const fr=furnRect(viewRoom,"fridge");
     if(fr&&p.x>=fr[0]&&p.x<=fr[0]+fr[2]&&p.y>=fr[1]&&p.y<=fr[1]+fr[3]){
-   openFridgePanel(friendIdOf(viewRoom));return;}}
+   openFridgePanel(friendIdOf(viewRoom));return;}
+   const stv=furnRect(viewRoom,"stove counter");
+    if(stv&&p.x>=stv[0]&&p.x<=stv[0]+stv[2]&&p.y>=stv[1]&&p.y<=stv[1]+stv[3]){
+   openRecipePanel(friendIdOf(viewRoom));return;}}
  // tap NPC (drawn sprite rect at NPC_SCALE + name)
  for(const npc of NPCS){const st=npcState[npc.id],ns=NPC_SCALE[npc.id]||0.85;
    if(st.room===viewRoom&&Math.abs(p.x-st.x)<=22*ns+6&&p.y>st.y-(FIGH*ns+12)&&p.y<st.y+30){
