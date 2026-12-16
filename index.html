@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.54";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.55";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -140,7 +140,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.54";
+const W=420,H=760,VERSION="1.35.55";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -761,6 +761,8 @@ function craftTick(dt){
    "I wish our town had a central community kitchen for everyone to share meals");
    registerWishFulfilled("craft-stall",
     "A kite repair shop would be amazing! I wish our town had a dedicated craft");
+   registerWishFulfilled("reading-nook",
+    "I wish our town had a cozy reading nook 📖");
   }catch(e){}}
  if(craftJob){
   const job=craftJob,who=job.who,cr=craftById(job.craft),a=actorOf(who);
@@ -1604,23 +1606,27 @@ function bizCustomerEntry(kind){return bizOpen(kind)&&!bizClosingSoon(kind);}
 function actorBizId(actor){try{if(actor===chu)return"chu";
  for(const n of NPCS)if(npcState[n.id]===actor)return n.id;}catch(e){}return null;}
 function bizCanEnter(room,actor){const b=BIZ_ROOMS[room];if(!b)return true;
+ if(room==="library")return true; // reading nook: building open 24/7 (nick, Dec 16); only Juniper's rental desk keeps 8 AM-4 PM
  if(!bizOpen(room))return false;
  return actorBizId(actor)===b.staff||!bizClosingSoon(room);}
-function bizClosedToast(room){toast("🔴 "+BUSINESS_HOURS[room].name+
+function bizClosedToast(room){if(room==="library"){
+  toast("📖 Reading nook open 24/7 — book rentals 8 AM–4 PM");return;}
+ toast("🔴 "+BUSINESS_HOURS[room].name+
  " is closed — hours "+BUSINESS_HOURS[room].label);}
 const SHOP_COUNTER_SPOT=[300,386]; // Bramble's staffed spot at the counter
 const BANK_COUNTER_SPOT=[210,386]; // Penny's staffed spot at the teller counter
 const LIBRARY_COUNTER_SPOT=[210,386]; // Juniper's staffed spot at the library counter
 function drawBizSign(kind,cx,y,w=92){const open=bizOpen(kind),b=BUSINESS_HOURS[kind];
+ const nook=kind==="library"&&!open; // building open for the nook, desk closed
  // OPEN = green sign + green circle; CLOSED = red sign + red circle (nick)
- rr(cx-w/2,y-9,w,18,9,open?"#2f7d4c":"#a83a3a");
+ rr(cx-w/2,y-9,w,18,9,(open||nook)?"#2f7d4c":"#a83a3a");
  ctx.strokeStyle="#fff8ec";ctx.lineWidth=1.6;
  ctx.beginPath();ctx.roundRect(cx-w/2,y-9,w,18,9);ctx.stroke();
  ctx.fillStyle="#ffffff";ctx.font="bold 10.5px sans-serif";
- const txt=(open?"OPEN ":"CLOSED ")+b.label.replace(" AM","").replace(" PM","");
+ const txt=nook?"NOOK 24/7":(open?"OPEN ":"CLOSED ")+b.label.replace(" AM","").replace(" PM","");
  const tw=ctx.measureText(txt).width;
  ctx.beginPath();ctx.arc(cx-tw/2-2,y,4.6,0,7);
- ctx.fillStyle=open?"#35d05a":"#ff3b30";ctx.fill();
+ ctx.fillStyle=(open||nook)?"#35d05a":"#ff3b30";ctx.fill();
  ctx.strokeStyle="#ffffff";ctx.lineWidth=1.4;ctx.stroke();
  ctx.fillStyle="#ffffff";ctx.fillText(txt,cx+7,y+1);}
 const WIND_LINES={chu:["Getting sleepy… almost bedtime. 🌙","*yawn* Time to wind down… 💙","Bedtime soon — cozy time. 🌙"],
@@ -2687,6 +2693,15 @@ const LIBRARY_BOOKS=[
  {id:"garden-spells",title:"Garden Spells for Beginners",icon:"🌱"},
  {id:"deer-in-the-pines",title:"The Deer in the Pines",icon:"🦌"}];
 const LIBRARY_READ_SPOTS=[[144,548],[276,548],[144,448],[276,448]];
+/* Reading nook (Mochi's wish, nick approved Dec 16): cozy corner
+   inside the Paw Library, open 24/7. Armchairs/lamp/bookshelf are
+   movable furniture; read spots follow the chairs. */
+function nookReadSpots(){
+ const spots=[];
+ for(const label of["nook armchair","nook armchair 2"]){
+  const r=furnRect("library",label,true);
+  if(r)spots.push([r[0]+r[2]/2,r[1]+r[3]+12]);} // feet at chair front, clear of collider padding
+ return spots.length?spots:LIBRARY_READ_SPOTS;}
 const LIBRARY_LOAN_DAYS=7;
 function libraryState(){S.library=S.library||{borrowed:{},lastVisit:{}};
  S.library.borrowed=S.library.borrowed||{};
@@ -2714,7 +2729,8 @@ function borrowBook(id){ // at the counter, during hours only
  log(CHARNAME[id]+" borrowed "+book.icon+" \""+book.title+
    "\" from the Paw Library — due "+dueLabel(rec.dueAt)+" 📚",id);
  return{book,...rec};}
-function returnBook(id){
+function returnBook(id){ // rental desk transaction: Juniper's hours only
+ if(!bizOpen("library"))return null;
  const rec=borrowedBook(id);if(!rec)return null;
  const room=id==="chu"?chu.room:(npcState[id]||{}).room;
  if(room!=="library")return null;
@@ -2742,7 +2758,12 @@ function libraryVisitScene(id,done){
    if(who==="chu")say(text,3.6);else npcSay(who,text,3.6);};
  let action=null;
  const held=borrowedBook(id);
- if(held&&(libraryDueSoon(id)||(held.progress||0)>=100||Math.random()<0.35)){
+ const rentalOpen=bizOpen("library");
+ if(!rentalOpen){action="nook";
+   sayAs(id,pick(["Reading nook time — my favorite corner. 📖💙",
+     "The nook lamp is on. Perfect. 📖🛋️",
+     "Desk's closed, but the nook is always open. 📚🌙"]));}
+ else if(held&&(libraryDueSoon(id)||(held.progress||0)>=100||Math.random()<0.35)){
    sayAs(id,pick(LIBRARY_LINES.return));
    const res=returnBook(id);action="return";
    if(res&&juniperHere)setTimeout(()=>{
@@ -2764,7 +2785,12 @@ function libraryVisitScene(id,done){
  // settle at a reading table for a while, borrowed book or library copy
  setTimeout(()=>{
    if(actor.room!=="library"||!isConscious(id)){if(done)done();return;}
-   const spot=pick(LIBRARY_READ_SPOTS);
+   const nookSpots=nookReadSpots().filter(sp=>
+     ![chu,...NPCS.map(n=>npcState[n.id])].some(a=>a&&a!==actor&&
+       a.room==="library"&&Math.hypot(a.x-sp[0],a.y-sp[1])<34));
+   const spot=(!rentalOpen||Math.random()<0.6)&&nookSpots.length
+     ?pick(nookSpots):pick(LIBRARY_READ_SPOTS);
+   const inNook=nookSpots.includes(spot);
    const settle=()=>{
      if(actor.room!=="library"){if(done)done();return;}
      actor.face="front";
@@ -2779,7 +2805,7 @@ function libraryVisitScene(id,done){
      hearts(actor.x,actor.y-116,5,"📖",actor.room);
      logAct(id,"library-read",CHARNAME[id]+" read "
        +(b2?"\""+b2.title+"\" ("+Math.round(bk2.progress)+"%) ":"")
-       +"at a table in the Paw Library 📖📚",720);
+       +(inNook?"in the reading nook 🛋️📖":"at a table in the Paw Library 📖📚"),720);
      if(lines.length>=2&&allConscious([...new Set(lines.map(l=>l.who))]))
        logConversation(lines,"Paw Library",false,"the library");
      setTimeout(()=>{if(done)done();},8500);};
@@ -2791,12 +2817,13 @@ function libraryVisitScene(id,done){
        clearInterval(w);settle();}},400);}
  },action?3600:600);}
 function chuLibraryTrip(){
- if(!bizCustomerEntry("library"))return false; // closed / closing: no entry
- if(S.sleeping||isBedtime()||isStorm()||chu.travel||chu.libraryTrip)return false;
+ if(S.sleeping||isStorm()||chu.travel||chu.libraryTrip)return false;
+ if((isBedtime()||isWindDown())&&!lateActive("chu"))return false;
  const origin=["library","libraryrow","easttown","bank","ar"].includes(chu.room)
    ?"living":chu.room;
  chu.libraryTrip=true;busy(4);
- say(borrowedBook("chu")&&libraryDueSoon("chu")
+ say(!bizOpen("library")?"Reading nook time! 📖🛋️"
+   :borrowedBook("chu")&&libraryDueSoon("chu")
    ?"My book's due soon — to the Paw Library! 📚"
    :"Library time! I wonder what Juniper recommends 📚🦌",3.6);
  chuGo("library",ROOMS.library.spots.counter,()=>{
@@ -2808,14 +2835,15 @@ function chuLibraryTrip(){
  return true;}
 function npcLibraryTrip(npc){
  const st=npcState[npc.id];
- if(npc.id==="juniper"||onDuty(npc.id))return false; // staff stay at counters
- if(!bizCustomerEntry("library"))return false;
- if(st.travel||st.libraryTrip||isBedtime()||isWindDown()||isStorm())return false;
+ if(onDuty(npc.id))return false; // staff stay at counters (Juniper may nook-read off duty)
+ if(st.travel||st.libraryTrip||isStorm())return false;
+ if((isBedtime()||isWindDown())&&!lateActive(npc.id))return false;
  if(st.cookUntil>now()||st.eatUntil>now()||now()<st.visitUntil)return false;
  if(!isConscious(npc.id))return false;
  st.libraryTrip=true;st.visitUntil=now()+180000;
  if(st.room===chu.room)npcSay(npc.id,
-   borrowedBook(npc.id)&&libraryDueSoon(npc.id)
+   !bizOpen("library")?"Reading nook time! 📖🛋️"
+   :borrowedBook(npc.id)&&libraryDueSoon(npc.id)
    ?"My book's due — to the Paw Library! 📚":"Library time! 📚🦌",3.4);
  npcGo(npc,"library",ROOMS.library.spots.counter,()=>{
    libraryVisitScene(npc.id,()=>{
@@ -2828,11 +2856,12 @@ function npcLibraryTrip(npc){
  },{purpose:"Paw Library"});
  return true;}
 let libraryT=40;
-function libraryTick(dt){ // villagers visit the library during hours
+function libraryTick(dt){ // rentals 8-4; reading nook visits any waking hour
  libraryT-=dt;if(libraryT>0)return;libraryT=rnd(180,300);
- if(!bizCustomerEntry("library")||isStorm()||isBedtime()||isWindDown())return;
+ if(isStorm()||isBedtime()||isWindDown())return;
  const cand=NPCS.filter(n=>!onDuty(n.id)&&isConscious(n.id)&&!committed(n.id)&&
-   (libraryDueSoon(n.id)||now()-(libraryState().lastVisit[n.id]||0)>6*3600*1000));
+   ((bizOpen("library")&&libraryDueSoon(n.id))||
+    now()-(libraryState().lastVisit[n.id]||0)>6*3600*1000));
  if(cand.length)npcLibraryTrip(pick(cand));}
 /* pick a basket of surplus: keep a small reserve unless coins are low */
 function planBasket(who,produce,products,coins){
@@ -2979,7 +3008,9 @@ function applyDecay(){
  while(cursor<t){
    const step=Math.min(30,(t-cursor)/60000);cursor+=step*60000;
    const h=etHourAt(cursor);
-   const asleep=offline?scheduledSleep(h):(S.sleeping||scheduledSleep(h));
+   const asleep=(offline?scheduledSleep(h):(S.sleeping||scheduledSleep(h)))
+     &&!(lateState().active&&lateState().active.ids.includes("chu")
+       &&cursor<lateState().active.until);
    const awakeM=asleep?0:step, asleepM=asleep?step:0;
    const eff=awakeM+asleepM*0.08; // sleep: decay dramatically slower
    n.hunger=clamp(n.hunger-eff*0.14,5,100);
@@ -3009,7 +3040,9 @@ function applyDecay(){
       villager = bedtime hours or a power nap (no noon nap). */
    for(const npc of NPCS){const v=ensureVillagerNeeds(S.villagers[npc.id]);
      let st=null;try{st=npcState[npc.id];}catch(e){} // npcState is declared later (TDZ): typeof would throw on first load
-     const vAsleep=(h>=22||h<6)||!!(st&&(st.powerNapUntil>now()||st.sleeping));
+     const vAsleep=(((h>=22||h<6)||!!(st&&(st.powerNapUntil>now()||st.sleeping)))
+       &&!(lateState().active&&lateState().active.ids.includes(npc.id)
+         &&cursor<lateState().active.until));
      const vAwake=vAsleep?0:step,vSleep=vAsleep?step:0;
      const vEff=vAwake+vSleep*0.08;
      v.hunger=clamp(v.hunger-vEff*0.14,5,100);
@@ -3159,8 +3192,9 @@ const ROOMS={
  library:{indoor:true,colliders:[[50,300,320,56,"library counter"],
    [16,420,64,120,"bookshelf"],[340,420,64,120,"bookshelf"],
    [104,470,80,52,"reading table"],[236,470,80,52,"reading table"],
-   [28,612,70,54,"reading chair"],[322,612,70,54,"reading chair"],
-   [34,566,30,40,"plant"],[356,566,30,40,"plant"]],
+   [34,566,30,40,"plant"],[356,566,30,40,"plant"], // corner armchairs are decor (no collider) so the nook stays reachable
+   [176,540,68,40,"nook bookshelf"],[196,592,28,48,"nook lamp"],
+   [116,600,64,56,"nook armchair"],[240,600,64,56,"nook armchair 2"]],
    spots:{counter:[210,425],read:[144,548]}},
  park:{indoor:false,colliders:[[63,330,14,58,"tree-1"],[343,330,14,58,"tree-2"],[205,300,10,42,"tree-3"],[158,558,104,37,"bench"],[279,601,112,68,"pond"],
    /* Corner bushes collide at their core only, and the park fences
@@ -3240,6 +3274,7 @@ const FURN_LABELS=new Set(["couch","bookshelf","coffee table","fireplace",
  "floor lamp","dog bed","flower pot","TV console","fridge","stove counter",
  "table","food bowl","tub","toilet","sink","bed","dresser","slippers",
  "shop counter","ledger desk","library desk",
+ "nook armchair","nook armchair 2","nook lamp","nook bookshelf",
  "christmas tree","birthday table","party trash bin"]);
 /* Outdoor movable pieces (nick, Dec 16: "move everything outside
    like I can inside") — stalls, benches, lamps, signs, trees,
@@ -3732,13 +3767,13 @@ function setFollow(id){followTarget=id;followChu=(id==="chu");followClosedToaste
  const a=followActor();if(!a)return;
  if(a.room==="ar"){viewRoom="ar";updateHUD();return;}
  if(viewRoom==="ar")exitAR();
- if(BIZ_ROOMS[a.room]&&!bizOpen(a.room)){bizClosedToast(a.room);viewRoom=BIZ_ROOMS[a.room].outside;}
+ if(a.room!=="library"&&BIZ_ROOMS[a.room]&&!bizOpen(a.room)){bizClosedToast(a.room);viewRoom=BIZ_ROOMS[a.room].outside;}
  else viewRoom=a.room;
  updateHUD();}
 function followTick(){if(!followTarget)return;const a=followActor();if(!a)return;
  if(a.room===viewRoom)return;
  if(a.room==="ar"){viewRoom="ar";updateHUD();return;}
- if(BIZ_ROOMS[a.room]&&!bizOpen(a.room)){ // closed: camera waits outside, toast once
+ if(a.room!=="library"&&BIZ_ROOMS[a.room]&&!bizOpen(a.room)){ // closed: camera waits outside, toast once
    if(followClosedToasted!==a.room){bizClosedToast(a.room);followClosedToasted=a.room;}
    if(viewRoom!==BIZ_ROOMS[a.room].outside){viewRoom=BIZ_ROOMS[a.room].outside;updateHUD();}
    return;}
@@ -3768,7 +3803,7 @@ function validateActorPos(actor,homeRoom){
  if(!actor||actor.room==="ar")return;
  if(!ROOMS[actor.room]){actor.room=homeRoom;actor.x=210;actor.y=560;actor.path=[];actor.travel=null;}
  const biz=BIZ_ROOMS[actor.room];
- if(biz&&!bizOpen(actor.room)){ // closed = nobody inside, even on load
+ if(biz&&actor.room!=="library"&&!bizOpen(actor.room)){ // closed = nobody inside, even on load (library nook open 24/7)
    actor.room=biz.outside;actor.path=[];actor.travel=null;
    const[fx,fy]=nearestFree(actor.room,biz.outsideSpot[0],biz.outsideSpot[1]);
    actor.x=fx;actor.y=fy;return;}
@@ -3936,7 +3971,8 @@ function goRoom(room,x=210,y=560){endFishing("chu");cancelTravel(chu);chu.room=r
  viewRoom=room;followTarget="chu";followChu=true;updateARBar();save();}
 // nick browsing: camera ONLY. Chu and every villager stay exactly put.
 function browseRoom(room){
- if(BIZ_ROOMS[room]&&!bizOpen(room)){bizClosedToast(room);return;} // camera stays out when closed (nick)
+ if(room==="library"&&!bizOpen(room))bizClosedToast(room); // nook open 24/7, rentals 8-4
+ else if(BIZ_ROOMS[room]&&!bizOpen(room)){bizClosedToast(room);return;} // camera stays out when closed (nick)
  followTarget=null;followChu=false; // browsing elsewhere stops FOLLOW
  sendAllGuestsHome();exitAR();
  if(chu.room==="ar"){ // leaving AR hangout: she heads back home
@@ -4206,7 +4242,7 @@ function bizExitActor(id,room){const b=BIZ_ROOMS[room];
   :"Closing time — heading out! 💙",3.4);
  npcGo(npc,npc.home,[240,470],null,{purpose:"leaving "+room+" at close"});}
 function bizCloseTick(dt){bizSweepT-=dt;if(bizSweepT>0)return;bizSweepT=1;
- for(const room of["shop","bank","library"]){const b=BIZ_ROOMS[room],
+ for(const room of["shop","bank"]){const b=BIZ_ROOMS[room], // library exempt: nook open 24/7
    open=bizOpen(room),soon=bizClosingSoon(room);
   if(soon&&bizAnnounced[room]!==etDay()){bizAnnounced[room]=etDay();
    const staff=npcState[b.staff];
@@ -5303,7 +5339,8 @@ const TV_ACCEPT=["Yes! I call player two — beat your score! 🎮",
 function startTvGame(force,opts={}){
  if(tvGame||storyNight||bandPerf||bandForming||snowFight||birthdayParty)
   return false;
- if(isBedtime()||isWindDown()||S.sleeping||isNapTime())return false;
+ if(!opts.late&&(isBedtime()||isWindDown()||S.sleeping||isNapTime()))return false;
+ if(opts.late&&(S.sleeping||isNapTime()))return false;
  const s=tvState(),h=etParts().hour+etParts().minute/60;
  if(!force){
   if(h<9||h>20.5)return false;
@@ -5326,7 +5363,7 @@ function startTvGame(force,opts={}){
  const game=opts.game&&TV_GAMES[opts.game]?opts.game
   :pick(Object.keys(TV_GAMES));
  const room=host==="chu"?"living":NPCS.find(n=>n.id===host).home;
- tvGame={host,partner,game,room,stage:partner?"invite-go":"solo-talk",
+ tvGame={host,partner,game,room,late:!!opts.late,stage:partner?"invite-go":"solo-talk",
   startedAt:now(),stageAt:now(),nextAt:0,line:0,spoken:[],
   scores:[null,null],turn:0,sim:null,skill:{},reactAt:0};
  tvGame.skill[host]=0.45+Math.random()*0.45;
@@ -5496,7 +5533,7 @@ function tvTick(dt){
  if(tvGame){
   const f=tvGame,ids=[f.host,f.partner].filter(Boolean);
   // graceful interruption: sleepers never play, needs come first
-  if(isBedtime()||isWindDown()
+  if(((isBedtime()||isWindDown())&&!(f.late&&ids.every(id=>lateActive(id))))
    ||ids.some(id=>!isConscious(id)||urgentNeed(id)||onDuty(id))){
    tvCancel("life called them away");return;}
   for(const id of ids){const a=actorOf(id);
@@ -6851,7 +6888,9 @@ function drawLightingOverlay(room){
    for(const wx of[120,210,300])drawGlow(wx,330,52,"255,205,120",.42);
    for(const wx of[49,149])drawGlow(wx,614,40,"255,205,120",.38); // Penny's / Juniper's windows
  }else if(room==="library"){
-   if(L.lampsOn){lamp(210,300,170,.5);lamp(144,440,90,.4);lamp(276,440,90,.4);}
+   if(L.lampsOn){lamp(210,300,170,.5);lamp(144,440,90,.4);lamp(276,440,90,.4);
+    if(!furnGone("library","nook lamp")){
+     const[nx,ny]=fp("library","nook lamp",210,596);lamp(nx,ny,96,.52);}}
  }else if(room==="bank"){
    if(L.lampsOn){lamp(210,300,170,.5);lamp(120,430,90,.4);lamp(300,430,90,.4);}
  }else if(room==="park"){
@@ -8154,6 +8193,41 @@ function drawRoom(){
      ctx.fillStyle=lit?"#ffe6a3":"#cfdde8";ctx.fill();
      ctx.strokeStyle="#3a4452";ctx.lineWidth=1.8;ctx.stroke();
      if(lit)drawGlow(tx+40,446,52,"255,214,130",.4);});
+   // reading nook (Mochi's wish): rug, low bookshelf, lamp, armchairs
+   {const[rax,ray]=furnOff("library","nook armchair");
+    const[rbx,rby]=furnOff("library","nook armchair 2");
+    ctx.beginPath();ctx.ellipse(210+(rax+rbx)/2,642+(ray+rby)/2,104,44,0,0,7);
+    ctx.fillStyle="#7a3b4f55";ctx.fill();
+    ctx.strokeStyle="#f5c54255";ctx.lineWidth=3;ctx.stroke();}
+   if(!furnGone("library","nook bookshelf")){
+    const[ox,oy]=furnOff("library","nook bookshelf");
+    depthObj(580+oy,()=>{rr(176+ox,540+oy,68,40,5,"#7a4a28");
+     rr(180+ox,544+oy,60,14,3,"#4a2c14");rr(180+ox,562+oy,60,14,3,"#4a2c14");
+     ctx.font="11px serif";ctx.fillText("📕📗📘📙",210+ox,555+oy);
+     ctx.fillText("📘📙📕📗",210+ox,573+oy);
+     rr(186+ox,526+oy,48,16,7,"#5a4632");
+     ctx.fillStyle="#ffe9a8";ctx.font="bold 9.5px sans-serif";
+     ctx.fillText("📖 Nook",210+ox,534+oy);});}
+   if(!furnGone("library","nook lamp")){
+    const[ox,oy]=furnOff("library","nook lamp");
+    depthObj(640+oy,()=>{
+     ctx.strokeStyle="#3a4452";ctx.lineWidth=3.4;
+     ctx.beginPath();ctx.moveTo(210+ox,640+oy);ctx.lineTo(210+ox,606+oy);ctx.stroke();
+     ctx.beginPath();ctx.ellipse(210+ox,642+oy,13,4,0,0,7);
+     ctx.fillStyle="#3a4452";ctx.fill();
+     ctx.beginPath();ctx.moveTo(192+ox,606+oy);ctx.lineTo(228+ox,606+oy);
+     ctx.lineTo(219+ox,586+oy);ctx.lineTo(201+ox,586+oy);ctx.closePath();
+     ctx.fillStyle=lampsOn()?"#ffe6a3":"#e8dcc2";ctx.fill();
+     ctx.strokeStyle="#7a6a4f";ctx.lineWidth=1.8;ctx.stroke();});}
+   for(const[label,ax]of[["nook armchair",116],["nook armchair 2",240]]){
+    if(furnGone("library",label))continue;
+    const[ox,oy]=furnOff("library",label);
+    depthObj(656+oy,()=>{
+     groundShadow(ax+32+ox,660+oy,36);
+     rr(ax+ox,600+oy,64,56,16,"#7a3b4f");rr(ax+7+ox,610+oy,50,36,12,"#96506a");
+     rr(ax-4+ox,622+oy,17,32,9,"#653040");rr(ax+51+ox,622+oy,17,32,9,"#653040");
+     rr(ax+18+ox,618+oy,28,20,7,"#e8b4c4"); // cushion
+     ctx.font="16px serif";ctx.fillText("📖",ax+32+ox,630+oy);});}
    // squashy reading armchairs in the bottom corners
    for(const ax of[28,322])depthObj(666,()=>{
      groundShadow(ax+35,672,38);
@@ -9566,7 +9640,7 @@ function buildDrawer(){
    add("dSuggest",sg.label,()=>{viewChu();suggestToChu(kind);closeDrawer();},"ghost");
  const roomIcon={living:"🏠 ",garden:"🌻 ",town:"🏘️ ",park:"🌳 ",southpark:"🌿 ",comkitchen:"🍲 ",easttown:"🏦 ",bank:"🏦 ",libraryrow:"📚 ",library:"📚 ",ar:"📷 "};
  const roomLabel={living:"Chu's House"};
- for(const r of rooms)add("dRooms",(roomIcon[r]||"🏠 ")+(roomLabel[r]||ROOMNAMES[r])+(r==="garden"&&maturePlots().length?" 🌟"+maturePlots().length+" ready":"")+(r==="ar"&&arDesire().active?" 💙 she wants to hang out!":"")+((r==="bank"||r==="library")&&!bizOpen(r)?" 🔴 closed":""),
+ for(const r of rooms)add("dRooms",(roomIcon[r]||"🏠 ")+(roomLabel[r]||ROOMNAMES[r])+(r==="garden"&&maturePlots().length?" 🌟"+maturePlots().length+" ready":"")+(r==="ar"&&arDesire().active?" 💙 she wants to hang out!":"")+(r==="library"&&!bizOpen(r)?" 📖 nook 24/7":r==="bank"&&!bizOpen(r)?" 🔴 closed":""),
    ()=>{if(r==="ar")enterAR();else browseRoom(r);closeDrawer();},r===viewRoom||(r==="ar"&&arDesire().active)?"pink":"ghost");
  const followBtn=(id,label,img)=>{const b=document.createElement("button");
    b.className="act "+(followTarget===id?"pink":"ghost");
@@ -9797,7 +9871,7 @@ function renderPanel(){
        ${NPCS.map(n=>`<div class="card">${n.emoji} <b>${n.name}</b><br>🏦 Owes 🪙${bankAcct(n.id).debt} · Saved 🪙${bankAcct(n.id).savings}<br>Loans ×${bankAcct(n.id).loans} · Repaid 🪙${bankAcct(n.id).repaid}</div>`).join("")}
       </div>`+
      `<h3 style="color:#ffe9a8">📚 Paw Library (Library Row, east of Bank Row)</h3>
-      <div class="card" style="margin-bottom:6px">Open <b>8 AM–4 PM</b> with Juniper the deer librarian at the counter (${bizStatus("library")}). Chu and the villagers visit to read at the tables and borrow books for a week. Outside hours nobody goes inside — customers leave before close, Juniper leaves at close, and even your camera is turned away.</div>
+      <div class="card" style="margin-bottom:6px">Book rentals <b>8 AM–4 PM</b> with Juniper the deer librarian at the counter (${bizStatus("library")}) — Chu and the villagers borrow books for a week. The <b>reading nook</b> inside (armchairs, lamp, little bookshelf — Mochi's wish, built by nick 💗) is <b>open 24/7</b>: anyone awake can come in any hour to read a borrowed book or a nook book. Juniper leaves the desk at close; the nook lamp stays on.</div>
       <div class="grid2">
        ${["chu",...NPCS.map(n=>n.id)].map(w=>{const b=borrowedBook(w),bk=b?bookById(b.bookId):null;
          return `<div class="card">${w==="chu"?"💙":NPCS.find(n=>n.id===w).emoji} <b>${bankName(w)}</b><br>${bk?bk.icon+" \""+bk.title+"\"<br>Due "+dueLabel(b.dueAt):"No book borrowed"}</div>`;}).join("")}
@@ -10397,6 +10471,7 @@ function enforceBedtime(){
      cancelNpcActivity(st);anchorNpcInBed(npc,st);
      toast("🌙 "+npc.name+" went home to bed");continue;}
    if(st.stormAwakeUntil&&now()<st.stormAwakeUntil)continue; // scared awake, settling
+   if(lateActive(npc.id))continue; // approved late night (TV/nook/sky), 1 AM hard cutoff
    // already asleep: re-anchor silently, never path/stand again
    if(st.sleeping){cancelNpcActivity(st);anchorNpcInBed(npc,st);continue;}
    cancelNpcActivity(st);
@@ -10417,6 +10492,9 @@ function villagerRoutine(){
  const h=etParts().hour;
  if(isBedtime()){enforceBedtime();return;}
  for(const npc of NPCS){const st=npcState[npc.id];
+   if(lateTiredToday(npc.id)&&bizMins()<450){ // sleep-in after late night
+     if(!st.sleeping){st.sleepMemDay=etDay();anchorNpcInBed(npc,st);}
+     continue;}
    if(!(st.powerNapUntil>now()))st.sleeping=false;} // morning: conscious (power naps keep sleeping)
  if(isStorm()||tornadoState()==="warning"||isHailing()){ // storm/hail/tornado: inside, nobody outdoors
    for(const npc of NPCS){const st=npcState[npc.id];
@@ -10467,7 +10545,7 @@ function villagerRoutine(){
        npc.id==="juniper"&&room==="library"?"Time to open the Paw Library! 📚🦌":
        npc.id==="bramble"&&st.room==="shop"?"Paw Shop's closed for today! 🐾🌙":
        npc.id==="penny"&&st.room==="bank"?"Paw Bank's closed for today! 🏦🌙":
-       npc.id==="juniper"&&st.room==="library"?"Paw Library's closed for today! 📚🌙":
+       npc.id==="juniper"&&st.room==="library"?"Rental desk's closed — the nook stays open! 📖🌙":
        h<9?"Morning! I have to tend my garden! 🌻":
        h<17?"I have to open my shop! 🛒":"Time to wander! 💙");
      const target=room==="shop"?SHOP_COUNTER_SPOT:room==="bank"?BANK_COUNTER_SPOT:room==="library"?LIBRARY_COUNTER_SPOT
@@ -10498,6 +10576,147 @@ function villagerRoutine(){
    else if(h>=6&&h<9&&st.mornDay!==etDay()){st.mornDay=etDay();
      logAct(npc.id,"morning-garden",npc.name+" tended the growing room in the morning 🌻💧",1200);
      if(st.room===chu.room)npcSay(npc.id,"Morning! Garden time! 🌻☀️");}}}
+
+/* ---------- late-night extension (nick, Dec 16) ----------
+   The hard 10 PM sleep cap can be broken OCCASIONALLY — never
+   nightly, never two nights in a row for anyone — when villagers
+   want to stay up late for exactly three things: TV gaming
+   together, reading in the library nook, or sky-watching at the
+   park. Personality + energy decide who; hard latest cutoff
+   1:00 AM Eastern, no all-nighters. Energy drains faster while
+   up late, next morning they sleep in until ~7:30 and wake tired
+   (morning coffee fixes it). Once asleep, the sleepers rule is
+   unchanged: non-conscious, silent, no memories. */
+const LATE_CUTOFF_MIN=60; // 1:00 AM Eastern, hard stop
+const LATE_WEIGHTS={
+ tv:{chu:.8,mochi:.7,clover:.9,pip:.8,bramble:.6,penny:.3,juniper:.4},
+ nook:{chu:.6,mochi:.7,clover:.4,pip:.5,bramble:.3,penny:.8,juniper:1},
+ sky:{chu:.8,mochi:.5,clover:.8,pip:1,bramble:.4,penny:.5,juniper:.7}};
+const LATE_LINES={
+ tv:["One more game — bedtime can wait a little! 🎮🌙","Late-night game night! Loser makes cocoa. 🎮"],
+ nook:["The nook lamp is still on… one more chapter. 📖🌙","Reading past bedtime — just this once. 📚"],
+ sky:["Look at those stars… worth staying up for. ✨🌙","Sky-watching past bedtime, just tonight. 🔭"]};
+function lateState(){S.lateNight=S.lateNight||{rolledDay:"",lastById:{},tiredDayById:{},active:null};
+ const L=S.lateNight;L.lastById=L.lastById||{};L.tiredDayById=L.tiredDayById||{};return L;}
+function etDayOffset(days){const q=etParts();
+ const d=new Date(Date.UTC(q.year,q.month-1,q.day+days));
+ return d.getUTCFullYear()+"-"+(d.getUTCMonth()+1)+"-"+d.getUTCDate();}
+const lateMinsToCutoff=(hour,minute)=>hour>=13
+ ?(24-hour)*60-minute+LATE_CUTOFF_MIN
+ :Math.max(0,LATE_CUTOFF_MIN-(hour*60+minute));
+const lateEnergyOf=id=>id==="chu"?S.needs.energy
+ :ensureVillagerNeeds(S.villagers[id]).energy;
+function lateEligible(id){
+ const L=lateState(),today=etDay();
+ if(L.lastById[id]===today||L.lastById[id]===etDayOffset(-1))return false; // never two in a row
+ if(!isConscious(id)||onDuty(id))return false;
+ if(lateEnergyOf(id)<55)return false; // too tired to want it
+ return true;}
+function lateActive(id){const a=lateState().active;
+ return !!(a&&a.ids.includes(id)&&now()<a.until);}
+const lateTiredToday=id=>lateState().tiredDayById[id]===etDay();
+function startLateNight(activity,ids,opts={}){
+ const L=lateState();if(L.active&&now()<L.active.until)return false;
+ ids=(ids||[]).filter(id=>opts.force||lateEligible(id));
+ if(!ids.length)return false;
+ const q=etParts();
+ const durMin=opts.durMin||(120+Math.random()*120); // ~2-4h session
+ const until=Math.min(now()+durMin*60000,
+   now()+lateMinsToCutoff(q.hour,q.minute)*60000); // hard 1 AM cap
+ if(until-now()<20*60000)return false; // too close to cutoff to bother
+ L.active={day:etDay(),activity,ids,until,startedAt:now(),stageAt:0};
+ for(const id of ids)L.lastById[id]=etDay();
+ const names=ids.map(id=>CHAR_NAMES[id]).join(" & ");
+ logAct(ids[0],"late-night",names+" stayed up late "
+   +({tv:"gaming on the TV 🎮🌙",nook:"reading in the nook 📖🌙",
+     sky:"sky-watching at the park ✨🌙"}[activity]),1200,ids);
+ for(const id of ids){
+   if(id==="chu")say(pick(LATE_LINES[activity]),4);
+   else{const st=npcState[id];
+     if(st.room===chu.room)npcSay(id,pick(LATE_LINES[activity]),4);}}
+ lateDispatch();save();return true;}
+function lateDispatch(){
+ const a=lateState().active;if(!a)return;
+ if(a.activity==="tv"){
+   if(!tvGame)startTvGame(true,{host:a.ids[0],
+     partner:a.ids[1]||null,late:true});
+   return;}
+ for(const id of a.ids){
+   const actor=actorOf(id);if(!actor||!isConscious(id))continue;
+   if(a.activity==="nook"){
+     if(actor.room!=="library"&&!actor.travel){
+       if(id==="chu")chuGo("library",ROOMS.library.spots.counter,
+         ()=>libraryVisitScene("chu",null),{purpose:"late-night nook"});
+       else npcGo(NPCS.find(n=>n.id===id),"library",
+         ROOMS.library.spots.counter,
+         ()=>libraryVisitScene(id,null),{purpose:"late-night nook"});}
+     else if(actor.room==="library"&&!actor.path.length
+       &&now()-(a.stageAt||0)>45000){a.stageAt=now();
+       libraryVisitScene(id,null);}}
+   else if(a.activity==="sky"){
+     const spot=[150,620,270][a.ids.indexOf(id)%3];
+     if(actor.room!=="park"&&!actor.travel){
+       if(id==="chu")chuGo("park",[spot,640],()=>{
+         chu.face="back";setPose("sit",20*60);busy(20*60);},
+         {purpose:"late-night sky watching"});
+       else npcGo(NPCS.find(n=>n.id===id),"park",[spot,640],()=>{
+         actor.face="back";npcAnim(actor,"sit",20*60);
+         hearts(actor.x,actor.y-116,5,"✨","park");},
+         {purpose:"late-night sky watching"});}}}}
+function endLateNight(){
+ const L=lateState(),a=L.active;if(!a)return;L.active=null;
+ const tomorrow=etDayOffset(1);
+ for(const id of a.ids){
+   L.tiredDayById[id]=etParts().hour<6?etDay():tomorrow;
+   logAct(id,"late-night-bed",CHAR_NAMES[id]
+     +" finally went to bed after the late night 🌙💤",1200);
+   if(id==="chu"){if(!S.sleeping){say("Okay… really bedtime now. 🌙💤",3.6);
+     chu.pose=null;actSleep("bed","bedtime");}}
+   else{const st=npcState[id];cancelNpcActivity(st);
+     if(st.room===chu.room)npcSay(id,"Okay… really bedtime now. 🌙💤",3.6);
+     npcGo(NPCS.find(n=>n.id===id),friendSub(id,"bed"),[130,480],
+       ()=>anchorNpcInBed(NPCS.find(n=>n.id===id),st),
+       {purpose:"late-night bedtime"});}}
+ save();}
+let lateT=20;
+function lateNightTick(dt){
+ const L=lateState(),q=etParts(),mins=q.hour*60+q.minute;
+ // evening roll, once a day, ~1 night in 5 town-wide
+ if(!L.active&&L.rolledDay!==etDay()&&mins>=20*60+45&&mins<=21*60+20
+    &&!isStorm()){
+   L.rolledDay=etDay();
+   if(Math.random()<0.22){
+     const acts=["tv","nook","sky"].filter(act=>
+       act!=="sky"||["clear","partly"].includes(weatherSkyState()));
+     const activity=pick(acts);
+     const pool=ALL_IDS.filter(id=>lateEligible(id)
+       &&Math.random()<LATE_WEIGHTS[activity][id]);
+     if(pool.length){
+       const ids=pool.slice(0,activity==="tv"?2:3);
+       startLateNight(activity,ids);}}
+   save();}
+ const a=L.active;if(!a)return;
+ if(now()>=a.until||lateMinsToCutoff(q.hour,q.minute)<=0
+    ||(q.hour>=6&&q.hour<13)){endLateNight();return;} // hard cutoff
+ // energy drains faster while up late (~3x normal awake rate)
+ for(const id of a.ids){
+   if(!isConscious(id))continue;
+   if(id==="chu")S.needs.energy=clamp(S.needs.energy-dt*0.003,5,100);
+   else{const v=ensureVillagerNeeds(S.villagers[id]);
+     v.energy=clamp(v.energy-dt*0.003,5,100);}
+   const actor=actorOf(id);
+   if(actor){actor.activityUntil=Math.max(actor.activityUntil||0,now()+120000);
+     if(id!=="chu")actor.visitUntil=Math.max(actor.visitUntil||0,now()+120000);}}
+ lateT-=dt;if(lateT>0)return;lateT=20;
+ lateDispatch(); // keep them at it (next TV round / nook chapter)
+ if(a.activity==="sky"&&Math.random()<0.4){
+   const id=pick(a.ids.filter(x=>isConscious(x)));
+   if(id){const line=pick(["That one's so bright… ✨","Make a wish! 🌠",
+     "The whole sky is awake with us. 🌙"]);
+     if(id==="chu")say(line,3.6);
+     else if(npcState[id].room===chu.room)npcSay(id,line,3.6);
+     hearts(actorOf(id).x,actorOf(id).y-116,4,"✨","park");}}}
+
 /* ---------- dialogue: scripted lines + AI-ready conversations ----------
    Script handles everyday talk instantly and free. When CHAT_API_URL is
    set (Cloudflare Workers AI worker), real AI replies layer on
@@ -10760,6 +10979,49 @@ function chatLogDayCheck(){
      S.chatLogPrev=S.chatLog; // archive yesterday
    S.chatLog={day:today,entries:[]};save();}
  return S.chatLog;}
+/* ---------- wish phrasing parser (nick, Dec 16) ----------
+   A wish-flagged AI exchange does not always say the literal words
+   "I wish" — Mochi's "I think our town needs a cozy reading nook"
+   (Dec 16, 5:19 PM) never reached the Wishes panel/inbox because
+   capture only matched /i wish/. Accept the natural phrasings and
+   extract one clean wish line for the panel + inbox. Only ever
+   applied to exchanges already flagged as a wish, so casual
+   "we need to hurry" talk elsewhere is untouched. */
+const WISH_PATTERNS=[
+ /\bi wish (?:our town|the town|we) had (.+)$/i,
+ /\bwish (?:we|our town|the town) had (.+)$/i,
+ /\bif only (?:we|our town|the town) had (.+)$/i,
+ /\bwhat (?:our town|the town|we) (?:really )?needs? is (.+)$/i,
+ /\bi think (?:our town|the town|we) (?:really )?needs? (.+)$/i,
+ /\bi think ((?:a|an) .+?) would (?:be|help|make)\b.*$/i,
+ /\b(?:our town|the town) (?:really )?needs (.+)$/i,
+ /\bwe (?:really )?need (?!(?:to|you|me|him|her|them|it)\b)(.+)$/i,
+ /\b(?:our town|the town|we) should have (.+)$/i,
+ /\b(?:our town|the town|we) could (?:really )?use (.+)$/i,
+ /\b(?:i|we)(?:'d| would) love ((?:a|an|some) .+)$/i,
+ /\bi wish (?:for )?(.+)$/i];
+function cleanWishText(text){
+ const t=String(text||"").trim();
+ for(const re of WISH_PATTERNS){
+  const m=t.match(re);
+  if(m&&m[1]){
+   let thing=m[1].trim().replace(/[.!]+\s*$/,"").trim();
+   if(thing.length<3)continue;
+   return "I wish our town had "+thing;}}
+ return null;}
+function wishLineOf(lines){
+ for(const l of lines||[]){
+  const clean=cleanWishText(l&&l.text);
+  if(clean)return{who:l.who,text:clean,raw:String(l.text||"")};}
+ return null;}
+function postWishInbox(who,text,reason,at,where){
+ if(!CHAT_API_URL)return;
+ try{fetch(CHAT_API_URL+"/wish",{method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({character:who,text:String(text).slice(0,200),
+     reason:String(reason||"").slice(0,200),
+     timestamp:at||Date.now(),where:where||"Town"})})
+   .catch(()=>{});}catch(e){}}
 function logConversation(lines,where,ai,topic,wish,reason){
  if(!lines||lines.length<2)return false;
  // a conversation with a non-conscious speaker never enters the log
@@ -10774,16 +11036,11 @@ function logConversation(lines,where,ai,topic,wish,reason){
  // Wish inbox: send just the 💡 wish line to the chat worker so Chu can
  // check daily and bring the idea to nick for approval (never auto-built).
  if(wish){
-   const wl=lines.find(l=>/i wish/i.test(l.text));
-   if(!wl)return true; // no real wish line spoken: nothing for the inbox
+   const wl=wishLineOf(lines);
+   if(!wl)return true; // no wish phrasing spoken: nothing for the inbox
    recordWish(wl.who,wl.text,reason,Date.now(),"chat"); // Wishes panel collection
-   if(!CHAT_API_URL)return true;
-   try{fetch(CHAT_API_URL+"/wish",{method:"POST",
-     headers:{"Content-Type":"application/json"},
-     body:JSON.stringify({character:wl.who,text:String(wl.text).slice(0,200),
-       reason:String(reason||"").slice(0,200),
-       timestamp:Date.now(),where:where||ROOMNAMES[chu.room]||"Town"})})
-     .catch(()=>{});}catch(e){}}
+   postWishInbox(wl.who,wl.text,reason,Date.now(),
+     where||ROOMNAMES[chu.room]||"Town");}
  return true;}
 /* ---------- wish fulfilled: everyone thanks nick (nick, Dec 13) ----------
    Each time a wish is fulfilled, the villagers take notice and praise
@@ -10812,8 +11069,11 @@ function wishCollection(){
 function wishNorm(t){return String(t||"").toLowerCase().replace(/[^a-z0-9 ]/g,"").replace(/\s+/g," ").trim();}
 function addWishEntry(e){
  const list=S.wishCollection;
- const dup=list.some(w=>wishNorm(w.text)===wishNorm(e.text)&&
-   Math.abs((w.at||0)-(e.at||0))<36*3600*1000);
+ const _en=wishNorm(cleanWishText(e.text)||e.text);
+ const dup=list.some(w=>{const _wn=wishNorm(cleanWishText(w.text)||w.text);
+   return (_wn===_en||(_wn.length>20&&_en.includes(_wn))||
+     (_en.length>20&&_wn.includes(_en)))&&
+   Math.abs((w.at||0)-(e.at||0))<36*3600*1000;});
  if(dup)return null;
  const entry={id:e.id||("w"+(e.at||Date.now())+"-"+Math.random().toString(36).slice(2,8)),
    who:e.who||null,text:String(e.text||"").slice(0,200),
@@ -10842,11 +11102,18 @@ function backfillWishes(){
  for(const logData of [S.chatLog,S.chatLogPrev]){
    for(const e of (logData&&logData.entries)||[]){
      if(!e.wish)continue;
-     const wl=(e.lines||[]).find(l=>/i wish/i.test(l.text));
+     const wl=wishLineOf(e.lines||[]);
      if(!wl)continue;
      if(addWishEntry({who:wl.who,text:wl.text,reason:e.reason||"",
-       at:e.t||Date.now(),status:"new",seen:false,source:"chatlog"}))
-       changed=true;}}
+       at:e.t||Date.now(),status:"new",seen:false,source:"chatlog"})){
+       changed=true;
+       /* a missed phrasing (no literal "I wish") was never POSTed at
+          log time — send it to the inbox now, exactly once (this
+          branch only runs when the entry is newly added). Literal
+          wishes already POSTed live, so they are not re-sent. */
+       if(!/i wish/i.test(wl.raw))
+         postWishInbox(wl.who,wl.text,e.reason||"",e.t||Date.now(),
+           e.where||"Town");}}}
  if(changed||S.wishCollection.length!==before)save();}
 function recordWish(who,text,reason,at,source){
  try{if(!Array.isArray(S.wishCollection))S.wishCollection=[];
@@ -11032,7 +11299,7 @@ async function playExchange(aId,bId,ctx="greeting",opts={}){
        if(r&&Array.isArray(r.lines)&&r.lines.length>=2){
          const cand=r.lines.slice(0,4).map(l=>({who:l.who,
            text:String(l.text).slice(0,80)}));
-         const wishMissing=aiWish&&!cand.some(l=>/i wish/i.test(l.text));
+         const wishMissing=aiWish&&!wishLineOf(cand);
          if(!linesRepeat(cand)&&!(wishMissing&&attempt===0)){lines=cand;usedAI=true;}
          else mem.lines.push(...cand.map(l=>l.text.slice(0,50)));}
      }catch(e){break;}}}
@@ -11063,7 +11330,7 @@ async function playExchange(aId,bId,ctx="greeting",opts={}){
  const finishExchange=()=>{if(logged)return;logged=true;exchangeBusy=false;
    if(spoken.length>=2){
      logConversation(spoken,ROOMNAMES[(npcState[aId]||{}).room]||ROOMNAMES[chu.room],usedAI,aiTopic,aiWish,wishReason);
-     if(usedAI&&aiWish){const wl=spoken.find(l=>/i wish/i.test(l.text));
+     if(usedAI&&aiWish){const wl=wishLineOf(spoken);
        if(wl)diaryRememberWish(wishKey||wl.text,wishReason||wl.text);}
      remember(aId,"Chatted with "+CHARNAME[bId]+": "+spoken[0].text);
      remember(bId,"Chatted with "+CHARNAME[aId]);
@@ -11195,7 +11462,7 @@ function diaryRememberWish(key,label){
   d.wishes.push({key:String(key||label||"wish").slice(0,80),
     label:String(label||key||"").slice(0,120),day:etDay()});
   diaryPrune(d);if(typeof save==="function")save();}catch(e){}}
-const TOWN_HAS="a Community Kitchen south of the park where everyone brings ingredients, cooks together and shares meals at a long table (Mochi's wish, nick built it), Pip's craft stall in town where villagers craft scarves, bows, plushies, candles and kites and Pip repairs broken kites (Pip's wish, nick built it), TV game consoles with two controllers in every living room (Juice Pong, Wack-a-Mole, Six-Shooter, Lasso Dodge), Mochi's bakery, Clover's flower stand, Pip's toy and gift stand, the Paw Shop, the Paw Bank, the Paw Library, the park with its bandstand and fishing pond, the Town Sell Stall on Bank Row beside Penny's house, home gardens and greenhouses, berry bushes and beehives";
+const TOWN_HAS="a Community Kitchen south of the park where everyone brings ingredients, cooks together and shares meals at a long table (Mochi's wish, nick built it), Pip's craft stall in town where villagers craft scarves, bows, plushies, candles and kites and Pip repairs broken kites (Pip's wish, nick built it), a cozy reading nook inside the Paw Library that is open 24/7 with armchairs and a lamp (Mochi's wish, nick built it; Juniper's book-rental desk still keeps 8 AM-4 PM), TV game consoles with two controllers in every living room (Juice Pong, Wack-a-Mole, Six-Shooter, Lasso Dodge), Mochi's bakery, Clover's flower stand, Pip's toy and gift stand, the Paw Shop, the Paw Bank, the Paw Library, the park with its bandstand and fishing pond, the Town Sell Stall on Bank Row beside Penny's house, home gardens and greenhouses, berry bushes and beehives";
 const JOY_HOOKS={chu:"Chu loves her garden, muffins and fetch",
  mochi:"Mochi loves baking and cozy food",clover:"Clover loves flowers and hopping races",
  pip:"Pip loves songs, kites and the sky",bramble:"Bramble loves his shop and fair prices",
@@ -12468,17 +12735,24 @@ function gardenAuto(){
    bakery sells it; home-brew recipe from coffee beans (Bramble
    stocks beans at the Paw Shop). Villagers sip too. */
 const COFFEE_PRICE=9,COFFEE_ENERGY=25;
-const coffeeHourOK=()=>{const h=etParts().hour;return h>=14&&h<20;};
+const coffeeHourOK=()=>{const h=etParts().hour;
+ return (h>=6&&h<11)||(h>=14&&h<20);}; // morning-after + afternoon; never after 8 PM
 function sipCoffeeChu(line){
+ const tired=lateTiredToday("chu");
  chu.coffeeUntil=now()+6500;setPose("eatmeal",6.5);busy(7);
- sfx("eat",chu.room);say(line||pick(["Coffee time! ☕💙","Mmm, warm mug… ☕","Sip sip… energy coming back! ⚡☕"]),3.6);
- S.needs.energy=clamp(S.needs.energy+COFFEE_ENERGY,0,100);
+ sfx("eat",chu.room);say(line||(tired
+   ?"Late night… coffee will fix it. ☕🌙"
+   :pick(["Coffee time! ☕💙","Mmm, warm mug… ☕","Sip sip… energy coming back! ⚡☕"])),3.6);
+ S.needs.energy=clamp(S.needs.energy+COFFEE_ENERGY+(tired?10:0),0,100);
+ if(tired)logChu("late-night-coffee",
+   "Chu had morning coffee after the late night ☕🌙⚡",1200);
  S.needs.bathroom=clamp(S.needs.bathroom+12,0,100);gainHappy(8);
  S.counts.coffee=(S.counts.coffee||0)+1;
  hearts(chu.x,chu.y-120,6,"☕");log("Chu had coffee ☕ +25% energy");afterCare();}
 function chuCoffee(){
  if(!coffeeHourOK()||S.sleeping||chu.travel||chu.pose)return false;
- if(S.needs.energy>55||!careReady("coffee",6*3600))return false;
+ if(S.needs.energy>(lateTiredToday("chu")?80:55)
+    ||!careReady("coffee",6*3600))return false;
  const r=recipeById("homebrew-coffee");
  if(totalCount("chu","food","coffee")>0){ // already have a cup: kitchen table sip
    say("Energy's dipping… coffee time! ☕",3.2);busy(3);
@@ -12516,12 +12790,17 @@ function villagerCoffeeTick(dt){
  coffeeT-=dt;if(coffeeT>0)return;coffeeT=45;
  if(!coffeeHourOK()||isStorm())return;
  for(const npc of NPCS){const v=S.villagers[npc.id],st=npcState[npc.id];
-   if(v.energy>55||st.travel||st.cookUntil>now()||st.eatUntil>now()
+   if(v.energy>(lateTiredToday(npc.id)?80:55)||st.travel||st.cookUntil>now()||st.eatUntil>now()
       ||now()<st.visitUntil||now()<(v.coffeeCd||0)||onDuty(npc.id))continue; // staff stay at their counters
    v.coffeeCd=now()+6*3600*1000;st.visitUntil=now()+120000;
    const sip=()=>{st.coffeeUntil=now()+6500;npcAnim(st,"flavor",6.5);
      ensureVillagerNeeds(v);
-     v.energy=clamp(v.energy+COFFEE_ENERGY,0,100);
+     const tired=lateTiredToday(npc.id);
+     v.energy=clamp(v.energy+COFFEE_ENERGY+(tired?10:0),0,100);
+     if(tired){logAct(npc.id,"late-night-coffee",npc.name
+       +" had morning coffee after the late night ☕🌙⚡",1200);
+       if(st.room===chu.room)npcSay(npc.id,
+         "Late night… coffee will fix it. ☕🌙",3.6);}
      v.happiness=clamp(v.happiness+8,0,100);
      v.bathroom=clamp(v.bathroom+12,0,100);
      if(st.room===chu.room){npcSay(npc.id,pick(["Coffee! ☕⚡","Mmm, that's the stuff ☕","Sip… awake again! ☕💙"]),3.4);
@@ -12552,7 +12831,7 @@ function selfCare(){
    const kind=S.sleepKind||"power";
    const rested=kind==="power"?n.energy>=POWER_NAP_WAKE_AT
      :kind==="noon"?true // nap window over (2 PM)
-     :kind==="bedtime"?(h>=6&&h<12) // morning after bedtime
+     :kind==="bedtime"?(h>=6&&h<12&&!(lateTiredToday("chu")&&bizMins()<450)) // morning after bedtime (sleep-in after late night)
      :n.energy>=92; // voluntary rest: wake fully rested
    if(rested){
      S.sleeping=false;S.sleepKind=undefined;chu.pose=null;
@@ -12565,11 +12844,12 @@ function selfCare(){
      afterCare();
      if(h>=6&&h<9)setTimeout(()=>{if(!S.sleeping)gardenAuto();},2500);}
    return true;}
- if(isWindDown()&&windDownDay!==etDay()&&chu.room!=="ar"){
+ if(isWindDown()&&windDownDay!==etDay()&&chu.room!=="ar"&&!lateActive("chu")){
    windDownDay=etDay();say(pick(WIND_LINES.chu),4);
    if(!chu.pose&&!chu.path.length)chuGo("bedroom",[210,560],null,{purpose:"wind down"});
    return true;}
- if(isBedtime()&&chu.room!=="ar"&&now()>(chu.awakeGraceUntil||0)
+ if(isBedtime()&&chu.room!=="ar"&&!lateActive("chu")
+    &&now()>(chu.awakeGraceUntil||0)
     &&careReady("bedtime",600)){
    say(pick(["Bedtime… night night, town. 🌙💤","10 o'clock — I have to sleep. 💤"]),3.4);
    chu.pose=null;busy(3);actSleep("bed","bedtime");return true;}
@@ -12595,8 +12875,8 @@ function selfCare(){
    const bk=bankNeeds("chu");
    if(bk&&bizCustomerEntry("bank")&&careReady("bank",6*3600)&&chuBankTrip(bk))return true;}
  // Paw Library: return a due book, borrow a new one, read a while
- if(!isStorm()&&bizCustomerEntry("library")
-    &&(libraryDueSoon("chu")||Math.random()<0.4)
+ if(!isStorm()&&!isBedtime()&&!isWindDown()
+    &&((bizOpen("library")&&libraryDueSoon("chu"))||Math.random()<0.4)
     &&careReady("library",6*3600)&&chuLibraryTrip())return true;
  // foraging: ripe berries/honey nearby -> walk over and pick herself
  if(!isStorm()&&phase()!=="night"&&careReady("forage",3*3600)){
@@ -14842,7 +15122,7 @@ function frameBody(t){
  if(chu.path.length&&!S.sleeping)sfx("step",chu.room);
  stepPhysics(dt);stepBall(dt);
  travelTick(chu,dt,true);
- bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);villagerCareTick(dt);shoppingTick(dt);lowCoinTick(dt);readingTick(dt);moonTick(dt);skyChatterTick(dt);meteorGatherTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);stormBehaviorTick();fishingTick();xmasTick(dt);eventsTick(dt);bandTick(dt);storyTick(dt);tvTick(dt);craftTick(dt);kiteTick(dt);comMealTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);ghTick(dt);
+ bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);villagerCareTick(dt);shoppingTick(dt);lowCoinTick(dt);readingTick(dt);moonTick(dt);skyChatterTick(dt);meteorGatherTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);stormBehaviorTick();fishingTick();xmasTick(dt);eventsTick(dt);bandTick(dt);storyTick(dt);tvTick(dt);lateNightTick(dt);craftTick(dt);kiteTick(dt);comMealTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);ghTick(dt);
  decayT+=dt;if(decayT>20){decayT=0;applyDecay();stormRoll();}
  hudT+=dt;if(hudT>2){hudT=0;updateHUD();checkMatureCrops();}
  xrTick(dt);arGuestsTick(dt); // tracked AR + guests (desires/play/fetch)
