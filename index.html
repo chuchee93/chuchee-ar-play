@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.42";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.48";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -140,7 +140,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.47";
+const W=420,H=760,VERSION="1.35.48";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -8226,14 +8226,19 @@ function roomActions(){
    B("🛏️ Bedroom",()=>{browseRoom(friendSub(fid,"bed"));closeDrawer();});
    B("🌱 Growing room",()=>{browseRoom(friendSub(fid,"grow"));closeDrawer();});
    B("🏘️ Back to town",()=>{browseRoom("town");closeDrawer();});}
+ // Kitchen section is context-sensitive (nick, Dec 16): whichever
+ // house's kitchen is being viewed, Recipe Book + that villager's
+ // fridge button (stove=recipes, fridge=food inventory).
+ const kitchenOwner=r==="kitchen"?"chu":friendSubOf(r)==="kitchen"?friendIdOf(r):null;
+ const kitchenBtns=()=>{if(!kitchenOwner)return;
+   B("🧑‍🍳 Recipe Book",()=>openPanel("recipes"),"gold");
+   B("🧊 "+MEM_NAMES[kitchenOwner]+"'s Fridge",()=>openFridgePanel(kitchenOwner));};
  if(r!==chu.room){ // nick is just looking around: nothing here moves her
-   if(r==="kitchen"){B("🧑‍🍳 Recipe Book",()=>openPanel("recipes"),"gold");
-     B("🎒 Inventory",()=>openPanel("inv"));}
+   kitchenBtns();
    B("💙 Go to Chu ("+ROOMNAMES[chu.room]+")",()=>{viewChu();closeDrawer();},"pink");
    return a;}
  if(S.sleeping){B("☀️ Wake her",()=>wake());return a;}
- if(r==="kitchen"){B("🧑‍🍳 Recipe Book",()=>openPanel("recipes"),"gold");
-   B("🎒 Inventory",()=>openPanel("inv"));}
+ kitchenBtns();
  if(r==="ar"){B("👀 Look around",()=>{startHop(30);
      say(pick(["Ooh, what's that? 👀💙","Your room is so cozy! 🛋️","*sniff sniff* I like it here. 💗",
        "Is that your stuff, nick? 👀","Best room ever. No contest. 💙"]),4);
@@ -8554,7 +8559,7 @@ function buildDrawer(){
  add("dTown","🎒 Inventory",()=>openPanel("inv"));
  add("dTown","💗 Friends",()=>openPanel("friends"),"pink");
  /* Duplicate Recipe Book removed from Town & stuff (nick, Dec 16):
-    it stays in the Kitchen section with Inventory beside it. */
+    it stays in the Kitchen section with Chu's Fridge beside it. */
  add("dTown","📖 Care Book",()=>openPanel("care"));
  add("dTown","🌿 Almanac",()=>openPanel("almanac"));
  const _ev=activeEvent()||todaysEvents()[0];
