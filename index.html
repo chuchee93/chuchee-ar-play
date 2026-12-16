@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.40";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.41";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -34,8 +34,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Chuchee">
-<link rel="manifest" href="manifest.webmanifest?v=1.35.40">
-<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.40" fetchpriority="high">
+<link rel="manifest" href="manifest.webmanifest?v=1.35.41">
+<link rel="preload" as="image" href="assets/loading-bg.jpg?v=1.35.41" fetchpriority="high">
 <link rel="apple-touch-startup-image" href="assets/startup-750x1334.jpg?v=1.35.17" media="(device-width:250px) and (device-height:444px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-828x1792.jpg?v=1.35.17" media="(device-width:276px) and (device-height:597px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
 <link rel="apple-touch-startup-image" href="assets/startup-1125x2436.jpg?v=1.35.17" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3) and (orientation:portrait)">
@@ -140,7 +140,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.40";
+const W=420,H=760,VERSION="1.35.41";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -194,7 +194,12 @@ const FORAGE=[
 {id:"wildberry",name:"Wild Berries",icon:"🫐",sell:18,seasons:["spring","summer","fall"],kind:"forage"},
 {id:"honey",name:"Honey",icon:"🍯",sell:30,seasons:["spring","summer"],kind:"forage"},
 {id:"coffeebeans",name:"Coffee Beans",icon:"🫘",sell:6,seasons:["spring","summer","fall","winter"],kind:"forage"}];
-const plantById=id=>ALLPLANTS.find(p=>p.id===id)||FORAGE.find(p=>p.id===id)||FISH.find(p=>p.id===id);
+const plantById=id=>ALLPLANTS.find(p=>p.id===id)||FORAGE.find(p=>p.id===id)||fishMeta(id);
+/* FISH/fishById are declared later (fishing section); fridge migration
+   runs at load before that, and typeof on a TDZ const throws — so all
+   early fish lookups go through this guarded helper (Dec 15 load crash:
+   a fish in the produce bag killed startup). */
+function fishMeta(id){try{return fishById(id);}catch(e){return undefined;}}
 const FOODS=[
 {id:"muffin",name:"Blueberry Muffin",icon:"🧁",price:12,hunger:35,happy:8},
 {id:"meal",name:"Cozy Meal",icon:"🍲",price:20,hunger:60,happy:5},
@@ -211,7 +216,7 @@ const TOYS=[
 {id:"plush",name:"Plush Pal",icon:"🧸",price:40,happy:12,desc:"Gift it for big friendship."},
 {id:"puzzle",name:"Puzzle Box",icon:"🧩",price:24,happy:10,desc:"Brain-tickling fun."},
 {id:"starball",name:"Starlight Tennis Ball",icon:"🌟",price:0,happy:22,giftOnly:true,desc:"Santa's gift — it glows for evening fetch!"}];
-const SHOPS={mochi:{title:"🥐 Mochi's Bakery",buy:"Fresh-baked treats & drinks",sellMult:id=>["wheat","winterwheat","strawberry","blueberry","frostberry","wildberry","honey"].includes(id)?1.35:(typeof fishById==="function"&&fishById(id))?1.3:1.05},
+const SHOPS={mochi:{title:"🥐 Mochi's Bakery",buy:"Fresh-baked treats & drinks",sellMult:id=>["wheat","winterwheat","strawberry","blueberry","frostberry","wildberry","honey"].includes(id)?1.35:fishMeta(id)?1.3:1.05},
  clover:{title:"🌸 Clover's Flower Stand",buy:"Flowers & flower seeds, incl. rare seasonal",sellMult:id=>FLOWERS.some(f=>f.id===id)?1.5:0.9},
  pip:{title:"🪁 Pip's Toy & Gift Stand",buy:"Toys, books, kites & gifts",sellMult:()=>0.9},
  bramble:{title:"🐾 Paw Shop",buy:"Seeds, tools & supplies",sellMult:()=>1},
@@ -421,7 +426,7 @@ for(const n of NPCS){if(S.friends[n.id]===undefined)S.friends[n.id]=1;
    overflow simply stays carried. Additive save fields only. */
 const FRIDGE_CAP=40;
 const fridgeSpoilDays=(kind,id)=>id==="honey"||id==="coffeebeans"?30
-  :(typeof fishById==="function"&&fishById(id))?2
+  :fishMeta(id)?2
   :kind==="produce"?5:3;
 function fridgeOf(id){S.fridges=S.fridges||{};
  if(!S.fridges[id]||!Array.isArray(S.fridges[id].items))
@@ -432,8 +437,10 @@ const fridgeCount=(id,kind,item)=>fridgeItems(id)
  .filter(l=>l.kind===kind&&l.id===item).reduce((t,l)=>t+l.qty,0);
 const fridgeTotal=id=>fridgeItems(id).reduce((t,l)=>t+l.qty,0);
 function bagOf(id,kind){
- if(id==="chu")return kind==="food"?S.inv.food
-   :kind==="products"?S.inv.products:S.inv.produce;
+ if(id==="chu"){S.inv=S.inv||{};
+   if(kind==="food")return S.inv.food=S.inv.food||{};
+   if(kind==="products")return S.inv.products=S.inv.products||{};
+   return S.inv.produce=S.inv.produce||{};}
  const v=S.villagers[id];
  if(kind==="food"){v.food=v.food||{};return v.food;}
  if(kind==="products"){v.products=v.products||{};return v.products;}
@@ -482,7 +489,7 @@ function carriedFridgeables(id){const out=[];
  for(const kind of["food","products","produce"])
   for(const[item,n]of Object.entries(bagOf(id,kind)))
    if(n>0&&isFridgeable(kind,item)
-     &&!(typeof fishById==="function"&&fishById(item)))
+     &&!fishMeta(item))
     out.push({kind,id:item,qty:n,...itemMeta(kind,item)});
  return out;}
 function migrateFridges(){
@@ -518,7 +525,7 @@ function fridgeContentsText(id){
  return"🧊 "+MEM_NAMES[id]+"'s fridge: "+Object.values(by)
   .map(x=>x.icon+" "+x.name+" ×"+x.qty).join(" · ")
   +" ("+fridgeTotal(id)+"/"+FRIDGE_CAP+")";}
-migrateFridges();
+try{migrateFridges();}catch(e){console.error("fridge migration",e);}
 /* fridge door runtime state (not saved): ownerId -> open-until ms */
 const fridgeDoorOpen={};
 const kitchenRoomOf=id=>id==="chu"?"kitchen":friendSub(id,"kitchen");
@@ -13143,6 +13150,7 @@ function sendCareSnapshot(force){
  setInterval(save,15000);
  sendCareSnapshot(true);setInterval(()=>sendCareSnapshot(false),60000);
  townKey();townSyncNow("open");setInterval(()=>townSyncNow("tick"),120000);
+ try{if(!(S.fridgeV>=1))migrateFridges();}catch(e){console.error("fridge migration retry",e);}
  try{diaryTick(true);}catch(e){}setInterval(()=>{try{diaryTick(false);}catch(e){}},10*60*1000); // town needs diary sampler
  /* Dim/lock/pocket resume (nick, Dec 14): revive without reload.
     RAF chain restarted, clock reset so no dt jump, decay catch-up
