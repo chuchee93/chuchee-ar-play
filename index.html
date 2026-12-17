@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.88";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.89";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -179,7 +179,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.88";
+const W=420,H=760,VERSION="1.35.89";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -2424,13 +2424,7 @@ function fishingTick(){
   return;}
  /* fish in inventory -> physically walk them to the Town Sell Stall
     (nick Dec 15); never an instant/remote sale */
- for(const id of ALL_IDS){const a=actorOf(id);
-  if(!a.pendingFishSale||a.fishing||a.travel||!isConscious(id)
-   ||onDuty(id)||committed(id)||isBedtime()||isWindDown())continue;
-  if(fishCountOf(id)<=0){a.pendingFishSale=false;continue;}
-  const went=id==="chu"?chuSellTrip(true)
-   :npcSellTrip(NPCS.find(n=>n.id===id),true);
-  if(went)a.pendingFishSale=false;}
+ fishDepositTick();
  for(const id of ALL_IDS){const a=actorOf(id);
   if(!a.fishing||a.room!=="park"||a.travel)continue;
   if(now()>=a.fishing.until){const hadFish=fishCountOf(id)>0;endFishing(id);
@@ -12997,6 +12991,83 @@ function npcSellTrip(npc,force){
    },500+items.length*320+500);
  },{purpose:"sell at "+dest.label});
  return true;}
+/* Required fish deposit (nick, Dec 17): caught fish MUST be
+   deposited at the Town Sell Stall before the day is over, so the
+   midnight Greenhaven truck picks them up. Sweep starts at 5 PM
+   (and right after any fishing session ends): ALL fish go — no
+   food-reserve holdback, no 8-item basket cap — solo relaxing is
+   interrupted, wind-down/bedtime do not block the trip (it runs
+   until 11 PM), and it retries until the fish are in the crate.
+   Sleepers are never woken; the 5 PM start is the prevention. */
+const fishTotalOf=id=>FISH.reduce((t,f)=>t+totalCount(id,"produce",f.id),0);
+function fishDepositTrip(id){
+ const a=actorOf(id),stall=sellStall();
+ if(stall.gone||a.sellTrip||a.travel||a.fishing||a.fridgeBusy)return false;
+ const items=[];
+ for(const f of FISH){const n=totalCount(id,"produce",f.id);
+  for(let i=0;i<n;i++)items.push({id:f.id,kind:"produce",icon:f.icon,
+   price:(fishValsOf(id)[f.id]||[])[i]??stallPrice(f.id),where:"stall"});}
+ if(!items.length){a.pendingFishSale=false;return false;}
+ const fromFridge=FISH.filter(f=>fridgeCount(id,"produce",f.id)>0)
+  .map(f=>({kind:"produce",id:f.id,
+    qty:fridgeCount(id,"produce",f.id),icon:f.icon}));
+ if(fromFridge.length){fridgeSeq(id,"take",fromFridge,
+   ()=>fishDepositTrip(id));return true;}
+ a.sellTrip=true;a.carryBasket=items;a.pendingFishSale=false;
+ if(id==="chu")busy(6);else a.visitUntil=Math.max(a.visitUntil||0,now()+150000);
+ const sayAs=t=>{if(id==="chu")say(t,3.8);else npcSay(id,t,3.8);};
+ sayAs("Fish to the Town Sell Stall before the midnight truck! 🎣🧺🚚");
+ const origin=id==="chu"
+  ?(["town","shop","ar"].includes(chu.room)?"living":chu.room)
+  :(NPCS.find(n=>n.id===id).home);
+ const go=id==="chu"
+  ?(room,spot,cb)=>chuGo(room,spot,cb,{purpose:"deposit fish at stall"})
+  :(room,spot,cb)=>npcGo(NPCS.find(n=>n.id===id),room,spot,cb,
+     {purpose:"deposit fish at stall"});
+ go(stall.room,stall.spot,()=>{
+  a.face="back";
+  if(id==="chu")setPose("grab",2.4);else npcAnim(a,"flavor",2.4);
+  items.forEach((it,i)=>setTimeout(()=>{
+    if(a.room===stall.room)hearts(a.x+(i%3-1)*22,a.y-104,1,it.icon,stall.room);
+   },350+i*320));
+  setTimeout(()=>{
+   const produce=id==="chu"?S.inv.produce:S.villagers[id].produce;
+   const products=id==="chu"?S.inv.products:(S.villagers[id].products||{});
+   const res=a.room===stall.room
+     ?executeSale(id,items,produce,products,"Town Sell Stall","stall")
+     :{sold:0,total:0};
+   a.carryBasket=null;a.sellTrip=false;
+   if(res.sold){sayAs("Deposited "+res.sold+" fish — 🪙"+res.total
+      +" when the Greenhaven truck pays at 6 AM 🚚");
+     hearts(a.x,a.y-126,8,"🧺",stall.room);
+     logAct(id,"fish-deposit",CHARNAME[id]+" deposited "+res.sold
+      +" fish at the Town Sell Stall before the midnight truck"
+      +" (🪙"+res.total+" pending) 🎣🧺🚚",720);
+     try{remember(id,CHARNAME[id]+" deposited the day's fish at the"
+      +" Town Sell Stall before the midnight truck.");}catch(e){}}
+   if(fishTotalOf(id)>0)a.pendingFishSale=true; // retry until empty
+   save();updateHUD();
+   go(origin,roomHomeSpot(origin),null);
+  },500+items.length*320+500);});
+ return true;}
+let fishDepositT=5;
+function fishDepositTick(){
+ const h=etParts().hour+etParts().minute/60;
+ for(const id of ALL_IDS){const a=actorOf(id);
+  if(fishTotalOf(id)<=0){a.pendingFishSale=false;continue;}
+  const due=a.pendingFishSale||h>=17; // evening sweep before midnight
+  if(!due||h>=23||h<5)continue;
+  if(!isConscious(id)||a.fishing||a.travel||a.sellTrip||a.fridgeBusy
+     ||onDuty(id)||isStorm()||a.room==="ar")continue;
+  if(committed(id)){
+   // required deposit interrupts solo relaxing/reading; social
+   // commitments finish first, then the sweep retries
+   if(a.couchUntil>now()&&!a.couchPartner
+      &&["relax","read"].includes(a.couchKind))clearCouch(id);
+   else if(h<20.5)continue;
+   else if(a.couchUntil>now()&&!a.bandFrame&&!a.eventSprite)clearCouch(id);
+   else continue;}
+  fishDepositTrip(id);}}
 /* ---------- emergency food: friends feed friends (nick, Dec 12) ----
    Hungry + no food + can't buy (no coins, nothing sellable) is
    never a dead end: she walks to a friend and asks. The friend
