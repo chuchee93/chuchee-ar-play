@@ -178,7 +178,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.78";
+const W=420,H=760,VERSION="1.35.79";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -6846,9 +6846,9 @@ function drawBed(x,y,w,h,blanket="#ff9ec6",blanketD="#e87aa8"){
  groundShadow(x+w/2,y+h+8,w*.56);
  if(!intDraw("int-bedroom-bed",x-8,y-34,w+16,h+48)){
   rr(x,y,w,h,12,blanket);return;}
- /* per-villager blanket tint over the sprite's blanket band */
- ctx.globalAlpha=0.28;rr(x+w*.34,y+h*.30,w*.62,h*.52,14,blanket);
- ctx.globalAlpha=1;ctx.font="15px serif";ctx.fillText("🐾",x+w*.72,y+h*.58);}
+ /* No blanket tint overlay (nick Dec 17): the translucent rectangle
+    read as a ghost over every bed. The detailed bed art's own blanket
+    is the blanket; drawBedCover redraws it opaque over a sleeper. */}
 function drawTeddy(x,y,s=1){
  ctx.fillStyle="#b07a45";
  for(const dx of[-13,13]){ctx.beginPath();ctx.arc(x+dx*s,y-24*s,8*s,0,7);ctx.fill();
@@ -8081,8 +8081,8 @@ function drawRoom(){
        if(furnGone(r,label))return;
        const[ox,oy]=furnOff(r,label),asset=bushAsset(r,label,"int-garden-fence-bush");
        depthObj(318+oy,()=>intDraw(asset,fx+ox,262+oy,68,58));});
-     decorPiece(r,"garden tree 1","int-garden-tree",2,252,86,106,340);
-     decorPiece(r,"garden tree 2","int-garden-tree",332,252,86,106,340);
+     decorPiece(r,"garden tree 1","int-garden-tree",2,252,86,106,620) /* canopy over plots: plots behind (nick Dec 17) */;
+     decorPiece(r,"garden tree 2","int-garden-tree",332,252,86,106,620);
      /* seed shelf = garden bench/shed shelf along the wall (movable rect) */
      if(!furnGone(r,"seed shelf")){const[sox,soy]=furnOff(r,"seed shelf");
        depthObj(286+soy,()=>{ // two shelves flanking the back door
@@ -8145,8 +8145,8 @@ function drawRoom(){
    if(!furnGone(r,"dresser")){const[dx,dy]=fp(r,"dresser",320,280);drawDresser(dx,dy,70,90);}
    if(!furnGone(r,"floor lamp")){const[lx,ly]=fp(r,"floor lamp",349,588);drawFloorLamp(lx,ly);}}
  else if(r==="garden"){drawSky(r);gbaGround([[178,300,64,460],[40,600,340,54]]);
-   decorPiece(r,"garden tree 1","int-garden-tree",330,238,92,124,340);
-   decorPiece(r,"garden tree 2","int-garden-tree",0,244,80,112,340);
+   decorPiece(r,"garden tree 1","int-garden-tree",330,238,92,124,620) /* canopy over plots: marked plot behind tree (nick Dec 17) */;
+   decorPiece(r,"garden tree 2","int-garden-tree",0,244,80,112,620);
    decorPiece(r,"birdbath","int-garden-birdbath",322,640,64,84);
    decorPiece(r,"pond","int-garden-pond",14,664,104,62);
    decorPiece(r,"watering can","int-garden-watering-can-flowers",250,682,76,46);
