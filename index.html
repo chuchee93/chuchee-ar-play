@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.93";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.94";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -179,7 +179,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.93";
+const W=420,H=760,VERSION="1.35.94";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -7222,9 +7222,11 @@ function drawLightingOverlay(room){
        drawLightPool(210+dx,150+len,86,"255,224,150",a*.8);}}
  }else if(outdoor){
    const dark=(1-L.daylight)*.42+(1-L.weatherDim)*.13;
-   if(dark>0.02){ctx.fillStyle=`rgba(12,20,52,${dark})`;ctx.fillRect(0,0,W,H);}
+   /* extended past the world rect so the sky band above the shifted
+      outdoor world gets the same ambient tint — no seam (Dec 17) */
+   if(dark>0.02){ctx.fillStyle=`rgba(12,20,52,${dark})`;ctx.fillRect(-12,-64,W+24,H+64);}
    if(L.warm>.3&&L.alt>-4){ctx.fillStyle=`rgba(255,140,60,${(L.warm-.3)*.20*L.weatherDim})`;
-     ctx.fillRect(0,0,W,H);}
+     ctx.fillRect(-12,-64,W+24,H+64);}
    if(L.alt>2&&L.weatherDim>.8) // clear-day sun wash from the sun's side
      drawGlow(L.sunX,60,300,"255,236,170",.16*L.sunI);
  }
@@ -8002,12 +8004,21 @@ const isWorldRoom=r=>OUTDOOR_AREAS.has(r);
 let camSnap=false;
 function updateCamera(){
  if(!isOutdoorRoom(viewRoom)){camPan.x=0;camPan.y=0;camPan.z=1;return;}
- const z=1.07;camPan.z=z;
+ /* Sky band (nick Dec 17): outdoors zoomed out a touch (1.07->0.99)
+    and the whole area shifted down 26-42px, so ~15% of the screen
+    is open sky above the treeline in every outdoor area (was ~5%
+    when following someone south). The shift never goes below 26px,
+    so the sky band holds even at the south edge; bottom crop stays
+    small (world bottom 778-794 vs 760) and side gaps are ~2px,
+    filled by the sky/grass backdrop — no neighbour-area bleed,
+    separate screens unchanged. Tap/bubble math already runs
+    through camPan, so it follows automatically. */
+ const z=0.99;camPan.z=z;
  const f=(typeof followActor==="function")?followActor():null;
  const a=(f&&f.room===viewRoom)?f:(chu.room===viewRoom?chu:null);
  const tx=a?a.x:W/2,ty=a?a.y-40:H/2;
- const dx=clamp(W/2-tx*z,W-W*z,0);
- const dy=clamp(H/2-ty*z,H-H*z,0);
+ const dx=clamp(W/2-tx*z,0,W-W*z);
+ const dy=clamp(H/2-ty*z,26,42);
  if(camSnap){camPan.x=dx;camPan.y=dy;camSnap=false;return;}
  camPan.x+=(dx-camPan.x)*0.14;camPan.y+=(dy-camPan.y)*0.14;}
 const gbaSway=(x,amp=1)=>Math.sin(performance.now()/620+x*0.045)
@@ -15926,9 +15937,18 @@ function frameBody(t){
  else{depthQueue=[];
    updateCamera();
    if(camPan.z!==1){
-     const[a,b]=skyColors();const g=ctx.createLinearGradient(0,0,0,H);
-     g.addColorStop(0,a);g.addColorStop(0.22,b);g.addColorStop(0.23,"#58b84a");g.addColorStop(1,"#4da83e");
-     ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.save();ctx.translate(camPan.x,camPan.y);ctx.scale(camPan.z,camPan.z);}
+     /* backdrop behind the shifted outdoor world: sky gradient aligned
+        with drawSky's own (same start/end) so the sky band above the
+        world has no seam; grass fills the ~2px side gaps below the
+        horizon. Only this area's sky/grass — no neighbour bleed. */
+     const[a,b]=skyColors();
+     const g=ctx.createLinearGradient(0,camPan.y,0,camPan.y+H*camPan.z);
+     g.addColorStop(0,a);g.addColorStop(1,b);
+     ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+     ctx.fillStyle="#4da83e";
+     ctx.fillRect(0,174,camPan.x+1,H-174);
+     ctx.fillRect(camPan.x+W*camPan.z-1,174,W,H-174);
+     ctx.save();ctx.translate(camPan.x,camPan.y);ctx.scale(camPan.z,camPan.z);}
    drawRoom();} // separate screens: only the viewed area renders
  drawBall();
  // only actors actually in the viewed room are drawn; Chu stays put
