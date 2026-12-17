@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.87";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.88";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -179,7 +179,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.87";
+const W=420,H=760,VERSION="1.35.88";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -2302,10 +2302,9 @@ function reconcileFishItems(id){ // trim item list if fish left another way (coo
   for(let i=items.length-1;i>=0&&items.filter(x=>x.id===f.id).length>have;i--)
    if(items[i].id===f.id)items.splice(i,1);}
  return items;}
-/* catch limit per Eastern day (nick): 5 normally, raised while a
-   villager is struggling so fishing can actually pull them out —
-   8 struggling, 10 severe (food shortage / garden struggle /
-   low coins / repeated struggle memories). */
+/* catch limit per Eastern day (nick, Dec 17): 10 fish per day
+   for everyone, so a full day of fishing for coin can pull a
+   struggling villager out. */
 function fishToday(id){
  if(!S.fishDay||S.fishDay.day!==etDay())S.fishDay={day:etDay(),counts:{}};
  return S.fishDay.counts[id]||0;}
@@ -2361,8 +2360,7 @@ function struggleState(id){
  return{id,score,level:score>=70?"severe":score>=45?"struggling":"ok",
   reasons:[...new Set(reasons)],coins,pending,wallet,food,hunger,
   plots:plots.length,planted,empty,withered,dry,mature,seeds};}
-const fishDailyCap=id=>{const sc=struggleState(id).score;
- return sc>=70?10:sc>=45?8:5;};
+const fishDailyCap=()=>10;
 function fishTempOK(id){
  const t=WX.temp;if(t==null)return true;
  if(t>40)return true;
@@ -13955,15 +13953,57 @@ function urgentBlocker(id,st){
  const v=ensureVillagerNeeds(S.villagers[id]);
  return v.bathroom>=85||v.cleanliness<=25||v.energy<=20
   ||v.health<=25||(v.hunger<=25&&st.food>0);}
+/* Evening observation (nick, Dec 17): they take stock of their
+   situation sooner — in the evening, before it becomes a crisis —
+   and make tomorrow's plan: fish for coin first, craft/sell, then
+   seeds and grow. Watch threshold is lower (30) than the earning
+   threshold (45), so a slide is caught a day early. The plan is
+   saved, remembered, and drives next-day earning priority even if
+   the morning score has eased a little. If the game was closed all
+   evening, a morning check makes the same plan for today. */
+function eveningObserveTick(){
+ const h=etParts().hour+etParts().minute/60;
+ const evening=h>=17&&h<21.5, morning=h>=6&&h<9;
+ if(!evening&&!morning)return;
+ S.eveningPlanDay=S.eveningPlanDay||{};S.nextDayPlan=S.nextDayPlan||{};
+ const stamp=etDay()+(evening?"-eve":"-morn");
+ let changed=false;
+ for(const id of ALL_IDS){
+  if(S.eveningPlanDay[id]===stamp||!isConscious(id))continue;
+  const st=struggleState(id);
+  const watch=st.score>=30||st.wallet<80||st.food<=5
+   ||(st.empty>0&&st.seeds===0&&st.planted<=2);
+  S.eveningPlanDay[id]=stamp;changed=true;
+  if(!watch){if(S.nextDayPlan[id]&&S.nextDayPlan[id].forDay<=etDay())
+    delete S.nextDayPlan[id];continue;}
+  const forDay=evening?etDayOffset(1):etDay();
+  const reason=struggleReasonText(st);
+  S.nextDayPlan[id]={forDay,score:st.score,reasons:st.reasons,
+   madeDay:etDay(),when:evening?"evening":"morning"};
+  const sayAs=t=>{if(id==="chu")say(t,4);else npcSay(id,t,4);};
+  sayAs(evening
+   ?"Taking stock tonight ("+reason+") — tomorrow: fish for coin, craft, seeds. 🎣🌱"
+   :"Taking stock this morning ("+reason+") — today: fish for coin, craft, seeds. 🎣🌱");
+  logAct(id,"evening-plan",CHARNAME[id]+" took stock of their situation ("
+   +reason+") and planned "+(evening?"tomorrow":"today")
+   +": fish for coin first, craft and sell, buy seeds, grow 🎣🌱",720);
+  try{remember(id,CHARNAME[id]+" noticed "+reason+" and planned to fish"
+   +" for coin, craft and sell goods, then buy seeds and grow.");}catch(e){}
+ }
+ if(changed)save();}
 let struggleT=12;
 function struggleEarnTick(dt){
  struggleT-=dt;if(struggleT>0)return;struggleT=20;
+ eveningObserveTick();
  if(isBedtime()||isWindDown()||isStorm()||isHailing()
     ||tornadoState()==="warning")return;
  const h=etParts().hour+etParts().minute/60;
+ const planned=id=>!!(S.nextDayPlan&&S.nextDayPlan[id]
+   &&S.nextDayPlan[id].forDay===etDay());
  const candidates=ALL_IDS.map(id=>struggleState(id))
-  .filter(st=>st.score>=45||st.wallet<50)
-  .sort((a,b)=>b.score-a.score||a.wallet-b.wallet);
+  .filter(st=>st.score>=45||st.wallet<50||planned(st.id))
+  .sort((a,b)=>(planned(b.id)-planned(a.id))
+   ||b.score-a.score||a.wallet-b.wallet);
  const maxStarts=candidates.some(st=>st.score>=70)?3:2;
  let started=0;
  for(const st of candidates){
@@ -13984,9 +14024,14 @@ function struggleEarnTick(dt){
   const reason=struggleReasonText(st);
   S.strugglePlanDay=S.strugglePlanDay||{};
   if(S.strugglePlanDay[id]!==etDay()){S.strugglePlanDay[id]=etDay();
-   sayAs("Struggling ("+reason+") — fishing, crafting, seeds. We pull through! 💪🎣🌱");
-   logAct(id,"struggle-plan",CHARNAME[id]+" is struggling ("+reason
-    +") — earning first today: fish, craft, sell, buy seeds, grow 💪",720);
+   const fromPlan=planned(id);
+   sayAs(fromPlan
+    ?"Yesterday's plan ("+reason+") — fishing first today. We pull through! 💪🎣🌱"
+    :"Struggling ("+reason+") — fishing, crafting, seeds. We pull through! 💪🎣🌱");
+   logAct(id,"struggle-plan",CHARNAME[id]+(fromPlan
+     ?" is following the plan made from taking stock ("+reason+")"
+     :" is struggling ("+reason+")")
+    +" — earning first today: fish, craft, sell, buy seeds, grow 💪",720);
    try{remember(id,CHARNAME[id]+" is struggling ("+reason
     +") and plans to fish and craft for coin, sell goods, buy seeds and grow again.");}catch(e){}
    save();}
