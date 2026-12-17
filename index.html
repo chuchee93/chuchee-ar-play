@@ -3725,7 +3725,7 @@ function furnBarEl(){
   $("furnCollapse").onclick=()=>{
    el.dataset.collapsed=el.dataset.collapsed==="1"?"":"1";
    furnBarApplyCollapsed();furnBarSave();};
-  $("furnGrip").addEventListener("pointerdown",ev=>{
+  const furnBarDragStart=ev=>{
    ev.preventDefault();ev.stopPropagation();
    const st=$("stage").getBoundingClientRect(),r=el.getBoundingClientRect();
    const dx=ev.clientX-r.left,dy=ev.clientY-r.top;
@@ -3737,7 +3737,9 @@ function furnBarEl(){
     removeEventListener("pointerup",up);removeEventListener("pointercancel",up);
     furnBarSave();};
    addEventListener("pointermove",mv);addEventListener("pointerup",up);
-   addEventListener("pointercancel",up);});
+   addEventListener("pointercancel",up);};
+  $("furnGrip").addEventListener("pointerdown",furnBarDragStart);
+  $("furnTitle").addEventListener("pointerdown",furnBarDragStart);
   furnBarApplyCollapsed();
   $("furnReset").onclick=()=>{delete furnPos()[viewRoom];
    if(furnPos()._ui)delete furnPos()._ui["paw button"];applyPawPos();
