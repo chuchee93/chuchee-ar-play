@@ -140,7 +140,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.66";
+const W=420,H=760,VERSION="1.35.67";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -1127,6 +1127,14 @@ function drawCraftStall(){
  depthObj(y+h,()=>{
   ctx.fillStyle="#00000026";ctx.beginPath();
   ctx.ellipse(x+w/2,y+h+4,w/2+6,8,0,0,7);ctx.fill();
+  if(IMG["gba-stall"]){gbaAsset("gba-stall",x+w/2,y+h+8,112);
+   rr(x+8,y+h-16,68,17,7,"#fff8ec");ctx.strokeStyle="#8a5a33";ctx.lineWidth=1.6;
+   ctx.strokeRect(x+8,y+h-16,68,17);ctx.fillStyle="#17365e";
+   ctx.font="bold 10.5px sans-serif";ctx.fillText("✂️ Craft Stall",x+w/2,y+h-7);
+   if(craftJob&&actorPos(craftJob.who).room==="town"&&craftJob.stage==="crafting"){
+    const cr=craftById(craftJob.craft),t=performance.now()/1000;
+    ctx.font="22px serif";ctx.fillText(cr.icon,x+w/2,y-52+Math.sin(t*6)*3);}
+   return;}
   // posts + striped awning
   rr(x+4,y-34,7,44,3,"#8a5a33");rr(x+w-11,y-34,7,44,3,"#8a5a33");
   for(let i=0;i<8;i++){ctx.fillStyle=i%2?"#fff8ec":"#5a7ac8";
@@ -3253,7 +3261,8 @@ const SPRITES=["dir-front","dir-back","dir-left","dir-right","dir-se","dir-sw","
  ...ALL_IDS.flatMap(id=>["fish-bait","fish-cast","fish-wait","fish-tug","fish-catch","dig","worm","scared","cozy"].map(k=>(id==="chu"?"chu-":"npc-"+id+"-")+k)), // fishing/digging action sprites MUST preload or fisher/digger is invisible (you, Dec 14)
  "santa-walk-0","santa-walk-1","santa-walk-2","santa-walk-3","santa-walk-front","santa-walk-back","santa-stand","santa-place","santa-wave","santa-back","santa-sleigh","santa-reindeer",
  "reindeer-gallop-0","reindeer-gallop-1","reindeer-gallop-2","reindeer-gallop-3","reindeer-landing","reindeer-takeoff","reindeer-paw","reindeer-breath",
- ...ALL_IDS.flatMap(id=>["front","back","left","right","se","sw","ne","nw"].flatMap(d=>["gba-"+id+"-"+d,"gba-"+id+"-"+d+"-w1","gba-"+id+"-"+d+"-w2"]))]; // GBA overworld 8-dir, 168 unique frames (you Dec 17)
+ ...ALL_IDS.flatMap(id=>["front","back","left","right","se","sw","ne","nw"].flatMap(d=>["gba-"+id+"-"+d,"gba-"+id+"-"+d+"-w1","gba-"+id+"-"+d+"-w2"])),
+ ...["house-red","house-teal","house-purple","house-bakery","house-yellow","tree-big","tree","bush","flowerbush","stall","lamp","sign","bench","fence","pond","grass","dirt"].map(k=>"gba-"+k)]; // detailed mockup assets (nick Dec 17) // GBA overworld 8-dir, 168 unique frames (you Dec 17)
 /* Birthdays (nick, Dec 12): Chu Dec 12, Mochi Mar 14, Clover Apr 4,
    Pip Jun 21, Bramble Oct 2. Single source for calendar + events +
    the temporary birthday table. */
@@ -3981,8 +3990,7 @@ function npcSprite(npc,st){
  if(st.bathUntil>now()&&!st.path.length)return{name:"npc-"+id+"-bath-"+[0,1,2,1][Math.floor(performance.now()/450)%4]}; // splish-splash in own tub
  if(st.kiteFly)return{name:"npc-"+id+"-kite"}; // dedicated kite pose: real arms/wings on spool (you, Dec 16)
  if(st.tvSit)return{name:"npc-"+id+"-tvseated"}; // dedicated seated pose (you, Dec 16)
- if(st.room==="town"&&!st.cookUntil&&!st.eatUntil&&st.bandFrame==null&&!st.eventSprite
-   &&st.cakeFrame==null&&!(st.couchUntil>now())&&!actionPose(st,"npc-"+id+"-")){
+ if(st.room==="town"&&st.bandFrame==null&&!st.eventSprite&&st.cakeFrame==null){ // always GBA in Pawhaven (nick Dec 17)
    const d=st.face||"front";
    if(st.path.length)return{name:"gba-"+id+"-"+d+"-w"+(1+Math.floor(st.step)%2)};
    return{name:"gba-"+id+"-"+d};} // GBA 8-dir overworld in Town (you Dec 17)
@@ -7411,8 +7419,7 @@ function foregroundDecor(room){
    for(const nd of FORAGE_NODES.filter(n=>n.room==="town"))
      add(nd.y+16,()=>{const sw=gbaSway(nd.x,0.7);
        ctx.fillStyle="#00000026";ctx.beginPath();ctx.ellipse(nd.x,nd.y+14,28,7,0,0,7);ctx.fill();
-       for(const[dx,dy,r,c]of[[-16,2,17,"#1e7a34"],[16,2,17,"#2f9e44"],[0,-12,21,"#57c25e"],[-8,-4,15,"#2f9e44"],[10,-6,14,"#1e7a34"]]){
-         ctx.fillStyle=c;ctx.beginPath();ctx.arc(nd.x+dx+sw,nd.y+dy,r,0,7);ctx.fill();}
+       gbaAsset("gba-flowerbush",nd.x+sw,nd.y+16,66,0.5);
        if(forageRipe(nd)){ctx.font="12px serif";ctx.fillText("🫐",nd.x+sw,nd.y-16);}});
    add(craftStall().y+40,()=>drawCraftStall()); // Pip's craft stall, movable
    if(!furnGone("town","bench")){const[bx,by]=fp("town","bench",185,678);
@@ -7686,7 +7693,7 @@ let camPan={x:0,y:0,z:1}; /* camera viewport (nick Dec 17): NO manual scroll, NO
    merges outdoor rooms under this same camera. */
 function updateCamera(){
  if(!OUTDOOR_ROOMS.includes(viewRoom)){camPan.x=0;camPan.y=0;camPan.z=1;return;}
- const z=1.35;camPan.z=z;
+ const z=1.18;camPan.z=z;
  const a=(typeof followActor==="function"&&followActor()&&followActor().room===viewRoom)?followActor()
    :(chu.room===viewRoom?chu:null);
  const tx=a?a.x:W/2,ty=a?a.y-40:H/2;
@@ -7695,132 +7702,100 @@ function updateCamera(){
  camPan.x+=(dx-camPan.x)*0.14;camPan.y+=(dy-camPan.y)*0.14;}
 const gbaSway=(x,amp=1)=>Math.sin(performance.now()/620+x*0.045)
   *(0.7+Math.min(4,(WX.wind||0)*0.28))*amp;
-function gbaTree(x,y,s=1){const sea=season(),sw=gbaSway(x,s);
- ctx.fillStyle="#00000026";ctx.beginPath();ctx.ellipse(x,y+4,24*s,6*s,0,0,7);ctx.fill();
- ctx.fillStyle="#6e4525";ctx.fillRect(x-4*s,y-16*s,8*s,20*s);
- const cols=sea==="fall"?["#c94f38","#e07840","#e8a83d"]
-   :["#1e7a34","#2f9e44","#57c25e"]; // GBA green year-round; snow caps when it really snows
- for(const[dx,dy,r,c]of[[0,-42,26,0],[-20,-26,19,1],[20,-26,19,1],[0,-28,22,2],[-11,-46,15,2],[12,-44,14,1]]){
-   ctx.fillStyle=cols[c];ctx.beginPath();
-   ctx.arc(x+dx*s+sw*(dy<-35?1:0.55),y+dy*s,r*s,0,7);ctx.fill();}
- ctx.fillStyle="#ffffff55";
- for(let i=0;i<7;i++){ctx.beginPath();
-   ctx.arc(x+sw+((i*17)%34-17)*s,y-(34+(i*11)%22)*s,2.4*s,0,7);ctx.fill();}
- if(sea==="winter"&&snowCoverAmt()>0.3){ctx.fillStyle="#ffffffdd";
-   ctx.beginPath();ctx.ellipse(x+sw,y-62*s,20*s,7*s,0,0,7);ctx.fill();}}
+function gbaAsset(name,cx,baseY,w,sway=0){const im=IMG[name];if(!im)return false;
+ const h=w*im.naturalHeight/im.naturalWidth,sw=sway?gbaSway(cx,sway):0;
+ ctx.save();ctx.translate(cx+sw,baseY);if(sway)ctx.rotate(sw*0.004);
+ ctx.imageSmoothingEnabled=true;ctx.drawImage(im,-w/2,-h,w,h);ctx.restore();return true;}
+function gbaPattern(name,x,y,w,h,scale=0.5){const im=IMG[name];if(!im)return false;
+ ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
+ const tw=256*scale,th=256*scale;
+ for(let ty=y-(y%th);ty<y+h;ty+=th)for(let tx=x-(x%tw);tx<x+w;tx+=tw)
+   ctx.drawImage(im,tx,ty,tw,th);
+ ctx.restore();return true;}
+function gbaTree(x,y,s=1){const sea=season();
+ ctx.fillStyle="#0000002e";ctx.beginPath();ctx.ellipse(x,y+5,34*s,8*s,0,0,7);ctx.fill();
+ if(gbaAsset(s>0.9?"gba-tree-big":"gba-tree",x,y+8,118*s,0.9*s)){
+   if(sea==="fall"){ctx.fillStyle="rgba(224,120,50,.28)";ctx.beginPath();ctx.arc(x,y-52*s,44*s,0,7);ctx.fill();}
+   if(sea==="winter"&&snowCoverAmt()>0.3){ctx.fillStyle="#ffffffcc";
+     ctx.beginPath();ctx.ellipse(x,y-104*s,34*s,10*s,0,0,7);ctx.fill();}
+   return;}}
 function gbaLamp(x,y){const lit=lampsOn();
- if(lit){drawGlow(x,y-46,62,"255,214,120",.5);drawLightPool(x,y+4,34,"255,220,140",.4);}
- ctx.fillStyle="#3a4452";ctx.fillRect(x-2,y-44,5,46);ctx.fillRect(x-7,y-2,15,4);
- rr(x-8,y-58,17,15,3,"#2c3542");rr(x-5,y-55,11,9,2,lit?"#ffe6a3":"#cfdde8");}
+ if(lit){drawGlow(x,y-62,70,"255,214,120",.55);drawLightPool(x,y+4,38,"255,220,140",.4);}
+ gbaAsset("gba-lamp",x,y+4,26);}
 function gbaBench(x,y){ctx.fillStyle="#00000026";ctx.beginPath();
- ctx.ellipse(x,y+14,44,7,0,0,7);ctx.fill();
- rr(x-44,y-14,88,9,3,"#8a5a33");rr(x-44,y-2,88,8,3,"#a9744f");
- rr(x-38,y+6,7,12,2,"#5a4632");rr(x+31,y+6,7,12,2,"#5a4632");}
+ ctx.ellipse(x,y+16,48,7,0,0,7);ctx.fill();gbaAsset("gba-bench",x,y+18,78);}
+const GBA_HOUSE={shop:"gba-house-bakery","friend-mochi":"gba-house-red",
+ "friend-clover":"gba-house-teal","friend-pip":"gba-house-purple",
+ "friend-bramble":"gba-house-yellow"};
 function gbaHouse(room,b){const cx=b.x+b.w/2,sea=season(),lit=lampsOn();
- ctx.fillStyle="#00000026";ctx.beginPath();ctx.ellipse(cx,b.y+b.h+4,b.w/2+6,9,0,0,7);ctx.fill();
- // cream pixel wall with tile seams
- ctx.fillStyle=b.wall;ctx.fillRect(b.x,b.y+38,b.w,b.h-38);
- ctx.fillStyle="#00000012";
- for(let yy=b.y+54;yy<b.y+b.h-8;yy+=14)ctx.fillRect(b.x,yy,b.w,2);
- for(let xx=b.x+14;xx<b.x+b.w-6;xx+=28)ctx.fillRect(xx,b.y+40,2,b.h-42);
- ctx.fillStyle="#9a8f7d";ctx.fillRect(b.x-3,b.y+b.h-7,b.w+6,9); // foundation
- // stepped GBA roof overlapping the wall
- for(let i=0;i<5;i++){const inset=i*11,yy=b.y+34-i*11;
-   ctx.fillStyle=i%2?b.roof:"#00000022";ctx.fillRect(b.x-7+inset,yy,b.w+14-inset*2,12);
-   ctx.fillStyle=b.roof;ctx.fillRect(b.x-7+inset,yy,b.w+14-inset*2,9);}
- ctx.fillStyle="#00000030";ctx.fillRect(cx-26,b.y-16,52,6); // ridge
- rr(cx+26,b.y-8,15,24,2,"#a85a4a");rr(cx+24,b.y-12,19,6,2,"#8a4638"); // chimney
- if(sea==="winter"&&snowCoverAmt()>0.3){ctx.fillStyle="#ffffffdd";
-   for(let i=0;i<5;i++)ctx.fillRect(b.x-7+i*11,b.y+30-i*11,b.w+14-i*22,5);}
- // sign board (movable piece, nick Dec 16)
+ ctx.fillStyle="#00000030";ctx.beginPath();ctx.ellipse(cx,b.y+b.h+6,b.w/2+14,10,0,0,7);ctx.fill();
+ const baseY=b.y+b.h+6;
+ if(!gbaAsset(GBA_HOUSE[room],cx,baseY,148)){
+   ctx.fillStyle=b.wall;ctx.fillRect(b.x,b.y+38,b.w,b.h-38);
+   ctx.fillStyle=b.roof;ctx.fillRect(b.x-7,b.y,b.w+14,44);}
+ if(sea==="winter"&&snowCoverAmt()>0.3){ctx.fillStyle="#ffffffd9";
+   ctx.beginPath();ctx.ellipse(cx,baseY-128,72,13,0,0,7);ctx.fill();}
+ if(lit){drawGlow(cx-42,baseY-42,34,"255,214,140",.35);
+   drawGlow(cx+42,baseY-42,34,"255,214,140",.35);}
+ // wooden sign like mockup, movable
  if(!furnGone("town","sign:"+room)){const[sox,soy]=furnOff("town","sign:"+room);
   ctx.save();ctx.translate(sox,soy);
-  rr(cx-46,b.y+40,92,21,5,"#fff8ec");ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;
-  ctx.strokeRect(cx-46,b.y+40,92,21);ctx.fillStyle="#17365e";
-  ctx.font="bold 12.5px sans-serif";ctx.fillText(b.label,cx,b.y+51);ctx.restore();}
- // pixel windows, warm at night
- for(const wx of[b.x+11,b.x+b.w-35]){
-   ctx.fillStyle="#8a5a33";ctx.fillRect(wx-3,b.y+66,30,36);
-   ctx.fillStyle=lit?"#ffd98a":"#9fd8f2";ctx.fillRect(wx,b.y+69,24,30);
-   ctx.fillStyle="#ffffff77";ctx.fillRect(wx+2,b.y+71,7,26);
-   ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;ctx.beginPath();
-   ctx.moveTo(wx+12,b.y+69);ctx.lineTo(wx+12,b.y+99);
-   ctx.moveTo(wx,b.y+84);ctx.lineTo(wx+24,b.y+84);ctx.stroke();
-   ctx.fillStyle="#c99a68";ctx.fillRect(wx-4,b.y+102,32,6);
-   if(sea!=="winter"){ctx.font="10px serif";ctx.fillText("🌸🌼",wx+12,b.y+104);}}
- // door flush with base (movable piece)
+  gbaAsset("gba-sign",cx,baseY+26,46);
+  ctx.fillStyle="#4a2e14";ctx.font="bold 11px sans-serif";
+  ctx.fillText(b.label.replace(/^\S+\s/,""),cx,baseY+10);ctx.restore();}
  const open=doorIsOpen("town",room)||doorIsOpen(room,"town");
- const dx=b.door[0]-17,dy=b.y+b.h-70;
- if(!furnGone("town","door:"+room)){const[dox,doy]=furnOff("town","door:"+room);
-  ctx.save();ctx.translate(dox,doy);
-  ctx.fillStyle="#8a5a33";ctx.fillRect(dx-5,dy-5,44,75);
-  ctx.fillStyle=open?"#241a12":"#a9744f";ctx.fillRect(dx,dy,34,70);
-  if(open){ctx.fillStyle="#c99a68";ctx.fillRect(dx+27,dy+3,13,64);
-    ctx.font="15px serif";ctx.fillText("✨",b.door[0],dy-13);}
-  else{ctx.strokeStyle="#7a4f2a";ctx.lineWidth=2;
-    ctx.strokeRect(dx+6,dy+8,22,22);ctx.strokeRect(dx+6,dy+38,22,22);
-    ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(dx+27,dy+36,3.2,0,7);ctx.fill();
-    ctx.font="12px serif";ctx.fillText("🌿",dx+17,dy+19);}
-  if(room==="shop"){for(let i=0;i<6;i++){ctx.fillStyle=i%2?"#fff":"#c94f6d";
-    ctx.fillRect(dx-8+i*10,dy-9,10,13);}}
-  ctx.restore();}
- if(room==="shop")drawBizSign("shop",cx,b.y+70,88);}
-function drawGBATown(){drawSky("town"); // real town sky band: sun/moon/stars/clouds/weather
- const sea=season(),t=performance.now()/1000;
- // treeline at the horizon, swaying with real wind
- for(let x=8;x<W;x+=34)gbaTree(x,168,0.72);
- // GBA grass tiles (checker) below the sky
- const g1=sea==="fall"?"#b89a58":"#58b84a"; // mockup green; real snow cover whitens it
- const g2=sea==="fall"?"#a98c4c":"#4da83e";
+ if(open){ctx.font="15px serif";ctx.fillText("✨",b.door[0],baseY-78);}
+ if(room==="shop")drawBizSign("shop",cx,b.y+64,88);}
+function drawGBATown(){drawSky("town");
+ const sea=season();
+ // lush textured grass from mockup
+ if(!gbaPattern("gba-grass",0,150,W,H-150,1.15)){
+   ctx.fillStyle="#58b84a";ctx.fillRect(0,150,W,H-150);}
+ if(sea==="fall"){ctx.fillStyle="rgba(200,140,50,.30)";ctx.fillRect(0,150,W,H-150);}
  const cov=snowCoverAmt();
- for(let ty=158;ty<H;ty+=28)for(let tx=0;tx<W;tx+=28){
-   ctx.fillStyle=((tx+ty)/28)%2?g1:g2;ctx.fillRect(tx,ty,28,28);}
- if(cov>0){ctx.fillStyle=`rgba(238,246,253,${0.35+0.65*cov})`;
-   ctx.fillRect(0,158,W,H-158);}
- // grass tufts + flowers sway (wind)
- ctx.strokeStyle="#2f7d2e";ctx.lineWidth=2;ctx.lineCap="round";
- for(let i=0;i<46;i++){const gx=10+srand(i*5+3)*400,gy=180+srand(i*7+9)*560;
-   if(gy>378&&gy<508)continue;const sw=gbaSway(gx+i,0.8);
-   ctx.beginPath();ctx.moveTo(gx,gy);ctx.quadraticCurveTo(gx+sw,gy-6,gx+sw*1.6,gy-10);
-   ctx.moveTo(gx+5,gy);ctx.quadraticCurveTo(gx+5+sw,gy-5,gx+5+sw*1.6,gy-8);ctx.stroke();
-   if(sea!=="winter"&&i%4===0){ctx.font="11px serif";
-     ctx.fillText(["🌼","🌸","🌷"][i%3],gx+sw*1.6,gy-12);}}
- // stone sidewalks + dirt street (GBA path tiles)
- for(const sy of[380,480]){ctx.fillStyle="#d8cdb4";ctx.fillRect(0,sy,W,24);
-   ctx.fillStyle="#c4b696";
-   for(let x=0;x<W;x+=28)if((x/28)%2)ctx.fillRect(x,sy,28,24);
-   ctx.strokeStyle="#00000020";ctx.lineWidth=1.5;
-   for(let x=0;x<=W;x+=28){ctx.beginPath();ctx.moveTo(x,sy);ctx.lineTo(x,sy+24);ctx.stroke();}}
- ctx.fillStyle="#c9a86a";ctx.fillRect(0,STREET.y,W,STREET.h);
- ctx.fillStyle="#bb9757";
- for(let ty=STREET.y;ty<STREET.y+STREET.h;ty+=19)for(let tx=0;tx<W;tx+=28)
-   if(((tx+ty)/7)%2<1)ctx.fillRect(tx,ty,28,19);
- ctx.fillStyle="#a8823f";
- for(let i=0;i<34;i++)ctx.fillRect((i*53)%W,STREET.y+6+(i*29)%62,7,3);
- ctx.fillStyle="#ffffffbb"; // crosswalk
- for(let i=0;i<5;i++)ctx.fillRect(188+i*11,STREET.y+7,7,STREET.h-14);
- // door paths (stepping tiles)
- for(const b of Object.values(TOWN_BUILDINGS)){
-   const y0=b.row==="top"?b.y+b.h+4:514,y1=b.row==="top"?392:b.y+64;
-   for(let y=Math.min(y0,y1);y<Math.max(y0,y1);y+=16){
-     ctx.fillStyle="#e3d3ac";ctx.fillRect(b.door[0]-13,y,26,13);
-     ctx.fillStyle="#cbb98d";ctx.fillRect(b.door[0]-13,y+11,26,2);}}
- // fences + flower beds (same places/colliders)
- fenceRun(6,48,352);fenceRun(84,128,352);fenceRun(292,336,352);fenceRun(372,408,352);
+ if(cov>0){ctx.fillStyle=`rgba(238,246,253,${0.35+0.65*cov})`;ctx.fillRect(0,150,W,H-150);}
+ // sandy dirt cross paths exactly like mockup composition
+ const dirt=(x,y,w,h)=>{if(!gbaPattern("gba-dirt",x,y,w,h,1.05)){
+   ctx.fillStyle="#e8c88a";ctx.fillRect(x,y,w,h);}};
+ dirt(178,150,64,H-150);            // central vertical path
+ dirt(0,386,W,104);                 // horizontal street as dirt path
+ dirt(0,668,250,58);                // bottom lane
+ // soft grass edges on paths
+ ctx.fillStyle="rgba(70,160,60,.35)";
+ for(let i=0;i<60;i++){const gx=srand(i*3+1)*W,gy=160+srand(i*7+2)*590;
+   ctx.beginPath();ctx.ellipse(gx,gy,10,4,0,0,7);ctx.fill();}
+ // door paths
+ for(const b of Object.values(TOWN_BUILDINGS))dirt(b.door[0]-24,b.row==="top"?340:490,48,64);
+ // dense treeline horizon + side trees (mockup)
+ for(let x=-16;x<W+30;x+=46)gbaTree(x,198,0.92);
+ for(const[x,y,s]of[[18,330,1],[402,330,1],[14,560,1.05],[406,560,1.05],[20,730,1],[400,736,1]])
+   depthObj(y,()=>gbaTree(x,y,s));
+ // bushes + flower bushes dense
+ for(const[x,y]of[[138,352],[282,352],[140,520],[280,520],[52,640],[368,640]])
+   depthObj(y,()=>gbaAsset("gba-flowerbush",x,y,62,0.5));
+ for(const[x,y]of[[96,368],[324,368],[96,540],[324,540]])
+   depthObj(y,()=>gbaAsset("gba-bush",x,y,54,0.5));
+ // fences asset runs
+ for(const[x,y,w]of[[30,362,64],[106,362,64],[314,362,64],[390,362,52],[330,650,150]])
+   depthObj(y,()=>gbaAsset("gba-fence",x,y,w));
  flowerBed(164,352,36);flowerBed(220,352,36);
- if(!furnGone("town","tree-1")){const[a,b]=fp("town","tree-1",140,288);gbaTree(a,b+34,0.95);}
- if(!furnGone("town","tree-2")){const[a,b]=fp("town","tree-2",284,288);gbaTree(a,b+34,0.95);}
+ if(!furnGone("town","tree-1")){const[a,b]=fp("town","tree-1",140,288);depthObj(b+34,()=>gbaTree(a,b+34,1));}
+ if(!furnGone("town","tree-2")){const[a,b]=fp("town","tree-2",284,288);depthObj(b+34,()=>gbaTree(a,b+34,1));}
  for(const[room,b]of Object.entries(TOWN_BUILDINGS))
-   depthObj(b.row==="top"?b.y+b.h:b.y+40,()=>gbaHouse(room,b));
+   depthObj(b.row==="top"?b.y+b.h+8:b.y+44,()=>gbaHouse(room,b));
+ // pond bottom centre-right like mockup, decorative in town
+ depthObj(742,()=>gbaAsset("gba-pond",312,756,154));
  if(!furnGone("town","mailbox")){const[mx,my]=fp("town","mailbox",0,0);
   depthObj(702+my,()=>{rr(31+mx,686+my,10,16,3,"#5a4632");
    rr(21+mx,670+my,30,18,7,"#3f8cff");ctx.font="12px serif";
    ctx.fillText("✉️",36+mx,680+my);});}
- // Pawhaven town sign on the top sidewalk (nick Dec 17)
- depthObj(396,()=>{rr(206,366,8,30,3,"#5a4632");
-   rr(152,340,116,28,7,"#fff8ec");ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;
-   ctx.strokeRect(152,340,116,28);ctx.fillStyle="#17365e";
-   ctx.font="bold 15px sans-serif";ctx.fillText("🐾 Pawhaven",210,355);});
+ depthObj(396,()=>{gbaAsset("gba-sign",210,398,66);
+   ctx.fillStyle="#4a2e14";ctx.font="bold 11px sans-serif";
+   ctx.fillText("🐾 Pawhaven",210,380);});
+ // flowers sway dense
+ if(sea!=="winter")for(let i=0;i<70;i++){const gx=8+srand(i*5+3)*404,gy=210+srand(i*7+9)*530;
+   if(gy>386&&gy<490)continue;const sw=gbaSway(gx+i,0.7);
+   ctx.font="11px serif";ctx.fillText(["🌼","🌸","🌷","🌻"][i%4],gx+sw,gy);}
 }
 function drawRoom(){
  ctx.textAlign="center";ctx.textBaseline="middle";
@@ -8644,6 +8619,9 @@ function currentSprite(){
    &&!chu.path.length)return{name:"chu-cozy"};
  if(chu.pose==="cuddle")return{name:"chu-cuddle-"+(chu.couchSide||0)};
  if(chu.pose==="bath")return{name:"chu-bath-"+[0,1,2,1][Math.floor(t*2.2)%4]}; // splish-splash frames, head/paws above bubbles
+ if(chu.room==="town"&&!chu.pose){const d=chu.face||"front";
+   if(chu.path.length)return{name:"gba-chu-"+d+"-w"+(1+Math.floor(t*7)%2)};
+   return{name:"gba-chu-"+d};} // always GBA in Pawhaven
  if(chu.pose==="read"&&IMG["chu-read-0"])
    return{name:"chu-read-"+(Math.floor(now()/4200)%2)}; // page turn
  if(chu.carryBag&&!chu.path.length&&IMG["chu-shop"])return{name:"chu-shop"};
@@ -8691,7 +8669,7 @@ const FIGH=126.79; // standing figure height (nick: 50% draw size, then +15%, +5
 const NPC_SCALE={mochi:0.84,clover:0.80,pip:0.86,bramble:0.88,penny:0.83,juniper:0.82};
 function drawSprite(name,x,y,h=FIGH,flip=false,sx=1,sy=1,rot=0){
  const im=IMG[name];if(!im)return 0;
- if(name.startsWith("gba-")){const gs=78;ctx.save();ctx.translate(x,y);
+ if(name.startsWith("gba-")&&!name.startsWith("gba-house")&&!name.startsWith("gba-tree")&&!name.startsWith("gba-grass")&&!name.startsWith("gba-dirt")&&!name.startsWith("gba-pond")&&!name.startsWith("gba-stall")&&!name.startsWith("gba-lamp")&&!name.startsWith("gba-bush")&&!name.startsWith("gba-flower")&&!name.startsWith("gba-sign")&&!name.startsWith("gba-bench")&&!name.startsWith("gba-fence")){const gs=74;ctx.save();ctx.translate(x,y);
    ctx.scale((flip?-1:1)*sx,sy);ctx.imageSmoothingEnabled=false;
    ctx.drawImage(im,-gs/2,-gs+5,gs,gs);ctx.restore();return gs;}
  const k=h/420, cw=480*k; // canvas px -> screen px
