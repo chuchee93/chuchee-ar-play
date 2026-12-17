@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.05";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.06";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.05";
+const W=420,H=760,VERSION="1.36.06";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -1213,15 +1213,8 @@ function drawSouthPark(){
  depthObj(450,()=>{const cx=210;
   // no in-world text labels (nick Dec 17)
   const open=doorIsOpen("southpark","comkitchen")||doorIsOpen("comkitchen","southpark");
-  if(!furnGone("southpark","door:comkitchen")){const[dox,doy]=furnOff("southpark","door:comkitchen");
-   ctx.save();ctx.translate(dox,doy);
-   rr(cx-23,362,46,78,8,"#8a5a33");rr(cx-18,368,36,72,7,open?"#241a12":"#a9744f");
-   if(open){rr(cx+11,372,14,68,5,"#c99a68");ctx.font="16px serif";ctx.fillText("✨",cx,354);}
-   else{ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;
-    ctx.strokeRect(cx-12,376,24,24);ctx.strokeRect(cx-12,408,24,24);
-    ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(cx+11,406,3.4,0,7);ctx.fill();
-}
-   ctx.restore();}});
+  // old flat door overlay deleted (nick Dec 17): detailed baked door shows
+  if(open){ctx.font="16px serif";ctx.fillText("✨",cx,354);}});
  if(!furnGone("southpark","bench-1")){const[a,b]=fp("southpark","bench-1",96,620);gbaBench(a,b);}
  if(!furnGone("southpark","bench-2")){const[a,b]=fp("southpark","bench-2",324,620);gbaBench(a,b);}
  ctx.font="26px serif";ctx.fillText("🧺",150,660);ctx.fillText("🌻",280,668);}
@@ -8588,33 +8581,19 @@ function drawRoom(){
    // Penny's house, bottom of Bank Row (nick): owl banker lives here
    // old pre-migration house body deleted (nick Dec 17): only the
    // movable sign + door overlay remain over the detailed GBA house
-   depthObj(692,()=>{const cx2=99;
-    const open2=doorIsOpen("easttown","friend-penny")||doorIsOpen("friend-penny","easttown");
-    if(!furnGone("easttown","door:friend-penny")){const[dox,doy]=furnOff("easttown","door:friend-penny");
-     ctx.save();ctx.translate(dox,doy);
-     rr(73,608,52,78,8,"#8a5a33");rr(78,614,42,72,7,open2?"#241a12":"#7a5a38");
-     if(open2){rr(112,618,16,68,5,"#a9744f");ctx.font="16px serif";ctx.fillText("✨",cx2,600);}
-     else{ctx.strokeStyle="#cbbfa3";ctx.lineWidth=2;
-      ctx.strokeRect(85,622,28,24);ctx.strokeRect(85,654,28,24);
-      ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(112,652,3.4,0,7);ctx.fill();
-      }ctx.restore();}});
+   // old giant flat door overlay deleted (nick Dec 17): detailed baked door shows
+   depthObj(692,()=>{const open2=doorIsOpen("easttown","friend-penny")||doorIsOpen("friend-penny","easttown");
+    if(open2){ctx.font="16px serif";ctx.fillText("✨",99,600);}});
    if(!furnGone(r,"tree-1")){const[a,b]=fp(r,"tree-1",41,268);tree(a,b,.62);}
    if(!furnGone(r,"tree-2")){const[a,b]=fp(r,"tree-2",379,268);tree(a,b,.62);}
    // ---- the Paw Bank: stone facade, columns, pediment, coin crest
    // old pre-migration building body deleted (nick Dec 17): only
    // movable sign + door + OPEN/CLOSED overlay over detailed GBA art
+   // old flat door overlay deleted (nick Dec 17): detailed baked door shows;
+   // open/closed dot centered over the door
    depthObj(364,()=>{const cx=210;
     const open=doorIsOpen("easttown","bank")||doorIsOpen("bank","easttown");
-    if(!furnGone("easttown","door:bank")){const[dox,doy]=furnOff("easttown","door:bank");
-     ctx.save();ctx.translate(dox,doy);
-     rr(cx-30,258,60,94,8,"#7a6a4f");
-     rr(cx-25,263,50,89,7,open?"#241a12":"#5a4632");
-     if(open){rr(cx+16,267,18,85,5,"#8a6a4a");ctx.font="16px serif";ctx.fillText("✨",cx,250);}
-     else{ctx.strokeStyle="#cbbfa3";ctx.lineWidth=2;
-      ctx.strokeRect(cx-18,272,15,34);ctx.strokeRect(cx+3,272,15,34);
-      ctx.strokeRect(cx-18,312,15,32);ctx.strokeRect(cx+3,312,15,32);
-      ctx.fillStyle="#f5c542";ctx.beginPath();ctx.arc(cx-4,310,3.4,0,7);
-      ctx.arc(cx+4,310,3.4,0,7);ctx.fill();}ctx.restore();}
+    if(open){ctx.font="16px serif";ctx.fillText("✨",cx,250);}
     drawBizSign("bank",cx,244,88);});
    // coin sign by the bench lot + hours board
    if(!furnGone("easttown","coin sign")){const[ox,oy]=furnOff("easttown","coin sign");
@@ -8677,35 +8656,21 @@ function drawRoom(){
    // Juniper's house, bottom of Library Row: deer librarian lives here
    // old pre-migration house body deleted (nick Dec 17): only the
    // movable sign + door overlay remain over the detailed GBA house
-   depthObj(692,()=>{const cx2=99;
-    const open2=doorIsOpen("libraryrow","friend-juniper")||doorIsOpen("friend-juniper","libraryrow");
-    if(!furnGone("libraryrow","door:friend-juniper")){const[dox,doy]=furnOff("libraryrow","door:friend-juniper");
-     ctx.save();ctx.translate(dox,doy);
-     rr(73,608,52,78,8,"#8a5a33");rr(78,614,42,72,7,open2?"#241a12":"#7a5a38");
-     if(open2){rr(112,618,16,68,5,"#a9744f");ctx.font="16px serif";ctx.fillText("✨",cx2,600);}
-     else{ctx.strokeStyle="#cbbfa3";ctx.lineWidth=2;
-      ctx.strokeRect(85,622,28,24);ctx.strokeRect(85,654,28,24);
-      ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(112,652,3.4,0,7);ctx.fill();
-      }ctx.restore();}});
+   // old giant flat door overlay deleted (nick Dec 17): detailed baked door shows
+   depthObj(692,()=>{const open2=doorIsOpen("libraryrow","friend-juniper")||doorIsOpen("friend-juniper","libraryrow");
+    if(open2){ctx.font="16px serif";ctx.fillText("✨",99,600);}});
    if(!furnGone("libraryrow","bench")){const[a,b]=fp("libraryrow","bench",290,658);gbaBench(a,b);}
    if(!furnGone(r,"tree-1")){const[a,b]=fp(r,"tree-1",41,268);tree(a,b,.62);}
    if(!furnGone(r,"tree-2")){const[a,b]=fp(r,"tree-2",379,268);tree(a,b,.62);}
    // ---- the Paw Library: warm stone facade, columns, pediment, book crest
    // old pre-migration building body deleted (nick Dec 17): only
    // movable sign + door + OPEN/CLOSED overlay over detailed GBA art
+   // old flat door overlay deleted (nick Dec 17): detailed baked door shows;
+   // open/closed dot centered over the door
    depthObj(364,()=>{const cx=210;
     const open=doorIsOpen("libraryrow","library")||doorIsOpen("library","libraryrow");
-    if(!furnGone("libraryrow","door:library")){const[dox,doy]=furnOff("libraryrow","door:library");
-     ctx.save();ctx.translate(dox,doy);
-     rr(cx-30,258,60,94,8,"#7a6a4f");
-     rr(cx-25,263,50,89,7,open?"#241a12":"#5a4632");
-     if(open){rr(cx+16,267,18,85,5,"#8a6a4a");ctx.font="16px serif";ctx.fillText("✨",cx,250);}
-     else{ctx.strokeStyle="#cbbfa3";ctx.lineWidth=2;
-      ctx.strokeRect(cx-18,272,15,34);ctx.strokeRect(cx+3,272,15,34);
-      ctx.strokeRect(cx-18,312,15,32);ctx.strokeRect(cx+3,312,15,32);
-      ctx.fillStyle="#f5c542";ctx.beginPath();ctx.arc(cx-4,310,3.4,0,7);
-      ctx.arc(cx+4,310,3.4,0,7);ctx.fill();}ctx.restore();}
-    drawBizSign("library",cx,244,88);});
+    if(open){ctx.font="16px serif";ctx.fillText("✨",cx,250);}
+    drawBizSign("library",cx+2,244,88);}); // dot centered over baked door (nick Dec 17)
    // book sign by the bench lot
    if(!furnGone("libraryrow","book sign")){const[ox,oy]=furnOff("libraryrow","book sign");
    depthObj(666+oy,()=>{rr(368+ox,632+oy,10,34,3,"#5a4632");rr(348+ox,606+oy,52,30,8,"#2e4a2e");
