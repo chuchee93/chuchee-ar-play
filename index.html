@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.56";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.57";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -140,7 +140,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.56";
+const W=420,H=760,VERSION="1.35.57";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -1241,51 +1241,190 @@ function drawCraftItem(cid,x,y,s=1,owner){
   ctx.font="10px serif";ctx.fillText("🌸",0,7);}
  else{ctx.font="24px serif";ctx.fillText(cr?cr.icon:"✂️",0,0);}
  ctx.restore();}
-function drawWornCrafts(id,x,y,face,scale){
+/* Wearable anchoring (nick, Dec 16): wearables looked sloppy in motion
+   because every villager wore them at one fixed offset while heads,
+   necks and paws sit at different heights per villager (Clover's
+   figure is ~103px in-canvas vs 127 for the rest) and swing/bob
+   inside the walk frames. Anchors are now per-villager body points
+   (neck / ear / crown / paw, in scale-1 units, measured off the
+   sprites), shifted by the exact walk-frame bob, paw swing follows
+   the frame phase and facing, and squash/stretch scales the offsets
+   with the sprite so nothing lags, floats or detaches. */
+const WEAR_ANCHOR={
+ chu:    {neck:-86,crown:-116,bow:[11,-110],paw:[24,-50]},
+ mochi:  {neck:-77,crown:-114,bow:[15,-104],paw:[23,-46]},
+ clover: {neck:-66,crown:-94, bow:[12,-88], paw:[23,-42]},
+ pip:    {neck:-73,crown:-114,bow:[11,-104],paw:[25,-47]},
+ bramble:{neck:-80,crown:-114,bow:[15,-104],paw:[21,-46]},
+ penny:  {neck:-70,crown:-112,bow:[15,-102],paw:[28,-44]},
+ juniper:{neck:-64,crown:-114,bow:[16,-102],paw:[19,-38]}};
+function drawMitten(x,y,s,col,dir){
+ ctx.save();ctx.translate(x,y);ctx.scale(s,s);ctx.rotate(dir*0.18);
+ ctx.beginPath();ctx.ellipse(0,0,7,9,0,0,7);ctx.fillStyle=col;ctx.fill();
+ ctx.strokeStyle="#0000002a";ctx.lineWidth=1.2;ctx.stroke();
+ ctx.beginPath();ctx.ellipse(dir*6.4,3,3.4,4.6,dir*0.4,0,7);
+ ctx.fillStyle=col;ctx.fill();ctx.stroke();
+ rr(-6,7,12,5,2,"#fff8ec");ctx.restore();}
+function drawWornCrafts(id,x,y,face,scale,opts={}){
  const c=craftState(id);if(!isConscious(id))return;
- const s=scale,back=["back","ne","nw"].includes(face);
+ const a=actorOf(id),s=scale;
+ const spr=opts.spr||"",sx=opts.sx||1,sy=opts.sy||1;
+ // tucked in / in the tub / lying down: wearables come off, never
+ // float over a sleep or bath sprite (sleep already gated above)
+ if(/sleep|bath|pose-2|pose-3|lay/.test(spr))return;
+ const A=WEAR_ANCHOR[id]||WEAR_ANCHOR.chu;
  const side=face==="left"||face==="sw"||face==="nw"?-1:1;
+ const profile=face==="left"||face==="right";
+ const diag=["se","sw","ne","nw"].includes(face);
+ const back=["back","ne","nw"].includes(face);
+ // walk-frame bob + paw swing, from the exact frame on screen
+ const wm=spr.match(/walk-(front|side|back)-(\d)/);
+ let bob=0,swing=0;
+ if(wm){const i=+wm[2];
+  if(wm[1]==="side"&&id==="chu"){bob=[3,-1,3,9,3,1][i%6];swing=[1,.4,-.6,-1,-.4,.6][i%6];}
+  else{bob=[1,-1.5,1,0][i%4];swing=[1,0,-1,0][i%4];}}
+ // seated sprites sit lower: TV cross-legged hem, couch, reading
+ const seatDrop=opts.seated?20*s:/sit|cozy|cuddle|pose-0|pose-1/.test(spr)?17*s
+   :/read/.test(spr)?9*s:0;
+ const Y=v=>y+(v*s+bob*s)*sy+seatDrop;      // body-point Y, sprite transform
+ const X=v=>x+v*s*sx;
  const cold=season()==="winter"||(WX.temp!=null&&WX.temp<=48);
- if(c.worn.scarf&&cold)drawCraftItem("scarf",x,y-84*s,1.05*s,id);
- if(c.worn.mittens&&cold)drawCraftItem("mittens",x,y-44*s,1.1*s,id);
- if(c.worn.bow)drawCraftItem("bow",x+side*19*s,y-108*s,1.1*s,id);
+ const col=CRAFT_COLORS[id]||"#c94f6d";
+ // paw anchors: idle at the sides; walking they swing with the frame
+ // (fore-aft in profile, in/out + lift front/back), diagonals between
+ const pawAt=dir=>{
+  if(opts.seated)return[X(dir*13),y-25*s]; // gripping the controller
+  let px=dir*A.paw[0],py=A.paw[1];
+  if(profile){px=dir*A.paw[0]*0.30+side*swing*13*(dir===side?1:-1);
+   py+=Math.abs(swing)*-2;}
+  else if(wm){const fwd=dir*swing;px+=dir*(fwd>0?-3:2);
+   py+=(fwd>0?-5:1.5);}
+  if(diag)px*=0.82;
+  return[X(px),Y(py)];};
+ if(c.worn.scarf&&cold){ // band hugs the neck; tail hangs on the chest
+  ctx.save();ctx.translate(X(profile?side*3:0),Y(A.neck));
+  ctx.scale(s*(profile?0.66:0.98)*sx,s*sy);
+  rr(-13,-5,26,9.5,4.5,col);
+  ctx.fillStyle="#ffffff4d";ctx.fillRect(-13,-2.6,26,2.6);
+  const tx=back?-8:4; // tail over the back when facing away
+  rr(tx,3,8.5,19,4,col);
+  ctx.strokeStyle=col;ctx.lineWidth=2;
+  for(let i=0;i<3;i++){ctx.beginPath();
+   ctx.moveTo(tx+1.6+i*2.8,22);ctx.lineTo(tx+1.6+i*2.8,26.5);ctx.stroke();}
+  ctx.restore();}
+ if(c.worn.mittens&&cold&&!a.kiteFly)for(const dir of[-1,1]){ // paws up on the spool
+  const[px,py]=pawAt(dir);drawMitten(px,py,0.84*s,col,dir);}
+ if(c.worn.bow){const bx=side*A.bow[0]*(profile?0.55:diag?0.85:1);
+  drawCraftItem("bow",X(bx),Y(A.bow[1]),0.78*s,id);}
  if(c.worn.flowercrown&&["spring","summer"].includes(season()))
-  drawCraftItem("flowercrown",x,y-112*s,1.0*s,id);
- const a=actorOf(id);
- if((c.items.plush||0)>0&&!a.path.length&&!a.travel
+  drawCraftItem("flowercrown",X(profile?side*2:0),Y(A.crown),
+   (id==="clover"?0.88:0.96)*s,id);
+ // held crafts anchor to the paws/chest, never float beside the body
+ if((c.items.plush||0)>0&&!a.path.length&&!a.travel&&!opts.seated&&!a.kiteFly
     &&Math.floor(now()/30000)%3===0)
-  drawCraftItem("plush",x+side*27*s,y-52*s,0.9*s,id);
- if((c.items.yoyo||0)>0&&!a.path.length&&!a.travel
-    &&Math.floor(now()/30000)%3===1&&a.room!=="ar")
-  drawCraftItem("yoyo",x+side*29*s,y-56*s,0.9*s,id);
- if((c.items.basket||0)>0&&(a.carryBasket||a.carryBag))
-  drawCraftItem("basket",x-side*31*s,y-42*s,0.95*s,id);
+  drawCraftItem("plush",X(side*9),Y(A.neck+24),0.8*s,id); // hugged to chest
+ if((c.items.yoyo||0)>0&&!a.path.length&&!a.travel&&!opts.seated
+    &&Math.floor(now()/30000)%3===1&&a.room!=="ar"){
+  const[px,py]=pawAt(side);drawCraftItem("yoyo",px,py+6*s,0.85*s,id);}
+ if((c.items.basket||0)>0&&(a.carryBasket||a.carryBag)&&!opts.seated&&!a.kiteFly){
+  const[px,py]=pawAt(-side); // hangs from the paw by its handle
+  drawCraftItem("basket",px,py+15*s,0.9*s,id);
+  const items=a.carryBasket||[];
+  ctx.font=Math.round(13*s)+"px serif";ctx.textAlign="center";
+  if(items[0])ctx.fillText(items[0].icon,px-7*s,py+8*s);
+  if(items[1])ctx.fillText(items[1].icon,px+8*s,py+8*s);}
  if(a.craftPose){ // crafting at the stall: materials bobbing in paws
   const cr=craftById(a.craftPose),t=performance.now()/1000;
+  const[p1x,p1y]=pawAt(side),[p2x,p2y]=pawAt(-side);
   ctx.font=Math.round(19*s)+"px serif";ctx.textAlign="center";
-  ctx.fillText(cr.icon,x+side*24*s,y-54*s+Math.sin(t*7)*3);
+  ctx.fillText(cr.icon,p1x,p1y-6*s+Math.sin(t*7)*3);
   ctx.font=Math.round(13*s)+"px serif";
-  ctx.fillText("✂️",x-side*22*s,y-48*s+Math.cos(t*8)*3);}
- if(a.kiteFly){ // string up to the dancing kite
-  const t=performance.now()/1000;
-  const kx=x+Math.sin(t*0.9)*46,ky=y-215+Math.sin(t*1.7)*16;
-  ctx.strokeStyle="#ffffffcc";ctx.lineWidth=1.4;
-  ctx.beginPath();ctx.moveTo(x+14,y-58);
-  ctx.quadraticCurveTo(x+30,y-140,kx,ky+14);ctx.stroke();
-  ctx.save();ctx.translate(kx,ky);ctx.rotate(Math.sin(t*1.3)*0.24);
-  const cols=["#ff5a6e","#ffd94d","#7ee08a","#6fc3ff"];
-  for(let i=0;i<4;i++){ctx.fillStyle=cols[i];ctx.beginPath();
-   ctx.moveTo(0,-17);ctx.lineTo(13-i*3,0);ctx.lineTo(0,19);
-   ctx.lineTo(-13+i*3,0);ctx.closePath();
-   ctx.globalAlpha=i===0?1:0.55;ctx.fill();}
-  ctx.globalAlpha=1;ctx.strokeStyle="#8a5a33";ctx.lineWidth=1.6;
-  ctx.beginPath();ctx.moveTo(0,-17);ctx.lineTo(0,19);
-  ctx.moveTo(-13,0);ctx.lineTo(13,0);ctx.stroke();
-  ctx.strokeStyle="#ff9ec6";ctx.lineWidth=2;
-  ctx.beginPath();ctx.moveTo(0,19);
-  ctx.quadraticCurveTo(8,32,-4,44);ctx.stroke();
-  ctx.font="11px serif";ctx.fillText("🎀",3,34);ctx.fillText("🎀",-3,46);
-  ctx.restore();}}
+  ctx.fillText("✂️",p2x,p2y-4*s+Math.cos(t*8)*3);}
+ if(a.kiteFly)drawKiteFly(id,x,y,face,s,A);}
+/* Kite flying (nick, Dec 16): proper sprite — arms raised holding a
+   wooden spool, string taut from the paws to the bridle, detailed
+   rainbow kite with a streaming bow tail, wind sway, ground shadow. */
+function drawKiteFly(id,x,y,face,s,A){
+ const t=performance.now()/1000;
+ const fur=TV_FUR_COLORS[id]||"#888";
+ const side=face==="left"||face==="sw"||face==="nw"?-1:1;
+ // kite dances on the wind; spool paw winds in little circles
+ const kx=x+side*(34+Math.sin(t*0.9)*40)*s;
+ const ky=y-(228+Math.sin(t*1.7)*17)*s;
+ const spoolX=x+side*17*s,spoolY=y-98*s;
+ const windX=x-side*13*s+Math.cos(t*3.4)*3.5*s;
+ const windY=y-88*s+Math.sin(t*3.4)*3.5*s;
+ // ground shadow tracking the kite
+ ctx.beginPath();
+ ctx.ellipse(x+(kx-x)*0.55,y+5,26*s,6*s,0,0,7);
+ ctx.fillStyle="#00000026";ctx.fill();
+ // taut string: spool -> bridle, slight sag, dark edge so it reads
+ const bx=kx-side*6*s,by=ky+16*s;
+ for(const[style,w]of[["#00000038",2.6],["#ffffffee",1.5]]){
+  ctx.strokeStyle=style;ctx.lineWidth=w*s;ctx.lineCap="round";
+  ctx.beginPath();ctx.moveTo(spoolX,spoolY-4*s);
+  ctx.quadraticCurveTo((spoolX+bx)/2+side*14*s,(spoolY+by)/2+12*s,bx,by);
+  ctx.stroke();}
+ // arms raised to the spool (fur overlay over the back sprite)
+ ctx.strokeStyle=fur;ctx.lineCap="round";ctx.lineWidth=10.5*s;
+ for(const[px,py]of[[spoolX,spoolY],[windX,windY]]){
+  const shX=x+(px<x?-1:1)*A.paw[0]*0.72*s,shY=y+(A.neck+16)*s;
+  ctx.beginPath();ctx.moveTo(shX,shY);
+  ctx.quadraticCurveTo((shX+px)/2+(px<x?-7:7)*s,(shY+py)/2+4*s,px,py);
+  ctx.stroke();}
+ // wooden spool wound with string, gripped between both paws
+ ctx.save();ctx.translate(spoolX,spoolY);ctx.rotate(side*0.5);
+ rr(-4*s,-11*s,8*s,22*s,3*s,"#c99a68");
+ rr(-7*s,-13*s,14*s,4.5*s,2*s,"#8a5a33");
+ rr(-7*s,8.5*s,14*s,4.5*s,2*s,"#8a5a33");
+ ctx.strokeStyle="#ffffffcc";ctx.lineWidth=1.3*s;
+ for(let i=-3;i<=3;i++){ctx.beginPath();
+  ctx.moveTo(-4*s,i*2.6*s);ctx.lineTo(4*s,i*2.6*s-2*s);ctx.stroke();}
+ ctx.restore();
+ ctx.fillStyle=fur;
+ for(const[px,py]of[[spoolX,spoolY+6*s],[windX,windY]]){
+  ctx.beginPath();ctx.ellipse(px,py,5.6*s,4.8*s,0,0,7);ctx.fill();
+  ctx.fillStyle="#0000002a";
+  for(const tx of[-2.6,0,2.6]){ctx.beginPath();
+   ctx.arc(px+tx*s,py-3.4*s,1.1*s,0,7);ctx.fill();}
+  ctx.fillStyle=fur;}
+ // the kite: rainbow panels, spars, border, streaming bow tail
+ ctx.save();ctx.translate(kx,ky);ctx.rotate(Math.sin(t*1.3)*0.22+side*0.08);
+ const kw=27*s,kh=34*s;
+ const cols=["#ff5a6e","#ff9f43","#ffd94d","#7ee08a","#6fc3ff","#b388ff"];
+ ctx.save();
+ ctx.beginPath();ctx.moveTo(0,-kh);ctx.lineTo(kw,0);ctx.lineTo(0,kh);
+ ctx.lineTo(-kw,0);ctx.closePath();ctx.clip();
+ cols.forEach((col,i)=>{ctx.fillStyle=col;
+  ctx.fillRect(-kw+i*(2*kw/6),-kh,2*kw/6+1,2*kh);});
+ ctx.fillStyle="#ffffff30";ctx.fillRect(-kw,-kh,kw,2*kh); // sheen
+ ctx.restore();
+ ctx.beginPath();ctx.moveTo(0,-kh);ctx.lineTo(kw,0);ctx.lineTo(0,kh);
+ ctx.lineTo(-kw,0);ctx.closePath();
+ ctx.strokeStyle="#8a5a33";ctx.lineWidth=2.2*s;ctx.stroke();
+ ctx.strokeStyle="#00000033";ctx.lineWidth=1.6*s;
+ ctx.beginPath();ctx.moveTo(0,-kh);ctx.lineTo(0,kh);
+ ctx.moveTo(-kw,0);ctx.lineTo(kw,0);ctx.stroke();
+ ctx.beginPath();ctx.arc(0,0,3.2*s,0,7);
+ ctx.fillStyle="#fff8ec";ctx.fill();
+ // tail: waving string with alternating ribbon bows
+ ctx.strokeStyle="#ff9ec6";ctx.lineWidth=2*s;ctx.lineCap="round";
+ ctx.beginPath();ctx.moveTo(0,kh);
+ for(let i=1;i<=6;i++)
+  ctx.lineTo(Math.sin(t*2.6-i*0.9)*11*s*(i/6),kh+i*13*s);
+ ctx.stroke();
+ for(let i=1;i<=5;i++){
+  const tx2=Math.sin(t*2.6-i*0.9)*11*s*(i/6),ty2=kh+i*13*s;
+  ctx.save();ctx.translate(tx2,ty2);
+  ctx.rotate(Math.sin(t*2.6-i*0.9+0.6)*0.5);
+  ctx.fillStyle=cols[i%cols.length];
+  for(const d of[-1,1]){ctx.beginPath();ctx.moveTo(0,0);
+   ctx.quadraticCurveTo(d*9*s,-6*s,d*10*s,0);
+   ctx.quadraticCurveTo(d*9*s,6*s,0,0);ctx.fill();}
+  ctx.beginPath();ctx.arc(0,0,2.4*s,0,7);
+  ctx.fillStyle="#fff8ec";ctx.fill();ctx.restore();}
+ ctx.restore();}
+
 function drawPlacedCrafts(room){
  for(const id of ALL_IDS){const c=craftState(id);
   for(const p of c.placed){if(p.room!==room)continue;
@@ -8660,9 +8799,9 @@ function drawChu(){
    for(let i=0;i<16;i++){ctx.beginPath();ctx.arc(chu.x-52+(i*37)%104,chu.y-16-(i*17)%36,7+(i%3)*4,0,7);ctx.fill();}
    ctx.font="22px serif";ctx.fillText("🫧",chu.x+52,chu.y-fh-4);}
  if(!chu.tvSit&&chu.tvController)drawController(chu.x+26,chu.y-52,0.95,true);
- if(!chu.tvSit)drawWornCrafts("chu",chu.x,chu.y-lift*AS,chu.face,AS);
+ drawWornCrafts("chu",chu.x,chu.y-lift*AS,chu.face,AS,{spr:name,sx,sy,seated:!!chu.tvSit});
  if(chu.carryBall){ctx.font=Math.round(15*AS)+"px serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("🎾",chu.x+17*AS,chu.y-46*AS);}
- drawBasket(chu.x,chu.y-lift*AS,chu.face,chu.carryBasket,0.5*AS);
+ if(!(craftState("chu").items.basket>0))drawBasket(chu.x,chu.y-lift*AS,chu.face,chu.carryBasket,0.5*AS);
  if(chu.carryBag){ctx.font="26px serif";ctx.fillText("🛍️",chu.x+30,chu.y-52-lift*AS);
    ctx.font="15px serif";ctx.fillText(chu.carryBag.icon,chu.x+30,chu.y-76-lift*AS);}
  if(chu.heldFood){ctx.font="24px serif";ctx.textAlign="center";
@@ -8740,8 +8879,8 @@ function drawNPCs(){
       &&now()>(st._cuddleHeartAt||0)){st._cuddleHeartAt=now()+900;
      hearts(st.x,st.y-104*ns,1,"💗",st.room);}
    if(!st.tvSit&&st.tvController)drawController(st.x+24*ns,st.y-50*ns,0.9,true);
-   if(!st.tvSit)drawWornCrafts(npc.id,st.x,st.y-lift,st.face,ns);
-   drawBasket(st.x,st.y-lift,st.face,st.carryBasket,ns*0.5);
+   drawWornCrafts(npc.id,st.x,st.y-lift,st.face,ns,{spr,sx,sy,seated:!!st.tvSit});
+   if(!(craftState(npc.id).items.basket>0))drawBasket(st.x,st.y-lift,st.face,st.carryBasket,ns*0.5);
    if(st.carryBag){ctx.font=Math.round(24*ns)+"px serif";
      ctx.fillText("🛍️",st.x+28*ns,st.y-50*ns-lift);
      ctx.font=Math.round(14*ns)+"px serif";
