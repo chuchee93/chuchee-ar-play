@@ -144,7 +144,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.75";
+const W=420,H=760,VERSION="1.35.76";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -3691,14 +3691,54 @@ function furnPieces(room){
 function furnBarEl(){
  let el=$("furnBar");
  if(!el){el=document.createElement("div");el.id="furnBar";
-  el.style.cssText="position:absolute;top:calc(58px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:12;display:none;gap:5px;align-items:center;justify-content:center;flex-wrap:wrap;max-width:98vw;background:#10233fd9;border:2px solid #3f8cff;border-radius:14px;padding:5px 7px;box-shadow:0 6px 18px #0007;pointer-events:none";
-  el.innerHTML='<span style="font-weight:900;font-size:14px">🛋️ Drag a piece</span>'
-   +'<button id="furnRotate" style="display:none;min-height:38px;padding:6px 9px;pointer-events:auto;border-radius:12px;border:2px solid #fff;background:#2563eb;color:#fff;font-weight:900;cursor:pointer">🔄 Rotate</button>'
-   +'<button id="furnDelete" style="display:none;min-height:38px;padding:6px 9px;pointer-events:auto;border-radius:12px;border:2px solid #fff;background:#b02a37;color:#fff;font-weight:900;cursor:pointer">🗑️ Delete</button>'
-   +'<button id="furnRestore" style="display:none;min-height:38px;padding:6px 9px;pointer-events:auto;border-radius:12px;border:2px solid #fff;background:#7a5ac8;color:#fff;font-weight:900;cursor:pointer">♻️ Restore</button>'
-   +'<button id="furnReset" style="min-height:38px;padding:6px 9px;pointer-events:auto;border-radius:12px;border:2px solid #fff;background:#5a4632;color:#fff;font-weight:900;cursor:pointer">↩️ Reset room</button>'
-   +'<button id="furnDone" style="min-height:38px;padding:6px 10px;pointer-events:auto;border-radius:12px;border:2px solid #fff;background:#1b7a43;color:#fff;font-weight:900;cursor:pointer">✅ Done</button>';
+  /* Small edge bar (nick Dec 17): the old panel blocked pieces.
+     Container is click-through (pointer-events:none) — only the
+     buttons themselves catch taps, everything between/around them
+     reaches the pieces underneath. Drag the ⠿ handle to park the
+     bar anywhere; ▾ collapses it to a tiny pill. Position and
+     collapsed state persist on this device. */
+  el.style.cssText="position:absolute;top:calc(4px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:12;display:none;gap:4px;align-items:center;flex-wrap:nowrap;max-width:98vw;overflow-x:auto;scrollbar-width:none;background:#10233fb8;border:1.5px solid #3f8cff99;border-radius:999px;padding:3px 5px;box-shadow:0 4px 12px #0006;pointer-events:none;touch-action:none";
+  const fb="min-height:34px;padding:4px 8px;pointer-events:auto;border-radius:999px;border:1.5px solid #fff;color:#fff;font-weight:900;font-size:13px;cursor:pointer;white-space:nowrap;flex:0 0 auto";
+  el.innerHTML='<button id="furnGrip" title="Drag to move this bar" style="'+fb+';background:#334155;cursor:grab;touch-action:none">⠿</button>'
+   +'<span id="furnTitle" style="font-weight:900;font-size:13px;white-space:nowrap;flex:0 0 auto">🛋️ Move</span>'
+   +'<button id="furnRotate" style="display:none;'+fb+';background:#2563eb">🔄 Rotate</button>'
+   +'<button id="furnDelete" style="display:none;'+fb+';background:#b02a37">🗑️ Delete</button>'
+   +'<button id="furnRestore" style="display:none;'+fb+';background:#7a5ac8">♻️ Restore</button>'
+   +'<button id="furnReset" style="'+fb+';background:#5a4632">↩️ Reset</button>'
+   +'<button id="furnCollapse" title="Shrink this bar" style="'+fb+';background:#334155">▾</button>'
+   +'<button id="furnDone" style="'+fb+';background:#1b7a43">✅ Done</button>';
   $("stage").appendChild(el);
+  const furnBarSave=()=>{try{const r=el.getBoundingClientRect(),st=$("stage").getBoundingClientRect();
+   localStorage.setItem("chu-move-bar",JSON.stringify({
+    x:Math.round(r.left-st.left),y:Math.round(r.top-st.top),
+    c:el.dataset.collapsed==="1"}));}catch(e){}};
+  const furnBarApplyCollapsed=()=>{const c=el.dataset.collapsed==="1";
+   for(const id of["furnTitle","furnReset"])$(id).style.display=c?"none":"";
+   $("furnCollapse").textContent=c?"▸":"▾";
+   if(c){for(const id of["furnRotate","furnDelete","furnRestore"])
+     $(id).style.display="none";}
+   else furnBarRefresh();};
+  try{const saved=JSON.parse(localStorage.getItem("chu-move-bar")||"null");
+   if(saved&&isFinite(saved.x)&&isFinite(saved.y)){
+    el.style.left=saved.x+"px";el.style.top=saved.y+"px";el.style.transform="none";}
+   if(saved&&saved.c)el.dataset.collapsed="1";}catch(e){}
+  $("furnCollapse").onclick=()=>{
+   el.dataset.collapsed=el.dataset.collapsed==="1"?"":"1";
+   furnBarApplyCollapsed();furnBarSave();};
+  $("furnGrip").addEventListener("pointerdown",ev=>{
+   ev.preventDefault();ev.stopPropagation();
+   const st=$("stage").getBoundingClientRect(),r=el.getBoundingClientRect();
+   const dx=ev.clientX-r.left,dy=ev.clientY-r.top;
+   el.style.transform="none";
+   const mv=e2=>{const w=el.offsetWidth,h=el.offsetHeight;
+    el.style.left=Math.max(0,Math.min(st.width-w,e2.clientX-st.left-dx))+"px";
+    el.style.top=Math.max(0,Math.min(st.height-h,e2.clientY-st.top-dy))+"px";};
+   const up=()=>{removeEventListener("pointermove",mv);
+    removeEventListener("pointerup",up);removeEventListener("pointercancel",up);
+    furnBarSave();};
+   addEventListener("pointermove",mv);addEventListener("pointerup",up);
+   addEventListener("pointercancel",up);});
+  furnBarApplyCollapsed();
   $("furnReset").onclick=()=>{delete furnPos()[viewRoom];
    if(furnPos()._ui)delete furnPos()._ui["paw button"];applyPawPos();
    furnDrag=null;furnSel=null;applyFurniture();save();
@@ -3747,7 +3787,12 @@ function furnBarEl(){
    panel.style.display="flex";};}
  return el;}
 function furnBarRefresh(){
+ const bar=$("furnBar");
+ if(bar&&bar.dataset.collapsed==="1"){
+  for(const id of["furnRotate","furnDelete","furnRestore"]){
+   const b=$(id);if(b)b.style.display="none";}return;}
  const del=$("furnDelete"),res=$("furnRestore"),rot=$("furnRotate");
+ const ttl=$("furnTitle");if(ttl)ttl.style.display=furnSel?"none":"";
  if(rot)rot.style.display=(furnSel&&furnSel!=="paw button")?"":"none";
  if(del){del.style.display=furnSel?"":"none";
   if(furnSel)del.textContent="🗑️ Delete "+furnLabelName(furnSel);
@@ -3794,7 +3839,10 @@ function furnPointerUp(){
  // a tap (barely moved) selects the piece for deletion instead
  const movedPx=Math.hypot(x-(furnRect(room,label,true)?.[0]??x),
   y-(furnRect(room,label,true)?.[1]??y));
- if(movedPx<7){furnSel=furnSel===label?null:label;furnBarRefresh();
+ if(movedPx<7){furnSel=furnSel===label?null:label;
+  const bar=$("furnBar");
+  if(furnSel&&bar&&bar.dataset.collapsed==="1")$("furnCollapse")?.click();
+  furnBarRefresh();
   if(furnSel)toast("🛋️ "+furnLabelName(label)+" selected — drag to move it"
    +(label==="paw button"?"":" , or 🗑️ Delete above"));
   return;}
