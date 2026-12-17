@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.03";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.04";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.03";
+const W=420,H=760,VERSION="1.36.04";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -6776,7 +6776,7 @@ function drawMusicStand(x,y){
    front of both — so the pillar occludes the outer stand's sheet, pole
    and base where they overlap, without cutting the corner performers. */
 function drawBandstandOuterStands(){
- for(const id of["clover","pip"]){const[x,y]=BAND_SPOTS[id];drawMusicStand(x,y);}}
+ for(const id of["clover","mochi","chu","pip"]){const[x,y]=BAND_SPOTS[id];drawMusicStand(x,y);}}
 function drawBandstandPillarStrips(){
  const im=IMG["gba-bandstand"];if(!im)return;
  const W2=360,H2=W2*im.naturalHeight/im.naturalWidth,x0=210-W2/2,y0=560-H2;
@@ -6791,9 +6791,8 @@ function drawBandstandPillarStrips(){
   ctx.restore();}}
 function drawBandstandFront(){
  drawBandstandDetailed(true); // detailed front rails/steps
- // inner music stands stay in the front layer, over the performers;
- // outer stands are in the 414/416 layers behind the pillars (above)
- for(const id of["mochi","chu"]){const[x,y]=BAND_SPOTS[id];drawMusicStand(x,y);}
+ // music stands are NOT in this front layer: all four sort at their
+ // crossing line (414, below) against the NPC shadow (nick Dec 17)
  if(bandPerf&&bandPerf.kind==="concert"&&bandPerf.stage!=="gather")
    drawBandAudience();}
 function drawBandAudience(){
@@ -7854,7 +7853,7 @@ function drawSellStall(){
  // the stall tap toast and Care Book
 function foregroundDecor(room){
  const items=[];
- const add=(y,fn,plant)=>items.push({y,fn,plant:!!plant});
+ const add=(y,fn)=>items.push({y,fn});
  if(room==="town"){
    [[31,404,"lamp-1"],[389,404,"lamp-2"],[31,508,"lamp-3"],[389,508,"lamp-4"]]
     .forEach(([x,y,l])=>{if(furnGone("town",l))return;
@@ -7865,7 +7864,7 @@ function foregroundDecor(room){
      add(nd.y+16+oy,()=>{const sw=gbaSway(nd.x+ox,0.7);
        ctx.fillStyle="#00000026";ctx.beginPath();ctx.ellipse(nd.x+ox,nd.y+14+oy,28,7,0,0,7);ctx.fill();
        gbaAsset(asset,nd.x+ox+sw,nd.y+16+oy,66,0.5);
-       if(forageRipe(nd)){ctx.font="12px serif";ctx.fillText("🫐",nd.x+ox+sw,nd.y-16+oy);}},true);}
+       if(forageRipe(nd)){ctx.font="12px serif";ctx.fillText("🫐",nd.x+ox+sw,nd.y-16+oy);}});}
    add(craftStall().y+40,()=>drawCraftStall()); // Pip's craft stall, movable
    if(!furnGone("town","bench")){const[bx,by]=fp("town","bench",185,678);
     add(by+18,()=>gbaBench(bx,by));}}
@@ -7880,7 +7879,7 @@ function foregroundDecor(room){
    // of the bandstand pillars to the beehives stay open (nick)
    add(398,()=>{gbaAsset("gba-fence",92,398,76);gbaAsset("gba-fence",328,398,76);});
    add(408,()=>drawBandstandBack()); // detailed GBA gazebo back layer, behind performers (spots y421 after Dec 17 stand raise)
-   add(414,()=>drawBandstandOuterStands()); // outer stands behind the front pillars (nick, Dec 17)
+   add(414,()=>drawBandstandOuterStands()); // ALL stands at crossing line 414: shadow north of it = stand over NPC, shadow south (performers 427) = NPC over stand; outer stands still behind pillars (416)
    add(416,()=>drawBandstandPillarStrips()); // pillar shafts occlude outer stands; performers (421) stay uncut in front
    add(520,()=>drawBandstandFront()); // front+side rails/steps/inner stands
    add(598,()=>drawParkSign()); // lower-left open spot, clear of the bandstand (nick)
@@ -7890,7 +7889,7 @@ function foregroundDecor(room){
    for(const nd of FORAGE_NODES.filter(n=>n.room==="park"&&n.kind==="wildberry")){
      const label=berryBushLabel(nd);if(furnGone("park",label))continue;
      const[ox,oy]=furnOff("park",label);
-     add(nd.y+16+oy,()=>berryBush(nd.x+ox,nd.y+oy,nd),true);}}
+     add(nd.y+16+oy,()=>berryBush(nd.x+ox,nd.y+oy,nd));}}
  if(room==="southpark"){
    [[31,508,"lamp-1"],[389,508,"lamp-2"]].forEach(([x,y,l])=>{
     if(furnGone(room,l))return;const[lx,ly]=fp(room,l,x,y);
@@ -7900,7 +7899,7 @@ function foregroundDecor(room){
    for(const nd of FORAGE_NODES.filter(n=>n.room==="garden"&&n.kind==="wildberry")){
      const label=berryBushLabel(nd);if(furnGone("garden",label))continue;
      const[ox,oy]=furnOff("garden",label);
-     add(nd.y+16+oy,()=>berryBush(nd.x+ox,nd.y+oy,nd),true);}}
+     add(nd.y+16+oy,()=>berryBush(nd.x+ox,nd.y+oy,nd));}}
  if(room==="easttown"||room==="libraryrow"){
    [[31,508,"lamp-1"],[389,508,"lamp-2"]].forEach(([x,y,l])=>{
     if(furnGone(room,l))return;const[lx,ly]=fp(room,l,x,y);
@@ -8132,7 +8131,7 @@ let mealState=null;
    in the background pass — everyone is in front of a wall. Flat
    ground things (rugs, plots, pond, flower beds) stay flat too. */
 let depthQueue=null;
-function depthObj(baseY,fn,tag){if(depthQueue)depthQueue.push({y:baseY,fn,plant:tag==="plant"});else fn();}
+function depthObj(baseY,fn,tag){if(depthQueue)depthQueue.push({y:baseY,fn,ground:tag==="ground"});else fn();}
 function wrapDepth(orig,base){return function(...a){
  if(depthQueue)depthQueue.push({y:base(...a),fn:()=>orig(...a)});
  else orig(...a);};}
@@ -8148,8 +8147,15 @@ drawFloorLamp=wrapDepth(drawFloorLamp,(x,y)=>y);
 tree=wrapDepth(tree,(x,y,sc=1)=>y+52*sc);
 lampPost=wrapDepth(lampPost,(x,y)=>y);
 berryBush=wrapDepth(berryBush,(x,y)=>y+16);
-/* plants/plots never cover a villager (nick Dec 17): tagged plant
-   drawables always sort behind actors, whatever their base y. */
+gbaBench=wrapDepth(gbaBench,(x,y)=>y+18); // bench base line = legs/shadow
+/* gbaTree defined below wrapDepth? no: function declaration hoisted */
+gbaTree=wrapDepth(gbaTree,(x,y)=>y+8); // tree base line = trunk foot
+/* Crossing-line rule (nick Dec 17): every solid object — music
+   stands, trees, bushes, benches, chairs, furniture — sorts by its
+   base line against the NPC shadow (actor y+6): shadow north of the
+   line = object over NPC; shadow south = NPC over object. Only flat
+   ground (garden plots, pond) is ground rank, always behind; seated
+   actors stay over furniture (never swallowed, nick Dec 17). */
 
 /* ===== GBA Town (nick Dec 17): Pokemon-style tiles under the real
    Clinton sky. Same coordinates/colliders/doors/save as before —
@@ -8311,7 +8317,7 @@ function drawGBATown(){drawSky("town");
  for(const[room,b]of Object.entries(TOWN_BUILDINGS))
    depthObj(b.row==="top"?b.y+b.h+8:b.y+44,()=>gbaHouse(room,b));
  // pond bottom centre-right like mockup, decorative in town
- {const[pox,poy]=furnOff("town","pond");depthObj(742+poy,()=>pondDraw("town",312,756,154));}
+ {const[pox,poy]=furnOff("town","pond");depthObj(742+poy,()=>pondDraw("town",312,756,154),"ground");}
  if(!furnGone("town","mailbox")){const[mx,my]=fp("town","mailbox",0,0);
   depthObj(702+my,()=>{rr(31+mx,686+my,10,16,3,"#5a4632");
    rr(21+mx,670+my,30,18,7,"#3f8cff");ctx.font="12px serif";
@@ -8357,9 +8363,9 @@ function pondDraw(room,cx,baseY,w,asset="gba-pond"){
 function decorPiece(room,label,asset,x,y,w,h,depth){
  if(furnGone(room,label))return;
  const[ox,oy]=furnOff(room,label),dir=furnDir(room,label);
- /* explicit depth is FIXED (garden-tree canopy 620): moving the tree
-    must never drop its canopy below the plots — every plot stays
-    behind the tree wherever nick places it (Dec 17) */
+ /* depth = piece base line (y+h, follows moves): NPC shadow north
+    of it = piece over NPC, south = NPC over piece (nick Dec 17).
+    Garden plots are ground rank, so tree canopy stays over plots. */
  depthObj(depth??(y+h+oy),()=>{
   if(!dir){intDraw(asset,x+ox,y+oy,w,h);return;}
   ctx.save();ctx.translate(x+w/2+ox,y+h/2+oy);ctx.rotate(dir*Math.PI/2);
@@ -8460,8 +8466,8 @@ function drawRoom(){
        if(furnGone(r,label))return;
        const[ox,oy]=furnOff(r,label),asset=bushAsset(r,label,"int-garden-fence-bush");
        depthObj(318+oy,()=>intDraw(asset,fx+ox,262+oy,68,58));});
-     decorPiece(r,"garden tree 1","int-garden-tree",2,252,86,106,620) /* canopy over plots: plots behind (nick Dec 17) */;
-     decorPiece(r,"garden tree 2","int-garden-tree",332,252,86,106,620);
+     decorPiece(r,"garden tree 1","int-garden-tree",2,252,86,106) /* base-line depth; plots are ground rank so canopy stays over them */;
+     decorPiece(r,"garden tree 2","int-garden-tree",332,252,86,106);
      /* seed shelf = garden bench/shed shelf along the wall (movable rect) */
      if(!furnGone(r,"seed shelf")){const[sox,soy]=furnOff(r,"seed shelf");
        depthObj(286+soy,()=>{ // two shelves flanking the back door
@@ -8486,7 +8492,7 @@ function drawRoom(){
          if(pl.withered){rr(x-48,y-30,96,60,10,"#1a1a1a66");
            ctx.font="22px serif";ctx.fillText("🥀⚡",x,y-14);}
          else if(canWater(pl)&&pl.moisture<35&&st<3&&!rainWateringNow()){
-           ctx.font="13px serif";ctx.fillText("💧?",x-34,y-38);}}},"plant");}}}
+           ctx.font="13px serif";ctx.fillText("💧?",x-34,y-38);}}},"ground");}}}
  else if(r==="kitchen"){wallRoom("#f7ecd2","#cbb28a");
    if(!furnGone(r,"fridge")){const[fx,fy]=fp(r,"fridge",20,240);drawFridge(fx,fy,90,150,"chu");}drawPrepItems(r);
    // stove + counter with oven (glows while baking)
@@ -8524,8 +8530,8 @@ function drawRoom(){
    if(!furnGone(r,"dresser")){const[dx,dy]=fp(r,"dresser",320,280);drawDresser(dx,dy,70,90);}
    if(!furnGone(r,"floor lamp")){const[lx,ly]=fp(r,"floor lamp",349,588);drawFloorLamp(lx,ly);}}
  else if(r==="garden"){drawSky(r);gbaGround([[178,300,64,460],[40,600,340,54]]);
-   decorPiece(r,"garden tree 1","int-garden-tree",330,238,92,124,620) /* canopy over plots: marked plot behind tree (nick Dec 17) */;
-   decorPiece(r,"garden tree 2","int-garden-tree",0,244,80,112,620);
+   decorPiece(r,"garden tree 1","int-garden-tree",330,238,92,124) /* base-line depth; plots ground rank */;
+   decorPiece(r,"garden tree 2","int-garden-tree",0,244,80,112);
    decorPiece(r,"birdbath","int-garden-birdbath",322,640,64,84);
    decorPiece(r,"pond","int-garden-pond",14,664,104,62);
    decorPiece(r,"watering can","int-garden-watering-can-flowers",250,682,76,46);
@@ -8561,7 +8567,7 @@ function drawRoom(){
            ctx.globalAlpha=0.55+0.45*Math.sin(t*3.4+k*2.4);
            ctx.font=(13+(k===1?4:0))+"px serif";ctx.fillText("⭐",sx,sy);}
          ctx.globalAlpha=1;}
-       if(canWater(p)&&p.moisture<35&&st<3){ctx.font="14px serif";ctx.fillText("💧?",x-26,y-34);}}},"plant");}
+       if(canWater(p)&&p.moisture<35&&st<3){ctx.font="14px serif";ctx.fillText("💧?",x-26,y-34);}}},"ground");}
    // garden lantern post by the bucket, lit at dusk/night (clear of the park door)
    if(!furnGone("garden","garden lantern")){const[ox,oy]=furnOff("garden","garden lantern");
    depthObj(677+oy,()=>{rr(313+ox,612+oy,6,42,3,"#3a4452");
@@ -8809,7 +8815,7 @@ function drawRoom(){
  else if(r==="park"){drawSky(r);gbaGround([[178,380,64,380],[0,540,W,64],[40,660,340,54]]); {const[pox,poy]=furnOff("park","pond");/* Pond is ground: depth below every fishing spot (586+) so it
       never swallows a villager standing on its bank; actors and
       the bobber/line (705) always render over it (nick Dec 17). */
-   depthObj(580+poy,()=>pondDraw("park",335,706,170));}
+   depthObj(580+poy,()=>pondDraw("park",335,706,170),"ground");}
    if(!furnGone(r,"tree-1")){const[a,b]=fp(r,"tree-1",70,330);tree(a,b,1.1);}
    if(!furnGone(r,"tree-2")){const[a,b]=fp(r,"tree-2",350,330);tree(a,b,1.1);}
    if(!furnGone(r,"tree-3")){const[a,b]=fp(r,"tree-3",210,300);tree(a,b,.8);}
@@ -16145,7 +16151,7 @@ function frameBody(t){
  for(const n of npcsHere){const st=npcState[n.id];const[ox,oy]=worldOff(st.room);
    drawables.push({actor:true,seated:seatedNow(st)||((st.sleeping||npcAsleep(n.id))&&st.room===friendSub(n.id,"bed")),
      y:oy+((st.sleeping||npcAsleep(n.id))&&st.room===friendSub(n.id,"bed")?445
-     :st.couchUntil>now()?Math.max(st.y,374):st.y),
+     :st.couchUntil>now()?Math.max(st.y,374):st.y+6), // shadow center
      fn:()=>{ctx.save();ctx.translate(ox,oy);drawNPCsOne(n);ctx.restore();}});}
  if(chuHere){const[ox,oy]=worldOff(chu.room);
   drawables.push({actor:true,seated:seatedNow(chu)||((S.sleeping||chu.pose==="sleep")&&chu.room==="bedroom"),
@@ -16153,16 +16159,16 @@ function frameBody(t){
    :(chu.couchUntil>now()
    ||["sit","dangle","lay","read","cuddle"].includes(chu.pose))
    &&(chu.room==="living"||isFriendLiving(chu.room))
-   ?Math.max(chu.y,374):chu.y),
+   ?Math.max(chu.y,374):chu.y+6), // shadow center
    fn:()=>{ctx.save();ctx.translate(ox,oy);drawChu();ctx.restore();}});}
  for(const d of foregroundDecor(viewRoom)){const[ox,oy]=worldOff(viewRoom);
-   drawables.push({y:d.y+oy,plant:d.plant,fn:()=>{ctx.save();ctx.translate(ox,oy);d.fn();ctx.restore();}});}
+   drawables.push({y:d.y+oy,fn:()=>{ctx.save();ctx.translate(ox,oy);d.fn();ctx.restore();}});}
  /* Adjusted furniture NEVER swallows a seated NPC (nick Dec 17):
     a seated/sleeping actor sorts after every furniture/decor
     drawable in the room, wherever nick moved that furniture.
     Standing actors keep normal feet-Y depth. */
  drawables.sort((a,b)=>{
-  const rank=d=>d.plant?0:(d.actor&&d.seated)?2:1;
+  const rank=d=>d.ground?0:(d.actor&&d.seated)?2:1;
   return rank(a)-rank(b)||a.y-b.y;});
  // AR (nick): characters over EVERYTHING — actor sprites are the
  // final canvas layer, after decor, Santa, snowballs and particles.
