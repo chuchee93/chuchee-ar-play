@@ -179,7 +179,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.81";
+const W=420,H=760,VERSION="1.35.82";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -325,7 +325,12 @@ if(!S.needs)S=freshState();
 const FURN_LS="chu-furniture-pos-v1";
 try{const _fd=JSON.parse(localStorage.getItem(FURN_LS)||"null");
  if(_fd&&_fd.pos&&(_fd.ts||0)>(S.furnitureTs||0)){
-  S.furniturePos=_fd.pos;S.furnitureTs=_fd.ts;}}catch(e){}
+  S.furniturePos=_fd.pos;S.furnitureTs=_fd.ts;}
+ else if(!_fd&&S.furniturePos&&Object.keys(S.furniturePos).length){
+  // first load after this update: protect the existing arrangement now
+  S.furnitureTs=S.furnitureTs||Date.now();
+  localStorage.setItem(FURN_LS,JSON.stringify(
+   {pos:S.furniturePos,ts:S.furnitureTs}));}}catch(e){}
 let _furnSyncTimer=null;
 function furnDirty(){S.furnitureTs=Date.now();
  try{localStorage.setItem(FURN_LS,JSON.stringify(
