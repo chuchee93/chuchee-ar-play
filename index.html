@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.57";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.58";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -140,7 +140,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.57";
+const W=420,H=760,VERSION="1.35.58";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -1346,14 +1346,15 @@ function drawWornCrafts(id,x,y,face,scale,opts={}){
    rainbow kite with a streaming bow tail, wind sway, ground shadow. */
 function drawKiteFly(id,x,y,face,s,A){
  const t=performance.now()/1000;
- const fur=TV_FUR_COLORS[id]||"#888";
  const side=face==="left"||face==="sw"||face==="nw"?-1:1;
- // kite dances on the wind; spool paw winds in little circles
+ // kite dances on the wind; string runs from the spool in their REAL
+ // paws/wings (dedicated pose sprite, nick Dec 16 — no fake arms)
  const kx=x+side*(34+Math.sin(t*0.9)*40)*s;
  const ky=y-(228+Math.sin(t*1.7)*17)*s;
- const spoolX=x+side*17*s,spoolY=y-98*s;
- const windX=x-side*13*s+Math.cos(t*3.4)*3.5*s;
- const windY=y-88*s+Math.sin(t*3.4)*3.5*s;
+ const SPOOL={chu:[14,-133],mochi:[0,-134],clover:[0,-97],pip:[0,-112],
+  bramble:[0,-134],penny:[0,-133],juniper:[0,-109]};
+ const[spx,spy]=SPOOL[id]||[0,-120];
+ const spoolX=x+spx*s,spoolY=y+spy*s;
  // ground shadow tracking the kite
  ctx.beginPath();
  ctx.ellipse(x+(kx-x)*0.55,y+5,26*s,6*s,0,0,7);
@@ -1362,32 +1363,9 @@ function drawKiteFly(id,x,y,face,s,A){
  const bx=kx-side*6*s,by=ky+16*s;
  for(const[style,w]of[["#00000038",2.6],["#ffffffee",1.5]]){
   ctx.strokeStyle=style;ctx.lineWidth=w*s;ctx.lineCap="round";
-  ctx.beginPath();ctx.moveTo(spoolX,spoolY-4*s);
+  ctx.beginPath();ctx.moveTo(spoolX,spoolY);
   ctx.quadraticCurveTo((spoolX+bx)/2+side*14*s,(spoolY+by)/2+12*s,bx,by);
   ctx.stroke();}
- // arms raised to the spool (fur overlay over the back sprite)
- ctx.strokeStyle=fur;ctx.lineCap="round";ctx.lineWidth=10.5*s;
- for(const[px,py]of[[spoolX,spoolY],[windX,windY]]){
-  const shX=x+(px<x?-1:1)*A.paw[0]*0.72*s,shY=y+(A.neck+16)*s;
-  ctx.beginPath();ctx.moveTo(shX,shY);
-  ctx.quadraticCurveTo((shX+px)/2+(px<x?-7:7)*s,(shY+py)/2+4*s,px,py);
-  ctx.stroke();}
- // wooden spool wound with string, gripped between both paws
- ctx.save();ctx.translate(spoolX,spoolY);ctx.rotate(side*0.5);
- rr(-4*s,-11*s,8*s,22*s,3*s,"#c99a68");
- rr(-7*s,-13*s,14*s,4.5*s,2*s,"#8a5a33");
- rr(-7*s,8.5*s,14*s,4.5*s,2*s,"#8a5a33");
- ctx.strokeStyle="#ffffffcc";ctx.lineWidth=1.3*s;
- for(let i=-3;i<=3;i++){ctx.beginPath();
-  ctx.moveTo(-4*s,i*2.6*s);ctx.lineTo(4*s,i*2.6*s-2*s);ctx.stroke();}
- ctx.restore();
- ctx.fillStyle=fur;
- for(const[px,py]of[[spoolX,spoolY+6*s],[windX,windY]]){
-  ctx.beginPath();ctx.ellipse(px,py,5.6*s,4.8*s,0,0,7);ctx.fill();
-  ctx.fillStyle="#0000002a";
-  for(const tx of[-2.6,0,2.6]){ctx.beginPath();
-   ctx.arc(px+tx*s,py-3.4*s,1.1*s,0,7);ctx.fill();}
-  ctx.fillStyle=fur;}
  // the kite: rainbow panels, spars, border, streaming bow tail
  ctx.save();ctx.translate(kx,ky);ctx.rotate(Math.sin(t*1.3)*0.22+side*0.08);
  const kw=27*s,kh=34*s;
@@ -3262,6 +3240,8 @@ const SPRITES=["dir-front","dir-back","dir-left","dir-right","dir-se","dir-sw","
  ...NPCS.flatMap(n=>Array.from({length:6},(_,i)=>"npc-"+n.id+"-snow-"+i)),
  ...["pot","pan","pie","bowl","meal","soup","cake","cocoa"].map(k=>"prop-"+k),
  ...ALL_IDS.flatMap(id=>EVENT_SPRITES.map(k=>"event-"+id+"-"+k)),
+ ...ALL_IDS.map(id=>(id==="chu"?"chu-":"npc-"+id+"-")+"kite"), // dedicated kite pose, real arms/wings on spool (nick, Dec 16)
+ ...ALL_IDS.map(id=>(id==="chu"?"chu-":"npc-"+id+"-")+"tvseated"), // dedicated seated pose, real arms on controller (nick, Dec 16)
  ...ALL_IDS.flatMap(id=>["fish-bait","fish-cast","fish-wait","fish-tug","fish-catch","dig","worm","scared","cozy"].map(k=>(id==="chu"?"chu-":"npc-"+id+"-")+k)), // fishing/digging action sprites MUST preload or fisher/digger is invisible (nick, Dec 14)
  "santa-walk-0","santa-walk-1","santa-walk-2","santa-walk-3","santa-walk-front","santa-walk-back","santa-stand","santa-place","santa-wave","santa-back","santa-sleigh","santa-reindeer",
  "reindeer-gallop-0","reindeer-gallop-1","reindeer-gallop-2","reindeer-gallop-3","reindeer-landing","reindeer-takeoff","reindeer-paw","reindeer-breath"];
@@ -3990,7 +3970,8 @@ function npcSprite(npc,st){
  // (two-frame blanket rise/fall) — never sitting awake (nick, Dec 12)
  if(npcAsleep(id))return{name:"npc-"+id+"-sleep-"+(Math.floor(performance.now()/2800)%2)};
  if(st.bathUntil>now()&&!st.path.length)return{name:"npc-"+id+"-bath-"+[0,1,2,1][Math.floor(performance.now()/450)%4]}; // splish-splash in own tub
- if(st.tvSit)return{name:"npc-"+id+"-back"}; // cross-legged at the TV, back to camera (nick, Dec 15)
+ if(st.kiteFly)return{name:"npc-"+id+"-kite"}; // dedicated kite pose: real arms/wings on spool (nick, Dec 16)
+ if(st.tvSit)return{name:"npc-"+id+"-tvseated"}; // dedicated seated pose (nick, Dec 16)
  if(st.room==="ar"&&st.ar){ // AR guest poses: furniture sit/cuddle, walk cycle
    if(st.ar.pose==="cuddle")return{name:"npc-"+id+"-cuddle-"+(st.ar.cuddleSide||0)};
    if(st.ar.pose==="sit")return{name:"npc-"+id+"-sit"};
@@ -5888,60 +5869,19 @@ const TV_FUR_COLORS={chu:"#3f8cff",mochi:"#f2a65a",clover:"#f5f0fa",
    ankles with feet/paws tucked at the sides, outfit/fur colors,
    controller held in paws at the lap. All 7 villagers. */
 function drawTvSeated(id,x,y,active,scale=1){
- const s=scale,col=TV_LEG_COLORS[id]||"#555",fur=TV_FUR_COLORS[id]||"#888";
- const spr=id==="chu"?"dir-back":"npc-"+id+"-back";
- const im=IMG[spr];
- const fh=FIGH*s,k=fh/420,cw=480*k;
+ const s=scale;
  // soft shadow under the seated figure
  ctx.beginPath();ctx.ellipse(x,y+3,34*s,8*s,0,0,7);
  ctx.fillStyle="#0000002e";ctx.fill();
- // crossed legs first (behind the torso hem): thigh out to each knee,
- // shin crossing back in, foot tucked at the opposite side
- const leg=(dir,front)=>{
-  const hipX=x+dir*11*s,hipY=y-26*s;
-  const kneeX=x+dir*34*s,kneeY=y-13*s;
-  const footX=x-dir*20*s,footY=y-(front?2:7)*s;
-  ctx.strokeStyle=col;ctx.lineCap="round";
-  ctx.lineWidth=13*s; // thigh
-  ctx.beginPath();ctx.moveTo(hipX,hipY);
-  ctx.quadraticCurveTo(x+dir*28*s,y-24*s,kneeX,kneeY);ctx.stroke();
-  ctx.lineWidth=10.5*s; // shin crossing in front/behind
-  ctx.beginPath();ctx.moveTo(kneeX,kneeY);
-  ctx.quadraticCurveTo(x+dir*6*s,y-(front?4:10)*s,footX,footY);ctx.stroke();
-  // shading line along the shin so the crossing reads
-  ctx.strokeStyle="#0000002a";ctx.lineWidth=3*s;
-  ctx.beginPath();ctx.moveTo(kneeX-dir*3*s,kneeY+3*s);
-  ctx.quadraticCurveTo(x+dir*4*s,y-(front?1:7)*s,footX+dir*4*s,footY+2*s);ctx.stroke();
-  // tucked foot/paw with toe beans
-  ctx.save();ctx.translate(footX,footY);ctx.rotate(dir*0.5);
-  ctx.beginPath();ctx.ellipse(0,0,9*s,6*s,0,0,7);
-  ctx.fillStyle=fur;ctx.fill();
-  ctx.fillStyle="#00000033";
-  for(const tx of[-4.5,0,4.5]){ctx.beginPath();
-   ctx.arc(tx*s,-2.6*s,1.7*s,0,7);ctx.fill();}
-  ctx.restore();};
- leg(-1,false);leg(1,true); // one shin clearly crosses over the other
- // torso/head: back sprite cropped at the hips (source rows 0..318 of
- // the 480 canvas), seated so the hem meets the crossed legs
- if(im){
-  const cropH=318,destH=cropH*k;
-  ctx.drawImage(im,0,0,480,cropH,x-240*k,y-24*s-destH+ (465-318)*0,cw,destH);
- }else{ctx.font=Math.round(54*s)+"px serif";ctx.textAlign="center";
-  ctx.fillText("🐾",x,y-52*s);}
- // arms coming around to the lap + controller in paws
- ctx.strokeStyle=fur;ctx.lineCap="round";ctx.lineWidth=9*s;
- for(const dir of[-1,1]){
-  ctx.beginPath();ctx.moveTo(x+dir*24*s,y-58*s);
-  ctx.quadraticCurveTo(x+dir*30*s,y-38*s,x+dir*13*s,y-27*s);ctx.stroke();}
- drawController(x,y-25*s,1.05*s,active);
- // paws gripping the controller ends
- ctx.fillStyle=fur;
- for(const dir of[-1,1]){ctx.beginPath();
-  ctx.ellipse(x+dir*13*s,y-25*s,5.4*s,4.6*s,dir*0.4,0,7);ctx.fill();
-  ctx.fillStyle="#0000002a";
-  for(const tx of[-2.6,0,2.6]){ctx.beginPath();
-   ctx.arc(x+dir*13*s+tx*s,y-28.4*s,1.1*s,0,7);ctx.fill();}
-  ctx.fillStyle=fur;}}
+ // dedicated seated pose sprite: real arms/wings holding the
+ // controller, real crossed legs (nick, Dec 16 — no fake limbs
+ // drawn over a cropped standing sprite)
+ const spr=(id==="chu"?"chu-":"npc-"+id+"-")+"tvseated";
+ if(IMG[spr])drawSprite(spr,x,y,FIGH*s*(id==="chu"?1:(NPC_SCALE[id]||0.85))/s*s);
+ else drawSprite(id==="chu"?"dir-back":"npc-"+id+"-back",x,y,FIGH*s);
+ if(active){ // subtle glow on the controller while it's their turn
+  ctx.beginPath();ctx.ellipse(x,y-24*s,15*s,7*s,0,0,7);
+  ctx.fillStyle="#7ee08a33";ctx.fill();}}
 
 /* bandstand drawing: gazebo center of Paw Park facing the pond/audience.
    Two depth layers (foregroundDecor): back structure + roof at y=458
@@ -8618,7 +8558,8 @@ function currentSprite(){
  const t=performance.now()/1000;
  if(S.sleeping&&chu.room==="bedroom")return{name:"chu-sleep-"+(Math.floor(performance.now()/2800)%2)}; // head on pillow, blanket over body, breathing frames (nick, Dec 12)
  if(S.sleeping)return{name:"pose-3"}; // asleep elsewhere = sleeping pose, never standing
- if(chu.tvSit)return{name:"dir-back"}; // cross-legged at the TV, back to camera (nick, Dec 15)
+ if(chu.kiteFly)return{name:"chu-kite"}; // dedicated kite pose: real arms on spool (nick, Dec 16)
+ if(chu.tvSit)return{name:"chu-tvseated"}; // dedicated seated pose (nick, Dec 16)
  if(chu.pose==="band"){const t2=performance.now()/1000;
    return{name:"chu-band-"+[1,2,1,2,0][Math.floor(t2*2.4)%5]};}
  if(chu.pose==="bandfinale")return{name:"chu-band-3"};
