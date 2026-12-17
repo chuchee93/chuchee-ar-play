@@ -140,7 +140,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.61";
+const W=420,H=760,VERSION="1.35.62";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -9822,7 +9822,9 @@ function buildDrawer(){
  add("dTown","💡 Wishes"+(_nw?" · "+_nw+" new":""),()=>openPanel("wishes"),_nw?"gold":"ghost");
  /* Move furniture (nick, Dec 15): appended last in the scrollable
     drawer like Wishes — no existing button moves. */
- add("dTown","🛋️ Move furniture",()=>enterFurnMode(),"ghost");}
+ add("dTown","🛋️ Move furniture",()=>enterFurnMode(),"ghost");
+ /* Map (nick Dec 17): appended last, no existing button shifts. */
+ add("dTown","🗺️ Map",()=>openPanel("map"),"ghost");}
 function closeDrawer(){$("drawer").classList.remove("open");}
 $("pawBtn").onclick=()=>{buildDrawer();$("drawer").classList.toggle("open");};
 $("unfollowBtn").onclick=()=>{followTarget=null;followChu=false;updateHUD();
@@ -9943,6 +9945,22 @@ function renderPanel(){
          :"🔒 Locked — "+oname+" unlocks this by gathering its ingredients ("+ing+") or learning from a similar dish."}
        ${known&&r.seasons?`<br><span class="ds">${recipeInSeason(r)?"🌿 In season ("+r.seasons.join("/")+")":"🔒 Seasonal: "+r.seasons.join("/")+" only"}</span>`:""}
        ${known&&canBake(r,oid)?`<br><span class="ds">♨️ ${oid==="chu"?"She":oname} can bake this!</span>`:""}</div></div></div>`;}).join("");}
+
+ else if(panelKind==="map"){$("panelTitle").textContent="🗺️ Pawhaven Map";tabs([]);
+   const node=(room,label,x,y,icon)=>`<button data-map-room="${room}" style="position:absolute;left:${x}%;top:${y}%;transform:translate(-50%,-50%);background:${viewRoom===room?"#ff9ec6":"#fff8ec"};color:#17365e;border:2px solid #8a5a33;border-radius:12px;padding:6px 8px;font-weight:800;font-size:12px;cursor:pointer;white-space:nowrap">${icon} ${label}</button>`;
+   body.innerHTML=`<p class='small'>Tap a place to look there. The dashed road east leads to <b>Greenhaven</b> — the truck's city, visitable in a later phase 🚚</p>
+   <div style="position:relative;height:440px;background:linear-gradient(#8fd0f5 0 12%,#58b84a 12% 100%);border-radius:16px;overflow:hidden;border:2px solid #2f7d2e">
+    <div style="position:absolute;left:0;right:0;top:46%;height:26px;background:#c9a86a"></div>
+    <div style="position:absolute;left:62%;right:2%;top:49%;border-top:4px dashed #fff"></div>
+    <div style="position:absolute;left:50%;top:8%;transform:translateX(-50%);font-weight:900;color:#17365e;background:#fff8ec;border:2px solid #8a5a33;border-radius:10px;padding:3px 10px">🐾 Pawhaven</div>
+    ${node("living","Chu's House",22,30,"🏠")}${node("garden","Garden",22,62,"🌻")}
+    ${node("town","Town",38,42,"🏘️")}${node("park","Park",45,72,"🌳")}
+    ${node("southpark","South Park",45,90,"🌿")}${node("comkitchen","Kitchen",72,90,"🍲")}
+    ${node("easttown","Bank Row",62,42,"🏦")}${node("libraryrow","Library",86,42,"📚")}
+    <div style="position:absolute;right:3%;top:64%;transform:translateY(-50%);background:#e8e2d2;color:#5a4632;border:2px dashed #8a5a33;border-radius:12px;padding:8px;font-weight:800;font-size:12px;text-align:center">🏙️ Greenhaven<br><span style="font-weight:600">coming soon 🚚</span></div>
+   </div>`;
+   body.querySelectorAll("[data-map-room]").forEach(b=>b.onclick=()=>{
+     $("panel").classList.remove("open");browseRoom(b.dataset.mapRoom);});}
  else if(panelKind==="inv"){$("panelTitle").textContent="🎒 Inventory";tabs([]);
    let h="<div class='grid2'>";
    const card=(ic,nm,ct)=>`<div class="card">${ic} <b>${nm}</b><br>× ${ct}</div>`;
