@@ -178,7 +178,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.77";
+const W=420,H=760,VERSION="1.35.78";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -995,7 +995,7 @@ function startComMeal(force,opts={}){
     brought={kind,id:fridgeItem.id};break;}}
   comMeal.brought[id]=brought;
   const a=actorOf(id);a.heldFood=brought?itemMeta(brought.kind,brought.id):null;
-  craftGo(id,"comkitchen",COM_SEATS[ids.indexOf(id)],"community kitchen");}
+  craftGo(id,"comkitchen",seatAdj("comkitchen","chair seat "+(ids.indexOf(id)+1),COM_SEATS[ids.indexOf(id)],ids.indexOf(id)<3?"front":"back").pt,"community kitchen");}
  charSay(host,"Community kitchen time — bring something yummy! 🍲",4);
  save();return true;}
 function comMealTick(dt){
@@ -1006,11 +1006,12 @@ function comMealTick(dt){
    comMeal=null;return;}
   m.ids.forEach(id=>{actorOf(id).activityUntil=now()+12*60e3;});
   if(m.stage==="gather"){
-   if(m.ids.every((id,i)=>craftArrived(id,"comkitchen",COM_SEATS[i],80))
+   if(m.ids.every((id,i)=>craftArrived(id,"comkitchen",seatAdj("comkitchen","chair seat "+(i+1),COM_SEATS[i]).pt,80))
       ||now()-m.stageAt>130000){
     m.ids.forEach((id,i)=>{const a=actorOf(id);
      a.travel=null;a.path=[];a.room="comkitchen";
-     a.x=COM_SEATS[i][0];a.y=COM_SEATS[i][1];a.face=i<3?"front":"back";});
+     const sd=seatAdj("comkitchen","chair seat "+(i+1),COM_SEATS[i],i<3?"front":"back");
+     a.x=sd.pt[0];a.y=sd.pt[1];a.face=sd.face;});
     // ingredients into the shared fridge, host takes dish makings out
     for(const id of m.ids){const b=m.brought[id];
      if(b)fridgeAdd("community",b.kind,b.id,1);
@@ -1034,8 +1035,8 @@ function comMealTick(dt){
    // dish from shared ingredients; leftovers back into shared fridge
    fridgeAdd("community","products",m.dish.id,1);
    m.ids.forEach((id,i)=>{const a=actorOf(id);
-    a.x=COM_SEATS[i][0];a.y=COM_SEATS[i][1];
-    a.face=i<3?"front":"back";a.eatUntil=now()+12000;a.eatStart=now();});
+    const sd=seatAdj("comkitchen","chair seat "+(i+1),COM_SEATS[i],i<3?"front":"back");
+    a.x=sd.pt[0];a.y=sd.pt[1];a.face=sd.face;a.eatUntil=now()+12000;a.eatStart=now();});
    charSay(m.host,"Dinner is served — "+m.dish.name+"! "+m.dish.icon,4);
    hearts(210,470,10,m.dish.icon,"comkitchen");
    m.stage="eat";m.stageAt=now();m.nextAt=now()+13000;save();return;}
@@ -2125,9 +2126,25 @@ const FISH_SPOTS=[[250,612,"right"],[250,640,"right"],[250,668,"right"],[272,592
    bank + the gap spot between fence and plant + north bank (other side
    of the fence) + south bank. Plant and fence stay; the gap path stays
    open. Spots are spaced so fishers never crowd or block each other. */
+/* Ponds are Move-tool pieces (nick Dec 17): grab/move/delete/rotate.
+   Park fishing spots + bobbers follow the pond wherever it goes,
+   rotating around its centre; deleted pond = no fishing. */
+const POND_C=[335,635];
+function pondXform(pt){
+ if(typeof furnGone==="function"&&furnGone("park","pond"))return null;
+ const[ox,oy]=typeof furnOff==="function"?furnOff("park","pond"):[0,0];
+ const dir=typeof furnDir==="function"?furnDir("park","pond"):0;
+ let[x,y]=[pt[0]-POND_C[0],pt[1]-POND_C[1]];
+ for(let i=0;i<dir;i++)[x,y]=[-y,x];
+ return[POND_C[0]+x+ox,POND_C[1]+y+oy];}
+function fishSpotsLive(){
+ if(typeof furnGone==="function"&&furnGone("park","pond"))return[];
+ const dir=typeof furnDir==="function"?furnDir("park","pond"):0;
+ const face=["right","down","left","up"][dir];
+ return FISH_SPOTS.map((sp,i)=>{const q=pondXform(sp);return[q[0],q[1],face,i];});}
 function freeFishSpots(){const taken=ALL_IDS.map(id=>actorOf(id))
    .filter(a=>a.fishing&&a.fishing.spot).map(a=>a.fishing.spot);
-  return FISH_SPOTS.filter(sp=>!taken.some(t=>Math.hypot(t[0]-sp[0],t[1]-sp[1])<44))
+  return fishSpotsLive().filter(sp=>!taken.some(t=>Math.hypot(t[0]-sp[0],t[1]-sp[1])<44))
    .sort(()=>Math.random()-0.5);}
 const FISH_LINES={
  chu:["Here fishy fishy… 💙🎣","Pond time is quiet-heart time."],
@@ -2304,8 +2321,9 @@ function drawFishingGear(){ // rod in sprite; ONE visible line + bobber (nick, D
   const pose=a.fishing.pose;
   const sc=1; // GBA fishing sprite: rod tip up-right of the chibi figure
   const tipx=a.x+30,tipy=a.y-72;
-  const si=Math.max(0,FISH_SPOTS.indexOf(a.fishing.spot));
-  let bobx=BOB_SPOT[si][0],boby=BOB_SPOT[si][1]; // floats in the pond
+  const si=a.fishing.spot[3]??Math.max(0,FISH_SPOTS.indexOf(a.fishing.spot));
+  const bobQ=pondXform(BOB_SPOT[si])||BOB_SPOT[si];
+  let bobx=bobQ[0],boby=bobQ[1]; // floats in the pond, wherever it was moved
   const t=now()/1000,age=now()-(a.fishing.poseAt||0);
   let sink=0,alpha=1,splash=0,ctrl=null;
   if(pose==="bait"){ // short line, hook+bobber dangling by the hands
@@ -2319,7 +2337,7 @@ function drawFishingGear(){ // rod in sprite; ONE visible line + bobber (nick, D
   else if(pose==="bite"){const q=Math.min(1,age/450); // bobber dips UNDER
    sink=10*q;alpha=1-.55*q;splash=q;}
   else if(pose==="tug"){const q=Math.min(1,age/1700); // reeling: bobber pulled in
-   bobx+=(Math.max(304,a.x+42)-bobx)*q*.8;boby+=(635-boby)*q*.45;
+   bobx+=(a.x+42-bobx)*q*.8;boby+=(a.y+8-boby)*q*.45;
    sink=Math.sin(t*14)*2.2;splash=1;}
   else sink=Math.sin(t*2.2+a.x)*1.8; // gentle bobbing while waiting
   const inWater=pose==="wait"||pose==="bite"||pose==="tug";
@@ -2843,7 +2861,7 @@ function nookReadSpots(){
  const spots=[];
  for(const label of["nook armchair","nook armchair 2"]){
   const r=furnRect("library",label,true);
-  if(r)spots.push([r[0]+r[2]/2,r[1]+r[3]+12]);} // feet at chair front, clear of collider padding
+  if(r)spots.push(seatAdj("library","nook seat "+(spots.length+1),[r[0]+r[2]/2,r[1]+r[3]+12]).pt);}
  return spots.length?spots:LIBRARY_READ_SPOTS;}
 const LIBRARY_LOAN_DAYS=7;
 function libraryState(){S.library=S.library||{borrowed:{},lastVisit:{}};
@@ -3246,7 +3264,7 @@ function loadImg(name){return new Promise(res=>{const i=new Image();let done=fal
  setTimeout(()=>fin(false),10000); // a stalled sprite never traps the loading screen
  i.src=assetURL(name);});}
 const EVENT_SPRITES=["flower","easter","firefly","picnic","berry","honey","harvest","halloween","feast","newyear","birthday","market"];
-const SPRITES=["dir-front","dir-back","dir-left","dir-right","dir-se","dir-sw","dir-ne","dir-nw",
+const SPRITES=["gba-bandstand","dir-front","dir-back","dir-left","dir-right","dir-se","dir-sw","dir-ne","dir-nw",
  "face-blink","face-talk","face-talk-wide","face-sad","face-angry","face-sleepy",
  ...Array.from({length:6},(_,i)=>"walk-side-"+i),...Array.from({length:4},(_,i)=>"walk-front-"+i),
  ...Array.from({length:4},(_,i)=>"walk-back-"+i),...Array.from({length:6},(_,i)=>"hop-"+i),
@@ -3433,12 +3451,39 @@ const FURN_LABELS=new Set(["couch","bookshelf","bookshelf 2","coffee table","fir
  "table","food bowl","tub","toilet","sink","bed","dresser","slippers",
  "shop counter","ledger desk","library desk","counter","desk","shelf","shelf 2",
  "seed shelf","library counter","teller counter","reading table","reading table 2",
- "queue bench","vault","plant","plant 2","bench","mailbox","scarecrow",
+ "queue bench","vault","plant","plant 2","bench","mailbox","scarecrow","pond",
  "nook armchair","nook armchair 2","nook lamp","nook bookshelf",
  "christmas tree","birthday table","party trash bin"]);
 /* Decor PNGs with no collider are real pieces too (nick Dec 17:
    total decorating control — everything grabbable/deletable).
    Rect = drawn rect; art, tap and delete all follow it. */
+/* Sitting positions are grabbable Move pieces (nick Dec 17):
+   drag to adjust where they sit, Rotate turns seating facing
+   front/right/back/left. Little arrow in Move mode shows facing. */
+function seatSpots(room){
+ const couch={"couch seat 1":[78,374],"couch seat 2":[162,374]};
+ if(room==="living")return{...couch,"armchair seat":[361,652]};
+ if(isFriendLiving(room))return{...couch};
+ if(room==="library")return{"nook seat 1":[148,668],"nook seat 2":[272,668],
+  "armchair seat 1":[63,656],"armchair seat 2":[357,656],
+  "chair seat 1":[144,548],"chair seat 2":[276,548]};
+ if(room==="park")return{"bench seat":[210,588]};
+ if(room==="town")return{"bench seat":[185,688]};
+ if(room==="libraryrow")return{"bench seat":[290,660]};
+ if(room==="southpark")return{"bench seat 1":[96,616],"bench seat 2":[324,616]};
+ if(room==="route1")return{"bench seat 1":[96,660],"bench seat 2":[324,660]};
+ if(room==="bank")return{"bench seat":[210,640]};
+ if(room==="comkitchen")return Object.fromEntries(
+  [[110,452],[210,452],[310,452],[110,578],[210,578],[310,578],[62,520],[358,520]]
+  .map((pt,i)=>["chair seat "+(i+1),pt]));
+ if(room==="kitchen")return{"table seat 1":[300,605],"table seat 2":[388,605]};
+ if(friendSubOf(room)==="kitchen")return{"table seat 1":[138,600],"table seat 2":[282,600]};
+ return{};}
+const SEAT_FACES=["front","right","back","left"];
+function seatAdj(room,label,pt,baseFace="front"){
+ const[ox,oy]=furnOff(room,label,true),dir=furnDir(room,label);
+ const bi=Math.max(0,SEAT_FACES.indexOf(baseFace));
+ return{pt:[pt[0]+ox,pt[1]+oy],face:SEAT_FACES[(bi+dir)%4]};}
 function extraPieces(room){
  const sub=friendSubOf(room);
  if(room==="living")return{armchair:[318,586,86,84],"side table":[252,612,62,60],
@@ -3448,7 +3493,8 @@ function extraPieces(room){
  if(room==="bathroom")return{"laundry basket":[18,604,72,70],
   "towel stool":[104,612,58,64],"potted flowers":[330,606,58,66]};
  if(room==="bedroom")return{wardrobe:[18,548,72,128],
-  nightstand:[244,592,64,82],"dog bed 2":[104,618,88,60]};
+  nightstand:[244,592,64,82],"dog bed 2":[104,618,88,60],
+  "sleeping spot":[112,292,90,70]}; // grabbable in Move mode: nick adjusts Chu's sleeper place
  if(room==="shop")return{sideboard:[22,596,112,80],armchair:[322,590,84,86]};
  if(room==="bank")return{sideboard:[128,606,164,72]};
  if(room==="library")return{armchair:[22,590,82,84],"armchair 2":[316,590,82,84]};
@@ -3462,7 +3508,8 @@ function extraPieces(room){
  if(sub==="bath")return{"laundry basket":[18,604,72,70],
   "plant stand":[338,588,58,88],"trash bin":[108,624,44,52]};
  if(sub==="bed")return{nightstand:[238,588,66,84],"dog bed 2":[26,610,88,62],
-  "bookshelf decor":[330,560,64,112]};
+  "bookshelf decor":[330,560,64,112],
+  "sleeping spot":[112,320,90,70]}; // per-villager sleeper place, persists
  if(sub==="grow")return{birdbath:[318,646,62,78],"lamp post":[28,636,34,88],
   "watering can":[92,676,76,48],"garden tree 1":[2,252,86,106],
   "garden tree 2":[332,252,86,106]};
@@ -3565,7 +3612,7 @@ function dirAsset(name){
    picnic, scarecrow. Houses/buildings stay put (structures).
    Area door pills and the paw button are pieces too (below). */
 const OUT_PIECES={
- town:{"craft stall":[148,626,84,40],bench:[133,662,104,34],mailbox:[21,660,30,40],
+ town:{pond:[235,669,154,87],"craft stall":[148,626,84,40],bench:[133,662,104,34],mailbox:[21,660,30,40],
   "lamp-1":[26,384,10,20],"lamp-2":[384,384,10,20],"lamp-3":[26,488,10,20],"lamp-4":[384,488,10,20],
   "tree-1":[136,288,10,32],"tree-2":[280,288,10,32]},
  easttown:{"sell stall":[234,574,96,62],"lamp-1":[26,488,10,20],"lamp-2":[384,488,10,20],
@@ -3624,6 +3671,7 @@ function furnDefault(room,label){
  const bp=bushPieces(room)[label];if(bp)return[...bp];
  const wp=wallPieces(room)[label];if(wp)return[...wp];
  const ex=extraPieces(room)[label];if(ex)return[...ex];
+ const sp=seatSpots(room)[label];if(sp)return[sp[0]-28,sp[1]-48,56,56];
  const c=(ROOMS[room]?.colliders||[]).find(c=>c[4]===label);
  return c?[c[0],c[1],c[2],c[3]]:null;}
 /* Deleted pieces (nick, Dec 16): S.furniturePos[room][label] =
@@ -3676,7 +3724,15 @@ function applyFurniture(){
    const[ox,oy]=links[spot]?furnOff(r,links[spot],true):[0,0];
    def.spots[spot]=[base[0]+ox,base[1]+oy];}}
  _collCache={t:0,map:{}};
- try{applyPawPos();}catch(e){}}
+ try{applyPawPos();}catch(e){}
+ try{for(const a of[chu,...Object.values(npcState||{})]){
+  if(a&&a.seatLabel&&(a.couchUntil||0)>now()){
+   const base=seatSpots(a.seatRoom)[a.seatLabel];if(!base)continue;
+   const[cox,coy]=furnOff(a.seatRoom,"couch",true);
+   const sd=seatAdj(a.seatRoom,a.seatLabel,base);
+   a.x=sd.pt[0]+cox;a.y=sd.pt[1]+coy;a.face=sd.face;}}}catch(e){}
+ try{if(S.sleeping)ensureChuInBed();
+  for(const n of NPCS){const st=npcState[n.id];if(st&&st.sleeping)anchorNpcInBed(n,st);}}catch(e){}}
 /* Paw button place (nick, Dec 16): draggable in Move mode, saved
    in S.furniturePos._ui as canvas coords; ballRestSpot anchors to
    its live rect, so the fetch ball follows above it automatically.
@@ -3702,6 +3758,8 @@ function furnPieces(room){
  for(const l of Object.keys(OUT_PIECES[room]||{}))
   if(!labels.includes(l))labels.push(l);
  for(const l of Object.keys(extraPieces(room)))
+  if(!labels.includes(l))labels.push(l);
+ for(const l of Object.keys(seatSpots(room)))
   if(!labels.includes(l))labels.push(l);
  for(const l of [...Object.keys(bushPieces(room)),...Object.keys(wallPieces(room))])
   if(!labels.includes(l))labels.push(l);
@@ -3913,6 +3971,16 @@ function drawFurnOverlay(){
   ctx.strokeStyle=drag?(furnValid(viewRoom,label,r[0],r[1])?"#7ee08a":"#ff6b6b")
    :label===furnSel?"#ffcf4d":"#ffffffaa";
   ctx.beginPath();ctx.roundRect(r[0]-3,r[1]-3,r[2]+6,r[3]+6,10);ctx.stroke();
+  if(/seat|sleeping spot/.test(label)){ // little arrow shows facing
+   const dir=furnDir(viewRoom,label),cx=r[0]+r[2]/2,cy=r[1]+r[3]/2;
+   const[dx,dy]=[[0,1],[1,0],[0,-1],[-1,0]][dir];
+   ctx.save();ctx.setLineDash([]);ctx.strokeStyle="#ffcf4d";ctx.fillStyle="#ffcf4d";
+   ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(cx-dx*12,cy-dy*12);
+   ctx.lineTo(cx+dx*14,cy+dy*14);ctx.stroke();
+   ctx.beginPath();ctx.moveTo(cx+dx*22,cy+dy*22);
+   ctx.lineTo(cx+dx*10-dy*7,cy+dy*10+dx*7);
+   ctx.lineTo(cx+dx*10+dy*7,cy+dy*10-dx*7);ctx.closePath();ctx.fill();
+   ctx.restore();}
   if(drag){ctx.fillStyle=drag&&furnValid(viewRoom,label,r[0],r[1])?"#7ee08a33":"#ff6b6b33";
    ctx.beginPath();ctx.roundRect(r[0]-3,r[1]-3,r[2]+6,r[3]+6,10);ctx.fill();}}
  ctx.restore();}
@@ -4453,7 +4521,7 @@ function ensureChuInBed(){
  if(!S.sleeping||chu.room==="ar")return;
  endFishing("chu");cancelTravel(chu);chu.room="bedroom";S.room="bedroom";
  if(furnGone("bedroom","bed")){chu.x=210;chu.y=610;} // floor sleep, no bed
- else{const[box,boy]=furnOff("bedroom","bed",true);chu.x=157+box;chu.y=329+boy;}
+ else{const[box,boy]=furnOff("bedroom","bed",true),[sox,soy]=furnOff("bedroom","sleeping spot",true);chu.x=157+box+sox;chu.y=338+boy+soy;}
  chu.path=[];chu.face="front";chu._inSolid=0;chu._stuck=null;chu.doorFade=1;chu.airY=0;chu.hopping=false;
  chu.pose="sleep";chu.poseStart=now();chu.poseSecs=9999;chu.poseUntil=now()+9999*1000;
  hushChu();} // in bed = zzz only, any live bubble dies here
@@ -5138,7 +5206,7 @@ const BAND_INSTRUMENTS={chu:{name:"guitar",icon:"🎸"},mochi:{name:"violin",ico
  clover:{name:"flute",icon:"🪈"},pip:{name:"trumpet",icon:"🎺"}};
 // performer spots are ON the stage, behind the front railing: they
 // enter through the center steps gap, never through the rails (nick)
-const BAND_SPOTS={clover:[126,476],mochi:[182,480],chu:[238,476],pip:[294,480]}; // four spots/stands only
+const BAND_SPOTS={clover:[140,472],mochi:[186,476],chu:[234,472],pip:[280,476]}; // four spots/stands only
 const BAND_AUDIENCE_SPOTS=[[96,616],[156,632],[216,622],[268,640],[328,616]];
 function bandState(){
  if(!S.band)S.band={formed:false,formedDay:null,skill:0,practiceDay:null,
@@ -6241,7 +6309,31 @@ function drawTvSeated(id,x,y,active,scale=1){
    (behind performers on stage, in front of anyone behind the stage),
    front/side railings + steps at y=520 (over performers' lower bodies
    only, behind anyone south of the stage). */
-function drawBandstandBack(){
+function drawBandstandDetailed(front){
+ /* Detailed GBA gazebo restored (nick Dec 17): the old flat
+    code-drawn canopy/platform was the wrong layer left behind.
+    Back layer = whole detailed asset behind performers; front
+    layer redraws only front pillars/side rails/steps/pots over
+    their lower bodies, so all 4 band members stand INSIDE it. */
+ const im=IMG["gba-bandstand"];
+ if(!im){if(!front)drawBandstandBackFlat();return;}
+ const W2=360,H2=W2*im.naturalHeight/im.naturalWidth,x0=210-W2/2,y0=560-H2;
+ ctx.imageSmoothingEnabled=true;
+ if(!front){ctx.fillStyle="#00000026";ctx.beginPath();
+  ctx.ellipse(210,556,176,18,0,0,7);ctx.fill();
+  ctx.drawImage(im,x0,y0,W2,H2);return;}
+ const strip=(fx0,fy0,fx1,fy1)=>ctx.drawImage(im,
+  fx0*im.naturalWidth,fy0*im.naturalHeight,(fx1-fx0)*im.naturalWidth,(fy1-fy0)*im.naturalHeight,
+  x0+fx0*W2,y0+fy0*H2,(fx1-fx0)*W2,(fy1-fy0)*H2);
+ strip(0.02,0.66,0.30,0.92); // left side rail + front pillar base
+ strip(0.70,0.66,0.98,0.92); // right side rail + front pillar base
+ strip(0.16,0.40,0.29,0.88); // left front pillar + lantern
+ strip(0.71,0.40,0.84,0.88); // right front pillar + lantern
+ strip(0.04,0.84,0.96,1.0);  // front skirt, steps, flower pots
+}
+function drawBandstandBack(){drawBandstandDetailed(false);}
+function drawBandstandBackFlat(){
+
  const sea=season(),lit=lampsOn(),t=performance.now()/1000;
  // platform: octagonal-ish wooden stage with plank lines + skirt
  ctx.fillStyle="#00000026";ctx.beginPath();
@@ -6309,24 +6401,8 @@ function drawBandStringLights(x1,y1,x2,y2){
    ctx.fillStyle=lit?"#fff3c4":"#e8e2d2";ctx.fill();
    ctx.strokeStyle="#8a6a3a";ctx.lineWidth=1;ctx.stroke();}}
 function drawBandstandFront(){
- // front railings either side of the center steps + side railings
- // running back to the posts + music stands. Drawn as the y=520 depth
- // layer: over performers' lower bodies, behind anyone south of stage.
- ctx.strokeStyle="#fff3e0";ctx.lineCap="round";
- for(const[x1,x2]of[[58,182],[238,362]]){
-   ctx.lineWidth=4.4;ctx.beginPath();ctx.moveTo(x1,496);ctx.lineTo(x2,496);ctx.stroke();
-   ctx.lineWidth=2.6;
-   for(let x=x1+8;x<x2;x+=15){ctx.beginPath();
-     ctx.moveTo(x,496);ctx.lineTo(x,520);ctx.stroke();}}
- for(const[fx,bx]of[[58,66],[362,354]]){ // side rails, front post to back post
-   ctx.lineWidth=4.4;ctx.beginPath();ctx.moveTo(fx,496);ctx.lineTo(bx,452);ctx.stroke();
-   ctx.lineWidth=2.6;
-   for(let i=1;i<4;i++){const u=i/4,x=fx+(bx-fx)*u,y=496+(452-496)*u;
-     ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+24);ctx.stroke();}}
- // steps down to the grass, center
- for(let i=0;i<3;i++)rr(186-i*7,524+i*10,48+i*14,10,3,
-   vgrad(524+i*10,10,"#d9b183","#a9744f"));
- // music stands with sheet music at each spot
+ drawBandstandDetailed(true); // detailed front pillars/rails/steps
+ // music stands with sheet music at each of the four spots
  for(const id of Object.keys(BAND_SPOTS)){
    const[x,y]=BAND_SPOTS[id];
    ctx.strokeStyle="#3a4452";ctx.lineWidth=2.2;
@@ -6337,15 +6413,6 @@ function drawBandstandFront(){
    for(let i=0;i<3;i++){ctx.beginPath();
      ctx.moveTo(x+14,y-38+i*6);ctx.lineTo(x+35,y-38+i*6);ctx.stroke();}
    ctx.font="10px serif";ctx.fillText("♪",x+24,y-33);}
- // bunting along the front railing, clear of performers
- const bcols=["#ff9ec6","#ffd94d","#8fd0ff","#9fe8a8","#c9a8ff"];
- for(let i=0;i<9;i++){const x=84+i*31.5,y=498+Math.sin(i/8*Math.PI)*6;
-   if(x>178&&x<242)continue; // keep the center steps clear
-   ctx.fillStyle=bcols[i%5];ctx.beginPath();
-   ctx.moveTo(x-9,y);ctx.lineTo(x+9,y);ctx.lineTo(x,y+14);ctx.closePath();ctx.fill();}
- // front string-light swags between the front posts
- drawBandStringLights(66,486,186,506);drawBandStringLights(234,506,354,486);
- // audience critters at concerts: little town folk on the grass, clapping
  if(bandPerf&&bandPerf.kind==="concert"&&bandPerf.stage!=="gather")
    drawBandAudience();}
 function drawBandAudience(){
@@ -7439,7 +7506,7 @@ function foregroundDecor(room){
    // fences stop short at both ends: side lanes around the outside
    // of the bandstand pillars to the beehives stay open (nick)
    add(398,()=>{gbaAsset("gba-fence",92,398,76);gbaAsset("gba-fence",328,398,76);});
-   add(458,()=>drawBandstandBack()); // old gba-bandstand canopy asset deleted (nick Dec 17) // platform/back rail/roof
+   add(458,()=>drawBandstandBack()); // detailed GBA gazebo back layer, behind performers
    add(520,()=>drawBandstandFront()); // front+side rails/steps/stands
    add(598,()=>drawParkSign()); // lower-left open spot, clear of the bandstand (nick)
    [[48,574,"lamp-1"],[372,574,"lamp-2"]].forEach(([x,y,l])=>{
@@ -7859,7 +7926,7 @@ function drawGBATown(){drawSky("town");
  for(const[room,b]of Object.entries(TOWN_BUILDINGS))
    depthObj(b.row==="top"?b.y+b.h+8:b.y+44,()=>gbaHouse(room,b));
  // pond bottom centre-right like mockup, decorative in town
- depthObj(742,()=>gbaAsset("gba-pond",312,756,154));
+ {const[pox,poy]=furnOff("town","pond");depthObj(742+poy,()=>pondDraw("town",312,756,154));}
  if(!furnGone("town","mailbox")){const[mx,my]=fp("town","mailbox",0,0);
   depthObj(702+my,()=>{rr(31+mx,686+my,10,16,3,"#5a4632");
    rr(21+mx,670+my,30,18,7,"#3f8cff");ctx.font="12px serif";
@@ -7896,10 +7963,20 @@ function drawGreenhaven(){drawSky("greenhaven");
   ctx.fillStyle="#17365e";ctx.font="bold 15px sans-serif";ctx.fillText("🏙️ Greenhaven",210,470);});
  flowerBedPiece("greenhaven","flower bed 1",60,724,80);flowerBedPiece("greenhaven","flower bed 2",280,724,80);
  lampPost(31,520);lampPost(389,520);}
-function decorPiece(room,label,asset,x,y,w,h){
+function pondDraw(room,cx,baseY,w,asset="gba-pond"){
+ if(furnGone(room,"pond"))return false;
+ const[ox,oy]=furnOff(room,"pond"),dir=furnDir(room,"pond");
+ const im=IMG[asset];if(!im)return false;
+ const h=w*im.naturalHeight/im.naturalWidth;
+ ctx.save();ctx.translate(cx+ox,baseY-h/2+oy);ctx.rotate(dir*Math.PI/2);
+ ctx.imageSmoothingEnabled=true;ctx.drawImage(im,-w/2,-h/2,w,h);ctx.restore();return true;}
+function decorPiece(room,label,asset,x,y,w,h,depth){
  if(furnGone(room,label))return;
- const[ox,oy]=furnOff(room,label);
- depthObj(y+h+oy,()=>intDraw(asset,x+ox,y+oy,w,h));}
+ const[ox,oy]=furnOff(room,label),dir=furnDir(room,label);
+ depthObj((depth??(y+h))+oy,()=>{
+  if(!dir){intDraw(asset,x+ox,y+oy,w,h);return;}
+  ctx.save();ctx.translate(x+w/2+ox,y+h/2+oy);ctx.rotate(dir*Math.PI/2);
+  ctx.translate(-(x+w/2+ox),-(y+h/2+oy));intDraw(asset,x+ox,y+oy,w,h);ctx.restore();});}
 function drawRoom(){
  ctx.textAlign="center";ctx.textBaseline="middle";
  const r=viewRoom;
@@ -8004,8 +8081,8 @@ function drawRoom(){
        if(furnGone(r,label))return;
        const[ox,oy]=furnOff(r,label),asset=bushAsset(r,label,"int-garden-fence-bush");
        depthObj(318+oy,()=>intDraw(asset,fx+ox,262+oy,68,58));});
-     decorPiece(r,"garden tree 1","int-garden-tree",2,252,86,106);
-     decorPiece(r,"garden tree 2","int-garden-tree",332,252,86,106);
+     decorPiece(r,"garden tree 1","int-garden-tree",2,252,86,106,340);
+     decorPiece(r,"garden tree 2","int-garden-tree",332,252,86,106,340);
      /* seed shelf = garden bench/shed shelf along the wall (movable rect) */
      if(!furnGone(r,"seed shelf")){const[sox,soy]=furnOff(r,"seed shelf");
        depthObj(286+soy,()=>{ // two shelves flanking the back door
@@ -8068,8 +8145,8 @@ function drawRoom(){
    if(!furnGone(r,"dresser")){const[dx,dy]=fp(r,"dresser",320,280);drawDresser(dx,dy,70,90);}
    if(!furnGone(r,"floor lamp")){const[lx,ly]=fp(r,"floor lamp",349,588);drawFloorLamp(lx,ly);}}
  else if(r==="garden"){drawSky(r);gbaGround([[178,300,64,460],[40,600,340,54]]);
-   decorPiece(r,"garden tree 1","int-garden-tree",330,238,92,124);
-   decorPiece(r,"garden tree 2","int-garden-tree",0,244,80,112);
+   decorPiece(r,"garden tree 1","int-garden-tree",330,238,92,124,340);
+   decorPiece(r,"garden tree 2","int-garden-tree",0,244,80,112,340);
    decorPiece(r,"birdbath","int-garden-birdbath",322,640,64,84);
    decorPiece(r,"pond","int-garden-pond",14,664,104,62);
    decorPiece(r,"watering can","int-garden-watering-can-flowers",250,682,76,46);
@@ -8170,9 +8247,7 @@ function drawRoom(){
    ctx.fillStyle="#ffe9a8";ctx.font="bold 11px sans-serif";
    ctx.fillText("🪙 Loans",374+ox,617+oy);ctx.fillText("Savings",374+ox,630+oy);});}}
  else if(r==="bank"){wallRoom("#e8dfca","#8a7a5c");
-   rr(60,420,300,120,24,"#17365e33"); // rug
-   ctx.strokeStyle="#f5c54266";ctx.lineWidth=3;
-   ctx.beginPath();ctx.roundRect(72,432,276,96,20);ctx.stroke();
+   intDraw("int-living-paw-rug",56,424,308,112); // detailed pixel rug (old translucent ghost rug deleted)
    // no interior title/subtitle/open sign (nick) — exterior signs only
    // teller counter: marble top, wood front, brass grille, bell, coins
    if(!furnGone(r,"teller counter")){const[ox,oy]=furnOff(r,"teller counter");
@@ -8278,9 +8353,7 @@ function drawRoom(){
    ctx.fillStyle="#ffe9a8";ctx.font="bold 11px sans-serif";
    ctx.fillText("📚 Books",374+ox,617+oy);ctx.fillText("Reading",374+ox,630+oy);});}}
  else if(r==="library"){wallRoom("#efe3cc","#8a6a4a");
-   rr(60,420,300,150,24,"#2e4a2e33"); // rug
-   ctx.strokeStyle="#f5c54266";ctx.lineWidth=3;
-   ctx.beginPath();ctx.roundRect(72,432,276,126,20);ctx.stroke();
+   intDraw("int-living-paw-rug",56,424,308,112); // detailed pixel rug (old translucent ghost rug deleted)
    // no interior title/subtitle/open sign (nick) — exterior signs only
    // library counter: wood front, pale top, bell, books, bookmarks
    if(!furnGone(r,"library counter")){const[ox,oy]=furnOff(r,"library counter");
@@ -8324,9 +8397,7 @@ function drawRoom(){
    // reading nook (Mochi's wish): rug, low bookshelf, lamp, armchairs
    {const[rax,ray]=furnOff("library","nook armchair");
     const[rbx,rby]=furnOff("library","nook armchair 2");
-    ctx.beginPath();ctx.ellipse(210+(rax+rbx)/2,642+(ray+rby)/2,104,44,0,0,7);
-    ctx.fillStyle="#7a3b4f55";ctx.fill();
-    ctx.strokeStyle="#f5c54255";ctx.lineWidth=3;ctx.stroke();}
+    intDraw("int-bedroom-oval-rug",106+(rax+rbx)/2,598+(ray+rby)/2,208,88);} // detailed nook rug, follows armchairs
    if(!furnGone("library","nook bookshelf")){
     const[ox,oy]=furnOff("library","nook bookshelf");
     depthObj(580+oy,()=>{rr(176+ox,540+oy,68,40,5,"#7a4a28");
@@ -8385,7 +8456,7 @@ function drawRoom(){
      drawShopCounter(cx,cy,340,72,"bramble");}} // no interior title/subtitle/open sign (you)
  else if(r==="southpark")drawSouthPark();
  else if(r==="comkitchen")drawComKitchen();
- else if(r==="park"){drawSky(r);gbaGround([[178,380,64,380],[0,540,W,64],[40,660,340,54]]); depthObj(700,()=>gbaAsset("gba-pond",335,706,170));
+ else if(r==="park"){drawSky(r);gbaGround([[178,380,64,380],[0,540,W,64],[40,660,340,54]]); {const[pox,poy]=furnOff("park","pond");depthObj(700+poy,()=>pondDraw("park",335,706,170));}
    if(!furnGone(r,"tree-1")){const[a,b]=fp(r,"tree-1",70,330);tree(a,b,1.1);}
    if(!furnGone(r,"tree-2")){const[a,b]=fp(r,"tree-2",350,330);tree(a,b,1.1);}
    if(!furnGone(r,"tree-3")){const[a,b]=fp(r,"tree-3",210,300);tree(a,b,.8);}
@@ -8405,6 +8476,8 @@ function drawRoom(){
    if(!furnGone("park","bench")){const[a,b]=fp("park","bench",210,574);gbaBench(a,b);}
    drawFishingGear();
    const sea=season();
+   if(!furnGone("park","pond")){const[pox,poy]=furnOff("park","pond"),pdir=furnDir("park","pond");
+   ctx.save();ctx.translate(335+pox,635+poy);ctx.rotate(pdir*Math.PI/2);ctx.translate(-335,-635);
    ctx.beginPath();ctx.ellipse(335,635,56,34,0,0,7);
    const iceT=pondIceThick(),pondFrozen=iceT>=1;
    const thawing=iceT>0&&WX.temp!=null&&WX.temp>32;
@@ -8428,6 +8501,7 @@ function drawRoom(){
      for(const rx of[290,298,380]){ctx.beginPath();ctx.moveTo(rx,640);
        ctx.quadraticCurveTo(rx-3,618,rx+2,606);ctx.stroke();}
      ctx.font="16px serif";ctx.fillText("🪷",318,648);}
+   ctx.restore();}
    // decorative flowers only in spring/summer; fall gets fallen leaves; winter: none
    if(sea==="spring"||sea==="summer")
      for(const f of PARKFLOWERS){ctx.font=f.s+"px serif";ctx.fillText(f.icon,f.x,f.y);}
@@ -8484,8 +8558,7 @@ function drawRoom(){
      ctx.fillStyle="#ffffff88";ctx.beginPath();ctx.ellipse(mx+20,my+38,10,20,-.5,0,7);ctx.fill();}
      wallPiece(r,"wall plant",()=>drawPottedPlant(80,262,1.35,"#5a94d4"));}
    if(r==="bedroom"){ // rug + bunting + slippers
-     rr(70,560,280,96,30,"#7a5ac855");rr(96,580,228,58,24,"#ff9ec655");
-     wallPiece(r,"bunting",()=>{
+       wallPiece(r,"bunting",()=>{
       ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;ctx.beginPath();
       ctx.moveTo(20,40);ctx.quadraticCurveTo(210,86,400,40);ctx.stroke();
       const cols=["#ff9ec6","#ffd94d","#7ee08a","#6fc3ff","#c39bff"];
@@ -8500,7 +8573,6 @@ function drawRoom(){
      if(!furnGone(r,"dog bed")){const[bx,by]=fp(r,"dog bed",84,640);
      depthObj(by+20,()=>intDraw("int-living-dog-bed",bx-46,by-30,92,58));}}
    if(r==="shop"){ // bunting + jar shelves + rug
-     rr(60,560,300,90,24,"#c94f6d33");
      wallPiece(r,"bunting",()=>{
       const cols=["#ff9ec6","#ffd94d","#7ee08a","#6fc3ff"];
       for(let i=0;i<10;i++){ctx.fillStyle=cols[i%4];ctx.beginPath();
@@ -8712,7 +8784,7 @@ function drawBedCover(room){
  const dw=im.naturalWidth*sc,dh=im.naturalHeight*sc;
  const ax=bx-8+(bw-dw)/2,ay=by-34+bh-dh;
  ctx.save();ctx.beginPath();
- const pts=[[.30,.52],[.62,.46],[1,.52],[1,1],[.16,1],[.22,.66]];
+ const pts=[[.04,.46],[.28,.36],[.62,.345],[1,.40],[1,1],[.04,1]]; // blanket top edge: body under, head out
  pts.forEach((p,i)=>i?ctx.lineTo(ax+p[0]*dw,ay+p[1]*dh):ctx.moveTo(ax+p[0]*dw,ay+p[1]*dh));
  ctx.closePath();ctx.clip();ctx.imageSmoothingEnabled=false;
  ctx.drawImage(im,ax,ay,dw,dh);ctx.restore();}
@@ -9305,16 +9377,16 @@ function actRead(){
  if(furnGone("living","couch")){setPose("read",120);
   say("No couch… floor reading it is. 📖");gainHappy(4);
   logChu("read","Chu read on the floor (no couch) 📖💙",120);afterCare();return;}
- const[sx,sy]=ROOMS.living.spots.couch;
- chuGo("living",[sx,sy],()=>{chu.x=sx;chu.y=sy;chu.couchUntil=now()+20*60e3;
+ const[sx,sy]=seatAdj("living","couch seat 1",ROOMS.living.spots.couch).pt;
+ chuGo("living",[sx,sy],()=>{chu.x=sx;chu.y=sy;chu.face=seatAdj("living","couch seat 1",ROOMS.living.spots.couch).face;chu.couchUntil=now()+20*60e3;
    chu.couchKind="read";chu.couchEnergyAt=now();chu.activityUntil=chu.couchUntil;
    setPose("read",20*60);busy(20*60);
    say("Once upon a time… 📖");gainHappy(7);
    logChu("read","Chu read a storybook on the couch 📖💙",180);afterCare();});}
 function actSitLay(pose){
  // on the couch she sits/lays ON the cushion; elsewhere she settles where she is
- if(chu.room==="living"&&!furnGone("living","couch")){const[sx,sy]=ROOMS.living.spots.couch;
-   chuGo("living",[sx,sy],()=>{chu.x=sx;
+ if(chu.room==="living"&&!furnGone("living","couch")){const[sx,sy]=seatAdj("living","couch seat 1",ROOMS.living.spots.couch).pt;
+   chuGo("living",[sx,sy],()=>{chu.x=sx;chu.face=seatAdj("living","couch seat 1",ROOMS.living.spots.couch).face;
      chu.y=sy+(pose==="lay"?-6:0); // ON the cushion, in FRONT of the couch back (you)
      chu.couchUntil=now()+18*60e3;chu.couchKind="relax";
      chu.couchEnergyAt=now();chu.activityUntil=chu.couchUntil;
@@ -10345,7 +10417,8 @@ function seatFor(room,side){ // [x,y] seats + table centre per room, following a
   :friendSubOf(room)==="kitchen"?(side?{seat:[282,600],table:[210,500]}:{seat:[138,600],table:[210,500]})
   :(side?{seat:[282,545],table:[210,472]}:{seat:[138,545],table:[210,472]});
  const[ox,oy]=furnOff(room,"table",true);
- return{seat:[base.seat[0]+ox,base.seat[1]+oy],table:[base.table[0]+ox,base.table[1]+oy]};}
+ const sd=seatAdj(room,"table seat "+(side+1),base.seat,side?"left":"right");
+ return{seat:[sd.pt[0]+ox,sd.pt[1]+oy],face:sd.face,table:[base.table[0]+ox,base.table[1]+oy]};}
 function sharedMeal(aId,bId,room,dish){
  if(!allConscious([aId,bId]))return null; // asleep = no meal, no chat log
  if(furnGone(room,"table"))return null; // no table, no shared meal
@@ -10509,9 +10582,10 @@ const COUCH_LINES={
   bramble:["Tail's wagging. Can't help it. 🦊💗","Best seat in town, right here."],
   penny:["Hoo… affection, duly recorded. 🦉💗","Cuddles balance every ledger."],
   juniper:["Quiet hearts make the best stories.","Lean on me, I'll lean on you."]}};
-function couchSettle(id,seat,side,kind,partner,mins){
+function couchSettle(id,seat,side,kind,partner,mins,face="front"){
  const a=actorOf(id),until=now()+mins*60e3;
- a.x=seat[0];a.y=seat[1];a.path=[];a.face="front";
+ a.x=seat[0];a.y=seat[1];a.path=[];a.face=face;
+ a.seatRoom=a.room;a.seatLabel="couch seat "+(side+1);
  a.couchUntil=until;a.couchKind=kind;a.couchSide=side;
  a.couchPartner=partner;a.couchEnergyAt=now();a.activityUntil=until;
  if(id==="chu"){setPose(kind==="cuddle"?"cuddle":kind==="read"?"read":"sit",
@@ -10533,12 +10607,14 @@ function startCouch(aId,bId,hostId,kind,mins=COUCH_MINS){
  const room=hostId==="chu"?"living":NPCS.find(n=>n.id===hostId).home;
  if(furnGone(room,"couch"))return false;
  const[cox,coy]=furnOff(room,"couch",true);
- const seats=(bId?COUCH_SEATS:[COUCH_CENTER]).map(([x,y])=>[x+cox,y+coy]);
+ const seatDefs=bId?COUCH_SEATS.map((pt,i)=>seatAdj(room,"couch seat "+(i+1),pt))
+  :[seatAdj(room,"couch seat 1",COUCH_CENTER)];
+ const seats=seatDefs.map(d=>[d.pt[0]+cox,d.pt[1]+coy]);
  let arrived=0;
  const begin=()=>{if(++arrived<ids.length)return;
    if(!allConscious(ids)||isBedtime())return;
    ids.forEach((id,i)=>couchSettle(id,seats[i],i,kind,
-     bId?(id===aId?bId:aId):null,mins));
+     bId?(id===aId?bId:aId):null,mins,seatDefs[i].face));
    const lines=[];
    const sayAs=(who,text)=>{lines.push({who,text});
      if(who==="chu")say(text,3.8);else npcSay(who,text,3.8);};
@@ -10694,7 +10770,7 @@ function anchorNpcInBed(npc,st){
  // no floor, no vanish cycle.
  st.room=friendSub(npc.id,"bed");
  if(furnGone(st.room,"bed")){st.x=210;st.y=610;} // floor sleep, no bed
- else{const sp=ROOMS[st.room].spots.sleep;const[box,boy]=furnOff(st.room,"bed",true);st.x=sp[0]+box;st.y=sp[1]+boy;}st.path=[];
+ else{const[box,boy]=furnOff(st.room,"bed",true),[sox,soy]=furnOff(st.room,"sleeping spot",true);st.x=157+box+sox;st.y=366+boy+soy;}st.path=[];
  st.travel=null;st.face="front";st.sleeping=true;st.doorFade=1;
  st.airY=0;st.hopping=false;st._inSolid=0;st._stuck=null;
  if(st.sleepMemDay!==etDay()){st.sleepMemDay=etDay();
