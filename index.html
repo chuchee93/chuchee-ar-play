@@ -89,6 +89,7 @@ canvas#xrcanvas{position:absolute;inset:0;width:100%;height:100%;display:none;ba
 .pmFace{width:46px;height:46px;object-fit:contain;image-rendering:pixelated;background:#fff3f7;border-radius:12px;padding:2px}
 .pmName{font-size:20px;font-weight:900;line-height:1.05}
 .pmSub{font-size:12px;color:#b9d6ff;font-weight:700}
+.pmAct{font-size:12px;color:#ffd7ea;font-weight:800;line-height:1.25}
 .pmCoins{margin-left:auto;text-align:right}
 .pmClose{background:#ffffff1c;color:#fff;border:2px solid #ffffff55;border-radius:50%;width:34px;height:34px;font:inherit;font-weight:900;cursor:pointer;flex:none}
 .pmCoin{display:inline-block;white-space:nowrap;background:#f5b93f;color:#3a2403;border-radius:999px;padding:2px 9px;font-weight:900;font-size:13px}
@@ -178,7 +179,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.79";
+const W=420,H=760,VERSION="1.35.80";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -4175,7 +4176,7 @@ let followTarget="chu"; // FOLLOW (you Dec 13): camera follows chosen character 
 const followActor=()=>followTarget==="chu"?chu:(npcState[followTarget]||null);
 const followName=()=>followTarget==="chu"?"Chuchee":(NPCS.find(n=>n.id===followTarget)||{}).name||"";
 let followClosedToasted=null;
-function setFollow(id){followTarget=id;followChu=(id==="chu");followClosedToasted=null;
+function setFollow(id){followTarget=id;followChu=(id==="chu");followClosedToasted=null;try{refreshPawHeader();}catch(e){}
  const a=followActor();if(!a)return;
  if(a.room==="ar"){viewRoom="ar";updateHUD();return;}
  if(viewRoom==="ar")exitAR();
@@ -4508,6 +4509,7 @@ function browseRoom(room){
  if(room==="library"&&!bizOpen(room))bizClosedToast(room); // nook open 24/7, rentals 8-4
  else if(BIZ_ROOMS[room]&&!bizOpen(room)){bizClosedToast(room);return;} // camera stays out when closed (nick)
  followTarget=null;followChu=false; // browsing elsewhere stops FOLLOW
+ try{refreshPawHeader();}catch(e){}
  sendAllGuestsHome();exitAR();
  if(chu.room==="ar"){ // leaving AR hangout: she heads back home
    endFishing("chu");cancelTravel(chu);chu.room="living";S.room="living";chu.x=210;chu.y=560;
@@ -7481,7 +7483,7 @@ function drawSellStall(){
  // the stall tap toast and Care Book
 function foregroundDecor(room){
  const items=[];
- const add=(y,fn)=>items.push({y,fn});
+ const add=(y,fn,plant)=>items.push({y,fn,plant:!!plant});
  if(room==="town"){
    [[31,404,"lamp-1"],[389,404,"lamp-2"],[31,508,"lamp-3"],[389,508,"lamp-4"]]
     .forEach(([x,y,l])=>{if(furnGone("town",l))return;
@@ -7492,7 +7494,7 @@ function foregroundDecor(room){
      add(nd.y+16+oy,()=>{const sw=gbaSway(nd.x+ox,0.7);
        ctx.fillStyle="#00000026";ctx.beginPath();ctx.ellipse(nd.x+ox,nd.y+14+oy,28,7,0,0,7);ctx.fill();
        gbaAsset(asset,nd.x+ox+sw,nd.y+16+oy,66,0.5);
-       if(forageRipe(nd)){ctx.font="12px serif";ctx.fillText("🫐",nd.x+ox+sw,nd.y-16+oy);}});}
+       if(forageRipe(nd)){ctx.font="12px serif";ctx.fillText("🫐",nd.x+ox+sw,nd.y-16+oy);}},true);}
    add(craftStall().y+40,()=>drawCraftStall()); // Pip's craft stall, movable
    if(!furnGone("town","bench")){const[bx,by]=fp("town","bench",185,678);
     add(by+18,()=>gbaBench(bx,by));}}
@@ -7515,7 +7517,7 @@ function foregroundDecor(room){
    for(const nd of FORAGE_NODES.filter(n=>n.room==="park"&&n.kind==="wildberry")){
      const label=berryBushLabel(nd);if(furnGone("park",label))continue;
      const[ox,oy]=furnOff("park",label);
-     add(nd.y+16+oy,()=>berryBush(nd.x+ox,nd.y+oy,nd));}}
+     add(nd.y+16+oy,()=>berryBush(nd.x+ox,nd.y+oy,nd),true);}}
  if(room==="southpark"){
    [[31,508,"lamp-1"],[389,508,"lamp-2"]].forEach(([x,y,l])=>{
     if(furnGone(room,l))return;const[lx,ly]=fp(room,l,x,y);
@@ -7525,7 +7527,7 @@ function foregroundDecor(room){
    for(const nd of FORAGE_NODES.filter(n=>n.room==="garden"&&n.kind==="wildberry")){
      const label=berryBushLabel(nd);if(furnGone("garden",label))continue;
      const[ox,oy]=furnOff("garden",label);
-     add(nd.y+16+oy,()=>berryBush(nd.x+ox,nd.y+oy,nd));}}
+     add(nd.y+16+oy,()=>berryBush(nd.x+ox,nd.y+oy,nd),true);}}
  if(room==="easttown"||room==="libraryrow"){
    [[31,508,"lamp-1"],[389,508,"lamp-2"]].forEach(([x,y,l])=>{
     if(furnGone(room,l))return;const[lx,ly]=fp(room,l,x,y);
@@ -7757,7 +7759,7 @@ let mealState=null;
    in the background pass — everyone is in front of a wall. Flat
    ground things (rugs, plots, pond, flower beds) stay flat too. */
 let depthQueue=null;
-function depthObj(baseY,fn){if(depthQueue)depthQueue.push({y:baseY,fn});else fn();}
+function depthObj(baseY,fn,tag){if(depthQueue)depthQueue.push({y:baseY,fn,plant:tag==="plant"});else fn();}
 function wrapDepth(orig,base){return function(...a){
  if(depthQueue)depthQueue.push({y:base(...a),fn:()=>orig(...a)});
  else orig(...a);};}
@@ -7773,6 +7775,8 @@ drawFloorLamp=wrapDepth(drawFloorLamp,(x,y)=>y);
 tree=wrapDepth(tree,(x,y,sc=1)=>y+52*sc);
 lampPost=wrapDepth(lampPost,(x,y)=>y);
 berryBush=wrapDepth(berryBush,(x,y)=>y+16);
+/* plants/plots never cover a villager (nick Dec 17): tagged plant
+   drawables always sort behind actors, whatever their base y. */
 
 /* ===== GBA Town (nick Dec 17): Pokemon-style tiles under the real
    Clinton sky. Same coordinates/colliders/doors/save as before —
@@ -8093,7 +8097,7 @@ function drawRoom(){
      decorPiece(r,"lamp post","int-garden-lamp-post",28,636,34,88);
      decorPiece(r,"watering can","int-garden-watering-can-flowers",92,676,76,48);
      for(let i=0;i<6;i++){const[x,y]=VPLOTPOS[i];const pl=v.plots[i];
-       depthObj(y+30,()=>{ // raised-bed plot+crop depth by base edge
+       depthObj(y+30,()=>{ // raised-bed plot+crop; actors always in front (nick Dec 17)
        const moist=pl?clamp(pl.moisture??70,0,100):35;
        const bed=["int-garden-lettuce-bed","int-garden-carrot-bed",
          "int-garden-tomato-bed"][i%3];
@@ -8107,7 +8111,7 @@ function drawRoom(){
          if(pl.withered){rr(x-48,y-30,96,60,10,"#1a1a1a66");
            ctx.font="22px serif";ctx.fillText("🥀⚡",x,y-14);}
          else if(canWater(pl)&&pl.moisture<35&&st<3&&!rainWateringNow()){
-           ctx.font="13px serif";ctx.fillText("💧?",x-34,y-38);}}});}}}
+           ctx.font="13px serif";ctx.fillText("💧?",x-34,y-38);}}},"plant");}}}
  else if(r==="kitchen"){wallRoom("#f7ecd2","#cbb28a");
    if(!furnGone(r,"fridge")){const[fx,fy]=fp(r,"fridge",20,240);drawFridge(fx,fy,90,150,"chu");}drawPrepItems(r);
    // stove + counter with oven (glows while baking)
@@ -8162,7 +8166,7 @@ function drawRoom(){
    depthObj(396+oy,()=>{if(!intDraw("int-garden-scarecrow",210+ox-34,396+oy-104,68,104)){
      ctx.font="30px serif";ctx.fillText("🎃",210+ox,320+oy);}});}
    for(let i=0;i<12;i++){const[x,y]=PLOTPOS[i];const p=S.plots[i];
-    depthObj(y+26,()=>{ // plot+crop depth-sorted by its base edge
+    depthObj(y+26,()=>{ // plot+crop; actors always in front (nick Dec 17)
      // tilled soil visibly darkens as moisture rises (watering or rain)
      const moist=p?clamp(p.moisture??70,0,100):35;
      drawRaisedBed(x,y,68,52,moist);
@@ -8182,7 +8186,7 @@ function drawRoom(){
            ctx.globalAlpha=0.55+0.45*Math.sin(t*3.4+k*2.4);
            ctx.font=(13+(k===1?4:0))+"px serif";ctx.fillText("⭐",sx,sy);}
          ctx.globalAlpha=1;}
-       if(canWater(p)&&p.moisture<35&&st<3){ctx.font="14px serif";ctx.fillText("💧?",x-26,y-34);}}});}
+       if(canWater(p)&&p.moisture<35&&st<3){ctx.font="14px serif";ctx.fillText("💧?",x-26,y-34);}}},"plant");}
    // garden lantern post by the bucket, lit at dusk/night (clear of the park door)
    if(!furnGone("garden","garden lantern")){const[ox,oy]=furnOff("garden","garden lantern");
    depthObj(677+oy,()=>{rr(313+ox,612+oy,6,42,3,"#3a4452");
@@ -9787,15 +9791,69 @@ function suggestToChu(kind){
  if(accept){gainHappy(2);setTimeout(()=>{if(!S.sleeping)sg.run();},1300);}
  else gainHappy(1); // she likes being thought of either way
  save();return accept;}
+
+/* Paw-menu header subject (nick Dec 17): whoever nick is currently
+   FOLLOWING — portrait, name, room, activity, coins all theirs,
+   refreshed live while the menu is open. Browsing an area stops
+   follow; then the header shows that area's resident (Penny's
+   backyard -> Penny) instead of falling back to Chu, or the area
+   itself when nobody lives there. Weather always shows. */
+function chuActivity(){
+ if(S.sleeping||chu.pose==="sleep")return"💤 sleeping";
+ if(chu.room==="ar")return"📷 hanging out in your room (AR)";
+ if(chu.travel)return"🚶 "+(chu.travel.purpose||"walking");
+ if(chu.fishing)return"🎣 fishing";
+ if(chu.couchUntil>now())return chu.couchKind==="cuddle"?"💗 cuddling on the couch"
+  :chu.couchKind==="read"?"📖 reading on the couch":"🛋️ relaxing on the couch";
+ const poseAct={cook:"🍳 cooking",eatmeal:"🍽️ eating",bath:"🛁 bubble bath",
+  band:"🎶 playing music",bandfinale:"🎶 band finale",read:"📖 reading",
+  story:"📖 story night",cuddle:"💗 cuddling",water:"💧 watering the garden",
+  dig:"⛏️ digging",harvest:"🌻 harvesting",plant:"🌱 planting",grab:"🌻 in the garden",
+  brush:"🪥 brushing teeth",tvgame:"🎮 playing TV games",kite:"🪁 flying a kite",
+  craft:"🧶 crafting",shop:"🛒 shopping",sit:"🪑 sitting",lay:"💤 resting",
+  dangle:"🪑 sitting",cheer:"🎉 cheering",cozy:"🧸 getting cozy"};
+ if(chu.pose&&poseAct[chu.pose])return poseAct[chu.pose];
+ if(chu.bakingUntil>now())return"🍳 baking";
+ if(chu.path&&chu.path.length)return"🚶 walking";
+ if(chu.pose)return"✨ "+chu.pose;
+ return"🌿 hanging out";}
+function pawHeaderSubject(){
+ const fid=followTarget||friendIdOf(viewRoom)
+  ||(["living","kitchen","bedroom","bathroom","garden","ar"].includes(viewRoom)?"chu":null);
+ if(!fid)return{id:null,name:ROOMNAMES[viewRoom]||viewRoom,
+  room:viewRoom,activity:"👀 viewing · not following anyone",
+  coins:null,img:assetURL("gba-tree"),following:false};
+ const npc=fid==="chu"?null:NPCS.find(n=>n.id===fid);
+ return{id:fid,name:fid==="chu"?"Chuchee":npc.name,
+  room:fid==="chu"?chu.room:npcState[fid].room,
+  activity:fid==="chu"?chuActivity():villagerActivity(fid),
+  coins:fid==="chu"?S.coins:S.villagers[fid].coins,
+  img:assetURL("gba-"+fid+"-front"),following:followTarget===fid};}
+function pawHeaderHTML(){
+ const h=pawHeaderSubject();
+ const sub=(h.following?"📍 following · ":"👀 viewing · ")
+  +(ROOMNAMES[h.room]||h.room)+" · "+phase()+" · "+season()
+  +(h.id&&viewRoom!==h.room?" · 👀 "+(ROOMNAMES[viewRoom]||viewRoom):"");
+ return `<img class="pmFace" id="pmFaceImg" src="${h.img}" alt="">
+   <div><div class="pmName" id="pmName">${h.name}</div>
+   <div class="pmSub" id="pmSub">${sub}</div>
+   <div class="pmAct" id="pmAct">${h.activity}</div></div>
+   <div class="pmCoins">${h.coins!=null?`<span class="pmCoin" id="pmCoin">🪙 ${h.coins} coins</span>`:""}
+   <span class="pmWx" id="pmWx">${WX.icon} ${WX.temp!=null?WX.temp+"°F ":""}${WX.label}</span></div>
+   <button class="pmClose" id="pmClose" aria-label="Close menu">✕</button>`;}
+function refreshPawHeader(){
+ const d=$("drawer");if(!d||!d.classList.contains("open"))return;
+ const head=d.querySelector(".pmHead");if(!head)return;
+ const close=head.querySelector("#pmClose");
+ head.innerHTML=pawHeaderHTML();
+ const nc=head.querySelector("#pmClose");
+ if(nc)nc.onclick=()=>closeDrawer();}
+setInterval(refreshPawHeader,1000); // live room/activity/coins/weather while open
 let pawTab="chu";
 function buildDrawer(){
  const d=$("drawer");
  const fv=followTarget&&followTarget!=="chu"?followTarget:null;
  const fvName=fv?NPCS.find(n=>n.id===fv).name:null;
- const subj=fv||"chu";
- const subjName=fv?fvName:"Chu";
- const subjRoom=fv?npcState[fv].room:chu.room;
- const subjCoins=fv?S.villagers[fv].coins:S.coins;
  const _nw=wishUnseenCount(),_ev=activeEvent()||todaysEvents()[0];
  const ready=maturePlots().length,wanting=arWantingGuests();
  const arWant=arDesire().active&&chu.room!=="ar";
@@ -9806,12 +9864,7 @@ function buildDrawer(){
   :[...(WORLD_GRAPH[viewRoom]||[]),...(viewRoom==="living"?["ar"]:[])];
  const rooms=[viewRoom,...lookNeighbours.filter(r=>r!==viewRoom)];
  d.innerHTML=`
-  <div class="pmHead"><img class="pmFace" src="${assetURL("gba-"+subj+"-front")}" alt="">
-   <div><div class="pmName">${subjName}</div>
-   <div class="pmSub">${ROOMNAMES[subjRoom]||subjRoom} · ${phase()} · ${season()}${viewRoom!==subjRoom?" · 👀 "+(ROOMNAMES[viewRoom]||viewRoom):""}</div></div>
-   <div class="pmCoins"><span class="pmCoin">🪙 ${subjCoins} coins</span>
-   <span class="pmWx">${WX.icon} ${WX.temp!=null?WX.temp+"°F ":""}${WX.label}</span></div>
-   <button class="pmClose" id="pmClose" aria-label="Close menu">✕</button></div>
+  <div class="pmHead">${pawHeaderHTML()}</div>
   <div class="pmTabs" id="pmTabs"></div>
   <div class="pmBody" id="pmBody"></div>
   <div class="pmPin">
@@ -15505,7 +15558,7 @@ function frameBody(t){
        if(sx>W||sx+W*camPan.z<0||sy>H||sy+H*camPan.z<0)continue;
        viewRoom=wr;depthQueue=[];
        ctx.save();ctx.translate(ox,oy);drawRoom();ctx.restore();
-       for(const d of depthQueue)allDepth.push({y:d.y+oy,fn:()=>{ctx.save();ctx.translate(ox,oy);d.fn();ctx.restore();}});
+       for(const d of depthQueue)allDepth.push({y:d.y+oy,plant:d.plant,fn:()=>{ctx.save();ctx.translate(ox,oy);d.fn();ctx.restore();}});
      }
      viewRoom=keepRoom;depthQueue=allDepth;
    }else drawRoom();}
@@ -15532,8 +15585,8 @@ function frameBody(t){
    ?Math.max(chu.y,374):chu.y),
    fn:()=>{ctx.save();ctx.translate(ox,oy);drawChu();ctx.restore();}});}
  for(const d of foregroundDecor(viewRoom)){const[ox,oy]=worldOff(viewRoom);
-   drawables.push({y:d.y+oy,fn:()=>{ctx.save();ctx.translate(ox,oy);d.fn();ctx.restore();}});}
- drawables.sort((a,b)=>a.y-b.y);
+   drawables.push({y:d.y+oy,plant:d.plant,fn:()=>{ctx.save();ctx.translate(ox,oy);d.fn();ctx.restore();}});}
+ drawables.sort((a,b)=>(a.plant&&b.actor)?-1:(a.actor&&b.plant)?1:a.y-b.y);
  // AR (nick): characters over EVERYTHING — actor sprites are the
  // final canvas layer, after decor, Santa, snowballs and particles.
  const arActors=viewRoom==="ar"?drawables.filter(d=>d.actor):[];
