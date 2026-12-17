@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.04";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.05";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.04";
+const W=420,H=760,VERSION="1.36.05";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -11807,8 +11807,25 @@ function addWishEntry(e){
  list.push(entry);
  if(list.length>300)S.wishCollection=list.slice(-300);
  return entry;}
-function backfillWishes(){
+function reconcileFulfilledWishes(){
+ /* A built wish is Fulfilled in the panel no matter what status
+    its collection entry had (new/approved/passed). Exact-text
+    match only, so a similar later wish (e.g. Mochi's winter
+    reading-nook variant) stays its own decision. Runs on every
+    backfill/register, so already-fulfilled ids migrate too. */
  let changed=false;
+ const w=wishState();
+ if(!Array.isArray(S.wishCollection))return false;
+ for(const[id,rec]of Object.entries(w.fulfilled||{})){
+   const titleNorm=wishNorm(rec.title||"");
+   for(const ex of S.wishCollection){
+     if(ex.status==="fulfilled")continue;
+     if(ex.id==="fulfilled-"+id||
+        (titleNorm&&wishNorm(cleanWishText(ex.text)||ex.text)===titleNorm)){
+       ex.status="fulfilled";ex.seen=true;changed=true;}}}
+ return changed;}
+function backfillWishes(){
+ let changed=reconcileFulfilledWishes();
  const before=S.wishCollection.length;
  /* fulfilled wishes (e.g. the Paw Library) */
  const w=wishState();
@@ -11886,13 +11903,15 @@ function setWishStatus(id,status){
  return true;}
 function registerWishFulfilled(id,title){
  const w=wishState();
- if(w.fulfilled[id])return false; // one-time, persisted
+ if(w.fulfilled[id]){ // already built: still migrate panel status
+   if(reconcileFulfilledWishes())save();
+   return false;}
  w.fulfilled[id]={title,at:now(),celebrated:false};
  if(!w.queue.includes(id))w.queue.push(id);
  try{if(!Array.isArray(S.wishCollection))S.wishCollection=[];
    const ex=S.wishCollection.find(x=>x.id==="fulfilled-"+id)||
-     S.wishCollection.find(x=>x.status==="approved"&&wishNorm(x.text)===wishNorm(title));
-   if(ex){ex.status="fulfilled";ex.seen=true;}
+     S.wishCollection.find(x=>wishNorm(cleanWishText(x.text)||x.text)===wishNorm(title));
+   if(ex){ex.status="fulfilled";ex.seen=true;reconcileFulfilledWishes();}
    else addWishEntry({id:"fulfilled-"+id,who:null,text:title,
      at:now(),status:"fulfilled",seen:true,source:"fulfilled"});}catch(e){}
  save();return true;}
