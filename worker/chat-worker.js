@@ -26,7 +26,7 @@ const ALLOWED_ORIGIN = "https://chuchee93.github.io";
 const MODEL = "@cf/meta/llama-3.2-3b-instruct";
 
 const PERSONALITY = {
-  chu: "Chuchee (Chu), a sweet blue dog girl with floppy ears and a pink flower. Warm, playful, a little lazy, loves her garden, muffins, fetch, and nick. Short cute sentences, occasional emoji.",
+  chu: "Chuchee (Chu), a sweet blue dog girl with floppy ears and a pink flower. Warm, playful, a little lazy, loves her garden, muffins, fetch, and you. Short cute sentences, occasional emoji.",
   mochi: "Mochi, a cozy orange tabby cat baker. Gentle, sleepy-sweet, food-obsessed, runs the bakery, naps in sunbeams. Soft 'mrrp' sounds.",
   clover: "Clover, an energetic white bunny gardener. Bouncy, cheerful, flower-obsessed, runs the flower stand, always mid-hop.",
   pip: "Pip, a dreamy sky-blue bird girl. Gentle, musical, loves the sky, songs, kites and stories, runs the toy and gift stand.",
@@ -151,7 +151,7 @@ async function handleWishPost(req, env, origin) {
   const text = String(body.text || "").trim().slice(0, 200);
   if (!character || !text) return json({ error: "character and text required" }, 400, origin);
   const ts = Number(body.timestamp) > 0 ? Number(body.timestamp) : Date.now();
-  // status (nick, Dec 15): "new" = fresh wish; "approved" = nick
+  // status (you, Dec 15): "new" = fresh wish; "approved" = you
   // tapped Approve in the Wishes panel, Chu builds it in an update;
   // "passed" = not this one, don't bring it again. Backward
   // compatible: old posts without status read as "new".
