@@ -140,7 +140,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.62";
+const W=420,H=760,VERSION="1.35.63";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -9946,19 +9946,34 @@ function renderPanel(){
        ${known&&r.seasons?`<br><span class="ds">${recipeInSeason(r)?"🌿 In season ("+r.seasons.join("/")+")":"🔒 Seasonal: "+r.seasons.join("/")+" only"}</span>`:""}
        ${known&&canBake(r,oid)?`<br><span class="ds">♨️ ${oid==="chu"?"She":oname} can bake this!</span>`:""}</div></div></div>`;}).join("");}
 
- else if(panelKind==="map"){$("panelTitle").textContent="🗺️ Pawhaven Map";tabs([]);
-   const node=(room,label,x,y,icon)=>`<button data-map-room="${room}" style="position:absolute;left:${x}%;top:${y}%;transform:translate(-50%,-50%);background:${viewRoom===room?"#ff9ec6":"#fff8ec"};color:#17365e;border:2px solid #8a5a33;border-radius:12px;padding:6px 8px;font-weight:800;font-size:12px;cursor:pointer;white-space:nowrap">${icon} ${label}</button>`;
-   body.innerHTML=`<p class='small'>Tap a place to look there. The dashed road east leads to <b>Greenhaven</b> — the truck's city, visitable in a later phase 🚚</p>
-   <div style="position:relative;height:440px;background:linear-gradient(#8fd0f5 0 12%,#58b84a 12% 100%);border-radius:16px;overflow:hidden;border:2px solid #2f7d2e">
-    <div style="position:absolute;left:0;right:0;top:46%;height:26px;background:#c9a86a"></div>
-    <div style="position:absolute;left:62%;right:2%;top:49%;border-top:4px dashed #fff"></div>
-    <div style="position:absolute;left:50%;top:8%;transform:translateX(-50%);font-weight:900;color:#17365e;background:#fff8ec;border:2px solid #8a5a33;border-radius:10px;padding:3px 10px">🐾 Pawhaven</div>
-    ${node("living","Chu's House",22,30,"🏠")}${node("garden","Garden",22,62,"🌻")}
-    ${node("town","Town",38,42,"🏘️")}${node("park","Park",45,72,"🌳")}
-    ${node("southpark","South Park",45,90,"🌿")}${node("comkitchen","Kitchen",72,90,"🍲")}
-    ${node("easttown","Bank Row",62,42,"🏦")}${node("libraryrow","Library",86,42,"📚")}
-    <div style="position:absolute;right:3%;top:64%;transform:translateY(-50%);background:#e8e2d2;color:#5a4632;border:2px dashed #8a5a33;border-radius:12px;padding:8px;font-weight:800;font-size:12px;text-align:center">🏙️ Greenhaven<br><span style="font-weight:600">coming soon 🚚</span></div>
-   </div>`;
+ else if(panelKind==="map"){$("panelTitle").textContent="🗺️ Region Map";tabs([]);
+   const node=(room,label,x,y,icon)=>`<button data-map-room="${room}" style="position:absolute;left:${x}%;top:${y}%;transform:translate(-50%,-50%);background:${viewRoom===room?"#ff9ec6":"#fff8ec"};color:#17365e;border:2px solid #8a5a33;border-radius:12px;padding:5px 7px;font-weight:800;font-size:11.5px;cursor:pointer;white-space:nowrap;z-index:2">${icon} ${label}</button>`;
+   const place=(label,x,y,icon)=>`<div style="position:absolute;left:${x}%;top:${y}%;transform:translate(-50%,-50%);background:#e8e2d2;color:#5a4632;border:2px dashed #8a5a33;border-radius:12px;padding:6px 8px;font-weight:800;font-size:11.5px;text-align:center;z-index:2">${icon} ${label}<br><span style="font-weight:600;font-size:10px">coming soon</span></div>`;
+   body.innerHTML=`<p class='small'>The region map dictates the world: towns, routes, forest and water. Tap a Pawhaven place to look there. Dashed routes open in later phases — villagers will walk them for real, no teleporting 🚶</p>
+   <div style="position:relative;height:470px;background:linear-gradient(#8fd0f5 0 10%,#58b84a 10% 100%);border-radius:16px;overflow:hidden;border:2px solid #2f7d2e">
+    <svg style="position:absolute;inset:0;width:100%;height:100%" viewBox="0 0 100 100" preserveAspectRatio="none">
+     <path d="M18 38 H38 V52 H62 V38 H84" fill="none" stroke="#c9a86a" stroke-width="3.2"/>
+     <path d="M38 52 V74 H58" fill="none" stroke="#c9a86a" stroke-width="3"/>
+     <path d="M62 52 H84 V68" fill="none" stroke="#fff" stroke-width="1.6" stroke-dasharray="3 2.4"/>
+     <path d="M38 38 V22 H62" fill="none" stroke="#fff" stroke-width="1.6" stroke-dasharray="3 2.4"/>
+     <path d="M84 38 V20" fill="none" stroke="#fff" stroke-width="1.6" stroke-dasharray="3 2.4"/>
+    </svg>
+    <div style="position:absolute;left:4%;top:13%;font-size:20px">🌲🌲🌲</div>
+    <div style="position:absolute;right:4%;top:13%;font-size:20px">🌲🌲</div>
+    <div style="position:absolute;left:44%;top:15%;font-weight:800;color:#14532d;font-size:11px">🌲 Whisper Forest</div>
+    <div style="position:absolute;left:47%;top:44%;font-weight:800;color:#7a5a2a;font-size:10px">Route 1</div>
+    <div style="position:absolute;left:70%;top:56%;font-weight:800;color:#7a5a2a;font-size:10px">Route 2 🚚</div>
+    <div style="position:absolute;left:50%;top:29%;font-weight:800;color:#7a5a2a;font-size:10px">Route 3</div>
+    <div style="position:absolute;left:30%;top:6%;transform:translateX(-50%);font-weight:900;color:#17365e;background:#fff8ec;border:2px solid #8a5a33;border-radius:10px;padding:3px 10px;z-index:2">🐾 Pawhaven</div>
+    ${node("living","Chu's House",18,30,"🏠")}${node("garden","Gardens",18,62,"🌻")}
+    ${node("town","Town",38,38,"🏘️")}${node("park","Park + Pond",38,62,"🌳")}
+    ${node("southpark","South Park",38,84,"🌿")}${node("comkitchen","Kitchen",58,84,"🍲")}
+    ${node("easttown","Bank Row",62,38,"🏦")}${node("libraryrow","Library",84,38,"📚")}
+    ${place("Greenhaven",84,68,"🏙️")}
+    ${place("Northwood",62,20,"🌲")}
+    ${place("Lakeside",84,16,"🌊")}
+   </div>
+   <p class='small'>🏙️ <b>Greenhaven</b> — truck city east on Route 2. 🌲 <b>Northwood</b> — forest village via Route 3. 🌊 <b>Lakeside</b> — water town beyond the library road. More towns join the region as routes open.</p>`;
    body.querySelectorAll("[data-map-room]").forEach(b=>b.onclick=()=>{
      $("panel").classList.remove("open");browseRoom(b.dataset.mapRoom);});}
  else if(panelKind==="inv"){$("panelTitle").textContent="🎒 Inventory";tabs([]);
