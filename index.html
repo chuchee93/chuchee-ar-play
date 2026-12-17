@@ -53,7 +53,7 @@ html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#10233f;font
 canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block}
 video#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;background:#000}
 canvas#xrcanvas{position:absolute;inset:0;width:100%;height:100%;display:none;background:#000}
-#hud{position:absolute;top:0;left:0;right:0;padding:12px 8px 4px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;background:linear-gradient(#0007,transparent);font-size:12px;font-weight:700;pointer-events:none;z-index:5}
+#hud{display:none!important} /* clean screen (nick Dec 17): no pills, only paw button; all info in paw menu */
 .pill{background:#10233fb8;border:1.5px solid #ffffff55;border-radius:999px;padding:2px 8px;white-space:nowrap}
 #meters{display:flex;gap:3px;flex-wrap:wrap}
 .meter{display:flex;align-items:center;gap:3px;background:#10233fb8;border:1.5px solid #ffffff55;border-radius:999px;padding:2px 6px}
@@ -82,9 +82,43 @@ canvas#xrcanvas{position:absolute;inset:0;width:100%;height:100%;display:none;ba
 #unfollowBtn:active{transform:translateX(-50%) scale(.94)}
 #arBadge{position:absolute;right:6px;bottom:calc(62px + env(safe-area-inset-bottom));z-index:10;background:linear-gradient(145deg,#ff7eb6,#d84f92);color:#fff;border:2.5px solid #fff;border-radius:999px;padding:3px 9px;font-size:13px;font-weight:900;display:none;box-shadow:0 4px 12px #0008;pointer-events:none;animation:arPulse 1.6s ease-in-out infinite}
 @keyframes arPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
-#drawer{position:absolute;left:0;right:0;bottom:0;z-index:8;background:#10233ff2;border-top:3px solid #3f8cff;border-radius:22px 22px 0 0;padding:12px 12px calc(126px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .32s cubic-bezier(.2,1.4,.4,1);max-height:72%;overflow-y:auto}
+#drawer{position:absolute;left:0;right:0;bottom:0;z-index:11;background:#0d1f3df5;border-top:3px solid #3f8cff;border-radius:22px 22px 0 0;padding:10px 10px calc(10px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .32s cubic-bezier(.2,1.4,.4,1);height:min(80%,660px);display:flex;flex-direction:column;overflow:hidden}
 #drawer.open{transform:translateY(0)}
-#drawer h3{margin:8px 2px 6px;font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:#9fd0ff}
+#drawer h3{margin:10px 2px 6px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#9fd0ff}
+.pmHead{display:flex;align-items:center;gap:10px;background:#17365e;border:2px solid #3f8cff66;border-radius:16px;padding:7px 10px}
+.pmFace{width:46px;height:46px;object-fit:contain;image-rendering:pixelated;background:#fff3f7;border-radius:12px;padding:2px}
+.pmName{font-size:20px;font-weight:900;line-height:1.05}
+.pmSub{font-size:12px;color:#b9d6ff;font-weight:700}
+.pmCoins{margin-left:auto;text-align:right}
+.pmClose{background:#ffffff1c;color:#fff;border:2px solid #ffffff55;border-radius:50%;width:34px;height:34px;font:inherit;font-weight:900;cursor:pointer;flex:none}
+.pmCoin{display:inline-block;white-space:nowrap;background:#f5b93f;color:#3a2403;border-radius:999px;padding:2px 9px;font-weight:900;font-size:13px}
+.pmWx{display:block;white-space:nowrap;margin-top:3px;background:#24477c;border-radius:999px;padding:2px 9px;font-weight:800;font-size:12px}
+.pmTabs{display:flex;gap:5px;margin:9px 0 4px}
+.pmTab{flex:1;position:relative;background:#17365e;color:#dbeaff;border:2px solid #3f8cff77;border-radius:13px;padding:9px 2px;font:inherit;font-weight:900;font-size:14px;cursor:pointer}
+.pmTab.on{background:linear-gradient(145deg,#ff7eb6,#d84f92);color:#fff;border-color:#fff}
+.pmBody{overflow-y:auto;flex:1;padding:2px 1px 8px;scrollbar-width:none}
+.pmBody::-webkit-scrollbar{display:none}
+.pmGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pmCard{position:relative;text-align:left;background:#17365e;color:#fff;border:2px solid #3f8cff55;border-radius:16px;padding:10px;font:inherit;cursor:pointer;min-height:86px}
+.pmCard:active{transform:scale(.97)}
+.pmCard.pink{border-color:#ff7eb6}.pmCard.gold{border-color:#f5b93f}.pmCard.green{border-color:#3fbf72}
+.pmCard.on{background:#5b2a4d;border-color:#ff7eb6}
+.pmIcon{display:flex;align-items:center;justify-content:center;width:38px;height:38px;background:#fff3f7;border-radius:10px;font-size:21px;margin-bottom:5px;overflow:hidden}
+.pmIcon img{width:34px;height:34px;object-fit:contain;image-rendering:pixelated}
+.pmTitle{font-weight:900;font-size:15px;line-height:1.15}
+.pmDesc{font-size:11.5px;color:#b9d6ff;font-weight:700;line-height:1.25;margin-top:2px}
+.pmDot{position:absolute;top:7px;right:7px;width:11px;height:11px;border-radius:50%;background:#f5b93f;border:2px solid #fff3c4;box-shadow:0 0 7px #f5b93f}
+.pmStats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:4px 0 2px}
+.pmStat{background:#17365e;border:1.5px solid #3f8cff44;border-radius:12px;padding:6px 9px;font-size:12.5px;font-weight:800;display:flex;align-items:center;gap:7px}
+.pmStat .bar{flex:1;height:8px;background:#ffffff2b;border-radius:99px;overflow:hidden}
+.pmStat .fill{display:block;height:100%;background:#7ee08a;border-radius:99px}
+.pmStat.low .fill{background:#ffb347}.pmStat.crit .fill{background:#ff6b6b}
+.pmPin{display:flex;gap:7px;padding-top:8px;border-top:2px solid #3f8cff44}
+.pmPin button{flex:1;border:2.5px solid #fff;border-radius:999px;padding:11px 4px;font:inherit;font-weight:900;font-size:15px;color:#fff;cursor:pointer}
+.pmPin button:active{transform:scale(.96)}
+.pmFollow{background:linear-gradient(145deg,#ff7eb6,#d84f92)}
+.pmMap{background:linear-gradient(145deg,#3fbf72,#22804a)}
+.pmMove{background:linear-gradient(145deg,#f59b3f,#d17312)}
 .btnrow{display:flex;flex-wrap:wrap;gap:7px}
 button.act{background:linear-gradient(145deg,#2e6fd8,#1b4f9e);color:#fff;border:2px solid #ffffff66;border-radius:14px;padding:10px 13px;font:inherit;font-weight:800;font-size:15px;cursor:pointer}
 button.act:active{transform:scale(.95)}
@@ -144,7 +178,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.76";
+const W=420,H=760,VERSION="1.35.77";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -329,7 +363,7 @@ function arMissingNick(){const h=etParts().hour;
  return attentionToday()<ATTENTION_GOAL&&S.attention.lastAt&&
    now()-S.attention.lastAt>6*3600e3;}
 function updateARBadge(){const el=$("arBadge");if(!el)return;
- el.style.display=arDesire().active&&chu.room!=="ar"?"block":"none";}
+ el.style.display="none"; /* clean screen: AR want shows as gold dot in paw menu */}
 const AR_ASK_BORED=["I'm boooored… can I come hang out in your world? 📷💙",
  "Nothing's happening here… let me visit your room! 📷",
  "*flops* …take me to your world? 💙📷",
@@ -3672,10 +3706,10 @@ function furnPieces(room){
  for(const l of [...Object.keys(bushPieces(room)),...Object.keys(wallPieces(room))])
   if(!labels.includes(l))labels.push(l);
  for(const next of Object.keys(DOOR_POINTS[room]||{})){
-  if(doorDefaultRect(room,next))labels.push("door:"+next);
+  const _dr=doorDefaultRect(room,next);
+  if(_dr&&_dr[3]>40)labels.push("door:"+next); // nav pills gone (nick Dec 17); building doors stay
   if(doorSlabDefaultRect(room,next))labels.push("doorslab:"+next);}
  for(const next of SIGN_PIECES[room]||[])labels.push("sign:"+next);
- if(room==="town")for(const sc of TOWN_SHORTCUTS)labels.push("door:"+sc.room);
  labels.push("paw button");
  const treeUp=(()=>{try{return xmasTreeUp()&&!!XMAS_TREE_SPOT[room];}
   catch(e){return false;}})();
@@ -8134,17 +8168,7 @@ function drawRoom(){
    if(!furnGone("easttown","coin sign")){const[ox,oy]=furnOff("easttown","coin sign");
    depthObj(666+oy,()=>{rr(368+ox,632+oy,10,34,3,"#5a4632");rr(348+ox,606+oy,52,30,8,"#17365e");
    ctx.fillStyle="#ffe9a8";ctx.font="bold 11px sans-serif";
-   ctx.fillText("🪙 Loans",374+ox,617+oy);ctx.fillText("Savings",374+ox,630+oy);});}
-   // Library nav pill on the TOP sidewalk above the road, right side
-   // (nick Dec 16) — LIBRARY_BTN is the exact drawn + tap rect
-   {const dr=doorRect("easttown","libraryrow");
-   if(dr)depthObj(dr[1]+36,()=>{const[bx,by,bw,bh]=dr;
-   rr(384,by+bh-4,8,10,3,"#5a4632"); // short post stub to the sidewalk
-   rr(bx,by,bw,bh,15,"#fff8ece6");
-   ctx.strokeStyle="#8a5a33";ctx.lineWidth=1.5;
-   ctx.beginPath();ctx.roundRect(bx,by,bw,bh,15);ctx.stroke();
-   ctx.fillStyle="#17365e";ctx.font="bold 12px sans-serif";
-   ctx.fillText("📚 Library →",bx+bw/2,by+bh/2+1);});}}
+   ctx.fillText("🪙 Loans",374+ox,617+oy);ctx.fillText("Savings",374+ox,630+oy);});}}
  else if(r==="bank"){wallRoom("#e8dfca","#8a7a5c");
    rr(60,420,300,120,24,"#17365e33"); // rug
    ctx.strokeStyle="#f5c54266";ctx.lineWidth=3;
@@ -8546,12 +8570,7 @@ function drawRoom(){
      if(open)rr(15,dy-24,12,48,5,"#a9744f");
      else{ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(17,dy,3,0,7);ctx.fill();}
      ctx.restore();}
-     {const dr=doorRect(r,next);if(dr){
-     rr(dr[0],dr[1],dr[2],dr[3],12,"#fff8ece6");
-     ctx.strokeStyle="#8a5a33";ctx.lineWidth=1.5;
-     ctx.beginPath();ctx.roundRect(dr[0],dr[1],dr[2],dr[3],12);ctx.stroke();
-     ctx.fillStyle="#17365e";ctx.font="bold 11.5px sans-serif";
-     ctx.fillText("🏦 Bank Row",dr[0]+dr[2]/2,dr[1]+13);}}continue;}
+continue;}
    if(r==="easttown"&&next==="town"){ // smaller town door, label down beside it (you)
      if(!furnGone(r,"doorslab:"+next)){const[sox,soy]=furnOff(r,"doorslab:"+next);
      ctx.save();ctx.translate(sox,soy);
@@ -8559,14 +8578,9 @@ function drawRoom(){
      if(open)rr(15,dy-24,12,48,5,"#a9744f");
      else{ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(17,dy,3,0,7);ctx.fill();}
      ctx.restore();}
-     {const dr=doorRect(r,next);if(dr){
-     rr(dr[0],dr[1],dr[2],dr[3],12,"#fff8ece6");
-     ctx.strokeStyle="#8a5a33";ctx.lineWidth=1.5;
-     ctx.beginPath();ctx.roundRect(dr[0],dr[1],dr[2],dr[3],12);ctx.stroke();
-     ctx.fillStyle="#17365e";ctx.font="bold 11.5px sans-serif";
-     ctx.fillText("🏘️ Town",dr[0]+dr[2]/2,dr[1]+13);}}continue;}
-   const label=doorLabel(next),dr2=doorRect(r,next);
-   if(!dr2)continue;const[px,py,pw,ph]=dr2;
+continue;}
+   const dr2=doorRect(r,next);
+   if(!dr2)continue;
    if(dy<700&&!furnGone(r,"doorslab:"+next)){const sideX=dx<100?0:W-24; // small side door slab, Bank Row size
      const[sox,soy]=furnOff(r,"doorslab:"+next);
      ctx.save();ctx.translate(sox,soy);
@@ -8574,11 +8588,7 @@ function drawRoom(){
      if(open)rr(sideX+(dx<100?15:-3),dy-24,12,48,5,"#a9744f");
      else{ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(sideX+(dx<100?17:7),dy,3,0,7);ctx.fill();}
      ctx.restore();}
-   rr(px,py,pw,ph,ph/2,open?"#241a12":"#fff8ece6");
-   ctx.strokeStyle="#8a5a33";ctx.lineWidth=1.5;
-   ctx.beginPath();ctx.roundRect(px,py,pw,ph,ph/2);ctx.stroke();
-   ctx.fillStyle=open?"#ffd98a":"#17365e";ctx.font="bold 11.5px sans-serif";
-   ctx.fillText(label,px+pw/2,py+ph/2+1);}
+} /* nav label pills gone (nick Dec 17): doors + paw menu only */
  // ambient + light sources are applied by drawLightingOverlay
  // after the actors, so lamps/fireplace/sun wash over everyone
  try{drawEventDecor(r);}catch(e){}
@@ -9358,10 +9368,7 @@ function actHarvest(plotIdx){const p=S.plots[plotIdx];if(!p)return;
 // (True push while the app is closed isn't possible from the GitHub Pages
 // local save, so this fires the moment she opens / while playing.)
 let cropBannerT=null;
-function showCropBanner(text){
- const b=$("cropBanner");b.textContent=text;b.style.display="block";
- clearTimeout(cropBannerT);
- cropBannerT=setTimeout(()=>b.style.display="none",9000);}
+function showCropBanner(text){toast(text.replace(" Tap to look 🌻"," — paw menu → Town 🌻"));} /* clean screen: no banner pill */
 $("cropBanner").onclick=()=>{$("cropBanner").style.display="none";
  browseRoom("garden");}; // camera to the garden; Chu stays where she is
 function checkMatureCrops(){
@@ -9401,42 +9408,11 @@ function villagerActivity(id){const st=npcState[id];if(!st)return"";
  if(st.anim&&now()<st.animUntil)return"✨ "+st.anim;
  return"🌿 hanging out";}
 function updateHUD(){
- const p=phase(),sea=season();
- const uf=$("unfollowBtn");
- if(uf)uf.style.display=(followTarget&&followTarget!=="chu")?"block":"none";
- if(followTarget&&followTarget!=="chu"){ // followed villager HUD, like Chu's
-  const id=followTarget,npc=NPCS.find(n=>n.id===id),v=S.villagers[id],st=npcState[id];
-  const acct=bankAcct(id),bk=borrowedBook(id),book=bk?bookById(bk.bookId):null;
-  const ready=v.plots.filter(pl=>pl&&growthStage(pl)>=3).length;
-  ensureVillagerNeeds(v);
-  const m=(icon,val,invert)=>{const bad=invert?val>75:val<28,crit=invert?val>90:val<15;
-   return `<span class="meter ${crit?"crit":bad?"low":""}">${icon}<span class="bar"><span class="fill" style="display:block;width:${clamp(val,0,100)}%"></span></span></span>`;};
-  $("hud").innerHTML=
-   `<span class="pill">${{morning:"🌅",day:"☀️",dusk:"🌇",night:"🌙"}[p]} ${p} · ${sea}</span>`+
-   `<span class="pill">${WX.icon} ${WX.temp!=null?WX.temp+"°F":""} ${WX.label}</span>`+
-   `<span class="pill">📍 ${npc.emoji} ${npc.name}: ${ROOMNAMES[st.room]||st.room}</span>`+
-   `<span class="pill">🪙 ${v.coins}</span>`+
-   `<span class="pill">${villagerActivity(id)}</span>`+
-   `<span class="pill">💗 bond with Chu ${Math.round((S.friends[id]||0)*10)/10}</span>`+
-   (ready?`<span class="pill" style="background:#d18a12dd;border-color:#ffe9a8">🌟 ${ready} garden ready</span>`:"")+
-   (acct.debt?`<span class="pill">🏦 owes 🪙${acct.debt}</span>`:"")+
-   (acct.savings?`<span class="pill">🏦 saved 🪙${acct.savings}</span>`:"")+
-   (book?`<span class="pill">📚 "${book.title}" ${Math.round(bk.progress||0)}%</span>`:"")+
-   `<span id="meters">${m("🍽️",v.hunger)}${m("💙",v.happiness)}${m("⚡",v.energy)}${m("🫧",v.cleanliness)}${m("🚽",v.bathroom,true)}${m("❤️",v.health)}</span>`;
-  return;}
- const n=S.needs;
- const m=(icon,v,invert)=>{const bad=invert?v>75:v<28,crit=invert?v>90:v<15;
-   return `<span class="meter ${crit?"crit":bad?"low":""}">${icon}<span class="bar"><span class="fill" style="display:block;width:${invert?v:v}%"></span></span></span>`;};
- $("hud").innerHTML=
-  `<span class="pill">${{morning:"🌅",day:"☀️",dusk:"🌇",night:"🌙"}[p]} ${p} · ${sea}</span>`+
-  `<span class="pill">${WX.icon} ${WX.temp!=null?WX.temp+"°F":""} ${WX.label}</span>`+
-  `<span class="pill">🪙 ${S.coins}</span><span class="pill">⭐ ${S.stars}</span>`+
-  `<span class="pill">📍 Chu: ${ROOMNAMES[chu.room]}</span>`+
-  (viewRoom!==chu.room?`<span class="pill">👀 ${ROOMNAMES[viewRoom]}</span>`:"")+
-  (maturePlots().length?`<span class="pill" style="background:#d18a12dd;border-color:#ffe9a8">🌟 ${maturePlots().length} ready 🌻</span>`:"")+
-  (arDesire().active&&chu.room!=="ar"?`<span class="pill" style="background:#d84f92dd;border-color:#ffd3e8">📷💙 hang out?</span>`:"")+
-  (arWantingGuests().length&&chu.room!=="ar"?`<span class="pill" style="background:#d84f92dd;border-color:#ffd3e8">📷 ${arWantingGuests().map(arGuestName).join(" + ")} hang out?</span>`:"")+
-  `<span id="meters">${m("🍽️",n.hunger)}${m("💙",n.happiness)}${m("⚡",n.energy)}${m("🫧",n.cleanliness)}${m("🚽",n.bathroom,true)}${m("❤️",n.health)}</span>`;}
+ /* Clean screen (nick Dec 17): no HUD pills at all — only the paw
+    button. Coins/stars/meters/activity/location/weather all live
+    in the paw menu header + tabs. Unfollow lives in Friends tab. */
+ const uf=$("unfollowBtn");if(uf)uf.style.display="none";
+ const hud=$("hud");if(hud)hud.innerHTML="";}
 function roomActions(){
  const r=viewRoom,a=[];
  const B=(label,fn,cls="")=>a.push({label,fn,cls});
@@ -9739,82 +9715,156 @@ function suggestToChu(kind){
  if(accept){gainHappy(2);setTimeout(()=>{if(!S.sleeping)sg.run();},1300);}
  else gainHappy(1); // she likes being thought of either way
  save();return accept;}
+let pawTab="chu";
 function buildDrawer(){
  const d=$("drawer");
- /* LOOK AROUND dynamic (nick Dec 17): only the current camera
-    area + areas reachable DIRECTLY from it (WORLD_GRAPH doors /
-    open-world edges). Your Room hangs off Chu's living room. */
+ const fv=followTarget&&followTarget!=="chu"?followTarget:null;
+ const fvName=fv?NPCS.find(n=>n.id===fv).name:null;
+ const subj=fv||"chu";
+ const subjName=fv?fvName:"Chu";
+ const subjRoom=fv?npcState[fv].room:chu.room;
+ const subjCoins=fv?S.villagers[fv].coins:S.coins;
+ const _nw=wishUnseenCount(),_ev=activeEvent()||todaysEvents()[0];
+ const ready=maturePlots().length,wanting=arWantingGuests();
+ const arWant=arDesire().active&&chu.room!=="ar";
+ const lowNeed=["hunger","happiness","energy","cleanliness","health"].some(k=>S.needs[k]<28)||S.needs.bathroom>75;
+ const dots={chu:!!(ready||arWant||lowNeed),town:!!(_nw||_ev||ready),
+  friends:!!wanting.length,book:!!(_nw||_ev),more:false};
  const lookNeighbours=viewRoom==="ar"?["living"]
   :[...(WORLD_GRAPH[viewRoom]||[]),...(viewRoom==="living"?["ar"]:[])];
  const rooms=[viewRoom,...lookNeighbours.filter(r=>r!==viewRoom)];
- d.innerHTML=`<h3>💙 Love</h3><div class="btnrow" id="dLove"></div>
-  <h3>${ROOMNAMES[viewRoom]}</h3><div class="btnrow" id="dActions"></div>
-  <h3>💡 Suggest (she decides)</h3><div class="btnrow" id="dSuggest"></div>
-  <h3>Look around · from ${ROOMNAMES[viewRoom]||viewRoom}</h3><div class="btnrow" id="dRooms"></div>
-  <h3>📍 Follow</h3><div class="btnrow" id="dFollow"></div>
-  <h3>Town & stuff</h3><div class="btnrow" id="dTown"></div>
-  <p class="small">Chuchee is in the ${ROOMNAMES[chu.room]}${viewRoom!==chu.room?" · you're looking at the "+ROOMNAMES[viewRoom]:""} · Day ${ageDays()} · ${S.streak}-day streak · ${season()} in Pawhaven. She looks after herself and her garden — you just bring the love and fetch. 💙</p>`;
- const add=(parent,label,fn,cls="")=>{const b=document.createElement("button");
-   b.className="act "+cls;b.textContent=label;b.onclick=()=>{fn();buildDrawer();};$(parent).appendChild(b);};
- const fv=followTarget&&followTarget!=="chu"?followTarget:null;
- const fvName=fv?NPCS.find(n=>n.id===fv).name:null;
- add("dLove","🤚 Head pats"+(fvName?" ("+fvName+")":""),()=>{if(fv)villagerAffection(fv,"pats");else{viewChu();petHer();}closeDrawer();},"pink");
- add("dLove","💗 Belly rubs"+(fvName?" ("+fvName+")":""),()=>{if(fv)villagerAffection(fv,"rubs");else{viewChu();bellyRub();}closeDrawer();},"pink");
- add("dLove","👃 Boop nose"+(fvName?" ("+fvName+")":""),()=>{if(fv)villagerAffection(fv,"boop");else{viewChu();boop();}closeDrawer();},"pink");
- add("dLove","🎾 Play Fetch"+(fvName?" ("+fvName+")":""),()=>{if(fv)actFetchVillager(fv);else{viewChu();actFetch();}closeDrawer();},"green");
- if(fv&&npcState[fv].room!=="ar")add("dLove","📷 Bring "+fvName+" to Your Room",()=>{bringVillagerToAR(fv);closeDrawer();},"pink");
- if(fv&&npcState[fv].room==="ar")add("dLove","🏠 Send "+fvName+" home",()=>{sendGuestHome(fv);closeDrawer();},"ghost");
- const wanting=arWantingGuests();
- if(wanting.length)add("dLove","📷 Invite "+wanting.map(arGuestName).join(" + ")+" (wanting!)",()=>{inviteARGuests(wanting);closeDrawer();},"pink");
- const awakeOff=NPCS.filter(n=>isConscious(n.id)&&!onDuty(n.id)&&npcState[n.id].room!=="ar").map(n=>n.id);
- if(awakeOff.length>1)add("dLove","📷 Invite everyone awake ("+awakeOff.length+")",()=>{inviteARGuests(awakeOff);closeDrawer();},"pink");
- if(arGuests.length)add("dLove","🏠 Send AR guests home ("+arGuests.length+")",()=>{sendAllGuestsHome();closeDrawer();},"ghost");
- add("dLove","💬 Chat Log",()=>openPanel("chatlog"),"ghost");
- for(const a of roomActions())add("dActions",a.label,a.fn,a.cls);
- for(const[kind,sg]of Object.entries(SUGGESTIONS))
-   add("dSuggest",sg.label,()=>{viewChu();suggestToChu(kind);closeDrawer();},"ghost");
- const roomIcon={living:"🏠 ",kitchen:"🍳 ",bedroom:"🛏️ ",bathroom:"🛁 ",
-  garden:"🌻 ",town:"🏘️ ",park:"🌳 ",southpark:"🌿 ",comkitchen:"🍲 ",
-  easttown:"🏦 ",bank:"🏦 ",libraryrow:"📚 ",library:"📚 ",shop:"🐾 ",
-  route1:"🌲 ",greenhaven:"🏙️ ",ar:"📷 "};
- const npcIcon={mochi:"🐱 ",clover:"🐰 ",pip:"🐦 ",bramble:"🦊 ",penny:"🦉 ",juniper:"🦌 "};
- const iconFor=r=>roomIcon[r]||npcIcon[friendIdOf(r)]
-  ||({kitchen:"🍳 ",bath:"🛁 ",bed:"🛏️ ",grow:"🌻 "}[friendSubOf(r)]||"🏠 ");
- const labelFor=r=>r==="living"&&!["living","kitchen","bedroom","bathroom"].includes(viewRoom)
-  ?"Chu's House":(ROOMNAMES[r]||r);
- for(const r of rooms)add("dRooms",iconFor(r)+labelFor(r)+(r==="garden"&&maturePlots().length?" 🌟"+maturePlots().length+" ready":"")+(r==="ar"&&arDesire().active?" 💙 she wants to hang out!":"")+(r==="library"&&!bizOpen(r)?" 📖 nook 24/7":r==="bank"&&!bizOpen(r)?" 🔴 closed":""),
-   ()=>{if(r==="ar")enterAR();else browseRoom(r);closeDrawer();},r===viewRoom||(r==="ar"&&arDesire().active)?"pink":"ghost");
- const followBtn=(id,label,img)=>{const b=document.createElement("button");
-   b.className="act "+(followTarget===id?"pink":"ghost");
-   b.innerHTML=`<img src="${img}" alt="" style="width:26px;height:26px;object-fit:contain;vertical-align:-7px"> ${label}`;
-   b.onclick=()=>{setFollow(id);closeDrawer();buildDrawer();
-     toast("📍 Following "+(id==="chu"?"Chuchee":label));};
-   $("dFollow").appendChild(b);};
- followBtn("chu","Chuchee",assetURL("gba-chu-front"));
- for(const npc of NPCS)followBtn(npc.id,npc.name,assetURL("gba-"+npc.id+"-front"));
- add("dFollow","✋ Stop following",()=>{followTarget=null;followChu=false;updateHUD();closeDrawer();
-   toast("📍 Follow off — camera stays here");},"ghost");
- add("dTown",AU.muted?"🔇 Sound off":"🔊 Sound on",()=>{audioInit();audioToggleMute();});
- add("dTown","🔉 Quieter",()=>{audioInit();audioSetVol(AU.vol-0.2);});
- add("dTown","🔊 Louder",()=>{audioInit();audioSetVol(AU.vol+0.2);});
- add("dTown","🎒 Inventory",()=>openPanel("inv"));
- add("dTown","💗 Friends",()=>openPanel("friends"),"pink");
- /* Duplicate Recipe Book removed from Town & stuff (nick, Dec 16):
-    it stays in the Kitchen section with Chu's Fridge beside it. */
- add("dTown","📖 Care Book",()=>openPanel("care"));
- add("dTown","🌿 Almanac",()=>openPanel("almanac"));
- const _ev=activeEvent()||todaysEvents()[0];
- add("dTown","🎉 Events"+(_ev?" · "+_ev.icon+" today!":""),()=>openPanel("events"),_ev?"pink":"");
- /* Wishes (nick, Dec 15): sits beside Events at the end of Town &
-    stuff — drawer is height-capped and scrolls, so no existing
-    button moves. Badge counts unseen wishes. */
- const _nw=wishUnseenCount();
- add("dTown","💡 Wishes"+(_nw?" · "+_nw+" new":""),()=>openPanel("wishes"),_nw?"gold":"ghost");
- /* Move furniture (nick, Dec 15): appended last in the scrollable
-    drawer like Wishes — no existing button moves. */
- add("dTown","🛋️ Move furniture",()=>enterFurnMode(),"ghost");
- /* Map (nick Dec 17): appended last, no existing button shifts. */
- add("dTown","🗺️ Map",()=>openPanel("map"),"ghost");}
+ d.innerHTML=`
+  <div class="pmHead"><img class="pmFace" src="${assetURL("gba-"+subj+"-front")}" alt="">
+   <div><div class="pmName">${subjName}</div>
+   <div class="pmSub">${ROOMNAMES[subjRoom]||subjRoom} · ${phase()} · ${season()}${viewRoom!==subjRoom?" · 👀 "+(ROOMNAMES[viewRoom]||viewRoom):""}</div></div>
+   <div class="pmCoins"><span class="pmCoin">🪙 ${subjCoins} coins</span>
+   <span class="pmWx">${WX.icon} ${WX.temp!=null?WX.temp+"°F ":""}${WX.label}</span></div>
+   <button class="pmClose" id="pmClose" aria-label="Close menu">✕</button></div>
+  <div class="pmTabs" id="pmTabs"></div>
+  <div class="pmBody" id="pmBody"></div>
+  <div class="pmPin">
+   <button class="pmFollow" id="pmFollow">Follow Chu</button>
+   <button class="pmMap" id="pmMapBtn">Map</button>
+   <button class="pmMove" id="pmMoveBtn">Move</button></div>`;
+ const tabsEl=$("pmTabs"),body=$("pmBody");
+ for(const[id,label]of[["chu","Chu"],["town","Town"],["friends","Friends"],["book","Book"],["more","More"]]){
+  const b=document.createElement("button");b.className="pmTab"+(pawTab===id?" on":"");
+  b.textContent=label;if(dots[id])b.innerHTML+=`<span class="pmDot"></span>`;
+  b.onclick=()=>{pawTab=id;buildDrawer();};tabsEl.appendChild(b);}
+ $("pmClose").onclick=()=>closeDrawer();
+ $("pmFollow").onclick=()=>{setFollow("chu");closeDrawer();toast("📍 Following Chuchee");};
+ $("pmMapBtn").onclick=()=>openPanel("map");
+ $("pmMoveBtn").onclick=()=>enterFurnMode();
+ const sec=t=>{const h=document.createElement("h3");h.textContent=t;body.appendChild(h);
+  const g=document.createElement("div");g.className="pmGrid";body.appendChild(g);return g;};
+ const card=(g,o)=>{const b=document.createElement("button");
+  b.className="pmCard "+(o.cls||"")+(o.on?" on":"");
+  b.innerHTML=`<span class="pmIcon">${o.img?`<img src="${o.img}" alt="">`:o.icon||"🐾"}</span>`+
+   `<div class="pmTitle">${o.title}</div>`+(o.sub?`<div class="pmDesc">${o.sub}</div>`:"")+
+   (o.dot?`<span class="pmDot"></span>`:"");
+  b.onclick=()=>{o.fn();if(!o.keep)buildDrawer();};g.appendChild(b);return b;};
+ const stripEmoji=t=>t.replace(/^[^A-Za-z0-9]+/,"").trim()||t;
+ if(pawTab==="chu"){
+  const n=fv?(ensureVillagerNeeds(S.villagers[fv]),S.villagers[fv]):S.needs;
+  const st=document.createElement("div");st.className="pmStats";body.appendChild(st);
+  for(const[label,icon,val,inv]of[["Food","🍽️",n.hunger],["Happy","💙",n.happiness],
+   ["Energy","⚡",n.energy],["Clean","🫧",n.cleanliness],
+   ["Bathroom","🚽",n.bathroom,true],["Health","❤️",n.health]]){
+   const bad=inv?val>75:val<28,crit=inv?val>90:val<15;
+   st.innerHTML+=`<div class="pmStat ${crit?"crit":bad?"low":""}">${icon} ${label}`+
+    `<span class="bar"><span class="fill" style="width:${clamp(val,0,100)}%"></span></span></div>`;}
+  const info=document.createElement("p");info.className="small";
+  info.textContent=`⭐ ${S.stars} stars · Day ${ageDays()} · ${S.streak}-day streak · ${season()} in Pawhaven`+
+   (fv?` · ${villagerActivity(fv)} · 💗 bond with Chu ${Math.round((S.friends[fv]||0)*10)/10}`:"")+
+   (ready?` · 🌟 ${ready} garden ready`:"")+(arWant?" · 📷 Chu wants to hang out in Your Room!":"");
+  body.appendChild(info);
+  let g=sec("💙 Love"+(fvName?" · "+fvName:""));
+  card(g,{icon:"🤚",title:"Head pats",sub:"Play together",fn:()=>{if(fv)villagerAffection(fv,"pats");else{viewChu();petHer();}closeDrawer();}});
+  card(g,{icon:"💗",title:"Belly rubs",sub:"Play together",fn:()=>{if(fv)villagerAffection(fv,"rubs");else{viewChu();bellyRub();}closeDrawer();}});
+  card(g,{icon:"👃",title:"Boop nose",sub:"Play together",fn:()=>{if(fv)villagerAffection(fv,"boop");else{viewChu();boop();}closeDrawer();}});
+  card(g,{icon:"🎾",title:"Play Fetch",sub:"Throw the ball",dot:arWant,fn:()=>{if(fv)actFetchVillager(fv);else{viewChu();actFetch();}closeDrawer();}});
+  if(fv&&npcState[fv].room!=="ar")card(g,{icon:"📷",title:"Bring "+fvName,sub:"To Your Room",cls:"pink",fn:()=>{bringVillagerToAR(fv);closeDrawer();}});
+  if(fv&&npcState[fv].room==="ar")card(g,{icon:"🏠",title:"Send "+fvName+" home",sub:"From Your Room",fn:()=>{sendGuestHome(fv);closeDrawer();}});
+  if(wanting.length)card(g,{icon:"📷",title:"Invite "+wanting.map(arGuestName).join(" + "),sub:"Wanting to hang out!",cls:"pink",dot:true,fn:()=>{inviteARGuests(wanting);closeDrawer();}});
+  const awakeOff=NPCS.filter(x=>isConscious(x.id)&&!onDuty(x.id)&&npcState[x.id].room!=="ar").map(x=>x.id);
+  if(awakeOff.length>1)card(g,{icon:"📷",title:"Invite everyone awake",sub:awakeOff.length+" villagers",cls:"pink",fn:()=>{inviteARGuests(awakeOff);closeDrawer();}});
+  if(arGuests.length)card(g,{icon:"🏠",title:"Send AR guests home",sub:arGuests.length+" visiting",fn:()=>{sendAllGuestsHome();closeDrawer();}});
+  g=sec("🍳 Kitchen & stuff");
+  card(g,{icon:"🧊",title:"Chu's Fridge",sub:"Food inside",fn:()=>openFridgePanel("chu")});
+  card(g,{icon:"🧑‍🍳",title:"Recipe Book",sub:"Chu's recipes",cls:"gold",fn:()=>openRecipePanel("chu")});
+  card(g,{icon:"🎒",title:"Inventory",sub:"Food, crafts, gifts",fn:()=>openPanel("inv")});
+  card(g,{icon:"💬",title:"Chat Log",sub:"What they said",fn:()=>openPanel("chatlog")});
+  g=sec("💡 Suggest (she decides)");
+  for(const[kind,sg]of Object.entries(SUGGESTIONS))
+   card(g,{icon:"💡",title:stripEmoji(sg.label),sub:"She decides",fn:()=>{viewChu();suggestToChu(kind);closeDrawer();}});
+ }
+ else if(pawTab==="town"){
+  const roomIcon={living:"🏠",kitchen:"🍳",bedroom:"🛏️",bathroom:"🛁",
+   garden:"🌻",town:"🏘️",park:"🌳",southpark:"🌿",comkitchen:"🍲",
+   easttown:"🏦",bank:"🏦",libraryrow:"📚",library:"📚",shop:"🐾",
+   route1:"🌲",greenhaven:"🏙️",ar:"📷"};
+  const npcIcon={mochi:"🐱",clover:"🐰",pip:"🐦",bramble:"🦊",penny:"🦉",juniper:"🦌"};
+  const iconFor=r=>roomIcon[r]||npcIcon[friendIdOf(r)]
+   ||({kitchen:"🍳",bath:"🛁",bed:"🛏️",grow:"🌻"}[friendSubOf(r)]||"🏠");
+  const labelFor=r=>r==="living"&&!["living","kitchen","bedroom","bathroom"].includes(viewRoom)
+   ?"Chu's House":(ROOMNAMES[r]||r);
+  let g=sec("👀 Look around · from "+(ROOMNAMES[viewRoom]||viewRoom));
+  for(const r of rooms)card(g,{icon:iconFor(r),title:labelFor(r),
+   sub:r===viewRoom?"You are here":r==="library"&&!bizOpen(r)?"📖 nook 24/7":
+    r==="bank"&&!bizOpen(r)?"🔴 closed":r==="garden"&&ready?"🌟 "+ready+" ready":
+    r==="ar"&&arWant?"💙 she wants to hang out!":"Only nearby areas",
+   cls:r===viewRoom?"pink":"",on:r===viewRoom,dot:r==="garden"&&!!ready,
+   fn:()=>{if(r==="ar")enterAR();else browseRoom(r);closeDrawer();}});
+  const acts=roomActions();
+  if(acts.length){g=sec("📍 Here · "+(ROOMNAMES[viewRoom]||viewRoom));
+   for(const a of acts)card(g,{icon:"🐾",title:stripEmoji(a.label),sub:"",cls:a.cls||"",fn:a.fn});}
+  g=sec("🏘️ Pawhaven");
+  card(g,{icon:"💡",title:"Wishes",sub:_nw?_nw+" new wish"+(_nw>1?"es":""):"Approve or pass",cls:_nw?"gold":"",dot:!!_nw,fn:()=>openPanel("wishes")});
+  card(g,{icon:"🎉",title:"Events",sub:_ev?_ev.icon+" today!":"Town events",cls:_ev?"pink":"",dot:!!_ev,fn:()=>openPanel("events")});
+  card(g,{img:assetURL("int-living-sofa"),title:"Move Furniture",sub:"Decorate anywhere",fn:()=>enterFurnMode()});
+  card(g,{img:assetURL("gba-tree"),title:"Region Map",sub:"Pawhaven to Greenhaven",fn:()=>openPanel("map")});
+ }
+ else if(pawTab==="friends"){
+  let g=sec("👥 Tap a friend to follow");
+  card(g,{img:assetURL("gba-chu-front"),title:"Chuchee",sub:(ROOMNAMES[chu.room]||chu.room)+" · 🪙 "+S.coins,
+   cls:"pink",on:followTarget==="chu",fn:()=>{setFollow("chu");closeDrawer();toast("📍 Following Chuchee");}});
+  for(const npc of NPCS){const st=npcState[npc.id],v=S.villagers[npc.id];
+   card(g,{img:assetURL("gba-"+npc.id+"-front"),title:npc.name,
+    sub:villagerActivity(npc.id)+" · 🪙 "+v.coins,
+    on:followTarget===npc.id,dot:wanting.includes(npc.id),
+    fn:()=>{setFollow(npc.id);closeDrawer();toast("📍 Following "+npc.name);}});}
+  g=sec("💗 Friends & AR");
+  card(g,{icon:"💗",title:"Friends",sub:"Bonds & birthdays",cls:"pink",fn:()=>openPanel("friends")});
+  card(g,{icon:"✋",title:"Stop following",sub:"Camera stays here",fn:()=>{followTarget=null;followChu=false;updateHUD();closeDrawer();toast("📍 Follow off — camera stays here");}});
+  if(wanting.length)card(g,{icon:"📷",title:"Invite "+wanting.map(arGuestName).join(" + "),sub:"Wanting to hang out!",cls:"pink",dot:true,fn:()=>{inviteARGuests(wanting);closeDrawer();}});
+  if(arGuests.length)card(g,{icon:"🏠",title:"Send AR guests home",sub:arGuests.length+" visiting",fn:()=>{sendAllGuestsHome();closeDrawer();}});
+ }
+ else if(pawTab==="book"){
+  let g=sec("📖 Book");
+  card(g,{icon:"📖",title:"Care Book",sub:"Town + villagers",fn:()=>openPanel("care")});
+  card(g,{icon:"💬",title:"Chat Log",sub:"What they said",fn:()=>openPanel("chatlog")});
+  card(g,{img:assetURL("gba-flowerbush"),title:"Almanac",sub:"Sky, seasons, fish",fn:()=>openPanel("almanac")});
+  card(g,{icon:"🎉",title:"Events",sub:_ev?_ev.icon+" today!":"Town events",dot:!!_ev,fn:()=>openPanel("events")});
+  card(g,{icon:"🧑‍🍳",title:"Recipes",sub:"Chu's recipe book",cls:"gold",fn:()=>openRecipePanel("chu")});
+  card(g,{img:assetURL("int-garden-carrot-bed"),title:"Garden",sub:ready?"🌟 "+ready+" ready":"Plots + watering",dot:!!ready,
+   fn:()=>{browseRoom("garden");closeDrawer();}});
+  card(g,{icon:"🎒",title:"Inventory",sub:"Food, crafts, gifts",fn:()=>openPanel("inv")});
+  card(g,{icon:"💡",title:"Wishes",sub:_nw?_nw+" new":"Approve or pass",dot:!!_nw,fn:()=>openPanel("wishes")});
+ }
+ else{
+  let g=sec("⚙️ More");
+  card(g,{icon:"📷",title:"Your Room",sub:"AR hangout",cls:"pink",dot:arWant,fn:()=>{enterAR();closeDrawer();}});
+  card(g,{icon:"💡",title:"Suggestions",sub:"Ideas she decides",fn:()=>{pawTab="chu";buildDrawer();}});
+  card(g,{icon:AU.muted?"🔇":"🔊",title:AU.muted?"Sound off":"Sound on",sub:"Tap to toggle",fn:()=>{audioInit();audioToggleMute();}});
+  card(g,{icon:"🔉",title:"Quieter",sub:"Sound down",fn:()=>{audioInit();audioSetVol(AU.vol-0.2);}});
+  card(g,{icon:"🔊",title:"Louder",sub:"Sound up",fn:()=>{audioInit();audioSetVol(AU.vol+0.2);}});
+  card(g,{icon:"☁️",title:"Backup",sub:"Town on the server",fn:()=>openPanel("care")});
+  card(g,{icon:"✕",title:"Close Menu",sub:"Back to Pawhaven",fn:()=>closeDrawer()});
+ }
+ const foot=document.createElement("p");foot.className="small";
+ foot.textContent=`Chuchee is in the ${ROOMNAMES[chu.room]}${viewRoom!==chu.room?" · you're looking at the "+ROOMNAMES[viewRoom]:""} · Day ${ageDays()} · ${S.streak}-day streak · ${season()} in Pawhaven. She looks after herself and her garden — you just bring the love and fetch. 💙`;
+ body.appendChild(foot);
+}
 function closeDrawer(){$("drawer").classList.remove("open");}
 $("pawBtn").onclick=()=>{buildDrawer();$("drawer").classList.toggle("open");};
 $("unfollowBtn").onclick=()=>{followTarget=null;followChu=false;updateHUD();
@@ -15210,16 +15260,13 @@ const TAPZONES={
  town:[{r:()=>craftStall().rect,info:true,fn:()=>toast("✂️ Pip's Craft Stall — villagers craft scarves, kites, plushies and more here; Pip helps and repairs broken kites 🪁")},
        ...Object.entries(TOWN_BUILDINGS).map(([room,b])=>({r:[b.x,b.y-16,b.w,b.h+16],
         info:true,fn:()=>browseRoom(room)})),
-       {r:()=>doorRect("town","easttown")||[-99,-99,1,1],info:true,fn:()=>browseRoom("easttown")}],
- easttown:[{r:()=>doorRect("easttown","libraryrow")||[-99,-99,1,1],info:true,fn:()=>browseRoom("libraryrow")},
-       {r:[56,136,308,232],info:true,fn:()=>browseRoom("bank")},
+],
+ easttown:[       {r:[56,136,308,232],info:true,fn:()=>browseRoom("bank")},
        {r:[14,516,170,176],info:true,fn:()=>browseRoom("friend-penny")},
        {r:()=>sellStall().rect,info:true,fn:()=>toast("🧺 Town Sell Stall — always buys! 🚚 Greenhaven truck loads at midnight, pays by 6 AM. Today: "+
-        Object.entries(SELL_CATS).map(([c,n])=>n+" "+Math.round(stallWobble(c)*100)+"%").join(" · "))},
-       {r:()=>doorRect("easttown","town")||[-99,-99,1,1],info:true,fn:()=>browseRoom("town")}],
+        Object.entries(SELL_CATS).map(([c,n])=>n+" "+Math.round(stallWobble(c)*100)+"%").join(" · "))}],
  libraryrow:[{r:[56,136,308,232],info:true,fn:()=>browseRoom("library")},
-       {r:[14,516,170,176],info:true,fn:()=>browseRoom("friend-juniper")},
-       {r:()=>doorRect("libraryrow","easttown")||[-99,-99,1,1],info:true,fn:()=>browseRoom("easttown")}],
+       {r:[14,516,170,176],info:true,fn:()=>browseRoom("friend-juniper")}],
  library:[{r:[44,292,332,64],info:true,fn:()=>toast("📚 Paw Library ("+bizStatus("library")+") — Juniper the deer librarian runs the counter; books borrow for a week 🦌")},
        {r:[16,420,64,120],info:true,fn:()=>toast("📚 Tall bookshelves — every story in its place")},
        {r:[340,420,64,120],info:true,fn:()=>toast("📚 Tall bookshelves — Juniper knows them all by heart")},
@@ -15250,9 +15297,6 @@ cv.addEventListener("pointerdown",e=>{
     Math.hypot(p.x-ball.x,p.y-(ball.y-12))<44){
    ball.state="held";ball.rest=false;ball.z=44;ballDrag={samples:[{x:p.x,y:p.y,t:performance.now()}]};
    say("Throw it throw it! 🎾",2.4);return;}
- if(viewRoom==="town")for(const sc of TOWN_SHORTCUTS){const dr=doorRect("town",sc.room);if(!dr)continue;
-   const[x,y,w,h]=dr;
-   if(p.x>=x&&p.x<=x+w&&p.y>=y&&p.y<=y+h){browseRoom(sc.room);return;}}
  const rc=chuRect();
  if(chu.room===viewRoom&&p.x>rc.left-8&&p.x<rc.right+8&&p.y>rc.top-8&&p.y<rc.bottom){
    if(S.sleeping||chu.pose==="sleep"){wake();return;}
@@ -15302,7 +15346,7 @@ cv.addEventListener("pointerdown",e=>{
    for(const next of Object.keys(DOOR_POINTS[viewRoom])){
      const dr=doorRect(viewRoom,next);
      const sr=furnRect(viewRoom,"doorslab:"+next,true);
-     const hit=(dr&&p.x>=dr[0]&&p.x<=dr[0]+dr[2]&&p.y>=dr[1]&&p.y<=dr[1]+dr[3])
+     const hit=(dr&&dr[3]>40&&p.x>=dr[0]&&p.x<=dr[0]+dr[2]&&p.y>=dr[1]&&p.y<=dr[1]+dr[3])
         ||(sr&&!furnGone(viewRoom,"doorslab:"+next)
            &&p.x>=sr[0]&&p.x<=sr[0]+sr[2]&&p.y>=sr[1]&&p.y<=sr[1]+sr[3]);
      if(hit){browseRoom(next);return;}}
