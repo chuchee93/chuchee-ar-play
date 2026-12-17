@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.95";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.96";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -179,7 +179,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.95";
+const W=420,H=760,VERSION="1.35.96";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -6617,19 +6617,39 @@ function drawBandStringLights(x1,y1,x2,y2){
    ctx.beginPath();ctx.arc(x,y,3.4,0,7);
    ctx.fillStyle=lit?"#fff3c4":"#e8e2d2";ctx.fill();
    ctx.strokeStyle="#8a6a3a";ctx.lineWidth=1;ctx.stroke();}}
+function drawMusicStand(x,y){
+ ctx.strokeStyle="#3a4452";ctx.lineWidth=2.2;
+ ctx.beginPath();ctx.moveTo(x,y+8);ctx.lineTo(x,y-26);ctx.stroke();
+ ctx.beginPath();ctx.moveTo(x-10,y+9);ctx.lineTo(x+10,y+9);ctx.stroke();
+ rr(x-13,y-44,27,20,2,"#fffdf4");
+ ctx.strokeStyle="#9aa7b5";ctx.lineWidth=1.2;
+ for(let i=0;i<3;i++){ctx.beginPath();
+   ctx.moveTo(x-10,y-38+i*6);ctx.lineTo(x+11,y-38+i*6);ctx.stroke();}
+ ctx.font="10px serif";ctx.fillText("♪",x,y-33);}
+/* Outer stands hide BEHIND the front pillars (nick, Dec 17): they draw
+   in their own depth layer (414), then just the two pillar shafts are
+   redrawn clipped over them (416), then performers (feet y421) draw in
+   front of both — so the pillar occludes the outer stand's sheet, pole
+   and base where they overlap, without cutting the corner performers. */
+function drawBandstandOuterStands(){
+ for(const id of["clover","pip"]){const[x,y]=BAND_SPOTS[id];drawMusicStand(x,y);}}
+function drawBandstandPillarStrips(){
+ const im=IMG["gba-bandstand"];if(!im)return;
+ const W2=360,H2=W2*im.naturalHeight/im.naturalWidth,x0=210-W2/2,y0=560-H2;
+ ctx.imageSmoothingEnabled=true;
+ // world-coord clips around each front pillar shaft, sheet-top to base
+ for(const[cx0,cx1]of[[133,156],[266,286]]){
+  ctx.save();ctx.beginPath();ctx.rect(cx0,374,cx1-cx0,62);ctx.clip();
+  const fx0=(cx0-x0)/W2,fx1=(cx1-x0)/W2,fy0=(374-y0)/H2,fy1=(436-y0)/H2;
+  ctx.drawImage(im,fx0*im.naturalWidth,fy0*im.naturalHeight,
+   (fx1-fx0)*im.naturalWidth,(fy1-fy0)*im.naturalHeight,
+   cx0,374,cx1-cx0,62);
+  ctx.restore();}}
 function drawBandstandFront(){
- drawBandstandDetailed(true); // detailed front pillars/rails/steps
- // music stands with sheet music at each of the four spots
- for(const id of Object.keys(BAND_SPOTS)){
-   const[x,y]=BAND_SPOTS[id];
-   ctx.strokeStyle="#3a4452";ctx.lineWidth=2.2;
-   ctx.beginPath();ctx.moveTo(x,y+8);ctx.lineTo(x,y-26);ctx.stroke();
-   ctx.beginPath();ctx.moveTo(x-10,y+9);ctx.lineTo(x+10,y+9);ctx.stroke();
-   rr(x-13,y-44,27,20,2,"#fffdf4");
-   ctx.strokeStyle="#9aa7b5";ctx.lineWidth=1.2;
-   for(let i=0;i<3;i++){ctx.beginPath();
-     ctx.moveTo(x-10,y-38+i*6);ctx.lineTo(x+11,y-38+i*6);ctx.stroke();}
-   ctx.font="10px serif";ctx.fillText("♪",x,y-33);}
+ drawBandstandDetailed(true); // detailed front rails/steps
+ // inner music stands stay in the front layer, over the performers;
+ // outer stands are in the 414/416 layers behind the pillars (above)
+ for(const id of["mochi","chu"]){const[x,y]=BAND_SPOTS[id];drawMusicStand(x,y);}
  if(bandPerf&&bandPerf.kind==="concert"&&bandPerf.stage!=="gather")
    drawBandAudience();}
 function drawBandAudience(){
@@ -7716,7 +7736,9 @@ function foregroundDecor(room){
    // of the bandstand pillars to the beehives stay open (nick)
    add(398,()=>{gbaAsset("gba-fence",92,398,76);gbaAsset("gba-fence",328,398,76);});
    add(408,()=>drawBandstandBack()); // detailed GBA gazebo back layer, behind performers (spots y421 after Dec 17 stand raise)
-   add(520,()=>drawBandstandFront()); // front+side rails/steps/stands
+   add(414,()=>drawBandstandOuterStands()); // outer stands behind the front pillars (nick, Dec 17)
+   add(416,()=>drawBandstandPillarStrips()); // pillar shafts occlude outer stands; performers (421) stay uncut in front
+   add(520,()=>drawBandstandFront()); // front+side rails/steps/inner stands
    add(598,()=>drawParkSign()); // lower-left open spot, clear of the bandstand (nick)
    [[48,574,"lamp-1"],[372,574,"lamp-2"]].forEach(([x,y,l])=>{
     if(furnGone("park",l))return;const[lx,ly]=fp("park",l,x,y);
@@ -8191,7 +8213,10 @@ function pondDraw(room,cx,baseY,w,asset="gba-pond"){
 function decorPiece(room,label,asset,x,y,w,h,depth){
  if(furnGone(room,label))return;
  const[ox,oy]=furnOff(room,label),dir=furnDir(room,label);
- depthObj((depth??(y+h))+oy,()=>{
+ /* explicit depth is FIXED (garden-tree canopy 620): moving the tree
+    must never drop its canopy below the plots — every plot stays
+    behind the tree wherever nick places it (Dec 17) */
+ depthObj(depth??(y+h+oy),()=>{
   if(!dir){intDraw(asset,x+ox,y+oy,w,h);return;}
   ctx.save();ctx.translate(x+w/2+ox,y+h/2+oy);ctx.rotate(dir*Math.PI/2);
   ctx.translate(-(x+w/2+ox),-(y+h/2+oy));intDraw(asset,x+ox,y+oy,w,h);ctx.restore();});}
