@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.94";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.95";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -179,7 +179,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.94";
+const W=420,H=760,VERSION="1.35.95";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -3602,10 +3602,10 @@ const ROOMS={
    [60,448,12,76,"bandstand post"],[348,448,12,76,"bandstand post"],
    // stage railing colliders are FULL: back + both sides + front,
    // with the center steps as the only way on or off the stage (nick)
-   [52,446,316,12,"bandstand back rail"],
-   [56,450,10,74,"bandstand side rail"],[354,450,10,74,"bandstand side rail"],
+   [52,386,316,12,"bandstand back rail"],
+   [56,390,10,134,"bandstand side rail"],[354,390,10,134,"bandstand side rail"],
    [52,490,130,34,"bandstand front rail"],[238,490,130,34,"bandstand front rail"],
-   [141,486,12,6,"music stand"],[183,486,12,6,"music stand"],[225,486,12,6,"music stand"],[267,486,12,6,"music stand"]],
+   [148,433,12,6,"music stand"],[186,433,12,6,"music stand"],[222,433,12,6,"music stand"],[260,433,12,6,"music stand"]],
    spots:{bench:[210,620],pond:[250,620],grass:[210,610],bandstand:[210,545]}},
  "friend-mochi":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"shop counter"],[18,536,80,104,"bookshelf"],[245,382,120,82,"TV console"]],spots:{couch:[120,388],counter:[322,420]}},
  "friend-clover":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"shop counter"],[18,536,80,104,"bookshelf"],[245,382,120,82,"TV console"]],spots:{couch:[120,388],counter:[322,420]}},
@@ -5424,7 +5424,7 @@ const BAND_INSTRUMENTS={chu:{name:"guitar",icon:"🎸"},mochi:{name:"violin",ico
  clover:{name:"flute",icon:"🪈"},pip:{name:"trumpet",icon:"🎺"}};
 // performer spots are ON the stage, behind the front railing: they
 // enter through the center steps gap, never through the rails (nick)
-const BAND_SPOTS={clover:[154,474],mochi:[192,474],chu:[228,474],pip:[266,474]}; // four spots/stands only, moved inward clear of front pillars, centered on stage (mean x=210, nick Dec 17)
+const BAND_SPOTS={clover:[154,421],mochi:[192,421],chu:[228,421],pip:[266,421]}; // four spots/stands only, centered (mean x=210); moved up one stand height (53px, nick Dec 17 red lines) so outer stands clear the front pillar bases
 const BAND_AUDIENCE_SPOTS=[[96,616],[156,632],[216,622],[268,640],[328,616]];
 function bandState(){
  if(!S.band)S.band={formed:false,formedDay:null,skill:0,practiceDay:null,
@@ -7715,7 +7715,7 @@ function foregroundDecor(room){
    // fences stop short at both ends: side lanes around the outside
    // of the bandstand pillars to the beehives stay open (nick)
    add(398,()=>{gbaAsset("gba-fence",92,398,76);gbaAsset("gba-fence",328,398,76);});
-   add(458,()=>drawBandstandBack()); // detailed GBA gazebo back layer, behind performers
+   add(408,()=>drawBandstandBack()); // detailed GBA gazebo back layer, behind performers (spots y421 after Dec 17 stand raise)
    add(520,()=>drawBandstandFront()); // front+side rails/steps/stands
    add(598,()=>drawParkSign()); // lower-left open spot, clear of the bandstand (nick)
    [[48,574,"lamp-1"],[372,574,"lamp-2"]].forEach(([x,y,l])=>{
