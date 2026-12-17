@@ -140,7 +140,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.67";
+const W=420,H=760,VERSION="1.35.68";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -1029,7 +1029,8 @@ function comMealTick(dt){
  if(Math.random()<0.6)startComMeal(false);}
 /* ---------- drawing: south park path + community kitchen ---------- */
 function drawSouthPark(){
- drawSky("southpark");ground();
+ drawSky("southpark");gbaGround([[178,430,64,330],[0,600,W,58]]);
+ depthObj(444,()=>gbaBuilding("gba-comkitchen",210,448,318,"Kitchen",1));
  pathStones(210,716,210,470);
  if(!furnGone("southpark","tree-1")){const[a,b]=fp("southpark","tree-1",52,330);tree(a,b,1.0);}
  if(!furnGone("southpark","tree-2")){const[a,b]=fp("southpark","tree-2",368,330);tree(a,b,1.0);}
@@ -1090,8 +1091,8 @@ function drawSouthPark(){
    ctx.lineTo(dx+2+i*10,dy+6);ctx.lineTo(dx-8+i*10,dy+6);ctx.fill();}
   ctx.restore();}
  });
- if(!furnGone("southpark","bench-1")){const[a,b]=fp("southpark","bench-1",96,620);benchDraw(a,b);}
- if(!furnGone("southpark","bench-2")){const[a,b]=fp("southpark","bench-2",324,620);benchDraw(a,b);}
+ if(!furnGone("southpark","bench-1")){const[a,b]=fp("southpark","bench-1",96,620);gbaBench(a,b);}
+ if(!furnGone("southpark","bench-2")){const[a,b]=fp("southpark","bench-2",324,620);gbaBench(a,b);}
  ctx.font="26px serif";ctx.fillText("🧺",150,660);ctx.fillText("🌻",280,668);}
 function drawComKitchen(){
  wallRoom("#f7ecd2","#cbb28a");
@@ -3262,7 +3263,7 @@ const SPRITES=["dir-front","dir-back","dir-left","dir-right","dir-se","dir-sw","
  "santa-walk-0","santa-walk-1","santa-walk-2","santa-walk-3","santa-walk-front","santa-walk-back","santa-stand","santa-place","santa-wave","santa-back","santa-sleigh","santa-reindeer",
  "reindeer-gallop-0","reindeer-gallop-1","reindeer-gallop-2","reindeer-gallop-3","reindeer-landing","reindeer-takeoff","reindeer-paw","reindeer-breath",
  ...ALL_IDS.flatMap(id=>["front","back","left","right","se","sw","ne","nw"].flatMap(d=>["gba-"+id+"-"+d,"gba-"+id+"-"+d+"-w1","gba-"+id+"-"+d+"-w2"])),
- ...["house-red","house-teal","house-purple","house-bakery","house-yellow","tree-big","tree","bush","flowerbush","stall","lamp","sign","bench","fence","pond","grass","dirt"].map(k=>"gba-"+k)]; // detailed mockup assets (nick Dec 17) // GBA overworld 8-dir, 168 unique frames (you Dec 17)
+ ...["house-red","house-teal","house-purple","house-bakery","house-yellow","bank","library","house-penny","house-juniper","comkitchen","bandstand","tree-big","tree","bush","flowerbush","stall","lamp","sign","bench","fence","pond","grass","dirt"].map(k=>"gba-"+k)]; // detailed mockup assets (nick Dec 17) // GBA overworld 8-dir, 168 unique frames (you Dec 17)
 /* Birthdays (nick, Dec 12): Chu Dec 12, Mochi Mar 14, Clover Apr 4,
    Pip Jun 21, Bramble Oct 2. Single source for calendar + events +
    the temporary birthday table. */
@@ -3990,7 +3991,7 @@ function npcSprite(npc,st){
  if(st.bathUntil>now()&&!st.path.length)return{name:"npc-"+id+"-bath-"+[0,1,2,1][Math.floor(performance.now()/450)%4]}; // splish-splash in own tub
  if(st.kiteFly)return{name:"npc-"+id+"-kite"}; // dedicated kite pose: real arms/wings on spool (you, Dec 16)
  if(st.tvSit)return{name:"npc-"+id+"-tvseated"}; // dedicated seated pose (you, Dec 16)
- if(st.room==="town"&&st.bandFrame==null&&!st.eventSprite&&st.cakeFrame==null){ // always GBA in Pawhaven (nick Dec 17)
+ if(OUTDOOR_ROOMS.includes(st.room)&&st.bandFrame==null&&!st.eventSprite&&st.cakeFrame==null){ // always GBA in Pawhaven (nick Dec 17)
    const d=st.face||"front";
    if(st.path.length)return{name:"gba-"+id+"-"+d+"-w"+(1+Math.floor(st.step)%2)};
    return{name:"gba-"+id+"-"+d};} // GBA 8-dir overworld in Town (you Dec 17)
@@ -7366,6 +7367,10 @@ function drawSellStall(){
  if(sellStall().gone)return;
  const cx=sellStall().x;
  ctx.save();ctx.translate(0,sellStall().dy); // Bank Row lot beside Penny (nick Dec 16)
+ if(IMG["gba-stall"]){gbaAsset("gba-stall",cx,622,150);
+  rr(cx-58,492,116,24,8,"#fff8ec");ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;
+  ctx.strokeRect(cx-58,492,116,24);ctx.fillStyle="#17365e";ctx.font="bold 12px sans-serif";
+  ctx.fillText("🧺 Town Sell Stall",cx,505);ctx.restore();return;}
  ctx.fillStyle="#00000026";ctx.beginPath();
  ctx.ellipse(cx,616,62,10,0,0,7);ctx.fill();
  // posts
@@ -7433,19 +7438,19 @@ function foregroundDecor(room){
       standing south of the stage. */
    // fences stop short at both ends: side lanes around the outside
    // of the bandstand pillars to the beehives stay open (nick)
-   add(398,()=>{fenceRun(64,120,392);fenceRun(300,356,392);});
-   add(458,()=>drawBandstandBack()); // platform/back rail/roof
+   add(398,()=>{gbaAsset("gba-fence",92,398,76);gbaAsset("gba-fence",328,398,76);});
+   add(520,()=>gbaAsset("gba-bandstand",210,526,250)); add(458,()=>drawBandstandBack()); // platform/back rail/roof
    add(520,()=>drawBandstandFront()); // front+side rails/steps/stands
    add(598,()=>drawParkSign()); // lower-left open spot, clear of the bandstand (nick)
    [[48,574,"lamp-1"],[372,574,"lamp-2"]].forEach(([x,y,l])=>{
     if(furnGone("park",l))return;const[lx,ly]=fp("park",l,x,y);
-    add(ly,()=>lampPost(lx,ly));});
+    add(ly,()=>gbaLamp(lx,ly));});
    for(const nd of FORAGE_NODES.filter(n=>n.room==="park"&&n.kind==="wildberry"))
      add(nd.y+16,()=>berryBush(nd.x,nd.y,nd));}
  if(room==="southpark"){
    [[31,508,"lamp-1"],[389,508,"lamp-2"]].forEach(([x,y,l])=>{
     if(furnGone(room,l))return;const[lx,ly]=fp(room,l,x,y);
-    add(ly,()=>lampPost(lx,ly));});}
+    add(ly,()=>gbaLamp(lx,ly));});}
  if(room==="living"||isFriendLiving(room))drawPlacedCrafts(room);
  if(room==="garden"){
    for(const nd of FORAGE_NODES.filter(n=>n.room==="garden"&&n.kind==="wildberry"))
@@ -7453,7 +7458,7 @@ function foregroundDecor(room){
  if(room==="easttown"||room==="libraryrow"){
    [[31,508,"lamp-1"],[389,508,"lamp-2"]].forEach(([x,y,l])=>{
     if(furnGone(room,l))return;const[lx,ly]=fp(room,l,x,y);
-    add(ly,()=>lampPost(lx,ly));});}
+    add(ly,()=>gbaLamp(lx,ly));});}
  if(room==="easttown"){
    add(638+furnOff("easttown","sell stall",true)[1],()=>drawSellStall()); // movable sell stall
    if(ghTruck)add(478,()=>drawGreenhavenTruck());} // midnight run stops on Bank Row road
@@ -7693,7 +7698,7 @@ let camPan={x:0,y:0,z:1}; /* camera viewport (nick Dec 17): NO manual scroll, NO
    merges outdoor rooms under this same camera. */
 function updateCamera(){
  if(!OUTDOOR_ROOMS.includes(viewRoom)){camPan.x=0;camPan.y=0;camPan.z=1;return;}
- const z=1.18;camPan.z=z;
+ const z=1.07;camPan.z=z; // zoomed out (nick Dec 17), still follow viewport
  const a=(typeof followActor==="function"&&followActor()&&followActor().room===viewRoom)?followActor()
    :(chu.room===viewRoom?chu:null);
  const tx=a?a.x:W/2,ty=a?a.y-40:H/2;
@@ -7724,6 +7729,25 @@ function gbaLamp(x,y){const lit=lampsOn();
  gbaAsset("gba-lamp",x,y+4,26);}
 function gbaBench(x,y){ctx.fillStyle="#00000026";ctx.beginPath();
  ctx.ellipse(x,y+16,48,7,0,0,7);ctx.fill();gbaAsset("gba-bench",x,y+18,78);}
+function gbaGround(paths=[]){const sea=season();
+ if(!gbaPattern("gba-grass",0,150,W,H-150,1.15)){ctx.fillStyle="#58b84a";ctx.fillRect(0,150,W,H-150);}
+ if(sea==="fall"){ctx.fillStyle="rgba(200,140,50,.30)";ctx.fillRect(0,150,W,H-150);}
+ const cov=snowCoverAmt();if(cov>0){ctx.fillStyle=`rgba(238,246,253,${0.35+0.65*cov})`;ctx.fillRect(0,150,W,H-150);}
+ for(const[x,y,w,h]of paths)if(!gbaPattern("gba-dirt",x,y,w,h,1.05)){ctx.fillStyle="#e8c88a";ctx.fillRect(x,y,w,h);}
+ for(let x=-16;x<W+30;x+=46)gbaTree(x,198,0.92);
+ for(const[x,y,sc]of[[16,340,1],[404,340,1],[14,570,1.05],[406,570,1.05],[18,736,1],[402,736,1]])
+  depthObj(y,()=>gbaTree(x,y,sc));
+ for(const[x,y]of[[52,640],[368,640],[70,520],[350,520]])
+  depthObj(y,()=>gbaAsset("gba-flowerbush",x,y,58,0.5));
+ if(sea!=="winter")for(let i=0;i<56;i++){const gx=8+srand(i*5+11)*404,gy=215+srand(i*7+13)*520;
+  ctx.font="11px serif";ctx.fillText(["🌼","🌸","🌷","🌻"][i%4],gx+gbaSway(gx+i,0.7),gy);}}
+function gbaBuilding(asset,cx,baseY,w,label,signSide=1){ctx.fillStyle="#00000030";
+ ctx.beginPath();ctx.ellipse(cx,baseY+4,w/2+12,10,0,0,7);ctx.fill();
+ gbaAsset(asset,cx,baseY,w);
+ if(label){const sx=cx+signSide*(w/2+6);ctx.fillStyle="#00000030";
+  ctx.beginPath();ctx.ellipse(sx,baseY+18,26,5,0,0,7);ctx.fill();
+  gbaAsset("gba-sign",sx,baseY+18,48);ctx.fillStyle="#4a2e14";
+  ctx.font="bold 10px sans-serif";ctx.fillText(label,sx,baseY+2);}}
 const GBA_HOUSE={shop:"gba-house-bakery","friend-mochi":"gba-house-red",
  "friend-clover":"gba-house-teal","friend-pip":"gba-house-purple",
  "friend-bramble":"gba-house-yellow"};
@@ -7740,9 +7764,11 @@ function gbaHouse(room,b){const cx=b.x+b.w/2,sea=season(),lit=lampsOn();
  // wooden sign like mockup, movable
  if(!furnGone("town","sign:"+room)){const[sox,soy]=furnOff("town","sign:"+room);
   ctx.save();ctx.translate(sox,soy);
-  gbaAsset("gba-sign",cx,baseY+26,46);
-  ctx.fillStyle="#4a2e14";ctx.font="bold 11px sans-serif";
-  ctx.fillText(b.label.replace(/^\S+\s/,""),cx,baseY+10);ctx.restore();}
+  const sx=cx+(cx<W/2?58:-58); // beside the door path, never in front of the door (nick Dec 17)
+  ctx.fillStyle="#00000030";ctx.beginPath();ctx.ellipse(sx,baseY+22,24,5,0,0,7);ctx.fill();
+  gbaAsset("gba-sign",sx,baseY+22,42);
+  ctx.fillStyle="#4a2e14";ctx.font="bold 10px sans-serif";
+  ctx.fillText(b.label.replace(/^\S+\s/,""),sx,baseY+7);ctx.restore();}
  const open=doorIsOpen("town",room)||doorIsOpen(room,"town");
  if(open){ctx.font="15px serif";ctx.fillText("✨",b.door[0],baseY-78);}
  if(room==="shop")drawBizSign("shop",cx,b.y+64,88);}
@@ -7776,7 +7802,7 @@ function drawGBATown(){drawSky("town");
  for(const[x,y]of[[96,368],[324,368],[96,540],[324,540]])
    depthObj(y,()=>gbaAsset("gba-bush",x,y,54,0.5));
  // fences asset runs
- for(const[x,y,w]of[[30,362,64],[106,362,64],[314,362,64],[390,362,52],[330,650,150]])
+ for(const[x,y,w]of[[30,366,64],[106,366,64],[314,366,64],[390,366,52]]) // no fence across Bramble door (nick Dec 17)
    depthObj(y,()=>gbaAsset("gba-fence",x,y,w));
  flowerBed(164,352,36);flowerBed(220,352,36);
  if(!furnGone("town","tree-1")){const[a,b]=fp("town","tree-1",140,288);depthObj(b+34,()=>gbaTree(a,b+34,1));}
@@ -7924,7 +7950,7 @@ function drawRoom(){
    ctx.font="24px serif";ctx.fillText("⭐ 🌙",175,252);
    if(!furnGone(r,"dresser")){const[dx,dy]=fp(r,"dresser",320,280);drawDresser(dx,dy,70,90);}
    if(!furnGone(r,"floor lamp")){const[lx,ly]=fp(r,"floor lamp",349,588);drawFloorLamp(lx,ly);}}
- else if(r==="garden"){drawSky(r);ground();
+ else if(r==="garden"){drawSky(r);gbaGround([[178,300,64,460],[40,600,340,54]]);
    pathStones(210,716,210,640);pathStones(210,640,120,600);pathStones(210,640,300,600);
    tree(376,250,.9);tree(44,252,.7);
    // hive hangs from the underside of the canopy, behind the fence
@@ -7972,19 +7998,10 @@ function drawRoom(){
      ctx.fillStyle="#fff6d8";ctx.fill();}
    drawBucket(316+ox,678+oy,1.5);});}}
  else if(r==="town"){drawGBATown();}
- else if(r==="easttown"){drawSky(r);ground();
+ else if(r==="easttown"){drawSky(r);gbaGround([[178,340,64,420],[0,386,W,104],[240,490,84,210]]);
    const sea=season();
-   ctx.fillStyle="#00000010";
-   for(let x=0;x<W;x+=42)if((x/42)%2===0){ctx.fillRect(x,300,42,104);ctx.fillRect(x,504,42,196);}
-   // the town street continues east into Bank Row
-   ctx.fillStyle="#cfc8ba";ctx.fillRect(0,380,W,24);ctx.fillRect(0,480,W,24);
-   ctx.strokeStyle="#00000022";ctx.lineWidth=2;
-   for(let x=0;x<=W;x+=42){ctx.beginPath();ctx.moveTo(x,380);ctx.lineTo(x,404);ctx.stroke();
-     ctx.beginPath();ctx.moveTo(x,480);ctx.lineTo(x,504);ctx.stroke();}
-   ctx.fillStyle="#6e6a63";ctx.fillRect(0,STREET.y,W,STREET.h);
-   ctx.fillStyle="#5d5952";ctx.fillRect(0,STREET.y,W,5);ctx.fillRect(0,STREET.y+STREET.h-5,W,5);
-   ctx.fillStyle="#ffd94d";
-   for(let x=10;x<W;x+=52)ctx.fillRect(x,STREET.y+STREET.h/2-3,30,6);
+   depthObj(690,()=>gbaBuilding("gba-house-penny",99,690,184,"Penny",1));
+   depthObj(356,()=>gbaBuilding("gba-bank",210,360,318,"Paw Bank",1));
    pathStones(210,404,210,366);pathStones(56,492,140,492);
    pathStones(99,528,99,504);
    fenceRun(6,64,344);fenceRun(356,414,344);
@@ -8149,19 +8166,10 @@ function drawRoom(){
    ctx.fillStyle="#ffe9a8";ctx.font="bold 11px sans-serif";
    ctx.fillText("💰 Savings +1%/day",76,184);
    ctx.fillText("🏦 Loans 10%",76,202);}
- else if(r==="libraryrow"){drawSky(r);ground();
+ else if(r==="libraryrow"){drawSky(r);gbaGround([[178,340,64,420],[0,386,W,104],[240,490,84,210]]);
    const sea=season();
-   ctx.fillStyle="#00000010";
-   for(let x=0;x<W;x+=42)if((x/42)%2===0){ctx.fillRect(x,300,42,104);ctx.fillRect(x,504,42,196);}
-   // the town street continues east into Library Row
-   ctx.fillStyle="#cfc8ba";ctx.fillRect(0,380,W,24);ctx.fillRect(0,480,W,24);
-   ctx.strokeStyle="#00000022";ctx.lineWidth=2;
-   for(let x=0;x<=W;x+=42){ctx.beginPath();ctx.moveTo(x,380);ctx.lineTo(x,404);ctx.stroke();
-     ctx.beginPath();ctx.moveTo(x,480);ctx.lineTo(x,504);ctx.stroke();}
-   ctx.fillStyle="#6e6a63";ctx.fillRect(0,STREET.y,W,STREET.h);
-   ctx.fillStyle="#5d5952";ctx.fillRect(0,STREET.y,W,5);ctx.fillRect(0,STREET.y+STREET.h-5,W,5);
-   ctx.fillStyle="#ffd94d";
-   for(let x=10;x<W;x+=52)ctx.fillRect(x,STREET.y+STREET.h/2-3,30,6);
+   depthObj(690,()=>gbaBuilding("gba-house-juniper",99,690,184,"Juniper",1));
+   depthObj(356,()=>gbaBuilding("gba-library",210,360,318,"Paw Library",1));
    pathStones(210,404,210,366);pathStones(56,492,140,492);
    pathStones(99,528,99,504);
    fenceRun(6,64,344);fenceRun(356,414,344);
@@ -8203,7 +8211,7 @@ function drawRoom(){
       ctx.strokeRect(dx+7,dy+8,28,24);ctx.strokeRect(dx+7,dy+40,28,24);
       ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(dx+34,dy+38,3.4,0,7);ctx.fill();
       ctx.font="13px serif";ctx.fillText("🦌",dx+21,dy+20);}ctx.restore();}});
-   if(!furnGone("libraryrow","bench")){const[a,b]=fp("libraryrow","bench",290,658);benchDraw(a,b);}
+   if(!furnGone("libraryrow","bench")){const[a,b]=fp("libraryrow","bench",290,658);gbaBench(a,b);}
    if(!furnGone(r,"tree-1")){const[a,b]=fp(r,"tree-1",41,268);tree(a,b,.62);}
    if(!furnGone(r,"tree-2")){const[a,b]=fp(r,"tree-2",379,268);tree(a,b,.62);}
    // ---- the Paw Library: warm stone facade, columns, pediment, book crest
@@ -8365,7 +8373,7 @@ function drawRoom(){
    drawShopCounter(40,288,340,72,"bramble");} // no interior title/subtitle/open sign (you)
  else if(r==="southpark")drawSouthPark();
  else if(r==="comkitchen")drawComKitchen();
- else if(r==="park"){drawSky(r);ground();
+ else if(r==="park"){drawSky(r);gbaGround([[178,380,64,380],[0,540,W,64],[40,660,340,54]]); depthObj(700,()=>gbaAsset("gba-pond",335,706,170));
    if(!furnGone(r,"tree-1")){const[a,b]=fp(r,"tree-1",70,330);tree(a,b,1.1);}
    if(!furnGone(r,"tree-2")){const[a,b]=fp(r,"tree-2",350,330);tree(a,b,1.1);}
    if(!furnGone(r,"tree-3")){const[a,b]=fp(r,"tree-3",210,300);tree(a,b,.8);}
@@ -8384,7 +8392,7 @@ function drawRoom(){
    for(let i=0;i<4;i++)ctx.fillRect(52+ox+i*24,624+oy,12,58);}
    if(!furnGone("park","picnic basket")){const[ox,oy]=furnOff("park","picnic basket");
    ctx.font="24px serif";ctx.fillText("🧺",98+ox,652+oy);}
-   if(!furnGone("park","bench")){const[a,b]=fp("park","bench",210,574);benchDraw(a,b);}
+   if(!furnGone("park","bench")){const[a,b]=fp("park","bench",210,574);gbaBench(a,b);}
    drawFishingGear();
    const sea=season();
    ctx.beginPath();ctx.ellipse(335,635,56,34,0,0,7);
@@ -8619,13 +8627,13 @@ function currentSprite(){
    &&!chu.path.length)return{name:"chu-cozy"};
  if(chu.pose==="cuddle")return{name:"chu-cuddle-"+(chu.couchSide||0)};
  if(chu.pose==="bath")return{name:"chu-bath-"+[0,1,2,1][Math.floor(t*2.2)%4]}; // splish-splash frames, head/paws above bubbles
- if(chu.room==="town"&&!chu.pose){const d=chu.face||"front";
+ if(OUTDOOR_ROOMS.includes(chu.room)&&!chu.pose){const d=chu.face||"front";
    if(chu.path.length)return{name:"gba-chu-"+d+"-w"+(1+Math.floor(t*7)%2)};
    return{name:"gba-chu-"+d};} // always GBA in Pawhaven
  if(chu.pose==="read"&&IMG["chu-read-0"])
    return{name:"chu-read-"+(Math.floor(now()/4200)%2)}; // page turn
  if(chu.carryBag&&!chu.path.length&&IMG["chu-shop"])return{name:"chu-shop"};
- if(chu.room==="town"&&!chu.pose){
+ if(OUTDOOR_ROOMS.includes(chu.room)&&!chu.pose){
    const d=chu.face||"front";
    if(chu.path.length)return{name:"gba-chu-"+d+"-w"+(1+Math.floor(t*7)%2)};
    return{name:"gba-chu-"+d};} // GBA 8-dir overworld in Town (you Dec 17)
@@ -8669,7 +8677,7 @@ const FIGH=126.79; // standing figure height (nick: 50% draw size, then +15%, +5
 const NPC_SCALE={mochi:0.84,clover:0.80,pip:0.86,bramble:0.88,penny:0.83,juniper:0.82};
 function drawSprite(name,x,y,h=FIGH,flip=false,sx=1,sy=1,rot=0){
  const im=IMG[name];if(!im)return 0;
- if(name.startsWith("gba-")&&!name.startsWith("gba-house")&&!name.startsWith("gba-tree")&&!name.startsWith("gba-grass")&&!name.startsWith("gba-dirt")&&!name.startsWith("gba-pond")&&!name.startsWith("gba-stall")&&!name.startsWith("gba-lamp")&&!name.startsWith("gba-bush")&&!name.startsWith("gba-flower")&&!name.startsWith("gba-sign")&&!name.startsWith("gba-bench")&&!name.startsWith("gba-fence")){const gs=74;ctx.save();ctx.translate(x,y);
+ if(name.startsWith("gba-")&&!name.startsWith("gba-house")&&!name.startsWith("gba-tree")&&!name.startsWith("gba-grass")&&!name.startsWith("gba-dirt")&&!name.startsWith("gba-pond")&&!name.startsWith("gba-stall")&&!name.startsWith("gba-lamp")&&!name.startsWith("gba-bush")&&!name.startsWith("gba-flower")&&!name.startsWith("gba-sign")&&!name.startsWith("gba-bench")&&!name.startsWith("gba-fence")&&name!=="gba-bank"&&name!=="gba-library"&&name!=="gba-comkitchen"&&name!=="gba-bandstand"&&!name.startsWith("gba-house-")){const gs=74;ctx.save();ctx.translate(x,y);
    ctx.scale((flip?-1:1)*sx,sy);ctx.imageSmoothingEnabled=false;
    ctx.drawImage(im,-gs/2,-gs+5,gs,gs);ctx.restore();return gs;}
  const k=h/420, cw=480*k; // canvas px -> screen px
