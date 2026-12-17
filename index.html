@@ -179,7 +179,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.80";
+const W=420,H=760,VERSION="1.35.81";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -316,6 +316,23 @@ let S;
 const TOWN_RAW_AT_LOAD=(()=>{try{return localStorage.getItem(SAVEKEY);}catch(e){return null;}})();
 try{S=JSON.parse(localStorage.getItem(SAVEKEY));if(!S){const b=localStorage.getItem(SAVEKEY+"-backup");if(b)S=JSON.parse(b);}S=S||freshState();}catch(e){try{S=JSON.parse(localStorage.getItem(SAVEKEY+"-backup"))||freshState();}catch(e2){S=freshState();}}
 if(!S.needs)S=freshState();
+/* Furniture persistence hardening (nick Dec 17: moved stuff reverted
+   to default). Moved pieces also live in their OWN localStorage key,
+   written the moment a piece is placed, so a cloud-sync adopt or a
+   stale second window overwriting the big save can never lose them.
+   Whichever copy (dedicated key vs save) carries the newer
+   furnitureTs wins wholesale on load. */
+const FURN_LS="chu-furniture-pos-v1";
+try{const _fd=JSON.parse(localStorage.getItem(FURN_LS)||"null");
+ if(_fd&&_fd.pos&&(_fd.ts||0)>(S.furnitureTs||0)){
+  S.furniturePos=_fd.pos;S.furnitureTs=_fd.ts;}}catch(e){}
+let _furnSyncTimer=null;
+function furnDirty(){S.furnitureTs=Date.now();
+ try{localStorage.setItem(FURN_LS,JSON.stringify(
+  {pos:S.furniturePos||{},ts:S.furnitureTs}));}catch(e){}
+ save();
+ clearTimeout(_furnSyncTimer);
+ _furnSyncTimer=setTimeout(()=>{try{townSyncNow("furn");}catch(e){}},3000);}
 // migrations for older saves
 S.inv.products=S.inv.products||{};S.counts.bake=S.counts.bake||0;
 if(!S.winterGift){S.inv.seeds.kale=(S.inv.seeds.kale||0)+2;S.winterGift=true;}
@@ -3836,7 +3853,7 @@ function furnBarEl(){
   furnBarApplyCollapsed();
   $("furnReset").onclick=()=>{delete furnPos()[viewRoom];
    if(furnPos()._ui)delete furnPos()._ui["paw button"];applyPawPos();
-   furnDrag=null;furnSel=null;applyFurniture();save();
+   furnDrag=null;furnSel=null;applyFurniture();furnDirty();
    try{validateAllPositions();}catch(e){}
    furnBarRefresh();
    toast("↩️ "+(ROOMNAMES[viewRoom]||"Room")+" furniture back to its original places (deleted pieces too)");};
@@ -3850,14 +3867,14 @@ function furnBarEl(){
    const x=Array.isArray(cur)?cur[0]:d[0],y=Array.isArray(cur)?cur[1]:d[1];
    if(nd===0&&x===d[0]&&y===d[1])delete pos[room][label];
    else pos[room][label]=[x,y,nd];
-   applyFurniture();save();furnBarRefresh();
+   applyFurniture();furnDirty();furnBarRefresh();
    toast("🔄 "+furnLabelName(label)+" facing "+["you (front)","right","away (back)","left"][nd]);};
   $("furnDelete").onclick=()=>{
    if(!furnSel)return;
    const label=furnSel;furnSel=null;
    const pos=furnPos();pos[viewRoom]=pos[viewRoom]||{};
    pos[viewRoom][label]={deleted:true};
-   applyFurniture();save();
+   applyFurniture();furnDirty();
    try{validateAllPositions();}catch(e){}
    furnBarRefresh();
    toast("🗑️ "+label+" deleted — ♻️ Restore or Reset room brings it back");};
@@ -3875,7 +3892,7 @@ function furnBarEl(){
    panel.querySelectorAll("[data-furn-restore]").forEach(b=>{
     b.onclick=()=>{const label=b.getAttribute("data-furn-restore");
      delete furnPos()[viewRoom][label];
-     applyFurniture();save();
+     applyFurniture();furnDirty();
      try{validateAllPositions();}catch(e){}
      panel.style.display="none";furnBarRefresh();
      toast("♻️ "+label+" is back in its original place");};});
@@ -3949,7 +3966,7 @@ function furnPointerUp(){
   if(x===d[0]&&y===d[1]&&!dir)delete store[label];
   else store[label]=dir?[x,y,dir]:[x,y];
   if(label==="paw button")applyPawPos();
-  applyFurniture();save(); // saved now: reopening keeps this place
+  applyFurniture();furnDirty(); // saved now: reopening keeps this place
   try{validateAllPositions();}catch(e){}
   toast("🛋️ "+furnLabelName(label)+" placed — it'll stay right there, even after you close the game 💙");
  }else{applyPawPos();
@@ -15676,9 +15693,10 @@ async function townUpload(baseRev,keepalive){
  return{ok:true,rev:j.rev};}
 async function townSyncNow(reason){
  if(townSyncBusy||!CHAT_API_URL)return;townSyncBusy=true;
+ const _ka=reason==="hide"; // keepalive: iOS kills plain fetches on hide
  try{
   const meta=townMeta();
-  const r=await townFetch("GET");
+  const r=await townFetch("GET",null,_ka);
   if(r.status===404){ // first upload: verify by reading back
    const up=await townUpload(0);
    if(up.ok){const back=await townFetch("GET");
@@ -15692,11 +15710,19 @@ async function townSyncNow(reason){
   const untouched=meta.entered||(meta.checksum&&rawChecksum===meta.checksum);
   console.info("town sync",reason,"serverRev",env.rev,"metaRev",meta.rev||0,
    "untouched",!!untouched);
-  if(env.rev>(meta.rev||0)&&untouched&&reason==="open"){
-   // server advanced (heartbeat / other window): adopt it
+  let _rawNow=null;try{_rawNow=localStorage.getItem(SAVEKEY);}catch(e){}
+  const _playedSinceLoad=_rawNow&&TOWN_RAW_AT_LOAD&&_rawNow!==TOWN_RAW_AT_LOAD;
+  if(env.rev>(meta.rev||0)&&untouched&&reason==="open"&&!_playedSinceLoad){
+   // server advanced (heartbeat / other window): adopt it — but never
+   // lose furniture moved on this phone (newer furnitureTs wins)
    window.__townAdopting=true;
+   let _adoptText=env.saveText;
+   try{const _srv=JSON.parse(env.saveText);
+    if((S.furnitureTs||0)>(_srv.furnitureTs||0)){
+     _srv.furniturePos=S.furniturePos;_srv.furnitureTs=S.furnitureTs;
+     _adoptText=JSON.stringify(_srv);}}catch(e){}
    try{if(TOWN_RAW_AT_LOAD)localStorage.setItem(SAVEKEY+"-backup",TOWN_RAW_AT_LOAD);
-    localStorage.setItem(SAVEKEY,env.saveText);}catch(e){}
+    localStorage.setItem(SAVEKEY,_adoptText);}catch(e){}
    townMetaSet({...meta,rev:env.rev,checksum:env.checksum,
     lastSync:Date.now(),entered:false});
    console.info("town adopt rev",env.rev,"bytes",env.saveText.length);
@@ -15704,8 +15730,8 @@ async function townSyncNow(reason){
   // local is current truth (played here / offline): push if changed
   save();const saveText=JSON.stringify(S),checksum=await townSha(saveText);
   if(checksum!==meta.checksum||env.rev!==(meta.rev||0)){
-   const up=await townUpload(env.rev);
-   if(up.conflict)await townUpload(up.rev); // open app wins, rebase once
+   const up=await townUpload(env.rev,_ka);
+   if(up.conflict)await townUpload(up.rev,_ka); // open app wins, rebase once
   }else townStatus("☁️ Town saved to server · "+
    new Date(meta.lastSync||Date.now()).toLocaleTimeString("en-US",
     {timeZone:"America/New_York",hour:"numeric",minute:"2-digit"}));
