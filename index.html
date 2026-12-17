@@ -140,7 +140,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.64";
+const W=420,H=760,VERSION="1.35.65";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -4112,7 +4112,7 @@ function browseRoom(room){
  if(chu.room==="ar"){ // leaving AR hangout: she heads back home
    endFishing("chu");cancelTravel(chu);chu.room="living";S.room="living";chu.x=210;chu.y=560;
    chu.path=[];chu.pose=null;ball=null;}
- viewRoom=room;
+ viewRoom=room;if(typeof camPan!=="undefined"){camPan.x=0;camPan.y=0;}
  followChu=false;
  updateARBar();updateHUD();save();}
 function viewChu(){setFollow("chu");}
@@ -7679,11 +7679,7 @@ berryBush=wrapDepth(berryBush,(x,y)=>y+16);
    Clinton sky. Same coordinates/colliders/doors/save as before —
    skin only. Edge arrows (no names) replace nav pills in Town;
    paw menu unchanged. Trees/plants sway with real Clinton wind. */
-const GBA_ARROWS=[
- {room:"easttown",r:[384,420,34,44],dir:"right"},
- {room:"garden",r:[28,714,48,40],dir:"down"},
- {room:"living",r:[136,714,48,40],dir:"down"},
- {room:"park",r:[234,714,48,40],dir:"down"}];
+let camPan={x:0,y:0},panDrag=null; // open-world camera pan (nick Dec 17): drag outdoors, no arrows
 const gbaSway=(x,amp=1)=>Math.sin(performance.now()/620+x*0.045)
   *(0.7+Math.min(4,(WX.wind||0)*0.28))*amp;
 function gbaTree(x,y,s=1){const sea=season(),sw=gbaSway(x,s);
@@ -7812,18 +7808,7 @@ function drawGBATown(){drawSky("town"); // real town sky band: sun/moon/stars/cl
    rr(152,340,116,28,7,"#fff8ec");ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;
    ctx.strokeRect(152,340,116,28);ctx.fillStyle="#17365e";
    ctx.font="bold 15px sans-serif";ctx.fillText("🐾 Pawhaven",210,355);});
- // clickable edge arrows, no names (nick Dec 17)
- for(const a of GBA_ARROWS){const[x,y,w,h]=a.r,cx=x+w/2,cy=y+h/2;
-   const bob=Math.sin(t*3.2+(a.dir==="right"?0:1.4))*2.5;
-   ctx.save();ctx.translate(cx+(a.dir==="right"?bob:0),cy+(a.dir==="down"?bob:0));
-   ctx.fillStyle="#00000033";ctx.beginPath();ctx.arc(0,2,15,0,7);ctx.fill();
-   ctx.fillStyle="#ffffffee";ctx.beginPath();ctx.arc(0,0,15,0,7);ctx.fill();
-   ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;ctx.stroke();
-   ctx.fillStyle="#17365e";ctx.beginPath();
-   if(a.dir==="right"){ctx.moveTo(-5,-8);ctx.lineTo(8,0);ctx.lineTo(-5,8);}
-   else{ctx.moveTo(-8,-5);ctx.lineTo(8,-5);ctx.lineTo(0,8);}
-   ctx.closePath();ctx.fill();ctx.restore();}}
-
+}
 function drawRoom(){
  ctx.textAlign="center";ctx.textBaseline="middle";
  const r=viewRoom;
@@ -15202,7 +15187,7 @@ function chuRect(){
  return{left:chu.x-w/2,right:chu.x+w/2,top:chu.y-fh,bottom:chu.y+8,fh};}
 function stagePos(e){const r=$("stage").getBoundingClientRect();
  const t=e.touches?e.touches[0]:e;
- return{x:(t.clientX-r.left)/r.width*W,y:(t.clientY-r.top)/r.height*H};}
+ return{x:(t.clientX-r.left)/r.width*W-camPan.x,y:(t.clientY-r.top)/r.height*H-camPan.y};}
 // Furniture/object tap zones = the exact rectangles drawn on screen.
 const TAPZONES={
  living:[{r:()=>furnRect("living","couch"),info:true,fn:()=>toast("Chu's couch 🛋️")},
@@ -15251,6 +15236,7 @@ const TAPZONES={
        else if(WX.temp!=null&&WX.temp<=50){say("Too cold, fish aren't biting much. 🥶🎣");hearts(335,610,5,"🎣","park");}
          else{say("Hi ducky! 🦆");hearts(335,610,5,"💙","park");}}}]};
 cv.addEventListener("pointerdown",e=>{
+ if(!furnMode&&OUTDOOR_ROOMS.includes(viewRoom))panDrag={cx:e.clientX,cy:e.clientY,x:camPan.x,y:camPan.y};
  const p=stagePos(e);
  if(furnMode){furnPointerDown(p);return;}
  if(typeof xr!=="undefined"&&xr.active&&xr.placing&&viewRoom==="ar"){xrPlaceAt(p.x/W,p.y/H);return;}
@@ -15258,8 +15244,6 @@ cv.addEventListener("pointerdown",e=>{
     Math.hypot(p.x-ball.x,p.y-(ball.y-12))<44){
    ball.state="held";ball.rest=false;ball.z=44;ballDrag={samples:[{x:p.x,y:p.y,t:performance.now()}]};
    say("Throw it throw it! 🎾",2.4);return;}
- if(viewRoom==="town")for(const a of GBA_ARROWS){const[x,y,w,h]=a.r;
-   if(p.x>=x&&p.x<=x+w&&p.y>=y&&p.y<=y+h){browseRoom(a.room);return;}}
  if(viewRoom==="town")for(const sc of TOWN_SHORTCUTS){const dr=doorRect("town",sc.room);if(!dr)continue;
    const[x,y,w,h]=dr;
    if(p.x>=x&&p.x<=x+w&&p.y>=y&&p.y<=y+h){browseRoom(sc.room);return;}}
@@ -15323,12 +15307,16 @@ cv.addEventListener("pointerdown",e=>{
  // tapping the floor does nothing — she walks where she decides to walk
 });
 cv.addEventListener("pointermove",e=>{const p=stagePos(e);
+ if(panDrag&&!furnMode&&!(ballDrag&&ball&&ball.state==="held")){
+   const r=$("stage").getBoundingClientRect();
+   camPan.x=Math.max(-80,Math.min(80,panDrag.x+(e.clientX-panDrag.cx)/r.width*W));
+   camPan.y=Math.max(-55,Math.min(55,panDrag.y+(e.clientY-panDrag.cy)/r.height*H));}
  if(furnMode){furnPointerMove(p);return;}
  if(ballDrag&&ball&&ball.state==="held"){
    ball.x=clamp(p.x,20,W-20);ball.y=clamp(p.y+12,300,H-36);ball.z=44;
    ballDrag.samples.push({x:p.x,y:p.y,t:performance.now()});
    ballDrag.samples=ballDrag.samples.filter(q=>performance.now()-q.t<160);}});
-cv.addEventListener("pointerup",e=>{
+cv.addEventListener("pointerup",e=>{panDrag=null;
  if(furnMode){furnPointerUp();return;}
  if(ballDrag&&ball&&ball.state==="held"){
    const sm=ballDrag.samples;ballDrag=null;
@@ -15382,7 +15370,12 @@ function frameBody(t){
  if(viewRoom==="ar"&&!arStream&&!xr.active){const[a,b]=skyColors();const g=ctx.createLinearGradient(0,0,0,H);
    g.addColorStop(0,a);g.addColorStop(1,b);ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
    ctx.font="60px serif";ctx.fillText("🛋️",40,560);drawPottedPlant(320,628,3.2);}
- else{depthQueue=[];drawRoom();}
+ else{depthQueue=[];
+   if(OUTDOOR_ROOMS.includes(viewRoom)&&(camPan.x||camPan.y)){
+     const[a,b]=skyColors();const g=ctx.createLinearGradient(0,0,0,H);
+     g.addColorStop(0,a);g.addColorStop(0.22,b);g.addColorStop(0.23,"#58b84a");g.addColorStop(1,"#4da83e");
+     ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.save();ctx.translate(camPan.x,camPan.y);}
+   drawRoom();}
  drawBall();
  // only actors actually in the viewed room are drawn; Chu stays put
  // wherever she is while nick looks around somewhere else
@@ -15418,7 +15411,8 @@ function frameBody(t){
  drawLightingOverlay(viewRoom);
  drawParticles(dt);
  drawFurnOverlay();
- arActors.forEach(d=>d.fn());}
+ arActors.forEach(d=>d.fn());
+ if(OUTDOOR_ROOMS.includes(viewRoom)&&(camPan.x||camPan.y))ctx.restore();}
 function drawNPCsOne(npc){const saveRoom=chu.room;
  // draw single NPC by temporarily filtering
  const st=npcState[npc.id];const keep=NPCS.map(n=>npcState[n.id].room);
