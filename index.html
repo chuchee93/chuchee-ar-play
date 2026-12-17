@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.84";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.85";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -179,7 +179,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.84";
+const W=420,H=760,VERSION="1.35.85";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -4422,7 +4422,7 @@ function updateBubbles(){
   const b=BUBBLES[id];if(!b||!b.el)continue;
   const a=id==="chu"?chu:npcState[id];
   const asleep=id==="chu"?chuAsleep():npcAsleep(id);
-  if(!a||!b.words||!b.words.length||t>b.until||(a.room!==viewRoom&&!(isWorldRoom(a.room)&&isWorldRoom(viewRoom)))
+  if(!a||!b.words||!b.words.length||t>b.until||a.room!==viewRoom
      ||(asleep&&!b.force)){
    b.el.style.display="none";if(b.emo)b.emo.style.display="none";continue;}
   const{pg,shown}=bubblePageAt(b,t);
@@ -4722,7 +4722,7 @@ function travelTick(actor,dt,isChu){
      if(t.onArrive)t.onArrive();return;}
    // reached the door: it opens, she steps through
    t.stage="door-out";t.doorFrom=actor.room;t.doorTo=t.route[t.leg+1];
-   t.wait=(isWorldRoom(t.doorFrom)&&isWorldRoom(t.doorTo))?0:0.55; // open world: walk straight across
+   t.wait=0.55; // separate screens: fade through the door/edge
    try{sfx("door",[t.doorFrom,t.doorTo]);}catch(e){}
    const[dx,dy]=doorPoint(actor.room,t.doorTo);
    actor.face=dir8(dx-actor.x,dy-actor.y)||"front";
@@ -4743,14 +4743,9 @@ function travelTick(actor,dt,isChu){
    const prev=actor.room,px=actor.x,py=actor.y;actor.room=t.doorTo;t.leg++;
    t.visited.push(actor.room);
    const[dx,dy]=doorPoint(actor.room,prev);
-   if(isWorldRoom(prev)&&isWorldRoom(actor.room)){
-     const[ax,ay]=worldOff(prev),[bx,by]=worldOff(actor.room);
-     if(ax!==bx){actor.x=bx>ax?26:394;actor.y=clamp(py,240,700);}
-     else if(ay!==by){actor.x=clamp(px,40,380);actor.y=by>ay?238:694;}
-     else{actor.x=dx;actor.y=dy>=700?694:dy;}
-   }else{actor.x=dx;actor.y=dy>=700?694:dy;} // just inside the door she entered
+   actor.x=dx;actor.y=dy>=700?694:dy; // just inside the door/edge she entered
    actor.face="front";actor.path=[];
-   t.stage="door-in";t.wait=(isWorldRoom(prev)&&isWorldRoom(actor.room))?0:0.45;
+   t.stage="door-in";t.wait=0.45;
    actor.doorFade=t.wait?0:1;
    if(isChu){S.room=actor.room;ball=null;
      updateHUD();save();} // camera follow handled by followTick
@@ -7769,27 +7764,27 @@ berryBush=wrapDepth(berryBush,(x,y)=>y+16);
    Clinton sky. Same coordinates/colliders/doors/save as before —
    skin only. Edge arrows (no names) replace nav pills in Town;
    paw menu unchanged. Trees/plants sway with real Clinton wind. */
-let camPan={x:0,y:0,z:1}; /* seamless open world (nick Dec 17):
-   Pawhaven outdoors is ONE world map. Logical rooms keep their own
-   coordinates/colliders/save; WORLD_POS places each outdoor area on
-   the shared map so neighbours render edge-to-edge and the camera
-   follows Chu across boundaries with no cut, no arrows, no manual
-   scroll. Interiors stay behind doors. */
-const WORLD_POS={garden:[-420,760],town:[0,0],easttown:[420,0],
- libraryrow:[840,0],route1:[1260,0],greenhaven:[1680,0],
- park:[0,760],southpark:[0,1520]};
-const worldOff=r=>WORLD_POS[r]||[0,0];
-const isWorldRoom=r=>!!WORLD_POS[r];
+let camPan={x:0,y:0,z:1}; /* separate area screens (nick Dec 17):
+   NO seamless open world. Each outdoor area is its own screen; only
+   the viewed area ever renders, so a neighbour's sky/ground can
+   never bleed in at the edges. Camera follows the followed villager
+   (or Chu) WITHIN the viewed area, clamped to that area's bounds.
+   Travel between areas is a door/edge transition (fade through the
+   door point), paw-menu jump/follow unchanged. Greenhaven and
+   Route 1 stay reachable the same way. */
+const OUTDOOR_AREAS=new Set(["garden","town","easttown","libraryrow",
+ "route1","greenhaven","park","southpark"]);
+const worldOff=()=>[0,0]; // no world offsets: one area, one screen
+const isWorldRoom=r=>OUTDOOR_AREAS.has(r);
 let camSnap=false;
 function updateCamera(){
  if(!isOutdoorRoom(viewRoom)){camPan.x=0;camPan.y=0;camPan.z=1;return;}
  const z=1.07;camPan.z=z;
- const a=(typeof followActor==="function"&&followActor()&&isWorldRoom(followActor().room))?followActor()
-   :(isWorldRoom(chu.room)?chu:null);
- const[ox,oy]=a?worldOff(a.room):worldOff(viewRoom);
- const tx=a?ox+a.x:ox+W/2,ty=a?oy+a.y-40:oy+H/2;
- const dx=clamp(W/2-tx*z,W-2100*z,420*z);
- const dy=clamp(H/2-ty*z,H-2280*z,0);
+ const f=(typeof followActor==="function")?followActor():null;
+ const a=(f&&f.room===viewRoom)?f:(chu.room===viewRoom?chu:null);
+ const tx=a?a.x:W/2,ty=a?a.y-40:H/2;
+ const dx=clamp(W/2-tx*z,W-W*z,0);
+ const dy=clamp(H/2-ty*z,H-H*z,0);
  if(camSnap){camPan.x=dx;camPan.y=dy;camSnap=false;return;}
  camPan.x+=(dx-camPan.x)*0.14;camPan.y+=(dy-camPan.y)*0.14;}
 const gbaSway=(x,amp=1)=>Math.sin(performance.now()/620+x*0.045)
@@ -10064,7 +10059,7 @@ function renderPanel(){
    const node=(room,label,x,y,icon)=>`<button data-map-room="${room}" style="position:absolute;left:${x}%;top:${y}%;transform:translate(-50%,-50%);background:${viewRoom===room?"#ff9ec6":"#fff8ec"};color:#17365e;border:2px solid #8a5a33;border-radius:11px;padding:4px 6px;font-weight:800;font-size:10.5px;line-height:1.25;cursor:pointer;white-space:nowrap;z-index:2">${icon} ${label}</button>`;
    const place=(label,x,y,icon)=>`<div style="position:absolute;left:${x}%;top:${y}%;transform:translate(-50%,-50%);background:#e8e2d2;color:#5a4632;border:2px dashed #8a5a33;border-radius:11px;padding:4px 6px;font-weight:800;font-size:10.5px;line-height:1.3;text-align:center;z-index:2">${icon} ${label}<br><span style="font-weight:600;font-size:9px">coming soon</span></div>`;
    const route=(label,x,y)=>`<div style="position:absolute;left:${x}%;top:${y}%;transform:translate(-50%,-50%);font-weight:800;color:#7a5a2a;font-size:9.5px;background:rgba(255,248,236,.75);border-radius:6px;padding:1px 5px;white-space:nowrap;z-index:1">${label}</div>`;
-   body.innerHTML=`<p class='small' style="line-height:1.65;margin:2px 2px 12px">Towns, routes, forest and water.<br>Tap a Pawhaven place to look there.<br>One open world outdoors — camera follows Chu, villagers walk every route for real 🚶</p>
+   body.innerHTML=`<p class='small' style="line-height:1.65;margin:2px 2px 12px">Towns, routes, forest and water.<br>Tap a Pawhaven place to look there.<br>Each area is its own screen — camera follows Chu, villagers walk every route for real 🚶</p>
    <div style="position:relative;height:505px;background:linear-gradient(#8fd0f5 0 9%,#58b84a 9% 100%);border-radius:16px;overflow:hidden;border:2px solid #2f7d2e">
     <svg style="position:absolute;inset:0;width:100%;height:100%" viewBox="0 0 100 100" preserveAspectRatio="none">
      <path d="M16 34 H86" fill="none" stroke="#c9a86a" stroke-width="2.6"/>
@@ -15504,21 +15499,11 @@ function frameBody(t){
      const[a,b]=skyColors();const g=ctx.createLinearGradient(0,0,0,H);
      g.addColorStop(0,a);g.addColorStop(0.22,b);g.addColorStop(0.23,"#58b84a");g.addColorStop(1,"#4da83e");
      ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.save();ctx.translate(camPan.x,camPan.y);ctx.scale(camPan.z,camPan.z);}
-   if(isWorldRoom(viewRoom)){
-     const keepRoom=viewRoom,allDepth=[];
-     for(const[wr,[ox,oy]]of Object.entries(WORLD_POS)){
-       const sx=ox*camPan.z+camPan.x,sy=oy*camPan.z+camPan.y;
-       if(sx>W||sx+W*camPan.z<0||sy>H||sy+H*camPan.z<0)continue;
-       viewRoom=wr;depthQueue=[];
-       ctx.save();ctx.translate(ox,oy);drawRoom();ctx.restore();
-       for(const d of depthQueue)allDepth.push({y:d.y+oy,plant:d.plant,fn:()=>{ctx.save();ctx.translate(ox,oy);d.fn();ctx.restore();}});
-     }
-     viewRoom=keepRoom;depthQueue=allDepth;
-   }else drawRoom();}
+   drawRoom();} // separate screens: only the viewed area renders
  drawBall();
  // only actors actually in the viewed room are drawn; Chu stays put
  // wherever she is while nick looks around somewhere else
- const inView=r=>r===viewRoom||(isWorldRoom(r)&&isWorldRoom(viewRoom));
+ const inView=r=>r===viewRoom;
  const npcsHere=NPCS.filter(n=>inView(npcState[n.id].room));
  const chuHere=inView(chu.room);
  /* per-character bubbles update after actors draw (below) */
