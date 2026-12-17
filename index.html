@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.06";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.07";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.06";
+const W=420,H=760,VERSION="1.36.07";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -1550,8 +1550,8 @@ function drawPlacedCraftGlow(room){
    berries/honey land in produce, sell at shops, bake into seasonal
    recipes. Nodes regrow over ~2 days after being picked clean. */
 const FORAGE_NODES=[
- {id:"park-bush1",kind:"wildberry",room:"park",x:64,y:462,max:3,spot:[36,512]},
- {id:"park-bush2",kind:"wildberry",room:"park",x:356,y:462,max:3,spot:[384,530]},
+ {id:"park-bush1",kind:"wildberry",room:"park",x:64,y:462,max:3,spot:[80,578]},
+ {id:"park-bush2",kind:"wildberry",room:"park",x:356,y:462,max:3,spot:[330,470]},
  {id:"park-bush3",kind:"wildberry",room:"park",x:210,y:692,max:3,spot:[262,700]},
  {id:"garden-bush1",kind:"wildberry",room:"garden",x:28,y:688,max:2,spot:[76,688]},
  {id:"garden-bush2",kind:"wildberry",room:"garden",x:392,y:688,max:2,spot:[344,688]},
@@ -3717,11 +3717,15 @@ const ROOMS={
    [56,456,16,20,"bush"],[348,456,16,20,"bush"],[178,670,64,44,"bush"],[43,514,10,60,"lamp-1"],[367,514,10,60,"lamp-2"],
    [64,376,56,20,"fence"],[300,376,56,20,"fence"],[120,404,180,16,"flower bed"],[98,564,8,34,"park sign post"],[84,638,28,28,"picnic basket"],
    [60,448,12,76,"bandstand post"],[348,448,12,76,"bandstand post"],
-   // stage railing colliders are FULL: back + both sides + front,
-   // with the center steps as the only way on or off the stage (nick)
-   [52,386,316,12,"bandstand back rail"],
-   [56,390,10,134,"bandstand side rail"],[354,390,10,134,"bandstand side rail"],
-   [52,490,130,34,"bandstand front rail"],[238,490,130,34,"bandstand front rail"],
+   // Railing/fence blocks BOTH sides (nick Dec 17 screenshot: Penny
+   // standing on the east apron outside the thin side rail): the
+   // colliders cover the WHOLE visual platform footprint — side
+   // aprons and front skirt included — so nobody can stand on the
+   // edge or walk up onto it from the ground on either side. The
+   // center stairs channel (x189-231) is the only way on or off.
+   [30,386,360,12,"bandstand back rail"],
+   [30,390,36,170,"bandstand side rail"],[354,390,36,170,"bandstand side rail"],
+   [52,490,130,70,"bandstand front rail"],[238,490,130,70,"bandstand front rail"],
    [148,433,12,6,"music stand"],[186,433,12,6,"music stand"],[222,433,12,6,"music stand"],[260,433,12,6,"music stand"]],
    spots:{bench:[210,620],pond:[250,620],grass:[210,610],bandstand:[210,545]}},
  "friend-mochi":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"shop counter"],[18,536,80,104,"bookshelf"],[245,382,120,82,"TV console"]],spots:{couch:[120,388],counter:[322,420]}},
@@ -4357,6 +4361,13 @@ function collidersFor(room){
   if(furnRoomOk(room)&&(FURN_LABELS.has(col[4])||OUT_LABELS.has(col[4]))){
    if(furnGone(room,col[4]))return[]; // deleted: walk right through
    const r=furnRect(room,col[4],true);
+   // Park bench sits centered in front of the bandstand steps: at
+   // its default spot its collider splits with a narrow center gap
+   // aligned to the stairs, so performers/teller squeeze behind the
+   // bench and up the steps — the ONLY stage entry (nick Dec 17).
+   // A bench nick moved elsewhere collides as one solid piece.
+   if(room==="park"&&col[4]==="bench"&&r&&r[0]===158&&r[1]===558)
+     return[[158,558,38,37,"bench"],[224,558,38,37,"bench"]];
    if(r)return[[r[0],r[1],r[2],r[3],col[4]]];}
   return[[...col]];});
  /* Garden plots are the ONE walk-through exception (nick, Dec 12):
@@ -4457,6 +4468,16 @@ function actorBusyPosed(actor,isChu){
    actor.bandFrame!=null||actor.cakeFrame!=null||actor.snowUntil>now()||
    (actor.anim&&now()<actor.animUntil));}
 function unstuckActor(actor,isChu){
+ // On the bandstand footprint but not legitimately performing /
+ // telling / on the stairs (legacy save standing on the apron):
+ // step DOWN to the ground south of the platform, never eject
+ // onto the stage itself (nick Dec 17).
+ if(actor.room==="park"&&actor.x>23&&actor.x<397&&actor.y>381&&actor.y<569
+   &&!(actor.x>189&&actor.x<231)){
+   const id=isChu?"chu":actor.id;
+   const legit=(typeof bandPerf!=="undefined"&&bandPerf&&bandPerf.performers.includes(id))
+     ||(typeof storyNight!=="undefined"&&storyNight&&storyNight.teller===id);
+   if(!legit){actor.x=clamp(actor.x,80,210);actor.y=585;actor.path=[];return;}}
  const[fx,fy]=nearestFree(actor.room,actor.x,actor.y);
  actor.x=fx;actor.y=fy;actor.path=[];}
 function watchdogTick(actor,dt,isChu){
@@ -15015,7 +15036,7 @@ function autonomy(dt){
  if(autoT>0)return;
  autoT=rnd(60,120);
  const r=chu.room,roll=Math.random();
- if(roll<0.34){goTo(rnd(60,W-60),rnd(380,H-80),95);} // wander in room
+ if(roll<0.34){goTo(rnd(60,W-60),r==="park"?rnd(585,H-80):rnd(380,H-80),95);} // wander in room (park: never onto the bandstand, nick Dec 17)
  else if(roll<0.46){say(attentionToday()===0&&etParts().hour>=10
    ?pick(["I miss you… 💙","Where are you? 🥺","Hope you visit today…","*sigh* …you? 💙"])
    :(Math.random()<0.4?idleLine():lineCtx("chu","idle")));}
@@ -15033,7 +15054,7 @@ function autonomy(dt){
    const here=NPCS.filter(n=>npcState[n.id].room===r);
    if(here.length){const npc=pick(here);const st=npcState[npc.id];
      goTo(st.x-56,st.y,110);setTimeout(()=>{if(chu.room===r)playExchange("chu",npc.id,contextNow(npc.id));},1300);}
-   else goTo(rnd(60,W-60),rnd(380,H-80),95);}}
+   else goTo(rnd(60,W-60),r==="park"?rnd(585,H-80):rnd(380,H-80),95);}}
 /* NPC life + hangouts */
 let npcT=5,meetT=15,forageT=45,sellT=35,bankT=25;const meetCooldown={};
 // villagers who bump into each other (town, park, shops, visits) stop
@@ -15087,7 +15108,7 @@ function npcLife(dt){
    else if(isBedtime()){/* hard bedtime: no wander/hop/anim; routine walks them home */}
    else if(committed(npc.id)&&!urgentNeed(npc.id)){st.path=[];st.t=rnd(30,60);}
    else if(st.t<=0){st.t=rnd(45,90);const roll=Math.random();
-     if(roll<0.45)st.path=findPath(st.room,st.x,st.y,rnd(60,W-60),rnd(400,H-90));
+     if(roll<0.45)st.path=findPath(st.room,st.x,st.y,rnd(60,W-60),st.room==="park"?rnd(585,H-90):rnd(400,H-90)); // park wander stays off the bandstand (nick Dec 17)
      else if(roll<0.55)npcHop(st,rnd(22,40));
      else if(roll<0.68)npcAnim(st,pick(["flavor","wave","cheer"]),6);
      else if(st.room===npc.home&&!onDuty(npc.id))
