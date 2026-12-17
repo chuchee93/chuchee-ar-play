@@ -144,7 +144,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.74";
+const W=420,H=760,VERSION="1.35.75";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -346,7 +346,7 @@ function maybeAskAR(reason){const d=arDesire();
  d.active=true;d.reason=reason;d.askedAt=now();d.lastAskAt=now();d.asks++;
  d.wistful=false;
  say(pick(reason==="missing"?AR_ASK_MISS:AR_ASK_BORED)+(isStorm()?" Cozy inside with you sounds perfect 🌩️🏠":""),5);
- toast("📷 Chu wants to hang out in your world! Tap 🐾 → Your Room");
+ toast("📷 Chu wants to hang out in your world! Tap 🐾 → Look around → Your Room");
  log("Chu asked to hang out in your world 📷💙","chu");
  updateARBadge();save();updateHUD();
  return true;}
@@ -1034,67 +1034,29 @@ function comMealTick(dt){
 /* ---------- drawing: south park path + community kitchen ---------- */
 function drawSouthPark(){
  drawSky("southpark");gbaGround([[178,430,64,330],[0,600,W,58]]);
- depthObj(444,()=>gbaBuilding("gba-comkitchen",210,448,318,"Kitchen",1));
- pathStones(210,716,210,470);
+ depthObj(444,()=>gbaBuilding("gba-comkitchen",210,448,318,null,1));
  if(!furnGone("southpark","tree-1")){const[a,b]=fp("southpark","tree-1",52,330);tree(a,b,1.0);}
  if(!furnGone("southpark","tree-2")){const[a,b]=fp("southpark","tree-2",368,330);tree(a,b,1.0);}
  tree(96,560,.7);tree(330,580,.7);
- if(!furnGone("southpark","flower-bed-1")){const[a,b]=fp("southpark","flower-bed-1",70,470);flowerBed(a,b,90);}
- if(!furnGone("southpark","flower-bed-2")){const[a,b]=fp("southpark","flower-bed-2",260,470);flowerBed(a,b,90);}
+ if(!furnGone("southpark","flower-bed-1")){const[a,b]=fp("southpark","flower-bed-1",70,470);flowerBed(a,b,90,"southpark","flower-bed-1");}
+ if(!furnGone("southpark","flower-bed-2")){const[a,b]=fp("southpark","flower-bed-2",260,470);flowerBed(a,b,90,"southpark","flower-bed-2");}
  // the Community Kitchen building, set back on its plot off the path
- depthObj(440,()=>{
-  const b={x:70,y:250,w:280,h:190},cx=210,lit=lampsOn();
-  ctx.fillStyle="#00000026";ctx.beginPath();
-  ctx.ellipse(cx,b.y+b.h+4,b.w/2+8,11,0,0,7);ctx.fill();
-  rr(b.x-4,b.y+b.h-8,b.w+8,12,4,"#9a8f7d");
-  rr(b.x,b.y+24,b.w,b.h-24,10,"#f7e3c8");
-  ctx.fillStyle="#00000014";
-  for(let yy=b.y+44;yy<b.y+b.h-12;yy+=16)ctx.fillRect(b.x+4,yy,b.w-8,2);
-  ctx.beginPath();ctx.moveTo(b.x-8,b.y+30);ctx.lineTo(cx,b.y-24);
-  ctx.lineTo(b.x+b.w+8,b.y+30);ctx.closePath();
-  ctx.fillStyle="#c94f6d";ctx.fill();
-  ctx.strokeStyle="#00000030";ctx.lineWidth=2;
-  for(let i=1;i<4;i++){ctx.beginPath();
-   ctx.moveTo(b.x-8+i*30,b.y+30-i*13);ctx.lineTo(b.x+b.w+8-i*30,b.y+30-i*13);ctx.stroke();}
-  rr(cx+70,b.y-6,18,30,3,"#a85a4a");rr(cx+68,b.y-11,22,7,3,"#8a4638");
-  if(season()==="winter"&&snowCoverAmt()>0.3){
-   ctx.fillStyle="#ffffffdd";ctx.beginPath();
-   ctx.moveTo(b.x-8,b.y+30);ctx.lineTo(cx,b.y-24);ctx.lineTo(b.x+b.w+8,b.y+30);
-   ctx.lineTo(b.x+b.w,b.y+30);ctx.lineTo(cx,b.y-10);ctx.lineTo(b.x,b.y+30);
-   ctx.closePath();ctx.fill();}
+ depthObj(450,()=>{const cx=210;
   if(!furnGone("southpark","sign:comkitchen")){const[sox,soy]=furnOff("southpark","sign:comkitchen");
-  ctx.save();ctx.translate(sox,soy);
-  rr(cx-86,b.y+32,172,24,8,"#fff8ec");
-  ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;ctx.strokeRect(cx-86,b.y+32,172,24);
-  ctx.fillStyle="#17365e";ctx.font="bold 14px sans-serif";
-  ctx.fillText("🍲 Community Kitchen",cx,b.y+45);ctx.restore();}
-  for(const wx of[b.x+26,b.x+b.w-56]){
-   rr(wx-3,b.y+70,36,46,6,"#8a5a33");
-   rr(wx,b.y+73,30,40,4,lit?"#ffd98a":"#bfe9ff");
-   ctx.fillStyle="#ffffff88";ctx.fillRect(wx,b.y+73,8,40);
-   ctx.fillStyle="#ff9ec688";ctx.fillRect(wx,b.y+73,7,22);ctx.fillRect(wx+23,b.y+73,7,22);
-   ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;
-   ctx.beginPath();ctx.moveTo(wx+15,b.y+73);ctx.lineTo(wx+15,b.y+113);
-   ctx.moveTo(wx,b.y+93);ctx.lineTo(wx+30,b.y+93);ctx.stroke();
-   rr(wx-4,b.y+114,38,7,3,"#c99a68");
-   if(season()!=="winter"){ctx.font="11px serif";ctx.fillText("🌸🌼",wx+15,b.y+116);}}
+   ctx.save();ctx.translate(sox,soy);
+   rr(cx-86,282,172,24,8,"#fff8ec");ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;
+   ctx.strokeRect(cx-86,282,172,24);ctx.fillStyle="#17365e";ctx.font="bold 14px sans-serif";
+   ctx.fillText("🍲 Community Kitchen",cx,295);ctx.restore();}
   const open=doorIsOpen("southpark","comkitchen")||doorIsOpen("comkitchen","southpark");
-  const dx=cx-18,dy=b.y+b.h-72;
   if(!furnGone("southpark","door:comkitchen")){const[dox,doy]=furnOff("southpark","door:comkitchen");
-  ctx.save();ctx.translate(dox,doy);
-  rr(dx-5,dy-6,46,78,8,"#8a5a33");
-  rr(dx,dy,36,72,7,open?"#241a12":"#a9744f");
-  if(open){rr(dx+29,dy+4,14,68,5,"#c99a68");ctx.font="16px serif";ctx.fillText("✨",cx,dy-14);}
-  else{ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;
-   ctx.strokeRect(dx+6,dy+8,24,24);ctx.strokeRect(dx+6,dy+40,24,24);
-   ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(dx+29,dy+38,3.4,0,7);ctx.fill();
-   ctx.font="14px serif";ctx.fillText("🍲",dx+18,dy+20);}
-  // striped awning + lanterns by the door
-  for(let i=0;i<7;i++){ctx.fillStyle=i%2?"#fff":"#c94f6d";
-   ctx.beginPath();ctx.moveTo(dx-12+i*10,dy-10);ctx.lineTo(dx-2+i*10,dy-10);
-   ctx.lineTo(dx+2+i*10,dy+6);ctx.lineTo(dx-8+i*10,dy+6);ctx.fill();}
-  ctx.restore();}
- });
+   ctx.save();ctx.translate(dox,doy);
+   rr(cx-23,362,46,78,8,"#8a5a33");rr(cx-18,368,36,72,7,open?"#241a12":"#a9744f");
+   if(open){rr(cx+11,372,14,68,5,"#c99a68");ctx.font="16px serif";ctx.fillText("✨",cx,354);}
+   else{ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;
+    ctx.strokeRect(cx-12,376,24,24);ctx.strokeRect(cx-12,408,24,24);
+    ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(cx+11,406,3.4,0,7);ctx.fill();
+    ctx.font="14px serif";ctx.fillText("🍲",cx,388);}
+   ctx.restore();}});
  if(!furnGone("southpark","bench-1")){const[a,b]=fp("southpark","bench-1",96,620);gbaBench(a,b);}
  if(!furnGone("southpark","bench-2")){const[a,b]=fp("southpark","bench-2",324,620);gbaBench(a,b);}
  ctx.font="26px serif";ctx.fillText("🧺",150,660);ctx.fillText("🌻",280,668);}
@@ -1464,7 +1426,9 @@ function forageState(node){
  if(st.n<node.max&&st.regrowAt&&now()>=st.regrowAt&&forageInSeason(node)){
    st.n=node.max;st.regrowAt=0;}
  return st;}
-const forageRipe=node=>forageInSeason(node)&&forageState(node).n>0;
+const forageRipe=node=>forageInSeason(node)&&forageState(node).n>0
+ &&!(node.kind==="wildberry"&&typeof furnGone==="function"
+   &&furnGone(node.room,berryBushLabel(node)));
 const ripeNodes=kind=>FORAGE_NODES.filter(n=>(!kind||n.kind===kind)&&forageRipe(n));
 function pickForage(node){ // returns ingredient id or null
  if(!forageRipe(node))return null;
@@ -1472,7 +1436,10 @@ function pickForage(node){ // returns ingredient id or null
  if(st.n<=0)st.regrowAt=now()+2*864e5; // picked clean: regrows in ~2 days
  else if(!st.regrowAt)st.regrowAt=now()+36*3600e3;
  save();return node.kind;}
-const forageSpot=node=>node.spot||[clamp(node.x,40,W-40),clamp(node.y+42,300,H-60)];
+const forageSpot=node=>{const base=node.spot||[clamp(node.x,40,W-40),clamp(node.y+42,300,H-60)];
+ if(node.kind!=="wildberry"||typeof furnOff!=="function")return base;
+ const[ox,oy]=furnOff(node.room,berryBushLabel(node),true);
+ return[base[0]+ox,base[1]+oy];};
 const bondKey=(a,b)=>[a,b].sort().join("-");
 const bondOf=(a,b)=>S.bonds[bondKey(a,b)]||0;
 function save(){if(window.__townAdopting)return; // adopting server town: don't overwrite it on unload
@@ -3273,14 +3240,14 @@ const SPRITES=["dir-front","dir-back","dir-left","dir-right","dir-se","dir-sw","
  "reindeer-gallop-0","reindeer-gallop-1","reindeer-gallop-2","reindeer-gallop-3","reindeer-landing","reindeer-takeoff","reindeer-paw","reindeer-breath",
  ...ALL_IDS.flatMap(id=>["front","back","left","right","se","sw","ne","nw"].flatMap(d=>["gba-"+id+"-"+d,"gba-"+id+"-"+d+"-w1","gba-"+id+"-"+d+"-w2"])),
  ...["market-hall","inn","depot-truck-stop","shop-general","tree-pine","tree-round-large","signpost-directional","bridge-wooden","crates-barrels","market-stall-green","route-gate-arch"].map(k=>"gh-"+k),
- ...["house-red","house-teal","house-purple","house-bakery","house-yellow","bank","library","house-penny","house-juniper","comkitchen","bandstand","tree-big","tree","bush","flowerbush","stall","lamp","sign","bench","fence","pond","grass","dirt"].map(k=>"gba-"+k),
+ ...["house-red","house-teal","house-purple","house-bakery","house-yellow","bank","library","house-penny","house-juniper","comkitchen","bandstand","tree-big","tree","bush","flowerbush","flowerbush-r","flowerbush-b","flowerbush-l","stall","lamp","sign","bench","fence","pond","grass","dirt"].map(k=>"gba-"+k),
  /* GBA chibi action set (nick Dec 17): every action pose for Chu + all
     villagers, wired in currentSprite/npcSprite/actionPose below. */
  ...ALL_IDS.flatMap(id=>["band","bath","bench-sit","blink","chair-sit","cheer","cook","couch-sit","cozy","craft","cuddle","dig","eat","fishing","garden-water","harvest","hop","kite","read","scared","shop","sleep","talk","tv-seated"].map(a=>"gba-"+id+"-"+a)),
  ...ALL_IDS.flatMap(id=>["band","bath","cheer","cook","craft","dig","eat","fishing","garden-water","hop","kite","scared","sleep","talk","tv-seated"].map(a=>"gba-"+id+"-"+a+"-2")),
  ...["couch-sit","cozy","cuddle","harvest","shop"].map(a=>"gba-mochi-"+a+"-2"),
  ...["cozy","cuddle"].map(a=>"gba-penny-"+a+"-2"),
- ...["int-bath-arched-door-doormat","int-bath-bathtub","int-bath-hanging-ivy","int-bath-hooks-towel","int-bath-laundry-basket","int-bath-mosaic-floor-tile","int-bath-paw-bath-rug","int-bath-paw-picture","int-bath-potted-flowers","int-bath-potted-plant-stand","int-bath-tiled-wall-panel","int-bath-toilet","int-bath-towel-bar","int-bath-towel-rack","int-bath-towel-stool","int-bath-trash-bin","int-bath-vanity-sink","int-bath-wall-sconce","int-bath-window","int-bath-window-plant","int-bedroom-backpack","int-bedroom-bed","int-bedroom-bookshelf","int-bedroom-dog-bed","int-bedroom-night-window","int-bedroom-nightstand-lamp","int-bedroom-oval-rug","int-bedroom-slippers","int-bedroom-vanity","int-bedroom-wall-panel","int-bedroom-wardrobe","int-bedroom-wood-floor-tile","int-garden-birdbath","int-garden-carrot-bed","int-garden-fence-bush","int-garden-flower-box","int-garden-grass-tile","int-garden-house-door-doormat","int-garden-lamp-post","int-garden-lettuce-bed","int-garden-pond","int-garden-scarecrow","int-garden-stone-path-tile","int-garden-tomato-bed","int-garden-tree","int-garden-wall-lantern","int-garden-watering-can-flowers","int-kitchen-aprons","int-kitchen-basket-coat-stand","int-kitchen-chair-front","int-kitchen-chair-side","int-kitchen-checker-floor-tile","int-kitchen-dining-table","int-kitchen-door-doormat","int-kitchen-fridge","int-kitchen-pantry-hutch","int-kitchen-paw-picture","int-kitchen-pendant-lamp","int-kitchen-pet-bowls","int-kitchen-potted-plant","int-kitchen-prep-counter","int-kitchen-round-rug","int-kitchen-sideboard","int-kitchen-sink-counter","int-kitchen-stool","int-kitchen-stove","int-kitchen-wall-panel","int-kitchen-wall-shelf","int-kitchen-window","int-living-armchair","int-living-bookshelf","int-living-christmas-tree-gifts","int-living-coffee-table","int-living-dog-bed","int-living-door-doormat","int-living-fireplace","int-living-floor-lamp","int-living-hanging-ivy","int-living-log-basket-tools","int-living-paw-picture","int-living-paw-rug","int-living-potted-plant","int-living-side-table-teapot","int-living-sofa","int-living-toy-crate","int-living-tv-stand-console","int-living-wall-panel","int-living-window-curtain","int-living-wood-floor-tile","int-living-sofa-r","int-living-sofa-b","int-living-sofa-l","int-living-fireplace-r","int-living-fireplace-b","int-living-fireplace-l","int-living-bookshelf-r","int-living-bookshelf-b","int-living-bookshelf-l","int-living-armchair-r","int-living-armchair-b","int-living-armchair-l","int-bath-bathtub-r","int-bath-bathtub-b","int-bath-bathtub-l","int-living-coffee-table-r","int-living-coffee-table-b","int-living-coffee-table-l","int-kitchen-pantry-hutch-r","int-kitchen-pantry-hutch-b","int-kitchen-pantry-hutch-l","int-kitchen-chair-front-r","int-kitchen-chair-front-b","int-kitchen-chair-front-l","int-kitchen-chair-side-r","int-kitchen-chair-side-b","int-kitchen-chair-side-l","int-bedroom-bed-r","int-bedroom-bed-b","int-bedroom-bed-l","int-bedroom-vanity-r","int-bedroom-vanity-b","int-bedroom-vanity-l","int-bedroom-wardrobe-r","int-bedroom-wardrobe-b","int-bedroom-wardrobe-l","int-bedroom-bookshelf-r","int-bedroom-bookshelf-b","int-bedroom-bookshelf-l","int-living-side-table-teapot-r","int-living-side-table-teapot-b","int-living-side-table-teapot-l","int-kitchen-sideboard-r","int-kitchen-sideboard-b","int-kitchen-sideboard-l","int-living-toy-crate-r","int-living-toy-crate-b","int-living-toy-crate-l","int-bath-vanity-sink-r","int-bath-vanity-sink-b","int-bath-vanity-sink-l","int-kitchen-dining-table-r","int-kitchen-dining-table-b","int-kitchen-dining-table-l"]]; // GBA interiors/backyard set (nick Dec 17)
+ ...["int-bath-arched-door-doormat","int-bath-bathtub","int-bath-hanging-ivy","int-bath-hooks-towel","int-bath-laundry-basket","int-bath-mosaic-floor-tile","int-bath-paw-bath-rug","int-bath-paw-picture","int-bath-potted-flowers","int-bath-potted-plant-stand","int-bath-tiled-wall-panel","int-bath-toilet","int-bath-towel-bar","int-bath-towel-rack","int-bath-towel-stool","int-bath-trash-bin","int-bath-vanity-sink","int-bath-wall-sconce","int-bath-window","int-bath-window-plant","int-bedroom-backpack","int-bedroom-bed","int-bedroom-bookshelf","int-bedroom-dog-bed","int-bedroom-night-window","int-bedroom-nightstand-lamp","int-bedroom-oval-rug","int-bedroom-slippers","int-bedroom-vanity","int-bedroom-wall-panel","int-bedroom-wardrobe","int-bedroom-wood-floor-tile","int-garden-birdbath","int-garden-carrot-bed","int-garden-fence-bush","int-garden-fence-bush-r","int-garden-fence-bush-b","int-garden-fence-bush-l","int-garden-flower-box","int-garden-grass-tile","int-garden-house-door-doormat","int-garden-lamp-post","int-garden-lettuce-bed","int-garden-pond","int-garden-scarecrow","int-garden-stone-path-tile","int-garden-tomato-bed","int-garden-tree","int-garden-wall-lantern","int-garden-watering-can-flowers","int-kitchen-aprons","int-kitchen-basket-coat-stand","int-kitchen-chair-front","int-kitchen-chair-side","int-kitchen-checker-floor-tile","int-kitchen-dining-table","int-kitchen-door-doormat","int-kitchen-fridge","int-kitchen-pantry-hutch","int-kitchen-paw-picture","int-kitchen-pendant-lamp","int-kitchen-pet-bowls","int-kitchen-potted-plant","int-kitchen-prep-counter","int-kitchen-round-rug","int-kitchen-sideboard","int-kitchen-sink-counter","int-kitchen-stool","int-kitchen-stove","int-kitchen-wall-panel","int-kitchen-wall-shelf","int-kitchen-window","int-living-armchair","int-living-bookshelf","int-living-christmas-tree-gifts","int-living-coffee-table","int-living-dog-bed","int-living-door-doormat","int-living-fireplace","int-living-floor-lamp","int-living-hanging-ivy","int-living-log-basket-tools","int-living-paw-picture","int-living-paw-rug","int-living-potted-plant","int-living-side-table-teapot","int-living-sofa","int-living-toy-crate","int-living-tv-stand-console","int-living-wall-panel","int-living-window-curtain","int-living-wood-floor-tile","int-living-sofa-r","int-living-sofa-b","int-living-sofa-l","int-living-fireplace-r","int-living-fireplace-b","int-living-fireplace-l","int-living-bookshelf-r","int-living-bookshelf-b","int-living-bookshelf-l","int-living-armchair-r","int-living-armchair-b","int-living-armchair-l","int-bath-bathtub-r","int-bath-bathtub-b","int-bath-bathtub-l","int-living-coffee-table-r","int-living-coffee-table-b","int-living-coffee-table-l","int-kitchen-pantry-hutch-r","int-kitchen-pantry-hutch-b","int-kitchen-pantry-hutch-l","int-kitchen-chair-front-r","int-kitchen-chair-front-b","int-kitchen-chair-front-l","int-kitchen-chair-side-r","int-kitchen-chair-side-b","int-kitchen-chair-side-l","int-bedroom-bed-r","int-bedroom-bed-b","int-bedroom-bed-l","int-bedroom-vanity-r","int-bedroom-vanity-b","int-bedroom-vanity-l","int-bedroom-wardrobe-r","int-bedroom-wardrobe-b","int-bedroom-wardrobe-l","int-bedroom-bookshelf-r","int-bedroom-bookshelf-b","int-bedroom-bookshelf-l","int-living-side-table-teapot-r","int-living-side-table-teapot-b","int-living-side-table-teapot-l","int-kitchen-sideboard-r","int-kitchen-sideboard-b","int-kitchen-sideboard-l","int-living-toy-crate-r","int-living-toy-crate-b","int-living-toy-crate-l","int-bath-vanity-sink-r","int-bath-vanity-sink-b","int-bath-vanity-sink-l","int-kitchen-dining-table-r","int-kitchen-dining-table-b","int-kitchen-dining-table-l"]]; // GBA interiors/backyard set (nick Dec 17)
 /* Birthdays (nick, Dec 12): Chu Dec 12, Mochi Mar 14, Clover Apr 4,
    Pip Jun 21, Bramble Oct 2. Single source for calendar + events +
    the temporary birthday table. */
@@ -3377,7 +3344,7 @@ const ROOMS={
    spots:{door:[210,470],grass:[210,600]}},
  comkitchen:{indoor:true,colliders:[[20,240,90,150,"fridge"],[140,288,150,72,"stove counter"],[70,470,280,64,"table"],[316,250,74,110,"shelf"]],
    spots:{fridge:[132,420],oven:[215,420],table:[210,578]}},
- route1:{indoor:false,colliders:[[40,300,24,40,"tree-1"],[356,300,24,40,"tree-2"],[70,560,90,18,"flower-bed-1"],[260,560,90,18,"flower-bed-2"],[52,640,88,30,"bench-1"],[280,640,88,30,"bench-2"],[26,488,10,20,"lamp-1"],[384,488,10,20,"lamp-2"]],spots:{street:[210,492],grass:[210,600]}},
+ route1:{indoor:false,colliders:[[40,300,24,40,"tree-1"],[356,300,24,40,"tree-2"],[70,578,90,16,"flower bed 1"],[260,578,90,16,"flower bed 2"],[52,640,88,30,"bench-1"],[280,640,88,30,"bench-2"],[26,488,10,20,"lamp-1"],[384,488,10,20,"lamp-2"]],spots:{street:[210,492],grass:[210,600]}},
  greenhaven:{indoor:false,colliders:[[36,210,150,150,"market hall"],[234,210,150,150,"inn"],[36,540,150,140,"depot"],[234,540,150,140,"city shop"],[26,488,10,20,"lamp-1"],[384,488,10,20,"lamp-2"]],spots:{street:[210,492],plaza:[210,600]}},
  ar:{indoor:false,colliders:[],spots:{}}};
 /* Garden grid tightened + shifted south (nick, Dec 15): spacing
@@ -3470,6 +3437,70 @@ function extraPieces(room){
 /* 4-direction rotation (nick Dec 17): real models that look 2D —
    front/right/back/left PNGs, exact same piece each direction.
    Direction lives in furniturePos[room][label][2]. */
+
+/* Bushes + wall decor are real Move-tool pieces (nick Dec 17):
+   selectable, movable anywhere, deletable, rotatable. Rects match
+   the drawn art exactly; draw/collider/forage all follow. */
+const GBA_GROUND_BUSH=[[52,640],[368,640],[70,520],[350,520]];
+const GBA_GROUND_ROOMS=["garden","park","easttown","libraryrow","southpark","route1","greenhaven"];
+const FLOWER_BEDS={town:[[164,352,36],[220,352,36]],
+ garden:[[84,700,36],[160,700,70],[270,700,66]],
+ easttown:[[96,356,72],[252,356,72]],
+ libraryrow:[[96,356,72],[252,356,72],[220,560,80]],
+ park:[[120,404,180]],route1:[[70,578,90],[260,578,90]],greenhaven:[[60,724,80],[280,724,80]]};
+function bushPieces(room){
+ const out={};
+ if(GBA_GROUND_ROOMS.includes(room))
+  GBA_GROUND_BUSH.forEach(([x,y],i)=>out["flower bush "+(i+1)]=[x-29,y-49,58,49]);
+ let bi=0;
+ for(const nd of FORAGE_NODES)
+  if(nd.room===room&&nd.kind==="wildberry")
+   out["berry bush "+(++bi)]=[nd.x-34,nd.y-38,68,56];
+ if(friendSubOf(room)==="grow")
+  [2,66,286,350].forEach((fx,i)=>out["fence bush "+(i+1)]=[fx,262,68,58]);
+ (FLOWER_BEDS[room]||[]).forEach(([x,y,w],i)=>
+  out["flower bed "+(i+1)]=[x,y,w,16]);
+ return out;}
+const berryBushLabel=node=>{
+ let bi=0;for(const nd of FORAGE_NODES){
+  if(nd.room===node.room&&nd.kind==="wildberry"){bi++;
+   if(nd===node)return "berry bush "+bi;}}return null;};
+function wallPieces(room){
+ if(friendSubOf(room)==="grow")return{
+  "wall lantern 1":[132,216,30,44],"wall lantern 2":[258,216,30,44],
+  "flower box 1":[44,252,76,40],"flower box 2":[300,252,76,40]};
+ if(!ROOMS[room]?.indoor)return{};
+ const out={"wall picture 1":[52,84,56,68],"wall picture 2":[336,84,56,68],
+  "curtain 1":[138,52,22,140],"curtain 2":[260,52,22,140],
+  window:[154,60,112,140],"window flower box":[172,196,76,30]};
+ const kind=roomKind(room);
+ if(kind==="living")out["hanging ivy"]=[8,120,44,96];
+ else if(kind==="kitchen")out.aprons=[330,140,62,84];
+ else if(kind==="bath"){out["towel rack"]=[24,150,104,66];
+  out["towel hooks"]=[250,150,54,72];}
+ else if(kind==="bed")out.backpack=[336,196,58,66];
+ else if(["shop","bank","library","comkitchen"].includes(kind)){
+  out["hanging ivy"]=[6,120,42,92];out["wall shelf"]=[300,138,104,62];}
+ if(room==="kitchen"){out["wall cabinet 1"]=[16,150,104,58];
+  out["wall cabinet 2"]=[300,150,104,58];
+  out["hanging pans"]=[140,238,160,50];}
+ if(room==="bedroom")out.bunting=[20,40,380,46];
+ if(room==="shop")out.bunting=[26,34,368,22];
+ if(room==="bathroom")out["wall plant"]=[52,210,56,72];
+ return out;}
+/* Draw one wall-decor piece at its saved place/facing. Rotation
+   turns it in the plane (front/right/back/left = 0/90/180/270). */
+function wallPiece(room,label,draw){
+ if(furnGone(room,label))return;
+ const d=wallPieces(room)[label];if(!d)return;
+ const[ox,oy]=furnOff(room,label),dir=furnDir(room,label);
+ ctx.save();
+ if(dir){const cx=d[0]+d[2]/2+ox,cy=d[1]+d[3]/2+oy;
+  ctx.translate(cx,cy);ctx.rotate(dir*Math.PI/2);ctx.translate(-cx,-cy);}
+ ctx.translate(ox,oy);draw();ctx.restore();}
+function bushAsset(room,label,base){
+ const d=furnDir(room,label);
+ return base+["","-r","-b","-l"][d];}
 function furnDir(room,label){
  const p=label==="paw button"?furnPos()._ui?.["paw button"]:furnPos()[room]?.[label];
  return Array.isArray(p)&&p[2]?((p[2]%4)+4)%4:0;}
@@ -3556,6 +3587,8 @@ function furnDefault(room,label){
  if(label.startsWith("sign:"))return signDefaultRect(room,label.slice(5));
  if(label.startsWith("door:"))return doorDefaultRect(room,label.slice(5));
  if(OUT_PIECES[room]?.[label])return[...OUT_PIECES[room][label]];
+ const bp=bushPieces(room)[label];if(bp)return[...bp];
+ const wp=wallPieces(room)[label];if(wp)return[...wp];
  const ex=extraPieces(room)[label];if(ex)return[...ex];
  const c=(ROOMS[room]?.colliders||[]).find(c=>c[4]===label);
  return c?[c[0],c[1],c[2],c[3]]:null;}
@@ -3635,6 +3668,8 @@ function furnPieces(room){
  for(const l of Object.keys(OUT_PIECES[room]||{}))
   if(!labels.includes(l))labels.push(l);
  for(const l of Object.keys(extraPieces(room)))
+  if(!labels.includes(l))labels.push(l);
+ for(const l of [...Object.keys(bushPieces(room)),...Object.keys(wallPieces(room))])
   if(!labels.includes(l))labels.push(l);
  for(const next of Object.keys(DOOR_POINTS[room]||{})){
   if(doorDefaultRect(room,next))labels.push("door:"+next);
@@ -3801,7 +3836,14 @@ function collidersFor(room){
  const t=now();
  if(t-_collCache.t>1000)_collCache={t,map:{}};
  if(_collCache.map[room])return _collCache.map[room];
+ let _bushN=0,_bedN=0;
  const c=(ROOMS[room]?.colliders||[]).flatMap(col=>{
+  if(col[4]==="bush"||col[4]==="flower bed"||/^flower bed \d+$/.test(col[4])){
+   const label=col[4]==="bush"?"berry bush "+(++_bushN)
+    :col[4]==="flower bed"?"flower bed "+(++_bedN):col[4];
+   if(furnGone(room,label))return[];
+   const[ox,oy]=furnOff(room,label,true);
+   return[[col[0]+ox,col[1]+oy,col[2],col[3],label]];}
   if(furnRoomOk(room)&&(FURN_LABELS.has(col[4])||OUT_LABELS.has(col[4]))){
    if(furnGone(room,col[4]))return[]; // deleted: walk right through
    const r=furnRect(room,col[4],true);
@@ -7169,10 +7211,9 @@ function berryBush(x,y,node){const sea=season();
  ctx.fillStyle="#00000022";ctx.beginPath();ctx.ellipse(x,y+14,30,8,0,0,7);ctx.fill();
  const cols=sea==="winter"?["#6d5d4a","#7d6d55","#5d5040"]:
    sea==="fall"?["#b86a35","#cf8438","#9c5527"]:sea==="spring"?["#1f8f3e","#2fae4a","#177a30"]:["#4a8f4e","#5da35a","#3d7a40"];
- const bushImg=SPRITES["gba-flowerbush"];
- if(bushImg&&bushImg.complete&&bushImg.naturalWidth){ctx.drawImage(bushImg,x-34,y-38,68,56);
-   if(sea!=="summer"&&sea!=="spring"){ctx.fillStyle=sea==="winter"?"rgba(109,93,74,.55)":"rgba(184,106,53,.45)";
-     ctx.beginPath();ctx.ellipse(x,y-10,30,24,0,0,7);ctx.fill();}}
+ const bushImg=IMG[node?bushAsset(node.room,berryBushLabel(node),"gba-flowerbush"):"gba-flowerbush"]
+   ||IMG["gba-flowerbush"];
+ if(bushImg&&bushImg.complete&&bushImg.naturalWidth){ctx.drawImage(bushImg,x-34,y-38,68,56);}
  else for(const[dx,dy,r,c]of[[-16,2,19,0],[16,2,19,1],[0,-12,23,2],[-8,-4,17,1],[10,-6,16,0]]){
    ctx.fillStyle=cols[c];ctx.beginPath();ctx.arc(x+dx,y+dy,r,0,7);ctx.fill();}
  if(sea==="winter"&&snowCoverAmt()>0.3){ctx.fillStyle="#ffffffcc";
@@ -7204,15 +7245,21 @@ function beehive(x,y,node){const sea=season();
      ctx.font="11px serif";ctx.fillText("🐝",bx,by);}}
  if(ripe){ctx.globalAlpha=.55+.45*Math.sin(performance.now()/300+x);
    ctx.font="13px serif";ctx.fillText("✨",x+22,y-16);ctx.globalAlpha=1;}}
-function fenceRun(x0,x1,y){ctx.fillStyle="#9a6b42";
- for(let x=x0;x<=x1;x+=26){ctx.fillRect(x,y-20,6,26);
-   ctx.beginPath();ctx.moveTo(x,y-20);ctx.lineTo(x+3,y-27);ctx.lineTo(x+6,y-20);ctx.fill();}
- ctx.fillRect(x0,y-14,x1-x0+6,4);ctx.fillRect(x0,y-4,x1-x0+6,4);}
-function flowerBed(x,y,w){rr(x,y,w,16,8,"#6b4a2e");
- const sea=season();if(sea==="winter")return;
- const icons=sea==="fall"?["🍂","🌼"]:["🌼","🌸","🌷"];
- for(let i=0;i<Math.floor(w/22);i++){ctx.font="14px serif";
-   ctx.fillText(icons[i%icons.length],x+12+i*22,y+2);}}
+function flowerBed(x,y,w,room,label){
+ const dir=room&&label?furnDir(room,label):0;
+ ctx.save();
+ if(dir){ctx.translate(x+w/2,y+8);ctx.rotate(dir*Math.PI/2);ctx.translate(-(x+w/2),-(y+8));}
+ rr(x,y,w,16,8,dir===2?"#54381f":"#6b4a2e");
+ const sea=season();
+ if(sea!=="winter"&&dir!==2){
+  const icons=sea==="fall"?["🍂","🌼"]:["🌼","🌸","🌷"];
+  for(let i=0;i<Math.floor(w/22);i++){ctx.font="14px serif";
+    ctx.fillText(icons[i%icons.length],x+12+i*22,y+2);}}
+ ctx.restore();}
+/* movable flower bed draw: follows its piece, gone = not drawn */
+function flowerBedPiece(room,label,x,y,w){
+ if(furnGone(room,label))return;
+ const[a,b]=fp(room,label,x,y);flowerBed(a,b,w,room,label);}
 function drawParkSign(){if(furnGone("park","park sign"))return;
  const[ox,oy]=furnOff("park","park sign");ctx.save();ctx.translate(ox,oy);
  // Paw Park sign: lower-left open ground, clear of
@@ -7223,15 +7270,6 @@ function drawParkSign(){if(furnGone("park","park sign"))return;
  ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;ctx.strokeRect(60,540,84,24);
  ctx.fillStyle="#fff8ec";ctx.font="bold 13px sans-serif";
  ctx.fillText("🌳 Paw Park",102,553);ctx.restore();}
-function benchDraw(x,y){ctx.fillStyle="#00000022";
- ctx.beginPath();ctx.ellipse(x,y+16,52,8,0,0,7);ctx.fill();
- rr(x-52,y-16,104,10,5,"#8a5a33");rr(x-52,y-2,104,9,4,"#a9744f");
- rr(x-46,y+7,8,14,3,"#5a4632");rr(x+38,y+7,8,14,3,"#5a4632");
- for(let i=0;i<4;i++)ctx.fillRect(x-44+i*26,y-16,4,10);}
-function pathStones(x0,y0,x1,y1){const d=Math.hypot(x1-x0,y1-y0),n=Math.max(2,Math.floor(d/26));
- for(let i=0;i<=n;i++){const t=i/n;
-   ctx.fillStyle=i%2?"#d8cbb2":"#cbbda0";ctx.beginPath();
-   ctx.ellipse(x0+(x1-x0)*t,y0+(y1-y0)*t,13,6.5,0,0,7);ctx.fill();}}
 /* Foreground decor drawn depth-sorted WITH the actors: a lamp/bush whose
    base is below an actor's feet correctly overlaps them; one behind
    them stays behind. */
@@ -7297,11 +7335,13 @@ function foregroundDecor(room){
    [[31,404,"lamp-1"],[389,404,"lamp-2"],[31,508,"lamp-3"],[389,508,"lamp-4"]]
     .forEach(([x,y,l])=>{if(furnGone("town",l))return;
      const[lx,ly]=fp("town",l,x,y);add(ly,()=>gbaLamp(lx,ly));});
-   for(const nd of FORAGE_NODES.filter(n=>n.room==="town"))
-     add(nd.y+16,()=>{const sw=gbaSway(nd.x,0.7);
-       ctx.fillStyle="#00000026";ctx.beginPath();ctx.ellipse(nd.x,nd.y+14,28,7,0,0,7);ctx.fill();
-       gbaAsset("gba-flowerbush",nd.x+sw,nd.y+16,66,0.5);
-       if(forageRipe(nd)){ctx.font="12px serif";ctx.fillText("🫐",nd.x+sw,nd.y-16);}});
+   for(const nd of FORAGE_NODES.filter(n=>n.room==="town")){
+     const label=berryBushLabel(nd);if(furnGone("town",label))continue;
+     const[ox,oy]=furnOff("town",label),asset=bushAsset("town",label,"gba-flowerbush");
+     add(nd.y+16+oy,()=>{const sw=gbaSway(nd.x+ox,0.7);
+       ctx.fillStyle="#00000026";ctx.beginPath();ctx.ellipse(nd.x+ox,nd.y+14+oy,28,7,0,0,7);ctx.fill();
+       gbaAsset(asset,nd.x+ox+sw,nd.y+16+oy,66,0.5);
+       if(forageRipe(nd)){ctx.font="12px serif";ctx.fillText("🫐",nd.x+ox+sw,nd.y-16+oy);}});}
    add(craftStall().y+40,()=>drawCraftStall()); // Pip's craft stall, movable
    if(!furnGone("town","bench")){const[bx,by]=fp("town","bench",185,678);
     add(by+18,()=>gbaBench(bx,by));}}
@@ -7315,22 +7355,26 @@ function foregroundDecor(room){
    // fences stop short at both ends: side lanes around the outside
    // of the bandstand pillars to the beehives stay open (nick)
    add(398,()=>{gbaAsset("gba-fence",92,398,76);gbaAsset("gba-fence",328,398,76);});
-   add(520,()=>gbaAsset("gba-bandstand",210,526,250)); add(458,()=>drawBandstandBack()); // platform/back rail/roof
+   add(458,()=>drawBandstandBack()); // old gba-bandstand canopy asset deleted (nick Dec 17) // platform/back rail/roof
    add(520,()=>drawBandstandFront()); // front+side rails/steps/stands
    add(598,()=>drawParkSign()); // lower-left open spot, clear of the bandstand (nick)
    [[48,574,"lamp-1"],[372,574,"lamp-2"]].forEach(([x,y,l])=>{
     if(furnGone("park",l))return;const[lx,ly]=fp("park",l,x,y);
     add(ly,()=>gbaLamp(lx,ly));});
-   for(const nd of FORAGE_NODES.filter(n=>n.room==="park"&&n.kind==="wildberry"))
-     add(nd.y+16,()=>berryBush(nd.x,nd.y,nd));}
+   for(const nd of FORAGE_NODES.filter(n=>n.room==="park"&&n.kind==="wildberry")){
+     const label=berryBushLabel(nd);if(furnGone("park",label))continue;
+     const[ox,oy]=furnOff("park",label);
+     add(nd.y+16+oy,()=>berryBush(nd.x+ox,nd.y+oy,nd));}}
  if(room==="southpark"){
    [[31,508,"lamp-1"],[389,508,"lamp-2"]].forEach(([x,y,l])=>{
     if(furnGone(room,l))return;const[lx,ly]=fp(room,l,x,y);
     add(ly,()=>gbaLamp(lx,ly));});}
  if(room==="living"||isFriendLiving(room))drawPlacedCrafts(room);
  if(room==="garden"){
-   for(const nd of FORAGE_NODES.filter(n=>n.room==="garden"&&n.kind==="wildberry"))
-     add(nd.y+16,()=>berryBush(nd.x,nd.y,nd));}
+   for(const nd of FORAGE_NODES.filter(n=>n.room==="garden"&&n.kind==="wildberry")){
+     const label=berryBushLabel(nd);if(furnGone("garden",label))continue;
+     const[ox,oy]=furnOff("garden",label);
+     add(nd.y+16+oy,()=>berryBush(nd.x+ox,nd.y+oy,nd));}}
  if(room==="easttown"||room==="libraryrow"){
    [[31,508,"lamp-1"],[389,508,"lamp-2"]].forEach(([x,y,l])=>{
     if(furnGone(room,l))return;const[lx,ly]=fp(room,l,x,y);
@@ -7359,23 +7403,6 @@ function foregroundDecor(room){
      const b=snowBuilding,prog=0.35+b.stage*0.3;
      add(b.y+10,()=>drawSnowman({who:b.who,room:b.room,x:b.x,y:b.y,design:b.design},prog));}}
  return items;}
-/* Seasonal ground (nick, Dec 14): spring saturated green, summer
-   sun-bleached duller/yellower, fall muted gold-brown, winter
-   dormant brown-grey-pale — snow white ONLY from real snowfall
-   cover, patchy as it melts over sunny days. */
-const GROUND_COL={spring:"#4fae4a",summer:"#79a854",fall:"#b08a4e",winter:"#9a8f6d"};
-function ground(){const sea=season();
- ctx.fillStyle=GROUND_COL[sea];ctx.fillRect(0,300,W,H-300);
- if(sea==="fall"){ctx.fillStyle="#8a5a33aa"; // fallen-leaf litter
-   for(let i=0;i<40;i++){const lx=(i*53)%W,ly=330+(i*71)%390;
-     ctx.beginPath();ctx.ellipse(lx,ly,7,3.4,(i%5)*.6,0,7);ctx.fill();}}
- const cov=snowCoverAmt();
- if(cov>0){ctx.fillStyle=`rgba(238,246,253,${0.35+0.65*cov})`;
-   ctx.fillRect(0,300,W,H-300);
-   if(cov<1){ctx.fillStyle=GROUND_COL[sea]; // melt patches showing through
-     for(let i=0;i<Math.round(26*(1-cov));i++){
-       ctx.beginPath();ctx.ellipse((i*67)%W,340+(i*89)%380,34,13,0,0,7);ctx.fill();}}}
- ctx.fillStyle="#00000012";for(let i=0;i<26;i++)ctx.fillRect((i*61)%W,320+(i*47)%400,26,5);}
 function roomKind(r){
  const sub=friendSubOf(r);
  if(sub)return sub; // kitchen|bath|bed|grow
@@ -7401,24 +7428,34 @@ function wallRoom(wall,floor){
  ctx.fillStyle="#00000020";ctx.fillRect(0,322,W,8); // skirting board
  ctx.fillStyle="#ffffff55";ctx.fillRect(0,0,W,10); // ceiling trim
  ctx.fillStyle="#8a5a33";ctx.fillRect(0,318,W,5);
- /* window: REAL Clinton sky inside a pixel wooden frame + flower box */
- drawInteriorWindow(158,64,104,132);
- ctx.strokeStyle="#8a5a33";ctx.lineWidth=7;
- ctx.strokeRect(154,60,112,140);
- ctx.lineWidth=4;ctx.beginPath();
- ctx.moveTo(210,60);ctx.lineTo(210,200);
- ctx.moveTo(154,130);ctx.lineTo(266,130);ctx.stroke();
- rr(146,198,128,10,4,"#a9744f"); // sill
- intDraw("int-garden-flower-box",172,196,76,30);
- /* wall decor per kind (flat, behind furniture/actors) */
- if(kind==="living"){intDraw("int-living-hanging-ivy",8,120,44,96,"top");}
- else if(kind==="kitchen"){intDraw("int-kitchen-aprons",330,140,62,84,"top");}
- else if(kind==="bath"){intDraw("int-bath-towel-rack",24,150,104,66,"top");
-   intDraw("int-bath-hooks-towel",250,150,54,72,"top");}
- else if(kind==="bed"){intDraw("int-bedroom-backpack",336,196,58,66,"top");}
+ /* window: REAL Clinton sky inside a pixel wooden frame + flower box.
+    Window, flower box and every wall-decor item are Move-tool
+    pieces (nick Dec 17): select/move/delete/rotate. */
+ wallPiece(viewRoom,"window",()=>{
+  drawInteriorWindow(158,64,104,132);
+  ctx.strokeStyle="#8a5a33";ctx.lineWidth=7;
+  ctx.strokeRect(154,60,112,140);
+  ctx.lineWidth=4;ctx.beginPath();
+  ctx.moveTo(210,60);ctx.lineTo(210,200);
+  ctx.moveTo(154,130);ctx.lineTo(266,130);ctx.stroke();
+  rr(146,198,128,10,4,"#a9744f");}); // sill
+ wallPiece(viewRoom,"window flower box",
+  ()=>intDraw("int-garden-flower-box",172,196,76,30));
+ if(kind==="living")wallPiece(viewRoom,"hanging ivy",
+  ()=>intDraw("int-living-hanging-ivy",8,120,44,96,"top"));
+ else if(kind==="kitchen")wallPiece(viewRoom,"aprons",
+  ()=>intDraw("int-kitchen-aprons",330,140,62,84,"top"));
+ else if(kind==="bath"){wallPiece(viewRoom,"towel rack",
+   ()=>intDraw("int-bath-towel-rack",24,150,104,66,"top"));
+  wallPiece(viewRoom,"towel hooks",
+   ()=>intDraw("int-bath-hooks-towel",250,150,54,72,"top"));}
+ else if(kind==="bed")wallPiece(viewRoom,"backpack",
+  ()=>intDraw("int-bedroom-backpack",336,196,58,66,"top"));
  else if(kind==="shop"||kind==="bank"||kind==="library"||kind==="comkitchen"){
-   intDraw("int-living-hanging-ivy",6,120,42,92,"top");
-   intDraw("int-kitchen-wall-shelf",300,138,104,62,"top");}
+  wallPiece(viewRoom,"hanging ivy",
+   ()=>intDraw("int-living-hanging-ivy",6,120,42,92,"top"));
+  wallPiece(viewRoom,"wall shelf",
+   ()=>intDraw("int-kitchen-wall-shelf",300,138,104,62,"top"));}
 }
 function drawInteriorWindow(x,y,w,h){
  const L=lightState(),sea=season(),wth=weatherSkyState();
@@ -7582,7 +7619,6 @@ drawFireplace=wrapDepth(drawFireplace,_front);drawBathtub=wrapDepth(drawBathtub,
 drawToilet=wrapDepth(drawToilet,_front);drawSinkVanity=wrapDepth(drawSinkVanity,_front);
 drawShopCounter=wrapDepth(drawShopCounter,_front);
 drawFloorLamp=wrapDepth(drawFloorLamp,(x,y)=>y);
-benchDraw=wrapDepth(benchDraw,(x,y)=>y+21);
 tree=wrapDepth(tree,(x,y,sc=1)=>y+52*sc);
 lampPost=wrapDepth(lampPost,(x,y)=>y);
 berryBush=wrapDepth(berryBush,(x,y)=>y+16);
@@ -7629,11 +7665,9 @@ function gbaPattern(name,x,y,w,h,scale=0.5){const im=IMG[name];if(!im)return fal
 function gbaTree(x,y,s=1){const sea=season();
  ctx.fillStyle="#0000002e";ctx.beginPath();ctx.ellipse(x,y+5,34*s,8*s,0,0,7);ctx.fill();
  if(gbaAsset(s>0.9?"gba-tree-big":"gba-tree",x,y+8,118*s,0.9*s)){
-   if(sea==="fall"){ctx.fillStyle="rgba(224,110,36,.46)";ctx.beginPath();ctx.arc(x,y-52*s,46*s,0,7);ctx.fill();
-     ctx.fillStyle="rgba(160,60,30,.30)";ctx.beginPath();ctx.arc(x-16*s,y-66*s,26*s,0,7);ctx.fill();}
    if(sea==="spring"){ctx.fillStyle="#ffb7d5";
      for(let i=0;i<12;i++){ctx.beginPath();ctx.arc(x+(srand(x+i*3)-.5)*72*s,y-(30+srand(x+i*7)*62)*s,3.2*s,0,7);ctx.fill();}}
-   if(sea==="winter"){ctx.fillStyle="rgba(154,143,109,.40)";ctx.beginPath();ctx.arc(x,y-52*s,46*s,0,7);ctx.fill();
+   if(sea==="winter"){
      if(snowCoverAmt()>0.3){ctx.fillStyle="#ffffffdd";
      ctx.beginPath();ctx.ellipse(x,y-104*s,34*s,10*s,0,0,7);ctx.fill();
      ctx.beginPath();ctx.ellipse(x-22*s,y-76*s,24*s,7*s,0,0,7);ctx.fill();
@@ -7676,8 +7710,11 @@ function gbaGround(paths=[]){const sea=season();
  for(let x=-16;x<W+30;x+=46)gbaTree(x,198,0.92);
  for(const[x,y,sc]of[[16,340,1],[404,340,1],[14,570,1.05],[406,570,1.05],[18,736,1],[402,736,1]])
   depthObj(y,()=>gbaTree(x,y,sc));
- for(const[x,y]of[[52,640],[368,640],[70,520],[350,520]])
-  depthObj(y,()=>gbaAsset("gba-flowerbush",x,y,58,0.5));
+ {const room=viewRoom;
+  GBA_GROUND_BUSH.forEach(([x,y],i)=>{const label="flower bush "+(i+1);
+   if(furnGone(room,label))return;
+   const[ox,oy]=furnOff(room,label),asset=bushAsset(room,label,"gba-flowerbush");
+   depthObj(y+oy,()=>gbaAsset(asset,x+ox,y+oy,58,0.5));});}
  if(sea!=="winter")for(let i=0;i<56;i++){const gx=8+srand(i*5+11)*404,gy=215+srand(i*7+13)*520;
   ctx.font="11px serif";ctx.fillText(["🌼","🌸","🌷","🌻"][i%4],gx+gbaSway(gx+i,0.7),gy);}}
 function gbaBuilding(asset,cx,baseY,w,label,signSide=1){ctx.fillStyle="#00000030";
@@ -7732,7 +7769,7 @@ function drawGBATown(){drawSky("town");
  // fences asset runs
  for(const[x,y,w]of[[30,366,64],[106,366,64],[314,366,64],[390,366,52]]) // no fence across Bramble door (nick Dec 17)
    depthObj(y,()=>gbaAsset("gba-fence",x,y,w));
- flowerBed(164,352,36);flowerBed(220,352,36);
+ flowerBedPiece("town","flower bed 1",164,352,36);flowerBedPiece("town","flower bed 2",220,352,36);
  if(!furnGone("town","tree-1")){const[a,b]=fp("town","tree-1",140,288);depthObj(b+34,()=>gbaTree(a,b+34,1));}
  if(!furnGone("town","tree-2")){const[a,b]=fp("town","tree-2",284,288);depthObj(b+34,()=>gbaTree(a,b+34,1));}
  for(const[room,b]of Object.entries(TOWN_BUILDINGS))
@@ -7752,7 +7789,7 @@ function drawRoute1(){drawSky("route1");
  gbaGround([[0,386,W,104],[178,300,64,460]]);
  depthObj(356,()=>{gbaAsset("gh-tree-pine",52,356,130,0.7);gbaAsset("gh-tree-round-large",368,356,140,0.7);});
  depthObj(724,()=>{gbaTree(52,724,0.95);gbaTree(368,724,0.95);});
- flowerBed(70,578,90);flowerBed(260,578,90);
+ flowerBedPiece("route1","flower bed 1",70,578,90);flowerBedPiece("route1","flower bed 2",260,578,90);
  depthObj(626,()=>gbaBench(96,626));depthObj(626,()=>gbaBench(324,626));
  depthObj(520,()=>{gbaAsset("gh-signpost-directional",210,520,86);
   ctx.fillStyle="#17365e";ctx.font="bold 13px sans-serif";ctx.fillText("Route 1 → Greenhaven",210,478);});
@@ -7773,7 +7810,7 @@ function drawGreenhaven(){drawSky("greenhaven");
  depthObj(540,()=>{gbaAsset("gh-market-stall-green",210,540,120);
   gbaAsset("gh-crates-barrels",330,540,84);
   ctx.fillStyle="#17365e";ctx.font="bold 15px sans-serif";ctx.fillText("🏙️ Greenhaven",210,470);});
- flowerBed(60,724,80);flowerBed(280,724,80);
+ flowerBedPiece("greenhaven","flower bed 1",60,724,80);flowerBedPiece("greenhaven","flower bed 2",280,724,80);
  lampPost(31,520);lampPost(389,520);}
 function decorPiece(room,label,asset,x,y,w,h){
  if(furnGone(room,label))return;
@@ -7867,10 +7904,10 @@ function drawRoom(){
      ctx.fillStyle="#f3e2c8";ctx.fillRect(0,196,W,104);
      ctx.fillStyle="#00000014";for(let yy=214;yy<296;yy+=16)ctx.fillRect(0,yy,W,2);
      intDraw("int-garden-house-door-doormat",176,196,68,108);
-     intDraw("int-garden-wall-lantern",132,216,30,44);
-     intDraw("int-garden-wall-lantern",258,216,30,44);
-     intDraw("int-garden-flower-box",44,252,76,40);
-     intDraw("int-garden-flower-box",300,252,76,40);
+     wallPiece(r,"wall lantern 1",()=>intDraw("int-garden-wall-lantern",132,216,30,44));
+     wallPiece(r,"wall lantern 2",()=>intDraw("int-garden-wall-lantern",258,216,30,44));
+     wallPiece(r,"flower box 1",()=>intDraw("int-garden-flower-box",44,252,76,40));
+     wallPiece(r,"flower box 2",()=>intDraw("int-garden-flower-box",300,252,76,40));
      if(!intTile("int-garden-grass-tile",0,300,W,H-300,104)){
        ctx.fillStyle="#58b84a";ctx.fillRect(0,300,W,H-300);}
      ctx.fillStyle="rgba(70,170,70,.22)";ctx.fillRect(0,300,W,H-300);
@@ -7879,8 +7916,10 @@ function drawRoom(){
        ctx.fillRect(0,300,W,H-300);}
      intTile("int-garden-stone-path-tile",178,300,64,150,64);
      /* fence run with a gate gap at the path */
-     for(const fx of[2,66,286,350])
-       depthObj(318,()=>intDraw("int-garden-fence-bush",fx,262,68,58));
+     [2,66,286,350].forEach((fx,i)=>{const label="fence bush "+(i+1);
+       if(furnGone(r,label))return;
+       const[ox,oy]=furnOff(r,label),asset=bushAsset(r,label,"int-garden-fence-bush");
+       depthObj(318+oy,()=>intDraw(asset,fx+ox,262+oy,68,58));});
      decorPiece(r,"garden tree 1","int-garden-tree",2,252,86,106);
      decorPiece(r,"garden tree 2","int-garden-tree",332,252,86,106);
      /* seed shelf = garden bench/shed shelf along the wall (movable rect) */
@@ -7945,7 +7984,6 @@ function drawRoom(){
    if(!furnGone(r,"dresser")){const[dx,dy]=fp(r,"dresser",320,280);drawDresser(dx,dy,70,90);}
    if(!furnGone(r,"floor lamp")){const[lx,ly]=fp(r,"floor lamp",349,588);drawFloorLamp(lx,ly);}}
  else if(r==="garden"){drawSky(r);gbaGround([[178,300,64,460],[40,600,340,54]]);
-   pathStones(210,716,210,640);pathStones(210,640,120,600);pathStones(210,640,300,600);
    decorPiece(r,"garden tree 1","int-garden-tree",330,238,92,124);
    decorPiece(r,"garden tree 2","int-garden-tree",0,244,80,112);
    decorPiece(r,"birdbath","int-garden-birdbath",322,640,64,84);
@@ -7953,8 +7991,8 @@ function drawRoom(){
    decorPiece(r,"watering can","int-garden-watering-can-flowers",250,682,76,46);
    // hive hangs from the underside of the canopy, behind the fence
    beehive(348,262,FORAGE_NODES.find(n=>n.id==="garden-hive"));
-   fenceRun(4,412,318);
-   flowerBed(84,700,36);flowerBed(160,700,70);flowerBed(270,700,66);
+   for(const fx of[34,110,186,262,338,398])depthObj(318,()=>gbaAsset("gba-fence",fx,324,76));
+   flowerBedPiece("garden","flower bed 1",84,700,36);flowerBedPiece("garden","flower bed 2",160,700,70);flowerBedPiece("garden","flower bed 3",270,700,66);
    // scarecrow renders IN FRONT of the top-row crops behind it
    // (nick Dec 15): depth 414 sits just south of the top plot row's
    // base (408) and north of the second row, so kale leaves never
@@ -7997,111 +8035,51 @@ function drawRoom(){
  else if(r==="greenhaven"){drawGreenhaven();}
  else if(r==="easttown"){drawSky(r);gbaGround([[178,340,64,420],[0,386,W,104],[240,490,84,210]]);
    const sea=season();
-   depthObj(690,()=>gbaBuilding("gba-house-penny",99,690,184,"Penny",1));
-   depthObj(356,()=>gbaBuilding("gba-bank",210,360,318,"Paw Bank",1));
-   pathStones(210,404,210,366);pathStones(56,492,140,492);
-   pathStones(99,528,99,504);
-   fenceRun(6,64,344);fenceRun(356,414,344);
-   flowerBed(96,356,72);flowerBed(252,356,72); // front-yard beds flanking the door path
-   pathStones(282,504,282,660); // stone path from sidewalk to the Town Sell Stall lot
+   depthObj(690,()=>gbaBuilding("gba-house-penny",99,690,184,null,1));
+   depthObj(356,()=>gbaBuilding("gba-bank",210,360,318,null,1));
+   depthObj(350,()=>gbaAsset("gba-fence",34,350,64));depthObj(350,()=>gbaAsset("gba-fence",386,350,64));
+   flowerBedPiece(r,"flower bed 1",96,356,72);flowerBedPiece(r,"flower bed 2",252,356,72); // front-yard beds flanking the door path // stone path from sidewalk to the Town Sell Stall lot
    // Penny's house, bottom of Bank Row (nick): owl banker lives here
-   depthObj(536,()=>{const b={x:24,y:536,w:150,h:150},cx2=99,lit2=lampsOn(),open2=doorIsOpen("easttown","friend-penny")||doorIsOpen("friend-penny","easttown");
-    ctx.fillStyle="#00000026";ctx.beginPath();ctx.ellipse(cx2,b.y+b.h+4,b.w/2+6,10,0,0,7);ctx.fill();
-    rr(b.x-4,b.y+b.h-8,b.w+8,12,4,"#9a8f7d");
-    rr(b.x,b.y+24,b.w,b.h-24,10,"#e6ddcf");
-    ctx.fillStyle="#00000014";for(let yy=b.y+44;yy<b.y+b.h-12;yy+=16)ctx.fillRect(b.x+4,yy,b.w-8,2);
-    ctx.beginPath();ctx.moveTo(b.x-10,b.y+30);ctx.lineTo(cx2,b.y-20);ctx.lineTo(b.x+b.w+10,b.y+30);
-    ctx.closePath();ctx.fillStyle="#5a4a7a";ctx.fill();
-    ctx.strokeStyle="#00000030";ctx.lineWidth=2;
-    for(let i=1;i<4;i++){ctx.beginPath();ctx.moveTo(b.x-10+i*16,b.y+30-i*12);ctx.lineTo(b.x+b.w+10-i*16,b.y+30-i*12);ctx.stroke();}
-    rr(cx2+34,b.y-8,16,26,3,"#a85a4a");rr(cx2+32,b.y-12,20,7,3,"#8a4638");
-    if(sea==="winter"&&snowCoverAmt()>0.3){ctx.fillStyle="#ffffffdd";ctx.beginPath();
-      ctx.moveTo(b.x-10,b.y+30);ctx.lineTo(cx2,b.y-20);ctx.lineTo(b.x+b.w+10,b.y+30);
-      ctx.lineTo(b.x+b.w-2,b.y+30);ctx.lineTo(cx2,b.y-8);ctx.lineTo(b.x+2,b.y+30);ctx.closePath();ctx.fill();}
+   // old pre-migration house body deleted (nick Dec 17): only the
+   // movable sign + door overlay remain over the detailed GBA house
+   depthObj(692,()=>{const cx2=99;
     if(!furnGone("easttown","sign:friend-penny")){const[sox,soy]=furnOff("easttown","sign:friend-penny");
-    ctx.save();ctx.translate(sox,soy);
-    rr(cx2-46,b.y+30,92,22,8,"#fff8ec");ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;
-    ctx.strokeRect(cx2-46,b.y+30,92,22);ctx.fillStyle="#17365e";ctx.font="bold 13px sans-serif";
-    ctx.fillText("🦉 Penny",cx2,b.y+42);ctx.restore();}
-    for(const wx of[b.x+10,b.x+b.w-40]){
-      rr(wx-3,b.y+58,36,40,6,"#8a5a33");rr(wx,b.y+61,30,34,4,lit2?"#ffd98a":"#bfe9ff");
-      ctx.fillStyle="#ffffff88";ctx.fillRect(wx,b.y+61,8,34);
-      ctx.fillStyle="#c9b8e888";ctx.fillRect(wx,b.y+61,7,20);ctx.fillRect(wx+23,b.y+61,7,20);
-      ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;ctx.beginPath();
-      ctx.moveTo(wx+15,b.y+61);ctx.lineTo(wx+15,b.y+95);ctx.moveTo(wx,b.y+78);ctx.lineTo(wx+30,b.y+78);ctx.stroke();
-      rr(wx-4,b.y+98,38,7,3,"#c99a68");
-      if(sea!=="winter"){ctx.font="11px serif";ctx.fillText("🌸🌼",wx+15,b.y+100);}}
-    const dx=cx2-21,dy=b.y+b.h-72; // door bottom at house base like Mochi/Clover (nick Dec 16)
+     ctx.save();ctx.translate(sox,soy);
+     rr(cx2-46,566,92,22,8,"#fff8ec");ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;
+     ctx.strokeRect(cx2-46,566,92,22);ctx.fillStyle="#17365e";ctx.font="bold 13px sans-serif";
+     ctx.fillText("🦉 Penny",cx2,578);ctx.restore();}
+    const open2=doorIsOpen("easttown","friend-penny")||doorIsOpen("friend-penny","easttown");
     if(!furnGone("easttown","door:friend-penny")){const[dox,doy]=furnOff("easttown","door:friend-penny");
-    ctx.save();ctx.translate(dox,doy);
-    rr(dx-5,dy-6,52,78,8,"#8a5a33");rr(dx,dy,42,72,7,open2?"#241a12":"#7a5a38");
-    if(open2){rr(dx+34,dy+4,16,68,5,"#a9744f");ctx.font="16px serif";ctx.fillText("✨",cx2,dy-14);}
-    else{ctx.strokeStyle="#cbbfa3";ctx.lineWidth=2;
-      ctx.strokeRect(dx+7,dy+8,28,24);ctx.strokeRect(dx+7,dy+40,28,24);
-      ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(dx+34,dy+38,3.4,0,7);ctx.fill();
-      ctx.font="13px serif";ctx.fillText("🦉",dx+21,dy+20);}ctx.restore();}});
+     ctx.save();ctx.translate(dox,doy);
+     rr(73,608,52,78,8,"#8a5a33");rr(78,614,42,72,7,open2?"#241a12":"#7a5a38");
+     if(open2){rr(112,618,16,68,5,"#a9744f");ctx.font="16px serif";ctx.fillText("✨",cx2,600);}
+     else{ctx.strokeStyle="#cbbfa3";ctx.lineWidth=2;
+      ctx.strokeRect(85,622,28,24);ctx.strokeRect(85,654,28,24);
+      ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(112,652,3.4,0,7);ctx.fill();
+      ctx.font="13px serif";ctx.fillText("🦉",99,634);}ctx.restore();}});
    if(!furnGone(r,"tree-1")){const[a,b]=fp(r,"tree-1",41,268);tree(a,b,.62);}
    if(!furnGone(r,"tree-2")){const[a,b]=fp(r,"tree-2",379,268);tree(a,b,.62);}
    // ---- the Paw Bank: stone facade, columns, pediment, coin crest
-   depthObj(363,()=>{const bx=70,by=162,bw=280,bh=190,cx=210; // set back: base352, front yard+sidewalk clear of road404
-   ctx.fillStyle="#00000026";ctx.beginPath();
-   ctx.ellipse(cx,by+bh+4,bw/2+8,10,0,0,7);ctx.fill();
-   rr(bx-6,by+bh-8,bw+12,12,4,"#8a8172"); // foundation
-   rr(bx,by+34,bw,bh-34,8,"#e8dfca"); // stone wall
-   ctx.fillStyle="#00000010"; // stone courses
-   for(let yy=by+58;yy<by+bh-12;yy+=18)ctx.fillRect(bx+6,yy,bw-12,2);
-   for(let xx=bx+34;xx<bx+bw-10;xx+=44)ctx.fillRect(xx,by+40,2,bh-52);
-   // pediment + roofline
-   ctx.beginPath();ctx.moveTo(bx-14,by+38);ctx.lineTo(cx,by-26);
-   ctx.lineTo(bx+bw+14,by+38);ctx.closePath();ctx.fillStyle="#7a6a4f";ctx.fill();
-   ctx.beginPath();ctx.moveTo(bx-4,by+36);ctx.lineTo(cx,by-16);
-   ctx.lineTo(bx+bw+4,by+36);ctx.closePath();ctx.fillStyle="#e8dfca";ctx.fill();
-   if(sea==="winter"&&snowCoverAmt()>0.3){ctx.fillStyle="#ffffffdd";ctx.beginPath();
-     ctx.moveTo(bx-14,by+38);ctx.lineTo(cx,by-26);ctx.lineTo(bx+bw+14,by+38);
-     ctx.lineTo(bx+bw,by+38);ctx.lineTo(cx,by-12);ctx.lineTo(bx,by+38);
-     ctx.closePath();ctx.fill();}
-   // coin crest in the pediment
-   ctx.beginPath();ctx.arc(cx,by+14,17,0,7);ctx.fillStyle="#f5c542";ctx.fill();
-   ctx.strokeStyle="#b8860b";ctx.lineWidth=2.5;ctx.stroke();
-   ctx.font="17px serif";ctx.fillText("🐾",cx,by+15);
-   // sign board (movable sign:bank)
-   if(!furnGone("easttown","sign:bank")){const[sox,soy]=furnOff("easttown","sign:bank");
-   ctx.save();ctx.translate(sox,soy);
-   rr(cx-72,by+42,144,26,8,"#17365e");
-   ctx.strokeStyle="#f5c542";ctx.lineWidth=2;ctx.strokeRect(cx-72,by+42,144,26);
-   ctx.fillStyle="#ffe9a8";ctx.font="bold 16px sans-serif";
-   ctx.fillText("🏦 PAW BANK",cx,by+56);ctx.restore();}
-   // columns with capitals + bases
-   for(const colX of[bx+22,bx+78,bx+bw-94,bx+bw-38]){
-     rr(colX,by+78,16,bh-92,5,"#f4ecd8");
-     ctx.fillStyle="#00000014";ctx.fillRect(colX+10,by+82,3,bh-100);
-     rr(colX-3,by+72,22,9,3,"#cbbfa3");rr(colX-3,by+bh-22,22,9,3,"#cbbfa3");}
-   // tall arched windows, warm at night
-   const lit=lampsOn();
-   for(const wx of[bx+48,cx,bx+bw-48]){
-     if(wx===cx)continue;
-     ctx.beginPath();ctx.moveTo(wx-17,by+150);ctx.lineTo(wx-17,by+104);
-     ctx.arc(wx,by+104,17,Math.PI,0);ctx.lineTo(wx+17,by+150);
-     ctx.closePath();ctx.fillStyle=lit?"#ffd98a":"#bfe9ff";ctx.fill();
-     ctx.strokeStyle="#7a6a4f";ctx.lineWidth=3;ctx.stroke();
-     ctx.beginPath();ctx.moveTo(wx,by+88);ctx.lineTo(wx,by+150);
-     ctx.moveTo(wx-17,by+122);ctx.lineTo(wx+17,by+122);ctx.stroke();
-     rr(wx-20,by+150,40,7,3,"#cbbfa3");}
-   // grand door + steps (swings open while someone passes)
-   const open=doorIsOpen("easttown","bank")||doorIsOpen("bank","easttown");
-   if(!furnGone("easttown","door:bank")){const[dox,doy]=furnOff("easttown","door:bank");
-   ctx.save();ctx.translate(dox,doy);
-   rr(cx-30,by+96,60,94,8,"#7a6a4f");
-   rr(cx-25,by+101,50,89,7,open?"#241a12":"#5a4632");
-   if(open){rr(cx+16,by+105,18,85,5,"#8a6a4a");
-     ctx.font="16px serif";ctx.fillText("✨",cx,by+88);}
-   else{ctx.strokeStyle="#cbbfa3";ctx.lineWidth=2;
-     ctx.strokeRect(cx-18,by+110,15,34);ctx.strokeRect(cx+3,by+110,15,34);
-     ctx.strokeRect(cx-18,by+150,15,32);ctx.strokeRect(cx+3,by+150,15,32);
-     ctx.fillStyle="#f5c542";ctx.beginPath();ctx.arc(cx-4,by+148,3.4,0,7);
-     ctx.arc(cx+4,by+148,3.4,0,7);ctx.fill();};ctx.restore();}
-   drawBizSign("bank",cx,by+82,88); // OPEN/CLOSED just below the PAW BANK sign, above the grand door
-   rr(cx-44,by+bh-4,88,8,3,"#b8ab90");rr(cx-56,by+bh+3,112,8,3,"#a89a7e");});
+   // old pre-migration building body deleted (nick Dec 17): only
+   // movable sign + door + OPEN/CLOSED overlay over detailed GBA art
+   depthObj(364,()=>{const cx=210;
+    if(!furnGone("easttown","sign:bank")){const[sox,soy]=furnOff("easttown","sign:bank");
+     ctx.save();ctx.translate(sox,soy);
+     rr(138,204,144,26,8,"#17365e");ctx.strokeStyle="#f5c542";ctx.lineWidth=2;
+     ctx.strokeRect(138,204,144,26);ctx.fillStyle="#ffe9a8";ctx.font="bold 16px sans-serif";
+     ctx.fillText("🏦 PAW BANK",cx,218);ctx.restore();}
+    const open=doorIsOpen("easttown","bank")||doorIsOpen("bank","easttown");
+    if(!furnGone("easttown","door:bank")){const[dox,doy]=furnOff("easttown","door:bank");
+     ctx.save();ctx.translate(dox,doy);
+     rr(cx-30,258,60,94,8,"#7a6a4f");
+     rr(cx-25,263,50,89,7,open?"#241a12":"#5a4632");
+     if(open){rr(cx+16,267,18,85,5,"#8a6a4a");ctx.font="16px serif";ctx.fillText("✨",cx,250);}
+     else{ctx.strokeStyle="#cbbfa3";ctx.lineWidth=2;
+      ctx.strokeRect(cx-18,272,15,34);ctx.strokeRect(cx+3,272,15,34);
+      ctx.strokeRect(cx-18,312,15,32);ctx.strokeRect(cx+3,312,15,32);
+      ctx.fillStyle="#f5c542";ctx.beginPath();ctx.arc(cx-4,310,3.4,0,7);
+      ctx.arc(cx+4,310,3.4,0,7);ctx.fill();}ctx.restore();}
+    drawBizSign("bank",cx,244,88);});
    // coin sign by the bench lot + hours board
    if(!furnGone("easttown","coin sign")){const[ox,oy]=furnOff("easttown","coin sign");
    depthObj(666+oy,()=>{rr(368+ox,632+oy,10,34,3,"#5a4632");rr(348+ox,606+oy,52,30,8,"#17365e");
@@ -8173,114 +8151,53 @@ function drawRoom(){
    ctx.fillText("🏦 Loans 10%",76,202);}
  else if(r==="libraryrow"){drawSky(r);gbaGround([[178,340,64,420],[0,386,W,104],[240,490,84,210]]);
    const sea=season();
-   depthObj(690,()=>gbaBuilding("gba-house-juniper",99,690,184,"Juniper",1));
-   depthObj(356,()=>gbaBuilding("gba-library",210,360,318,"Paw Library",1));
-   pathStones(210,404,210,366);pathStones(56,492,140,492);
-   pathStones(99,528,99,504);
-   fenceRun(6,64,344);fenceRun(356,414,344);
-   flowerBed(96,356,72);flowerBed(252,356,72); // front-yard beds flanking the door path
-   flowerBed(220,560,80);
+   depthObj(690,()=>gbaBuilding("gba-house-juniper",99,690,184,null,1));
+   depthObj(356,()=>gbaBuilding("gba-library",210,360,318,null,1));
+   depthObj(350,()=>gbaAsset("gba-fence",34,350,64));depthObj(350,()=>gbaAsset("gba-fence",386,350,64));
+   flowerBedPiece(r,"flower bed 1",96,356,72);flowerBedPiece(r,"flower bed 2",252,356,72); // front-yard beds flanking the door path
+   flowerBedPiece("libraryrow","flower bed 3",220,560,80);
    // Juniper's house, bottom of Library Row: deer librarian lives here
-   depthObj(536,()=>{const b={x:24,y:536,w:150,h:150},cx2=99,lit2=lampsOn(),open2=doorIsOpen("libraryrow","friend-juniper")||doorIsOpen("friend-juniper","libraryrow");
-    ctx.fillStyle="#00000026";ctx.beginPath();ctx.ellipse(cx2,b.y+b.h+4,b.w/2+6,10,0,0,7);ctx.fill();
-    rr(b.x-4,b.y+b.h-8,b.w+8,12,4,"#9a8f7d");
-    rr(b.x,b.y+24,b.w,b.h-24,10,"#e8dcc4");
-    ctx.fillStyle="#00000014";for(let yy=b.y+44;yy<b.y+b.h-12;yy+=16)ctx.fillRect(b.x+4,yy,b.w-8,2);
-    ctx.beginPath();ctx.moveTo(b.x-10,b.y+30);ctx.lineTo(cx2,b.y-20);ctx.lineTo(b.x+b.w+10,b.y+30);
-    ctx.closePath();ctx.fillStyle="#5a7a4a";ctx.fill();
-    ctx.strokeStyle="#00000030";ctx.lineWidth=2;
-    for(let i=1;i<4;i++){ctx.beginPath();ctx.moveTo(b.x-10+i*16,b.y+30-i*12);ctx.lineTo(b.x+b.w+10-i*16,b.y+30-i*12);ctx.stroke();}
-    rr(cx2+34,b.y-8,16,26,3,"#a85a4a");rr(cx2+32,b.y-12,20,7,3,"#8a4638");
-    if(sea==="winter"&&snowCoverAmt()>0.3){ctx.fillStyle="#ffffffdd";ctx.beginPath();
-      ctx.moveTo(b.x-10,b.y+30);ctx.lineTo(cx2,b.y-20);ctx.lineTo(b.x+b.w+10,b.y+30);
-      ctx.lineTo(b.x+b.w-2,b.y+30);ctx.lineTo(cx2,b.y-8);ctx.lineTo(b.x+2,b.y+30);ctx.closePath();ctx.fill();}
+   // old pre-migration house body deleted (nick Dec 17): only the
+   // movable sign + door overlay remain over the detailed GBA house
+   depthObj(692,()=>{const cx2=99;
     if(!furnGone("libraryrow","sign:friend-juniper")){const[sox,soy]=furnOff("libraryrow","sign:friend-juniper");
-    ctx.save();ctx.translate(sox,soy);
-    rr(cx2-46,b.y+30,92,22,8,"#fff8ec");ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;
-    ctx.strokeRect(cx2-46,b.y+30,92,22);ctx.fillStyle="#17365e";ctx.font="bold 13px sans-serif";
-    ctx.fillText("🦌 Juniper",cx2,b.y+42);ctx.restore();}
-    for(const wx of[b.x+10,b.x+b.w-40]){
-      rr(wx-3,b.y+58,36,40,6,"#8a5a33");rr(wx,b.y+61,30,34,4,lit2?"#ffd98a":"#bfe9ff");
-      ctx.fillStyle="#ffffff88";ctx.fillRect(wx,b.y+61,8,34);
-      ctx.fillStyle="#a8c8a088";ctx.fillRect(wx,b.y+61,7,20);ctx.fillRect(wx+23,b.y+61,7,20);
-      ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;ctx.beginPath();
-      ctx.moveTo(wx+15,b.y+61);ctx.lineTo(wx+15,b.y+95);ctx.moveTo(wx,b.y+78);ctx.lineTo(wx+30,b.y+78);ctx.stroke();
-      rr(wx-4,b.y+98,38,7,3,"#c99a68");
-      if(sea!=="winter"){ctx.font="11px serif";ctx.fillText("🌸🌼",wx+15,b.y+100);}}
-    const dx=cx2-21,dy=b.y+b.h-72; // door bottom at house base like Mochi/Clover (nick Dec 16)
+     ctx.save();ctx.translate(sox,soy);
+     rr(cx2-46,566,92,22,8,"#fff8ec");ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;
+     ctx.strokeRect(cx2-46,566,92,22);ctx.fillStyle="#17365e";ctx.font="bold 13px sans-serif";
+     ctx.fillText("🦌 Juniper",cx2,578);ctx.restore();}
+    const open2=doorIsOpen("libraryrow","friend-juniper")||doorIsOpen("friend-juniper","libraryrow");
     if(!furnGone("libraryrow","door:friend-juniper")){const[dox,doy]=furnOff("libraryrow","door:friend-juniper");
-    ctx.save();ctx.translate(dox,doy);
-    rr(dx-5,dy-6,52,78,8,"#8a5a33");rr(dx,dy,42,72,7,open2?"#241a12":"#7a5a38");
-    if(open2){rr(dx+34,dy+4,16,68,5,"#a9744f");ctx.font="16px serif";ctx.fillText("✨",cx2,dy-14);}
-    else{ctx.strokeStyle="#cbbfa3";ctx.lineWidth=2;
-      ctx.strokeRect(dx+7,dy+8,28,24);ctx.strokeRect(dx+7,dy+40,28,24);
-      ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(dx+34,dy+38,3.4,0,7);ctx.fill();
-      ctx.font="13px serif";ctx.fillText("🦌",dx+21,dy+20);}ctx.restore();}});
+     ctx.save();ctx.translate(dox,doy);
+     rr(73,608,52,78,8,"#8a5a33");rr(78,614,42,72,7,open2?"#241a12":"#7a5a38");
+     if(open2){rr(112,618,16,68,5,"#a9744f");ctx.font="16px serif";ctx.fillText("✨",cx2,600);}
+     else{ctx.strokeStyle="#cbbfa3";ctx.lineWidth=2;
+      ctx.strokeRect(85,622,28,24);ctx.strokeRect(85,654,28,24);
+      ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(112,652,3.4,0,7);ctx.fill();
+      ctx.font="13px serif";ctx.fillText("🦌",99,634);}ctx.restore();}});
    if(!furnGone("libraryrow","bench")){const[a,b]=fp("libraryrow","bench",290,658);gbaBench(a,b);}
    if(!furnGone(r,"tree-1")){const[a,b]=fp(r,"tree-1",41,268);tree(a,b,.62);}
    if(!furnGone(r,"tree-2")){const[a,b]=fp(r,"tree-2",379,268);tree(a,b,.62);}
    // ---- the Paw Library: warm stone facade, columns, pediment, book crest
-   depthObj(363,()=>{const bx=70,by=162,bw=280,bh=190,cx=210; // set back: base352, front yard+sidewalk clear of road404
-   ctx.fillStyle="#00000026";ctx.beginPath();
-   ctx.ellipse(cx,by+bh+4,bw/2+8,10,0,0,7);ctx.fill();
-   rr(bx-6,by+bh-8,bw+12,12,4,"#8a8172"); // foundation
-   rr(bx,by+34,bw,bh-34,8,"#efe3cc"); // warm stone wall
-   ctx.fillStyle="#00000010"; // stone courses
-   for(let yy=by+58;yy<by+bh-12;yy+=18)ctx.fillRect(bx+6,yy,bw-12,2);
-   for(let xx=bx+34;xx<bx+bw-10;xx+=44)ctx.fillRect(xx,by+40,2,bh-52);
-   // pediment + roofline
-   ctx.beginPath();ctx.moveTo(bx-14,by+38);ctx.lineTo(cx,by-26);
-   ctx.lineTo(bx+bw+14,by+38);ctx.closePath();ctx.fillStyle="#5a7a4a";ctx.fill();
-   ctx.beginPath();ctx.moveTo(bx-4,by+36);ctx.lineTo(cx,by-16);
-   ctx.lineTo(bx+bw+4,by+36);ctx.closePath();ctx.fillStyle="#efe3cc";ctx.fill();
-   if(sea==="winter"&&snowCoverAmt()>0.3){ctx.fillStyle="#ffffffdd";ctx.beginPath();
-     ctx.moveTo(bx-14,by+38);ctx.lineTo(cx,by-26);ctx.lineTo(bx+bw+14,by+38);
-     ctx.lineTo(bx+bw,by+38);ctx.lineTo(cx,by-12);ctx.lineTo(bx,by+38);
-     ctx.closePath();ctx.fill();}
-   // open-book crest in the pediment
-   ctx.beginPath();ctx.arc(cx,by+14,17,0,7);ctx.fillStyle="#fff8ec";ctx.fill();
-   ctx.strokeStyle="#5a7a4a";ctx.lineWidth=2.5;ctx.stroke();
-   ctx.font="16px serif";ctx.fillText("📖",cx,by+15);
-   // sign board (movable sign:library)
-   if(!furnGone("libraryrow","sign:library")){const[sox,soy]=furnOff("libraryrow","sign:library");
-   ctx.save();ctx.translate(sox,soy);
-   rr(cx-80,by+42,160,26,8,"#2e4a2e");
-   ctx.strokeStyle="#f5c542";ctx.lineWidth=2;ctx.strokeRect(cx-80,by+42,160,26);
-   ctx.fillStyle="#ffe9a8";ctx.font="bold 15px sans-serif";
-   ctx.fillText("📚 PAW LIBRARY",cx,by+56);ctx.restore();}
-   // columns with capitals + bases
-   for(const colX of[bx+22,bx+78,bx+bw-94,bx+bw-38]){
-     rr(colX,by+78,16,bh-92,5,"#f7efdc");
-     ctx.fillStyle="#00000014";ctx.fillRect(colX+10,by+82,3,bh-100);
-     rr(colX-3,by+72,22,9,3,"#cbbfa3");rr(colX-3,by+bh-22,22,9,3,"#cbbfa3");}
-   // tall arched windows with book spines on the shelves inside
-   const lit=lampsOn();
-   for(const wx of[bx+48,bx+bw-48]){
-     ctx.beginPath();ctx.moveTo(wx-17,by+150);ctx.lineTo(wx-17,by+104);
-     ctx.arc(wx,by+104,17,Math.PI,0);ctx.lineTo(wx+17,by+150);
-     ctx.closePath();ctx.fillStyle=lit?"#ffd98a":"#bfe9ff";ctx.fill();
-     ctx.strokeStyle="#7a6a4f";ctx.lineWidth=3;ctx.stroke();
-     const cols=["#e74c3c","#f39c12","#2ecc71","#3498db","#9b59b6","#e91e63"];
-     for(let i=0;i<5;i++){ctx.fillStyle=cols[(i+(wx>cx?3:0))%6];
-       ctx.fillRect(wx-14+i*6,by+128,4.4,20);}
-     ctx.beginPath();ctx.moveTo(wx,by+88);ctx.lineTo(wx,by+150);
-     ctx.moveTo(wx-17,by+122);ctx.lineTo(wx+17,by+122);ctx.stroke();
-     rr(wx-20,by+150,40,7,3,"#cbbfa3");}
-   // grand door + steps (swings open while someone passes)
-   const open=doorIsOpen("libraryrow","library")||doorIsOpen("library","libraryrow");
-   if(!furnGone("libraryrow","door:library")){const[dox,doy]=furnOff("libraryrow","door:library");
-   ctx.save();ctx.translate(dox,doy);
-   rr(cx-30,by+96,60,94,8,"#7a6a4f");
-   rr(cx-25,by+101,50,89,7,open?"#241a12":"#5a4632");
-   if(open){rr(cx+16,by+105,18,85,5,"#8a6a4a");
-     ctx.font="16px serif";ctx.fillText("✨",cx,by+88);}
-   else{ctx.strokeStyle="#cbbfa3";ctx.lineWidth=2;
-     ctx.strokeRect(cx-18,by+110,15,34);ctx.strokeRect(cx+3,by+110,15,34);
-     ctx.strokeRect(cx-18,by+150,15,32);ctx.strokeRect(cx+3,by+150,15,32);
-     ctx.fillStyle="#f5c542";ctx.beginPath();ctx.arc(cx-4,by+148,3.4,0,7);
-     ctx.arc(cx+4,by+148,3.4,0,7);ctx.fill();};ctx.restore();}
-   drawBizSign("library",cx,by+82,88); // OPEN 8-4 green / CLOSED red, below the PAW LIBRARY sign, above the door
-   rr(cx-44,by+bh-4,88,8,3,"#b8ab90");rr(cx-56,by+bh+3,112,8,3,"#a89a7e");});
+   // old pre-migration building body deleted (nick Dec 17): only
+   // movable sign + door + OPEN/CLOSED overlay over detailed GBA art
+   depthObj(364,()=>{const cx=210;
+    if(!furnGone("libraryrow","sign:library")){const[sox,soy]=furnOff("libraryrow","sign:library");
+     ctx.save();ctx.translate(sox,soy);
+     rr(130,204,160,26,8,"#2e4a2e");ctx.strokeStyle="#f5c542";ctx.lineWidth=2;
+     ctx.strokeRect(130,204,160,26);ctx.fillStyle="#ffe9a8";ctx.font="bold 16px sans-serif";
+     ctx.fillText("📚 PAW LIBRARY",cx,218);ctx.restore();}
+    const open=doorIsOpen("libraryrow","library")||doorIsOpen("library","libraryrow");
+    if(!furnGone("libraryrow","door:library")){const[dox,doy]=furnOff("libraryrow","door:library");
+     ctx.save();ctx.translate(dox,doy);
+     rr(cx-30,258,60,94,8,"#7a6a4f");
+     rr(cx-25,263,50,89,7,open?"#241a12":"#5a4632");
+     if(open){rr(cx+16,267,18,85,5,"#8a6a4a");ctx.font="16px serif";ctx.fillText("✨",cx,250);}
+     else{ctx.strokeStyle="#cbbfa3";ctx.lineWidth=2;
+      ctx.strokeRect(cx-18,272,15,34);ctx.strokeRect(cx+3,272,15,34);
+      ctx.strokeRect(cx-18,312,15,32);ctx.strokeRect(cx+3,312,15,32);
+      ctx.fillStyle="#f5c542";ctx.beginPath();ctx.arc(cx-4,310,3.4,0,7);
+      ctx.arc(cx+4,310,3.4,0,7);ctx.fill();}ctx.restore();}
+    drawBizSign("library",cx,244,88);});
    // book sign by the bench lot
    if(!furnGone("libraryrow","book sign")){const[ox,oy]=furnOff("libraryrow","book sign");
    depthObj(666+oy,()=>{rr(368+ox,632+oy,10,34,3,"#5a4632");rr(348+ox,606+oy,52,30,8,"#2e4a2e");
@@ -8400,11 +8317,9 @@ function drawRoom(){
    if(!furnGone(r,"tree-3")){const[a,b]=fp(r,"tree-3",210,300);tree(a,b,.8);}
    beehive(98,338,FORAGE_NODES.find(n=>n.id==="park-hive1")); // under the eaves; collect spot reached behind the pillar
    beehive(322,338,FORAGE_NODES.find(n=>n.id==="park-hive2"));
-   pathStones(64,716,150,620);pathStones(150,620,210,560);
-   pathStones(210,560,300,600);pathStones(356,716,300,620);
    // park fences + bandstand are depth-sorted layers (foregroundDecor),
    // never painted flat over/under actors regardless of where they stand
-   flowerBed(120,404,180);
+   flowerBedPiece("park","flower bed 1",120,404,180);
    // picnic blanket + basket
    // picnic blanket is FLAT ground decor: drawn under everyone,
    // never depth-sorted over a walker crossing it (nick Dec 15)
@@ -8455,8 +8370,10 @@ function drawRoom(){
  if(ROOMS[r]?.indoor){
    // (skirting/ceiling trim are drawn in wallRoom, behind the furniture)
    // curtains on the window
-   ctx.fillStyle="#ff9ec6cc";rr(138,52,22,140,9,"#ff9ec6cc");rr(260,52,22,140,9,"#ff9ec6cc");
-   ctx.fillStyle="#8a5a33";ctx.fillRect(132,46,156,7);
+   wallPiece(r,"curtain 1",()=>rr(138,52,22,140,9,"#ff9ec6cc"));
+   wallPiece(r,"curtain 2",()=>rr(260,52,22,140,9,"#ff9ec6cc"));
+   if(!furnGone(r,"curtain 1")||!furnGone(r,"curtain 2")){
+    ctx.fillStyle="#8a5a33";ctx.fillRect(132,46,156,7);}
    // framed pictures either side of the window
    const pics={living:["🌻","🐾"],kitchen:["🧁","🍓"],bathroom:["🫧","🦆"],
      bedroom:["🌙","⭐"],shop:["🐾","🪙"],
@@ -8464,21 +8381,25 @@ function drawRoom(){
      "friend-pip":["🪁","🎵"],"friend-bramble":["🦊","🌱"],"friend-penny":["📒","🦉"],
      "friend-juniper":["📚","🦌"],library:["📚","🦌"],bank:["🏦","🪙"]}[r]||
      ({kitchen:["🧁","🍓"],bath:["🫧","🦆"],bed:["🌙","⭐"],grow:["🌱","🌻"]}[friendSubOf(r)]||["🌼","💙"]);
-   for(const[px,ic]of[[52,pics[0]],[336,pics[1]]]){
+   [[52,pics[0],"wall picture 1"],[336,pics[1],"wall picture 2"]]
+    .forEach(([px,ic,label])=>wallPiece(r,label,()=>{
      // straight-on framed picture (nick Dec 17: no tilted isometric art)
      rr(px,84,56,68,4,"#8a5a33");rr(px+5,89,46,58,3,"#bfe0f2");
      ctx.fillStyle="#ffffff66";ctx.beginPath();
      ctx.moveTo(px+8,144);ctx.lineTo(px+30,92);ctx.lineTo(px+42,92);ctx.lineTo(px+20,144);ctx.closePath();ctx.fill();
-     ctx.font="26px serif";ctx.fillText(ic,px+28,120);}
-   if(r==="kitchen"){ // wall cabinets + tile backsplash + hanging pans
-     rr(16,150,104,58,8,"#a9744f");rr(300,150,104,58,8,"#a9744f");
-     ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;
-     ctx.strokeRect(24,158,42,42);ctx.strokeRect(70,158,42,42);
-     ctx.strokeRect(308,158,42,42);ctx.strokeRect(354,158,42,42);
-     ctx.font="22px serif";ctx.fillText("🍽️",45,180);drawJar(91,192,1.05);
-     ctx.fillText("☕",329,180);ctx.fillText("🍯",375,180);
-     ctx.fillStyle="#bfe9ff55";ctx.fillRect(140,238,160,50); // backsplash ends at counter top
-     ctx.font="20px serif";ctx.fillText("🍳",168,262);ctx.fillText("🥄",210,262);ctx.fillText("🔪",252,262);}
+     ctx.font="26px serif";ctx.fillText(ic,px+28,120);}));
+   if(r==="kitchen"){ // wall cabinets + hanging pans: Move pieces
+     wallPiece(r,"wall cabinet 1",()=>{rr(16,150,104,58,8,"#a9744f");
+      ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;
+      ctx.strokeRect(24,158,42,42);ctx.strokeRect(70,158,42,42);
+      ctx.font="22px serif";ctx.fillText("🍽️",45,180);drawJar(91,192,1.05);});
+     wallPiece(r,"wall cabinet 2",()=>{rr(300,150,104,58,8,"#a9744f");
+      ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;
+      ctx.strokeRect(308,158,42,42);ctx.strokeRect(354,158,42,42);
+      ctx.font="22px serif";ctx.fillText("☕",329,180);ctx.fillText("🍯",375,180);});
+     wallPiece(r,"hanging pans",()=>{
+      ctx.fillStyle="#bfe9ff55";ctx.fillRect(140,238,160,50);
+      ctx.font="20px serif";ctx.fillText("🍳",168,262);ctx.fillText("🥄",210,262);ctx.fillText("🔪",252,262);});}
    if(r==="bathroom"){ // mirror + vanity light bar ride the sink (Dec 16)
      if(!furnGone(r,"sink")){const[mx,my]=fp(r,"sink",316,138);
      rr(mx+2,my,54,10,5,"#3a4452");
@@ -8487,15 +8408,16 @@ function drawRoom(){
      rr(mx,my+12,58,76,26,"#bfe9ff");ctx.strokeStyle="#8a5a33";ctx.lineWidth=4;
      ctx.beginPath();ctx.roundRect(mx,my+12,58,76,26);ctx.stroke();
      ctx.fillStyle="#ffffff88";ctx.beginPath();ctx.ellipse(mx+20,my+38,10,20,-.5,0,7);ctx.fill();}
-     drawPottedPlant(80,262,1.35,"#5a94d4");}
+     wallPiece(r,"wall plant",()=>drawPottedPlant(80,262,1.35,"#5a94d4"));}
    if(r==="bedroom"){ // rug + bunting + slippers
      rr(70,560,280,96,30,"#7a5ac855");rr(96,580,228,58,24,"#ff9ec655");
-     ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;ctx.beginPath();
-     ctx.moveTo(20,40);ctx.quadraticCurveTo(210,86,400,40);ctx.stroke();
-     const cols=["#ff9ec6","#ffd94d","#7ee08a","#6fc3ff","#c39bff"];
-     for(let i=0;i<9;i++){const t=i/8,bx=30+t*360,by=44+Math.sin(t*Math.PI)*26;
-       ctx.fillStyle=cols[i%5];ctx.beginPath();
-       ctx.moveTo(bx-11,by);ctx.lineTo(bx+11,by);ctx.lineTo(bx,by+20);ctx.fill();}
+     wallPiece(r,"bunting",()=>{
+      ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;ctx.beginPath();
+      ctx.moveTo(20,40);ctx.quadraticCurveTo(210,86,400,40);ctx.stroke();
+      const cols=["#ff9ec6","#ffd94d","#7ee08a","#6fc3ff","#c39bff"];
+      for(let i=0;i<9;i++){const t=i/8,bx=30+t*360,by=44+Math.sin(t*Math.PI)*26;
+        ctx.fillStyle=cols[i%5];ctx.beginPath();
+        ctx.moveTo(bx-11,by);ctx.lineTo(bx+11,by);ctx.lineTo(bx,by+20);ctx.fill();}});
      if(!furnGone("bedroom","slippers")){const[sx,sy]=fp("bedroom","slippers",262,470);
        intDraw("int-bedroom-slippers",sx-26,sy-16,52,32);}}
    if(r==="living"){ // detailed fireplace + floor lamp + dog bed
@@ -8505,9 +8427,10 @@ function drawRoom(){
      depthObj(by+20,()=>intDraw("int-living-dog-bed",bx-46,by-30,92,58));}}
    if(r==="shop"){ // bunting + jar shelves + rug
      rr(60,560,300,90,24,"#c94f6d33");
-     const cols=["#ff9ec6","#ffd94d","#7ee08a","#6fc3ff"];
-     for(let i=0;i<10;i++){ctx.fillStyle=cols[i%4];ctx.beginPath();
-       const bx=26+i*40;ctx.moveTo(bx,34);ctx.lineTo(bx+26,34);ctx.lineTo(bx+13,56);ctx.fill();}
+     wallPiece(r,"bunting",()=>{
+      const cols=["#ff9ec6","#ffd94d","#7ee08a","#6fc3ff"];
+      for(let i=0;i<10;i++){ctx.fillStyle=cols[i%4];ctx.beginPath();
+        const bx=26+i*40;ctx.moveTo(bx,34);ctx.lineTo(bx+26,34);ctx.lineTo(bx+13,56);ctx.fill();}});
      ctx.font="20px serif";
      drawJar(44,217,1);ctx.font="22px serif";ctx.fillText("🍯",70,205);drawJar(96,217,1,"#ff9ec6");ctx.fillText("🌱🌻🌱",350,205);}}
  // shared-meal table dressing: dishes + steam wherever a meal is live
@@ -9768,11 +9691,16 @@ function suggestToChu(kind){
  save();return accept;}
 function buildDrawer(){
  const d=$("drawer");
- const rooms=["living","garden","town","park","southpark","comkitchen","easttown","bank","libraryrow","library","route1","greenhaven","ar"]; // LOOK AROUND: every area, camera only (you Dec 13); closed businesses toast via browseRoom
+ /* LOOK AROUND dynamic (nick Dec 17): only the current camera
+    area + areas reachable DIRECTLY from it (WORLD_GRAPH doors /
+    open-world edges). Your Room hangs off Chu's living room. */
+ const lookNeighbours=viewRoom==="ar"?["living"]
+  :[...(WORLD_GRAPH[viewRoom]||[]),...(viewRoom==="living"?["ar"]:[])];
+ const rooms=[viewRoom,...lookNeighbours.filter(r=>r!==viewRoom)];
  d.innerHTML=`<h3>💙 Love</h3><div class="btnrow" id="dLove"></div>
   <h3>${ROOMNAMES[viewRoom]}</h3><div class="btnrow" id="dActions"></div>
   <h3>💡 Suggest (she decides)</h3><div class="btnrow" id="dSuggest"></div>
-  <h3>Look around</h3><div class="btnrow" id="dRooms"></div>
+  <h3>Look around · from ${ROOMNAMES[viewRoom]||viewRoom}</h3><div class="btnrow" id="dRooms"></div>
   <h3>📍 Follow</h3><div class="btnrow" id="dFollow"></div>
   <h3>Town & stuff</h3><div class="btnrow" id="dTown"></div>
   <p class="small">Chuchee is in the ${ROOMNAMES[chu.room]}${viewRoom!==chu.room?" · you're looking at the "+ROOMNAMES[viewRoom]:""} · Day ${ageDays()} · ${S.streak}-day streak · ${season()} in Pawhaven. She looks after herself and her garden — you just bring the love and fetch. 💙</p>`;
@@ -9795,9 +9723,16 @@ function buildDrawer(){
  for(const a of roomActions())add("dActions",a.label,a.fn,a.cls);
  for(const[kind,sg]of Object.entries(SUGGESTIONS))
    add("dSuggest",sg.label,()=>{viewChu();suggestToChu(kind);closeDrawer();},"ghost");
- const roomIcon={living:"🏠 ",garden:"🌻 ",town:"🏘️ ",park:"🌳 ",southpark:"🌿 ",comkitchen:"🍲 ",easttown:"🏦 ",bank:"🏦 ",libraryrow:"📚 ",library:"📚 ",ar:"📷 "};
- const roomLabel={living:"Chu's House"};
- for(const r of rooms)add("dRooms",(roomIcon[r]||"🏠 ")+(roomLabel[r]||ROOMNAMES[r])+(r==="garden"&&maturePlots().length?" 🌟"+maturePlots().length+" ready":"")+(r==="ar"&&arDesire().active?" 💙 she wants to hang out!":"")+(r==="library"&&!bizOpen(r)?" 📖 nook 24/7":r==="bank"&&!bizOpen(r)?" 🔴 closed":""),
+ const roomIcon={living:"🏠 ",kitchen:"🍳 ",bedroom:"🛏️ ",bathroom:"🛁 ",
+  garden:"🌻 ",town:"🏘️ ",park:"🌳 ",southpark:"🌿 ",comkitchen:"🍲 ",
+  easttown:"🏦 ",bank:"🏦 ",libraryrow:"📚 ",library:"📚 ",shop:"🐾 ",
+  route1:"🌲 ",greenhaven:"🏙️ ",ar:"📷 "};
+ const npcIcon={mochi:"🐱 ",clover:"🐰 ",pip:"🐦 ",bramble:"🦊 ",penny:"🦉 ",juniper:"🦌 "};
+ const iconFor=r=>roomIcon[r]||npcIcon[friendIdOf(r)]
+  ||({kitchen:"🍳 ",bath:"🛁 ",bed:"🛏️ ",grow:"🌻 "}[friendSubOf(r)]||"🏠 ");
+ const labelFor=r=>r==="living"&&!["living","kitchen","bedroom","bathroom"].includes(viewRoom)
+  ?"Chu's House":(ROOMNAMES[r]||r);
+ for(const r of rooms)add("dRooms",iconFor(r)+labelFor(r)+(r==="garden"&&maturePlots().length?" 🌟"+maturePlots().length+" ready":"")+(r==="ar"&&arDesire().active?" 💙 she wants to hang out!":"")+(r==="library"&&!bizOpen(r)?" 📖 nook 24/7":r==="bank"&&!bizOpen(r)?" 🔴 closed":""),
    ()=>{if(r==="ar")enterAR();else browseRoom(r);closeDrawer();},r===viewRoom||(r==="ar"&&arDesire().active)?"pink":"ghost");
  const followBtn=(id,label,img)=>{const b=document.createElement("button");
    b.className="act "+(followTarget===id?"pink":"ghost");
