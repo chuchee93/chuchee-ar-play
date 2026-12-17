@@ -144,7 +144,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.69";
+const W=420,H=760,VERSION="1.35.70";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -255,7 +255,7 @@ const NPCS=[
 {id:"penny",name:"Penny",kind:"banker",emoji:"🦉",color:"#b08968",home:"friend-penny",lines:["Welcome to the Paw Bank! 🦉","Every coin accounted for.","Save a little, smile a lot."]},
 {id:"juniper",name:"Juniper",kind:"librarian",emoji:"🦌",color:"#a9744f",home:"friend-juniper",lines:["Welcome to the Paw Library! 🦌📚","Shh… just kidding, tell me everything.","Every book has a home on the shelf."]}];
 const ALL_IDS=["chu",...NPCS.map(n=>n.id)];
-const ROOMNAMES={living:"Living Room",kitchen:"Kitchen",bathroom:"Bathroom",bedroom:"Bedroom",garden:"Garden",town:"Town",shop:"Paw Shop",park:"Park","friend-mochi":"Mochi's House","friend-clover":"Clover's House","friend-pip":"Pip's House","friend-bramble":"Bramble's House","friend-penny":"Penny's House","friend-juniper":"Juniper's House",easttown:"Bank Row",bank:"Paw Bank",libraryrow:"Library Row",library:"Paw Library",southpark:"South Park Path",comkitchen:"Community Kitchen",ar:"Your Room"};
+const ROOMNAMES={living:"Living Room",kitchen:"Kitchen",bathroom:"Bathroom",bedroom:"Bedroom",garden:"Garden",town:"Town",shop:"Paw Shop",park:"Park","friend-mochi":"Mochi's House","friend-clover":"Clover's House","friend-pip":"Pip's House","friend-bramble":"Bramble's House","friend-penny":"Penny's House","friend-juniper":"Juniper's House",easttown:"Bank Row",bank:"Paw Bank",libraryrow:"Library Row",library:"Paw Library",southpark:"South Park Path",comkitchen:"Community Kitchen",route1:"Route 1",greenhaven:"Greenhaven",ar:"Your Room"};
 const ACH=[
 {id:"first-feed",name:"First Meal",desc:"Chuchee eats a meal"},
 {id:"first-bath",name:"Squeaky Clean",desc:"Chuchee takes a bath"},
@@ -3381,6 +3381,8 @@ const ROOMS={
    spots:{door:[210,470],grass:[210,600]}},
  comkitchen:{indoor:true,colliders:[[20,240,90,150,"fridge"],[140,288,150,72,"stove counter"],[70,470,280,64,"table"],[316,250,74,110,"shelf"]],
    spots:{fridge:[132,420],oven:[215,420],table:[210,578]}},
+ route1:{indoor:false,colliders:[[40,300,24,40,"tree-1"],[356,300,24,40,"tree-2"],[70,560,90,18,"flower-bed-1"],[260,560,90,18,"flower-bed-2"],[52,640,88,30,"bench-1"],[280,640,88,30,"bench-2"],[26,488,10,20,"lamp-1"],[384,488,10,20,"lamp-2"]],spots:{street:[210,492],grass:[210,600]}},
+ greenhaven:{indoor:false,colliders:[[36,210,150,150,"market hall"],[234,210,150,150,"inn"],[36,540,150,140,"depot"],[234,540,150,140,"city shop"],[26,488,10,20,"lamp-1"],[384,488,10,20,"lamp-2"]],spots:{street:[210,492],plaza:[210,600]}},
  ar:{indoor:false,colliders:[],spots:{}}};
 /* Garden grid tightened + shifted south (nick, Dec 15): spacing
    80x88 (was 85x105), top row y=382 so soil top (356) clears the
@@ -4167,8 +4169,8 @@ function updateBubbles(){
   const b=BUBBLES[id];if(!b||!b.el)continue;
   const a=id==="chu"?chu:npcState[id];
   const asleep=id==="chu"?chuAsleep():npcAsleep(id);
-  if(!a||!b.words||!b.words.length||t>b.until||a.room!==viewRoom
-     ||(asleep&&!b.force)||a.x<-30||a.x>W+30){
+  if(!a||!b.words||!b.words.length||t>b.until||(a.room!==viewRoom&&!(isWorldRoom(a.room)&&isWorldRoom(viewRoom)))
+     ||(asleep&&!b.force)){
    b.el.style.display="none";if(b.emo)b.emo.style.display="none";continue;}
   const{pg,shown}=bubblePageAt(b,t);
   const key=pg+":"+shown;
@@ -4178,8 +4180,10 @@ function updateBubbles(){
    const more=pg*BUB_PAGE+shown<b.words.length?" …":"";
    b.el.innerHTML=name+words.replace(/&/g,"&amp;").replace(/</g,"&lt;")+more;}
   /* canvas -> stage, through the outdoor camera transform */
-  const cx=(a.x*camPan.z+camPan.x)/W*st.width;
-  const cy=((a.y-bubbleHeadH(id,a)-12)*camPan.z+camPan.y)/H*st.height;
+  const[wox,woy]=isWorldRoom(a.room)?worldOff(a.room):[0,0];
+  const cx=((a.x+wox)*camPan.z+camPan.x)/W*st.width;
+  const cy=((a.y+woy-bubbleHeadH(id,a)-12)*camPan.z+camPan.y)/H*st.height;
+  if(cx<-80||cx>st.width+80||cy<-80||cy>st.height+80){b.el.style.display="none";if(b.emo)b.emo.style.display="none";continue;}
   b.el.style.display="block";
   const hw=b.el.offsetWidth/2+5,hh=b.el.offsetHeight+12;
   const left=clamp(cx,hw,Math.max(hw,st.width-hw));
@@ -4257,7 +4261,7 @@ function browseRoom(room){
  if(chu.room==="ar"){ // leaving AR hangout: she heads back home
    endFishing("chu");cancelTravel(chu);chu.room="living";S.room="living";chu.x=210;chu.y=560;
    chu.path=[];chu.pose=null;ball=null;}
- viewRoom=room;if(typeof camPan!=="undefined"){camPan.x=0;camPan.y=0;camPan.z=1;}
+ viewRoom=room;if(typeof camPan!=="undefined"){camSnap=true;updateCamera();}
  followChu=false;
  updateARBar();updateHUD();save();}
 function viewChu(){setFollow("chu");}
@@ -4304,7 +4308,7 @@ const WORLD_GRAPH={
  garden:["living","kitchen","town","park"],
  town:["living","garden","park","shop","friend-mochi","friend-clover","friend-pip","friend-bramble","easttown"],
  easttown:["town","bank","friend-penny","libraryrow"],bank:["easttown"],
- libraryrow:["easttown","library","friend-juniper"],library:["libraryrow"],
+ libraryrow:["easttown","library","friend-juniper","route1"],library:["libraryrow"],route1:["libraryrow","greenhaven"],greenhaven:["route1"],
  park:["town","garden","southpark"],southpark:["park","comkitchen"],comkitchen:["southpark"],shop:["town"],
  "friend-mochi":["town"],"friend-clover":["town"],
  "friend-pip":["town"],"friend-bramble":["town"],"friend-penny":["easttown"],
@@ -4328,7 +4332,7 @@ const DOOR_POINTS={
    "friend-bramble":TOWN_BUILDINGS["friend-bramble"].door,easttown:[368,492]},
  easttown:{town:[56,492],bank:[210,370],"friend-penny":[99,528],libraryrow:[364,492]},
  bank:{easttown:[210,716]},
- libraryrow:{easttown:[56,492],library:[210,370],"friend-juniper":[99,528]},
+ libraryrow:{easttown:[56,492],library:[210,370],"friend-juniper":[99,528],route1:[368,492]},route1:{libraryrow:[56,492],greenhaven:[368,492]},greenhaven:{route1:[56,492]},
  library:{libraryrow:[210,716]},
  shop:{town:[210,716]}};
 for(const n of NPCS){
@@ -4337,7 +4341,7 @@ for(const n of NPCS){
    [friendSub(n.id,"bed")]:[28,470],[friendSub(n.id,"grow")]:[392,470]};
  for(const k of FRIEND_SUBS)DOOR_POINTS[friendSub(n.id,k)]={[n.home]:[210,716]};}
 const DOOR_LABELS={living:"🏠 Home",kitchen:"🍳 Kitchen",bedroom:"🛏️ Bedroom",
- bathroom:"🛁 Bathroom",garden:"🌻 Garden",town:"🏘️ Town",park:"🌳 Park",shop:"🐾 Paw Shop",easttown:"🏦 Bank Row",bank:"🏦 Paw Bank",libraryrow:"📚 Library Row",library:"📚 Paw Library",southpark:"🌳 South Park ↓",comkitchen:"🍲 Community Kitchen"};
+ bathroom:"🛁 Bathroom",garden:"🌻 Garden",town:"🏘️ Town",park:"🌳 Park",shop:"🐾 Paw Shop",easttown:"🏦 Bank Row",bank:"🏦 Paw Bank",libraryrow:"📚 Library Row",library:"📚 Paw Library",southpark:"🌳 South Park ↓",comkitchen:"🍲 Community Kitchen",route1:"🌲 Route 1",greenhaven:"🏙️ Greenhaven"};
 /* Slim labelled door pills (nick, Dec 13): the old generic overlay drew
    huge 46x92 brown door slabs along every room's bottom (four across
    the garden) and 34x104 side doors, burying the labels. Now every
@@ -4409,7 +4413,7 @@ function routeRooms(from,to){
  return[from,to];}
 function roomHomeSpot(room){
  return{garden:[210,680],park:[210,610],town:[210,492],shop:[210,410],southpark:[210,600],comkitchen:[210,620],
-  easttown:[210,560],bank:[210,470],libraryrow:[210,560],library:[210,470],
+  easttown:[210,560],bank:[210,470],libraryrow:[210,560],library:[210,470],route1:[210,560],greenhaven:[210,600],
   "friend-mochi":[205,470],"friend-clover":[205,470],
   "friend-pip":[205,470],"friend-bramble":[205,470],"friend-penny":[205,470],
   "friend-juniper":[205,470]}[room]||
@@ -4463,7 +4467,8 @@ function travelTick(actor,dt,isChu){
    if(t.stage==="walk-target"){actor.travel=null;actor.doorFade=1;
      if(t.onArrive)t.onArrive();return;}
    // reached the door: it opens, she steps through
-   t.stage="door-out";t.wait=0.55;t.doorFrom=actor.room;t.doorTo=t.route[t.leg+1];
+   t.stage="door-out";t.doorFrom=actor.room;t.doorTo=t.route[t.leg+1];
+   t.wait=(isWorldRoom(t.doorFrom)&&isWorldRoom(t.doorTo))?0:0.55; // open world: walk straight across
    try{sfx("door",[t.doorFrom,t.doorTo]);}catch(e){}
    const[dx,dy]=doorPoint(actor.room,t.doorTo);
    actor.face=dir8(dx-actor.x,dy-actor.y)||"front";
@@ -4481,12 +4486,18 @@ function travelTick(actor,dt,isChu){
      else{const id=actorBizId(actor);
        if(id&&actor.room===chu.room)npcSay(id,"Closed — turned away! 🥺",3.4);}
      return;}
-   const prev=actor.room;actor.room=t.doorTo;t.leg++;
+   const prev=actor.room,px=actor.x,py=actor.y;actor.room=t.doorTo;t.leg++;
    t.visited.push(actor.room);
    const[dx,dy]=doorPoint(actor.room,prev);
-   actor.x=dx;actor.y=dy>=700?694:dy; // just inside the door she entered
+   if(isWorldRoom(prev)&&isWorldRoom(actor.room)){
+     const[ax,ay]=worldOff(prev),[bx,by]=worldOff(actor.room);
+     if(ax!==bx){actor.x=bx>ax?26:394;actor.y=clamp(py,240,700);}
+     else if(ay!==by){actor.x=clamp(px,40,380);actor.y=by>ay?238:694;}
+     else{actor.x=dx;actor.y=dy>=700?694:dy;}
+   }else{actor.x=dx;actor.y=dy>=700?694:dy;} // just inside the door she entered
    actor.face="front";actor.path=[];
-   t.stage="door-in";t.wait=0.45;actor.doorFade=0;
+   t.stage="door-in";t.wait=(isWorldRoom(prev)&&isWorldRoom(actor.room))?0:0.45;
+   actor.doorFade=t.wait?0:1;
    if(isChu){S.room=actor.room;ball=null;
      updateHUD();save();} // camera follow handled by followTick
    return;}
@@ -6197,7 +6208,7 @@ function audioSave(){try{localStorage.setItem(AUDIO_KEY,
    so a future sound can never leak globally by omission. Active
    sounds carry their own gain node, re-gated by the scheduler, so
    moving the camera away mid-sound stops hearing it. */
-const OUTDOOR_ROOMS=["garden","town","park","easttown","libraryrow","southpark"];
+const OUTDOOR_ROOMS=["garden","town","park","easttown","libraryrow","southpark","route1","greenhaven"];
 const isOutdoorRoom=r=>OUTDOOR_ROOMS.includes(r)||friendSubOf(r)==="grow"; // villager backyards are outdoors (nick Dec 17)
 const soundRooms=room=>Array.isArray(room)?room.filter(Boolean):room?[room]:[];
 const soundAudible=room=>soundRooms(room).includes(viewRoom);
@@ -7527,19 +7538,28 @@ berryBush=wrapDepth(berryBush,(x,y)=>y+16);
    Clinton sky. Same coordinates/colliders/doors/save as before —
    skin only. Edge arrows (no names) replace nav pills in Town;
    paw menu unchanged. Trees/plants sway with real Clinton wind. */
-let camPan={x:0,y:0,z:1}; /* camera viewport (nick Dec 17): NO manual scroll, NO arrows.
-   Outdoors the camera zooms to a viewport (not whole area visible) and
-   auto-follows Chu by default, or whoever nick chooses to follow;
-   paw menu jump-by-area / follow anyone. Seamless open world phase
-   merges outdoor rooms under this same camera. */
+let camPan={x:0,y:0,z:1}; /* seamless open world (nick Dec 17):
+   Pawhaven outdoors is ONE world map. Logical rooms keep their own
+   coordinates/colliders/save; WORLD_POS places each outdoor area on
+   the shared map so neighbours render edge-to-edge and the camera
+   follows Chu across boundaries with no cut, no arrows, no manual
+   scroll. Interiors stay behind doors. */
+const WORLD_POS={garden:[-420,760],town:[0,0],easttown:[420,0],
+ libraryrow:[840,0],route1:[1260,0],greenhaven:[1680,0],
+ park:[0,760],southpark:[0,1520]};
+const worldOff=r=>WORLD_POS[r]||[0,0];
+const isWorldRoom=r=>!!WORLD_POS[r];
+let camSnap=false;
 function updateCamera(){
  if(!isOutdoorRoom(viewRoom)){camPan.x=0;camPan.y=0;camPan.z=1;return;}
- const z=1.07;camPan.z=z; // zoomed out (nick Dec 17), still follow viewport
- const a=(typeof followActor==="function"&&followActor()&&followActor().room===viewRoom)?followActor()
-   :(chu.room===viewRoom?chu:null);
- const tx=a?a.x:W/2,ty=a?a.y-40:H/2;
- const dx=Math.max(W-W*z,Math.min(0,W/2-tx*z));
- const dy=Math.max(H-H*z,Math.min(0,H/2-ty*z));
+ const z=1.07;camPan.z=z;
+ const a=(typeof followActor==="function"&&followActor()&&isWorldRoom(followActor().room))?followActor()
+   :(isWorldRoom(chu.room)?chu:null);
+ const[ox,oy]=a?worldOff(a.room):worldOff(viewRoom);
+ const tx=a?ox+a.x:ox+W/2,ty=a?oy+a.y-40:oy+H/2;
+ const dx=clamp(W/2-tx*z,W-2100*z,420*z);
+ const dy=clamp(H/2-ty*z,H-2280*z,0);
+ if(camSnap){camPan.x=dx;camPan.y=dy;camSnap=false;return;}
  camPan.x+=(dx-camPan.x)*0.14;camPan.y+=(dy-camPan.y)*0.14;}
 const gbaSway=(x,amp=1)=>Math.sin(performance.now()/620+x*0.045)
   *(0.7+Math.min(4,(WX.wind||0)*0.28))*amp;
@@ -7659,6 +7679,25 @@ function drawGBATown(){drawSky("town");
    if(gy>386&&gy<490)continue;const sw=gbaSway(gx+i,0.7);
    ctx.font="11px serif";ctx.fillText(["🌼","🌸","🌷","🌻"][i%4],gx+sw,gy);}
 }
+function drawRoute1(){drawSky("route1");
+ gbaGround([[0,386,W,104],[178,300,64,460]]);
+ depthObj(356,()=>{gbaTree(52,344,1.05);gbaTree(368,344,1.05);});
+ depthObj(724,()=>{gbaTree(52,724,0.95);gbaTree(368,724,0.95);});
+ flowerBed(70,578,90);flowerBed(260,578,90);
+ depthObj(626,()=>gbaBench(96,626));depthObj(626,()=>gbaBench(324,626));
+ depthObj(520,()=>{gbaAsset("gba-sign",210,520,74);
+  ctx.fillStyle="#17365e";ctx.font="bold 13px sans-serif";ctx.fillText("Route 1 →",210,492);});
+ lampPost(31,520);lampPost(389,520);}
+function drawGreenhaven(){drawSky("greenhaven");
+ gbaGround([[0,386,W,104],[178,300,64,460],[30,470,360,54]]);
+ depthObj(374,()=>gbaBuilding("gba-bank",111,374,190,"Market Hall",1));
+ depthObj(374,()=>gbaBuilding("gba-library",309,374,190,"Paw Inn",1));
+ depthObj(694,()=>gbaBuilding("gba-house-yellow",111,694,190,"Truck Depot",1));
+ depthObj(694,()=>gbaBuilding("gba-house-teal",309,694,190,"City Shop",1));
+ depthObj(520,()=>{gbaAsset("gba-sign",210,520,84);
+  ctx.fillStyle="#17365e";ctx.font="bold 14px sans-serif";ctx.fillText("Greenhaven",210,490);});
+ flowerBed(60,724,80);flowerBed(280,724,80);
+ lampPost(31,520);lampPost(389,520);}
 function drawRoom(){
  ctx.textAlign="center";ctx.textBaseline="middle";
  const r=viewRoom;
@@ -7883,6 +7922,8 @@ function drawRoom(){
      ctx.fillStyle="#fff6d8";ctx.fill();}
    drawBucket(316+ox,678+oy,1.5);});}}
  else if(r==="town"){drawGBATown();}
+ else if(r==="route1"){drawRoute1();}
+ else if(r==="greenhaven"){drawGreenhaven();}
  else if(r==="easttown"){drawSky(r);gbaGround([[178,340,64,420],[0,386,W,104],[240,490,84,210]]);
    const sea=season();
    depthObj(690,()=>gbaBuilding("gba-house-penny",99,690,184,"Penny",1));
@@ -9616,7 +9657,7 @@ function suggestToChu(kind){
  save();return accept;}
 function buildDrawer(){
  const d=$("drawer");
- const rooms=["living","garden","town","park","southpark","comkitchen","easttown","bank","libraryrow","library","ar"]; // LOOK AROUND: every area, camera only (you Dec 13); closed businesses toast via browseRoom
+ const rooms=["living","garden","town","park","southpark","comkitchen","easttown","bank","libraryrow","library","route1","greenhaven","ar"]; // LOOK AROUND: every area, camera only (you Dec 13); closed businesses toast via browseRoom
  d.innerHTML=`<h3>💙 Love</h3><div class="btnrow" id="dLove"></div>
   <h3>${ROOMNAMES[viewRoom]}</h3><div class="btnrow" id="dActions"></div>
   <h3>💡 Suggest (she decides)</h3><div class="btnrow" id="dSuggest"></div>
@@ -9803,7 +9844,7 @@ function renderPanel(){
    const node=(room,label,x,y,icon)=>`<button data-map-room="${room}" style="position:absolute;left:${x}%;top:${y}%;transform:translate(-50%,-50%);background:${viewRoom===room?"#ff9ec6":"#fff8ec"};color:#17365e;border:2px solid #8a5a33;border-radius:11px;padding:4px 6px;font-weight:800;font-size:10.5px;line-height:1.25;cursor:pointer;white-space:nowrap;z-index:2">${icon} ${label}</button>`;
    const place=(label,x,y,icon)=>`<div style="position:absolute;left:${x}%;top:${y}%;transform:translate(-50%,-50%);background:#e8e2d2;color:#5a4632;border:2px dashed #8a5a33;border-radius:11px;padding:4px 6px;font-weight:800;font-size:10.5px;line-height:1.3;text-align:center;z-index:2">${icon} ${label}<br><span style="font-weight:600;font-size:9px">coming soon</span></div>`;
    const route=(label,x,y)=>`<div style="position:absolute;left:${x}%;top:${y}%;transform:translate(-50%,-50%);font-weight:800;color:#7a5a2a;font-size:9.5px;background:rgba(255,248,236,.75);border-radius:6px;padding:1px 5px;white-space:nowrap;z-index:1">${label}</div>`;
-   body.innerHTML=`<p class='small' style="line-height:1.65;margin:2px 2px 12px">Towns, routes, forest and water.<br>Tap a Pawhaven place to look there.<br>Dashed routes open later — villagers will walk them for real 🚶</p>
+   body.innerHTML=`<p class='small' style="line-height:1.65;margin:2px 2px 12px">Towns, routes, forest and water.<br>Tap a Pawhaven place to look there.<br>One open world outdoors — camera follows Chu, villagers walk every route for real 🚶</p>
    <div style="position:relative;height:505px;background:linear-gradient(#8fd0f5 0 9%,#58b84a 9% 100%);border-radius:16px;overflow:hidden;border:2px solid #2f7d2e">
     <svg style="position:absolute;inset:0;width:100%;height:100%" viewBox="0 0 100 100" preserveAspectRatio="none">
      <path d="M16 34 H86" fill="none" stroke="#c9a86a" stroke-width="2.6"/>
@@ -9826,12 +9867,13 @@ function renderPanel(){
     ${node("libraryrow","Library",86,34,"📚")}
     ${node("garden","Gardens",16,60,"🌻")}
     ${node("park","Park + Pond",42,60,"🌳")}
-    ${place("Greenhaven",86,62,"🏙️")}
+    ${node("route1","Route 1",86,50,"🌲")}
+    ${node("greenhaven","Greenhaven",86,62,"🏙️")}
     ${node("southpark","South Park",28,86,"🌿")}
     ${node("comkitchen","Kitchen",60,86,"🍲")}
    </div>
    <div class='small' style="line-height:1.65;margin-top:14px">
-    <div style="padding:7px 2px">🏙️ <b>Greenhaven</b><br><span style="opacity:.85">Truck city, east on Route 2.</span></div>
+    <div style="padding:7px 2px">🏙️ <b>Greenhaven</b><br><span style="opacity:.85">Real visitable city — walk Route 1 east from Library Row. The truck depot is here.</span></div>
     <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14)">🌲 <b>Northwood</b><br><span style="opacity:.85">Forest village, via Route 3.</span></div>
     <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14)">🌊 <b>Lakeside</b><br><span style="opacity:.85">Water town, beyond the library road.</span></div>
     <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14);opacity:.85">More towns join the region as routes open.</div>
@@ -15055,7 +15097,9 @@ function chuRect(){
  return{left:chu.x-w/2,right:chu.x+w/2,top:chu.y-fh,bottom:chu.y+8,fh};}
 function stagePos(e){const r=$("stage").getBoundingClientRect();
  const t=e.touches?e.touches[0]:e;
- return{x:((t.clientX-r.left)/r.width*W-camPan.x)/camPan.z,y:((t.clientY-r.top)/r.height*H-camPan.y)/camPan.z};}
+ const[wox,woy]=isWorldRoom(viewRoom)?worldOff(viewRoom):[0,0];
+ return{x:((t.clientX-r.left)/r.width*W-camPan.x)/camPan.z-wox,
+        y:((t.clientY-r.top)/r.height*H-camPan.y)/camPan.z-woy};}
 // Furniture/object tap zones = the exact rectangles drawn on screen.
 const TAPZONES={
  living:[{r:()=>furnRect("living","couch"),info:true,fn:()=>toast("Chu's couch 🛋️")},
@@ -15239,27 +15283,41 @@ function frameBody(t){
      const[a,b]=skyColors();const g=ctx.createLinearGradient(0,0,0,H);
      g.addColorStop(0,a);g.addColorStop(0.22,b);g.addColorStop(0.23,"#58b84a");g.addColorStop(1,"#4da83e");
      ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.save();ctx.translate(camPan.x,camPan.y);ctx.scale(camPan.z,camPan.z);}
-   drawRoom();}
+   if(isWorldRoom(viewRoom)){
+     const keepRoom=viewRoom,allDepth=[];
+     for(const[wr,[ox,oy]]of Object.entries(WORLD_POS)){
+       const sx=ox*camPan.z+camPan.x,sy=oy*camPan.z+camPan.y;
+       if(sx>W||sx+W*camPan.z<0||sy>H||sy+H*camPan.z<0)continue;
+       viewRoom=wr;depthQueue=[];
+       ctx.save();ctx.translate(ox,oy);drawRoom();ctx.restore();
+       for(const d of depthQueue)allDepth.push({y:d.y+oy,fn:()=>{ctx.save();ctx.translate(ox,oy);d.fn();ctx.restore();}});
+     }
+     viewRoom=keepRoom;depthQueue=allDepth;
+   }else drawRoom();}
  drawBall();
  // only actors actually in the viewed room are drawn; Chu stays put
  // wherever she is while nick looks around somewhere else
- const npcsHere=NPCS.filter(n=>npcState[n.id].room===viewRoom);
- const chuHere=chu.room===viewRoom;
+ const inView=r=>r===viewRoom||(isWorldRoom(r)&&isWorldRoom(viewRoom));
+ const npcsHere=NPCS.filter(n=>inView(npcState[n.id].room));
+ const chuHere=inView(chu.room);
  /* per-character bubbles update after actors draw (below) */
  // depth sorting: actors + foreground decor (lamps/bushes/bench) sorted
  // by feet/base y, so things in front overlap things behind correctly
  const drawables=[];
  if(depthQueue)drawables.push(...depthQueue);depthQueue=null;
- for(const n of npcsHere){const st=npcState[n.id];
-   drawables.push({actor:true,y:(st.sleeping||npcAsleep(n.id))&&st.room===friendSub(n.id,"bed")?445
-     :st.couchUntil>now()?Math.max(st.y,374):st.y,
-     fn:()=>drawNPCsOne(n)});}
- if(chuHere)drawables.push({actor:true,y:(S.sleeping||chu.pose==="sleep")&&chu.room==="bedroom"?425
+ for(const n of npcsHere){const st=npcState[n.id];const[ox,oy]=worldOff(st.room);
+   drawables.push({actor:true,y:oy+((st.sleeping||npcAsleep(n.id))&&st.room===friendSub(n.id,"bed")?445
+     :st.couchUntil>now()?Math.max(st.y,374):st.y),
+     fn:()=>{ctx.save();ctx.translate(ox,oy);drawNPCsOne(n);ctx.restore();}});}
+ if(chuHere){const[ox,oy]=worldOff(chu.room);
+  drawables.push({actor:true,y:oy+((S.sleeping||chu.pose==="sleep")&&chu.room==="bedroom"?425
    :(chu.couchUntil>now()
    ||["sit","dangle","lay","read","cuddle"].includes(chu.pose))
    &&(chu.room==="living"||isFriendLiving(chu.room))
-   ?Math.max(chu.y,374):chu.y,fn:drawChu});
- for(const d of foregroundDecor(viewRoom))drawables.push(d);
+   ?Math.max(chu.y,374):chu.y),
+   fn:()=>{ctx.save();ctx.translate(ox,oy);drawChu();ctx.restore();}});}
+ for(const d of foregroundDecor(viewRoom)){const[ox,oy]=worldOff(viewRoom);
+   drawables.push({y:d.y+oy,fn:()=>{ctx.save();ctx.translate(ox,oy);d.fn();ctx.restore();}});}
  drawables.sort((a,b)=>a.y-b.y);
  // AR (nick): characters over EVERYTHING — actor sprites are the
  // final canvas layer, after decor, Santa, snowballs and particles.
