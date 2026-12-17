@@ -144,7 +144,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.71";
+const W=420,H=760,VERSION="1.35.72";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -1114,9 +1114,8 @@ function drawComKitchen(){
  // pendant lights over the long table, attached to the table piece
  if(!furnGone("comkitchen","table")){
   for(const px of[130,210,290]){const[lx,ly]=fp("comkitchen","table",px,330);
-   intDraw("int-kitchen-pendant-lamp",lx-24,ly,48,72);
    ctx.strokeStyle="#5a4632";ctx.lineWidth=2.6;
-   ctx.beginPath();ctx.moveTo(lx,ly);ctx.lineTo(lx,ly+62);ctx.stroke();
+   ctx.beginPath();ctx.moveTo(lx,ly-130);ctx.lineTo(lx,ly+62);ctx.stroke();
    ctx.beginPath();ctx.moveTo(lx-21,ly+86);ctx.lineTo(lx+21,ly+86);
    ctx.lineTo(lx+10,ly+62);ctx.lineTo(lx-10,ly+62);ctx.closePath();
    ctx.fillStyle=vgrad(ly+62,24,lampsOn()?"#ffe9b0":"#f2d492",
@@ -3240,7 +3239,7 @@ let _loadedSprites=0;
    name, add/update its entry here with the new version so phones fetch the
    fresh art in place -- no re-adding the web app, no full re-download
    (unchanged sprites keep their cache). */
-const ASSET_BUST={"gba-clover-band":"1.35.71","gba-clover-band-2":"1.35.71","gba-clover-bath":"1.35.71","gba-clover-bench-sit":"1.35.71","gba-clover-chair-sit":"1.35.71","gba-clover-cheer":"1.35.71","gba-clover-cheer-2":"1.35.71","gba-clover-cook":"1.35.71","gba-clover-cook-2":"1.35.71","gba-clover-couch-sit":"1.35.71","gba-clover-cozy":"1.35.71","gba-clover-craft":"1.35.71","gba-clover-craft-2":"1.35.71","gba-clover-cuddle":"1.35.71","gba-clover-dig":"1.35.71","gba-clover-dig-2":"1.35.71","gba-clover-eat":"1.35.71","gba-clover-eat-2":"1.35.71","gba-clover-fishing":"1.35.71","gba-clover-fishing-2":"1.35.71","gba-clover-garden-water":"1.35.71","gba-clover-garden-water-2":"1.35.71","gba-clover-harvest":"1.35.71","gba-clover-hop":"1.35.71","gba-clover-hop-2":"1.35.71","gba-clover-kite":"1.35.71","gba-clover-kite-2":"1.35.71","gba-clover-read":"1.35.71","gba-clover-scared":"1.35.71","gba-clover-scared-2":"1.35.71","gba-clover-shop":"1.35.71","gba-clover-sleep":"1.35.71","gba-clover-sleep-2":"1.35.71","gba-clover-tv-seated":"1.35.71","gba-clover-tv-seated-2":"1.35.71","gba-chu-front":"1.35.69","gba-chu-front-w1":"1.35.69","gba-chu-front-w2":"1.35.69","gba-chu-back":"1.35.69","gba-chu-back-w1":"1.35.69","gba-chu-back-w2":"1.35.69","gba-chu-left":"1.35.69","gba-chu-left-w1":"1.35.69","gba-chu-left-w2":"1.35.69","gba-chu-right":"1.35.69","gba-chu-right-w1":"1.35.69","gba-chu-right-w2":"1.35.69","gba-chu-se":"1.35.69","gba-chu-se-w1":"1.35.69","gba-chu-se-w2":"1.35.69","gba-chu-sw":"1.35.69","gba-chu-sw-w1":"1.35.69","gba-chu-sw-w2":"1.35.69","gba-chu-ne":"1.35.69","gba-chu-ne-w1":"1.35.69","gba-chu-ne-w2":"1.35.69","gba-chu-nw":"1.35.69","gba-chu-nw-w1":"1.35.69","gba-chu-nw-w2":"1.35.69","npc-clover-kite":"1.35.60","npc-penny-kite":"1.35.59","npc-juniper-kite":"1.35.59","npc-pip-kite":"1.35.59","chu-tvseated":"1.35.59","npc-juniper-tvseated":"1.35.59","npc-clover-tvseated":"1.35.59","chu-read-0":"1.35.18","chu-read-1":"1.35.18","chu-shop":"1.35.18","npc-mochi-read-0":"1.35.18","npc-mochi-read-1":"1.35.18","npc-mochi-shop":"1.35.18","npc-clover-read-0":"1.35.18","npc-clover-read-1":"1.35.18","npc-clover-shop":"1.35.18","npc-pip-read-0":"1.35.18","npc-pip-read-1":"1.35.18","npc-pip-shop":"1.35.18","npc-bramble-read-0":"1.35.18","npc-bramble-read-1":"1.35.18","npc-bramble-shop":"1.35.18","npc-penny-read-0":"1.35.18","npc-penny-read-1":"1.35.18","npc-penny-shop":"1.35.18","npc-juniper-read-0":"1.35.18","npc-juniper-read-1":"1.35.18","npc-juniper-shop":"1.35.18","chu-fish-bait":"1.35.30","chu-fish-cast":"1.35.30","chu-fish-wait":"1.35.30","chu-fish-tug":"1.35.30","chu-fish-catch":"1.35.30","chu-dig":"1.35.17","chu-worm":"1.35.17","chu-scared":"1.35.17","chu-cozy":"1.35.17","npc-mochi-fish-bait":"1.35.30","npc-mochi-fish-cast":"1.35.30","npc-mochi-fish-wait":"1.35.30","npc-mochi-fish-tug":"1.35.30","npc-mochi-fish-catch":"1.35.30","npc-mochi-dig":"1.35.17","npc-mochi-worm":"1.35.17","npc-mochi-scared":"1.35.17","npc-mochi-cozy":"1.35.17","npc-clover-fish-bait":"1.35.30","npc-clover-fish-cast":"1.35.30","npc-clover-fish-wait":"1.35.30","npc-clover-fish-tug":"1.35.30","npc-clover-fish-catch":"1.35.30","npc-clover-dig":"1.35.17","npc-clover-worm":"1.35.17","npc-clover-scared":"1.35.17","npc-clover-cozy":"1.35.17","npc-pip-fish-bait":"1.35.30","npc-pip-fish-cast":"1.35.30","npc-pip-fish-wait":"1.35.30","npc-pip-fish-tug":"1.35.30","npc-pip-fish-catch":"1.35.30","npc-pip-dig":"1.35.17","npc-pip-worm":"1.35.17","npc-pip-scared":"1.35.17","npc-pip-cozy":"1.35.17","npc-bramble-fish-bait":"1.35.30","npc-bramble-fish-cast":"1.35.30","npc-bramble-fish-wait":"1.35.30","npc-bramble-fish-tug":"1.35.30","npc-bramble-fish-catch":"1.35.30","npc-bramble-dig":"1.35.17","npc-bramble-worm":"1.35.17","npc-bramble-scared":"1.35.17","npc-bramble-cozy":"1.35.17","npc-penny-fish-bait":"1.35.30","npc-penny-fish-cast":"1.35.30","npc-penny-fish-wait":"1.35.30","npc-penny-fish-tug":"1.35.30","npc-penny-fish-catch":"1.35.30","npc-penny-dig":"1.35.17","npc-penny-worm":"1.35.17","npc-penny-scared":"1.35.17","npc-penny-cozy":"1.35.17","npc-juniper-fish-bait":"1.35.30","npc-juniper-fish-cast":"1.35.30","npc-juniper-fish-wait":"1.35.30","npc-juniper-fish-tug":"1.35.30","npc-juniper-fish-catch":"1.35.30","npc-juniper-dig":"1.35.17","npc-juniper-worm":"1.35.17","npc-juniper-scared":"1.35.17","npc-juniper-cozy":"1.35.17","dir-nw":"1.35.14","npc-mochi-sw":"1.35.14","npc-pip-right":"1.35.14","npc-pip-se":"1.35.14","npc-pip-sw":"1.35.14","npc-penny-ne":"1.35.14","npc-penny-nw":"1.35.14","npc-juniper-ne":"1.35.14","npc-juniper-nw":"1.35.14","npc-bramble-walk-side-1":"1.35.25","npc-bramble-walk-side-2":"1.35.25","npc-bramble-walk-side-3":"1.35.25","npc-pip-walk-back-0":"1.35.14","npc-pip-walk-back-1":"1.35.14","npc-pip-walk-back-2":"1.35.14","npc-pip-walk-back-3":"1.35.14","npc-clover-walk-front-0":"1.35.14","npc-clover-walk-front-1":"1.35.14","npc-clover-walk-front-2":"1.35.14","npc-clover-walk-front-3":"1.35.14","event-mochi-berry":"1.35.6","event-mochi-birthday":"1.35.6","event-mochi-feast":"1.35.6","event-mochi-firefly":"1.35.6","event-mochi-flower":"1.35.6","event-mochi-halloween":"1.35.6","event-mochi-harvest":"1.35.6","event-mochi-honey":"1.35.6","event-mochi-market":"1.35.6","event-mochi-newyear":"1.35.6","npc-mochi":"1.35.6","npc-mochi-band-0":"1.35.6","npc-mochi-band-1":"1.35.6","npc-mochi-band-2":"1.35.6","npc-mochi-band-3":"1.35.6","npc-mochi-blink":"1.35.6","npc-mochi-cake-0":"1.35.6","npc-mochi-cake-1":"1.35.6","npc-mochi-cake-2":"1.35.6","npc-mochi-cake-3":"1.35.6","npc-mochi-cake-4":"1.35.6","npc-mochi-cake-5":"1.35.6","npc-mochi-cake-7":"1.35.6","npc-mochi-cook-0":"1.35.6","npc-mochi-cook-1":"1.35.6","npc-mochi-cook-2":"1.35.6","npc-mochi-cook-3":"1.35.6","npc-mochi-cuddle-0":"1.35.6","npc-mochi-cuddle-1":"1.35.6","npc-mochi-front":"1.35.6","npc-mochi-hop-air":"1.35.6","npc-mochi-left":"1.35.6","npc-mochi-right":"1.35.6","npc-mochi-se":"1.35.6","npc-mochi-snow-1":"1.35.6","npc-mochi-snow-4":"1.35.6","npc-mochi-walk-back-0":"1.35.6","npc-mochi-walk-back-1":"1.35.6","npc-mochi-walk-back-2":"1.35.6","npc-mochi-walk-back-3":"1.35.6","npc-mochi-walk-front-1":"1.35.6","npc-mochi-walk-side-0":"1.35.6","npc-mochi-walk-side-1":"1.35.6","npc-mochi-walk-side-2":"1.35.6","npc-mochi-walk-side-3":"1.35.6","npc-pip-blink":"1.35.6","npc-pip-cheer":"1.35.6","npc-pip-hop-crouch":"1.35.6","npc-pip-talk":"1.35.6","npc-pip-wave":"1.35.6","chu-bath-0":"1.35.6","chu-bath-1":"1.35.6","chu-bath-2":"1.35.6","npc-mochi-bath-0":"1.35.6","npc-mochi-bath-1":"1.35.6","npc-mochi-bath-2":"1.35.6","npc-clover-bath-0":"1.35.6","npc-clover-bath-1":"1.35.6","npc-clover-bath-2":"1.35.6","npc-pip-bath-0":"1.35.6","npc-pip-bath-1":"1.35.6","npc-pip-bath-2":"1.35.6","npc-bramble-bath-0":"1.35.6","npc-bramble-bath-1":"1.35.6","npc-bramble-bath-2":"1.35.6","npc-penny-bath-0":"1.35.6","npc-penny-bath-1":"1.35.6","npc-penny-bath-2":"1.35.6","npc-juniper-bath-0":"1.35.6","npc-juniper-bath-1":"1.35.6","npc-juniper-bath-2":"1.35.6"};
+const ASSET_BUST={"gba-clover-band":"1.35.72","gba-clover-band-2":"1.35.72","gba-clover-bath":"1.35.72","gba-clover-bench-sit":"1.35.72","gba-clover-chair-sit":"1.35.72","gba-clover-cheer":"1.35.72","gba-clover-cheer-2":"1.35.72","gba-clover-cook":"1.35.72","gba-clover-cook-2":"1.35.72","gba-clover-couch-sit":"1.35.72","gba-clover-cozy":"1.35.72","gba-clover-craft":"1.35.72","gba-clover-craft-2":"1.35.72","gba-clover-cuddle":"1.35.72","gba-clover-dig":"1.35.72","gba-clover-dig-2":"1.35.72","gba-clover-eat":"1.35.72","gba-clover-eat-2":"1.35.72","gba-clover-fishing":"1.35.72","gba-clover-fishing-2":"1.35.72","gba-clover-garden-water":"1.35.72","gba-clover-garden-water-2":"1.35.72","gba-clover-harvest":"1.35.72","gba-clover-hop":"1.35.72","gba-clover-hop-2":"1.35.72","gba-clover-kite":"1.35.72","gba-clover-kite-2":"1.35.72","gba-clover-read":"1.35.72","gba-clover-scared":"1.35.72","gba-clover-scared-2":"1.35.72","gba-clover-shop":"1.35.72","gba-clover-sleep":"1.35.72","gba-clover-sleep-2":"1.35.72","gba-clover-tv-seated":"1.35.72","gba-clover-tv-seated-2":"1.35.72","gba-chu-front":"1.35.69","gba-chu-front-w1":"1.35.69","gba-chu-front-w2":"1.35.69","gba-chu-back":"1.35.69","gba-chu-back-w1":"1.35.69","gba-chu-back-w2":"1.35.69","gba-chu-left":"1.35.69","gba-chu-left-w1":"1.35.69","gba-chu-left-w2":"1.35.69","gba-chu-right":"1.35.69","gba-chu-right-w1":"1.35.69","gba-chu-right-w2":"1.35.69","gba-chu-se":"1.35.69","gba-chu-se-w1":"1.35.69","gba-chu-se-w2":"1.35.69","gba-chu-sw":"1.35.69","gba-chu-sw-w1":"1.35.69","gba-chu-sw-w2":"1.35.69","gba-chu-ne":"1.35.69","gba-chu-ne-w1":"1.35.69","gba-chu-ne-w2":"1.35.69","gba-chu-nw":"1.35.69","gba-chu-nw-w1":"1.35.69","gba-chu-nw-w2":"1.35.69","npc-clover-kite":"1.35.60","npc-penny-kite":"1.35.59","npc-juniper-kite":"1.35.59","npc-pip-kite":"1.35.59","chu-tvseated":"1.35.59","npc-juniper-tvseated":"1.35.59","npc-clover-tvseated":"1.35.59","chu-read-0":"1.35.18","chu-read-1":"1.35.18","chu-shop":"1.35.18","npc-mochi-read-0":"1.35.18","npc-mochi-read-1":"1.35.18","npc-mochi-shop":"1.35.18","npc-clover-read-0":"1.35.18","npc-clover-read-1":"1.35.18","npc-clover-shop":"1.35.18","npc-pip-read-0":"1.35.18","npc-pip-read-1":"1.35.18","npc-pip-shop":"1.35.18","npc-bramble-read-0":"1.35.18","npc-bramble-read-1":"1.35.18","npc-bramble-shop":"1.35.18","npc-penny-read-0":"1.35.18","npc-penny-read-1":"1.35.18","npc-penny-shop":"1.35.18","npc-juniper-read-0":"1.35.18","npc-juniper-read-1":"1.35.18","npc-juniper-shop":"1.35.18","chu-fish-bait":"1.35.30","chu-fish-cast":"1.35.30","chu-fish-wait":"1.35.30","chu-fish-tug":"1.35.30","chu-fish-catch":"1.35.30","chu-dig":"1.35.17","chu-worm":"1.35.17","chu-scared":"1.35.17","chu-cozy":"1.35.17","npc-mochi-fish-bait":"1.35.30","npc-mochi-fish-cast":"1.35.30","npc-mochi-fish-wait":"1.35.30","npc-mochi-fish-tug":"1.35.30","npc-mochi-fish-catch":"1.35.30","npc-mochi-dig":"1.35.17","npc-mochi-worm":"1.35.17","npc-mochi-scared":"1.35.17","npc-mochi-cozy":"1.35.17","npc-clover-fish-bait":"1.35.30","npc-clover-fish-cast":"1.35.30","npc-clover-fish-wait":"1.35.30","npc-clover-fish-tug":"1.35.30","npc-clover-fish-catch":"1.35.30","npc-clover-dig":"1.35.17","npc-clover-worm":"1.35.17","npc-clover-scared":"1.35.17","npc-clover-cozy":"1.35.17","npc-pip-fish-bait":"1.35.30","npc-pip-fish-cast":"1.35.30","npc-pip-fish-wait":"1.35.30","npc-pip-fish-tug":"1.35.30","npc-pip-fish-catch":"1.35.30","npc-pip-dig":"1.35.17","npc-pip-worm":"1.35.17","npc-pip-scared":"1.35.17","npc-pip-cozy":"1.35.17","npc-bramble-fish-bait":"1.35.30","npc-bramble-fish-cast":"1.35.30","npc-bramble-fish-wait":"1.35.30","npc-bramble-fish-tug":"1.35.30","npc-bramble-fish-catch":"1.35.30","npc-bramble-dig":"1.35.17","npc-bramble-worm":"1.35.17","npc-bramble-scared":"1.35.17","npc-bramble-cozy":"1.35.17","npc-penny-fish-bait":"1.35.30","npc-penny-fish-cast":"1.35.30","npc-penny-fish-wait":"1.35.30","npc-penny-fish-tug":"1.35.30","npc-penny-fish-catch":"1.35.30","npc-penny-dig":"1.35.17","npc-penny-worm":"1.35.17","npc-penny-scared":"1.35.17","npc-penny-cozy":"1.35.17","npc-juniper-fish-bait":"1.35.30","npc-juniper-fish-cast":"1.35.30","npc-juniper-fish-wait":"1.35.30","npc-juniper-fish-tug":"1.35.30","npc-juniper-fish-catch":"1.35.30","npc-juniper-dig":"1.35.17","npc-juniper-worm":"1.35.17","npc-juniper-scared":"1.35.17","npc-juniper-cozy":"1.35.17","dir-nw":"1.35.14","npc-mochi-sw":"1.35.14","npc-pip-right":"1.35.14","npc-pip-se":"1.35.14","npc-pip-sw":"1.35.14","npc-penny-ne":"1.35.14","npc-penny-nw":"1.35.14","npc-juniper-ne":"1.35.14","npc-juniper-nw":"1.35.14","npc-bramble-walk-side-1":"1.35.25","npc-bramble-walk-side-2":"1.35.25","npc-bramble-walk-side-3":"1.35.25","npc-pip-walk-back-0":"1.35.14","npc-pip-walk-back-1":"1.35.14","npc-pip-walk-back-2":"1.35.14","npc-pip-walk-back-3":"1.35.14","npc-clover-walk-front-0":"1.35.14","npc-clover-walk-front-1":"1.35.14","npc-clover-walk-front-2":"1.35.14","npc-clover-walk-front-3":"1.35.14","event-mochi-berry":"1.35.6","event-mochi-birthday":"1.35.6","event-mochi-feast":"1.35.6","event-mochi-firefly":"1.35.6","event-mochi-flower":"1.35.6","event-mochi-halloween":"1.35.6","event-mochi-harvest":"1.35.6","event-mochi-honey":"1.35.6","event-mochi-market":"1.35.6","event-mochi-newyear":"1.35.6","npc-mochi":"1.35.6","npc-mochi-band-0":"1.35.6","npc-mochi-band-1":"1.35.6","npc-mochi-band-2":"1.35.6","npc-mochi-band-3":"1.35.6","npc-mochi-blink":"1.35.6","npc-mochi-cake-0":"1.35.6","npc-mochi-cake-1":"1.35.6","npc-mochi-cake-2":"1.35.6","npc-mochi-cake-3":"1.35.6","npc-mochi-cake-4":"1.35.6","npc-mochi-cake-5":"1.35.6","npc-mochi-cake-7":"1.35.6","npc-mochi-cook-0":"1.35.6","npc-mochi-cook-1":"1.35.6","npc-mochi-cook-2":"1.35.6","npc-mochi-cook-3":"1.35.6","npc-mochi-cuddle-0":"1.35.6","npc-mochi-cuddle-1":"1.35.6","npc-mochi-front":"1.35.6","npc-mochi-hop-air":"1.35.6","npc-mochi-left":"1.35.6","npc-mochi-right":"1.35.6","npc-mochi-se":"1.35.6","npc-mochi-snow-1":"1.35.6","npc-mochi-snow-4":"1.35.6","npc-mochi-walk-back-0":"1.35.6","npc-mochi-walk-back-1":"1.35.6","npc-mochi-walk-back-2":"1.35.6","npc-mochi-walk-back-3":"1.35.6","npc-mochi-walk-front-1":"1.35.6","npc-mochi-walk-side-0":"1.35.6","npc-mochi-walk-side-1":"1.35.6","npc-mochi-walk-side-2":"1.35.6","npc-mochi-walk-side-3":"1.35.6","npc-pip-blink":"1.35.6","npc-pip-cheer":"1.35.6","npc-pip-hop-crouch":"1.35.6","npc-pip-talk":"1.35.6","npc-pip-wave":"1.35.6","chu-bath-0":"1.35.6","chu-bath-1":"1.35.6","chu-bath-2":"1.35.6","npc-mochi-bath-0":"1.35.6","npc-mochi-bath-1":"1.35.6","npc-mochi-bath-2":"1.35.6","npc-clover-bath-0":"1.35.6","npc-clover-bath-1":"1.35.6","npc-clover-bath-2":"1.35.6","npc-pip-bath-0":"1.35.6","npc-pip-bath-1":"1.35.6","npc-pip-bath-2":"1.35.6","npc-bramble-bath-0":"1.35.6","npc-bramble-bath-1":"1.35.6","npc-bramble-bath-2":"1.35.6","npc-penny-bath-0":"1.35.6","npc-penny-bath-1":"1.35.6","npc-penny-bath-2":"1.35.6","npc-juniper-bath-0":"1.35.6","npc-juniper-bath-1":"1.35.6","npc-juniper-bath-2":"1.35.6"};
 const assetURL=name=>"assets/"+name+".png"+(ASSET_BUST[name]?"?v="+ASSET_BUST[name]:"");
 function loadImg(name){return new Promise(res=>{const i=new Image();let done=false;
  const fin=ok=>{if(done)return;done=true;if(ok)IMG[name]=i;_loadedSprites++;
@@ -3413,7 +3412,7 @@ for(const n of NPCS){
  ROOMS[friendSub(n.id,"bath")]={indoor:true,colliders:[[30,282,170,90,"tub"],[314,292,62,92,"toilet"],[300,480,90,60,"sink"]],
    spots:{tub:[115,395],toilet:[345,410],sink:[345,565]}};
  ROOMS[friendSub(n.id,"bed")]={indoor:true,colliders:[[35,330,190,100,"bed"],[320,280,70,90,"dresser"],[333,540,32,52,"floor lamp"]],
-   spots:{bed:[130,480],sleep:[130,405],lamp:[300,600]}};
+   spots:{bed:[130,480],sleep:[124,376],lamp:[300,600]}};
  ROOMS[friendSub(n.id,"grow")]={indoor:false,colliders:[[24,250,372,34,"seed shelf"],[0,300,412,12,"fence"]],
    spots:{plots:[210,455],shelf:[210,330]}};
  ROOMNAMES[friendSub(n.id,"kitchen")]=n.name+"'s Kitchen";
@@ -4271,7 +4270,7 @@ function ensureChuInBed(){
  if(!S.sleeping||chu.room==="ar")return;
  endFishing("chu");cancelTravel(chu);chu.room="bedroom";S.room="bedroom";
  if(furnGone("bedroom","bed")){chu.x=210;chu.y=610;} // floor sleep, no bed
- else{const[box,boy]=furnOff("bedroom","bed",true);chu.x=135+box;chu.y=386+boy;}
+ else{const[box,boy]=furnOff("bedroom","bed",true);chu.x=124+box;chu.y=348+boy;}
  chu.path=[];chu.face="front";chu._inSolid=0;chu._stuck=null;chu.doorFade=1;chu.airY=0;chu.hopping=false;
  chu.pose="sleep";chu.poseStart=now();chu.poseSecs=9999;chu.poseUntil=now()+9999*1000;
  hushChu();} // in bed = zzz only, any live bubble dies here
@@ -5982,8 +5981,7 @@ function drawTvConsole(room){
  const sx=x+8,sy=y+8,sw=104,sh=52;
  const f=tvGame&&tvGame.room===room?tvGame:null;
  depthObj(y+h,()=>{
-  // pixel TV stand/console behind the live screen
-  intStretch("int-living-tv-stand-console",x-8,y-20,w+16,h+30);
+  // straight-on TV stand (nick Dec 17: no isometric tilted furniture)
   rr(x,y+58,w,24,5,"#8a5a3bcc");rr(x+4,y+62,w-8,16,4,"#a9744fcc");
   ctx.fillStyle="#6e4526";
   ctx.fillRect(x+8,y+80,8,6);ctx.fillRect(x+w-16,y+80,8,6);
@@ -6578,6 +6576,22 @@ function woodPanel(x,y,w,h,base="#8a5a33",dark="#6e4525",light="#a9744f"){
    ctx.bezierCurveTo(x+w*.3,gy+2,x+w*.7,gy-2,x+w-3,gy+1);ctx.stroke();}
  ctx.strokeStyle=dark;ctx.lineWidth=2;
  ctx.beginPath();ctx.roundRect(x,y,w,h,6);ctx.stroke();}
+
+/* Raised garden bed (nick Dec 17): wooden frame, soil rows, corner
+   posts — never a flat brown rectangle. */
+function drawRaisedBed(x,y,w,h,moist=50){
+ ctx.fillStyle="#00000030";ctx.beginPath();ctx.ellipse(x,y+h/2+4,w*.55,7,0,0,7);ctx.fill();
+ rr(x-w/2-3,y-h/2-2,w+6,h+8,7,"#7a4a28"); // frame shadow side
+ rr(x-w/2,y-h/2-6,w,h,7,"#a9744f"); // wooden frame top
+ ctx.strokeStyle="#6e4525";ctx.lineWidth=2;
+ for(let i=1;i<4;i++){ctx.beginPath();ctx.moveTo(x-w/2+i*w/4,y-h/2-6);ctx.lineTo(x-w/2+i*w/4,y+h/2-6);ctx.stroke();}
+ rr(x-w/2+6,y-h/2, w-12,h-12,5,soilColor(moist)); // soil inset
+ ctx.fillStyle=moist>55?"#00000044":"#00000026";
+ for(let k=0;k<3;k++){const ry=y-h/2+8+k*(h-16)/3;
+   ctx.beginPath();ctx.ellipse(x,ry+3,w/2-12,3.4,0,0,7);ctx.fill();} // soil furrows
+ ctx.fillStyle="#8a5a33";
+ for(const[px,py]of[[-1,-1],[1,-1],[-1,1],[1,1]])
+   rr(x+px*(w/2-4)-4,y+py*(h/2-4)-8,8,10,2,"#8a5a33");} // corner posts
 function drawBed(x,y,w,h,blanket="#ff9ec6",blanketD="#e87aa8"){
  groundShadow(x+w/2,y+h+8,w*.56);
  if(!intDraw("int-bedroom-bed",x-8,y-34,w+16,h+48)){
@@ -7577,19 +7591,49 @@ function gbaPattern(name,x,y,w,h,scale=0.5){const im=IMG[name];if(!im)return fal
 function gbaTree(x,y,s=1){const sea=season();
  ctx.fillStyle="#0000002e";ctx.beginPath();ctx.ellipse(x,y+5,34*s,8*s,0,0,7);ctx.fill();
  if(gbaAsset(s>0.9?"gba-tree-big":"gba-tree",x,y+8,118*s,0.9*s)){
-   if(sea==="fall"){ctx.fillStyle="rgba(224,120,50,.28)";ctx.beginPath();ctx.arc(x,y-52*s,44*s,0,7);ctx.fill();}
-   if(sea==="winter"&&snowCoverAmt()>0.3){ctx.fillStyle="#ffffffcc";
-     ctx.beginPath();ctx.ellipse(x,y-104*s,34*s,10*s,0,0,7);ctx.fill();}
+   if(sea==="fall"){ctx.fillStyle="rgba(224,110,36,.46)";ctx.beginPath();ctx.arc(x,y-52*s,46*s,0,7);ctx.fill();
+     ctx.fillStyle="rgba(160,60,30,.30)";ctx.beginPath();ctx.arc(x-16*s,y-66*s,26*s,0,7);ctx.fill();}
+   if(sea==="spring"){ctx.fillStyle="#ffb7d5";
+     for(let i=0;i<12;i++){ctx.beginPath();ctx.arc(x+(srand(x+i*3)-.5)*72*s,y-(30+srand(x+i*7)*62)*s,3.2*s,0,7);ctx.fill();}}
+   if(sea==="winter"){ctx.fillStyle="rgba(154,143,109,.40)";ctx.beginPath();ctx.arc(x,y-52*s,46*s,0,7);ctx.fill();
+     if(snowCoverAmt()>0.3){ctx.fillStyle="#ffffffdd";
+     ctx.beginPath();ctx.ellipse(x,y-104*s,34*s,10*s,0,0,7);ctx.fill();
+     ctx.beginPath();ctx.ellipse(x-22*s,y-76*s,24*s,7*s,0,0,7);ctx.fill();
+     ctx.beginPath();ctx.ellipse(x+24*s,y-70*s,22*s,6*s,0,0,7);ctx.fill();}}
    return;}}
 function gbaLamp(x,y){const lit=lampsOn();
  if(lit){drawGlow(x,y-62,70,"255,214,120",.55);drawLightPool(x,y+4,38,"255,220,140",.4);}
  gbaAsset("gba-lamp",x,y+4,26);}
-function gbaBench(x,y){ctx.fillStyle="#00000026";ctx.beginPath();
- ctx.ellipse(x,y+16,48,7,0,0,7);ctx.fill();gbaAsset("gba-bench",x,y+18,78);}
+function gbaBench(x,y){ // straight-on bench (nick Dec 17: asset was diagonal)
+ ctx.fillStyle="#00000026";ctx.beginPath();ctx.ellipse(x,y+18,48,7,0,0,7);ctx.fill();
+ ctx.fillStyle="#6e4525";ctx.fillRect(x-38,y+2,7,16);ctx.fillRect(x+31,y+2,7,16); // legs
+ for(let i=0;i<3;i++)rr(x-42,y-26+i*9,84,6,3,i?"#a9744f":"#b9835a"); // back slats
+ ctx.fillStyle="#6e4525";ctx.fillRect(x-42,y-28,6,30);ctx.fillRect(x+36,y-28,6,30); // posts
+ rr(x-44,y+0,88,8,3,"#c99a68"); // seat
+ ctx.strokeStyle="rgba(90,55,25,.4)";ctx.lineWidth=1.4;
+ for(let i=-2;i<3;i++){ctx.beginPath();ctx.moveTo(x+i*16,y+1);ctx.lineTo(x+i*16,y+7);ctx.stroke();}}
+
+/* Seasonal ground/trees (nick Dec 17): winter snow/dormant, spring
+   flowers, summer green, fall orange — every outdoor area. */
+function seasonWash(y0=150){
+ const sea=season();
+ if(sea==="winter"){ctx.fillStyle="rgba(154,143,109,.52)";ctx.fillRect(0,y0,W,H-y0);
+   ctx.fillStyle="rgba(196,208,220,.28)";ctx.fillRect(0,y0,W,H-y0);
+   if(snowCoverAmt()>0.3){ctx.fillStyle="rgba(244,250,255,.8)";
+   for(let i=0;i<30;i++){const gx=srand(i*7+3)*W,gy=y0+20+srand(i*11+5)*(H-y0-40);
+     ctx.beginPath();ctx.ellipse(gx,gy,14+srand(i*3)*22,4+srand(i*5)*4,0,0,7);ctx.fill();}}}
+ else if(sea==="fall"){ctx.fillStyle="rgba(216,132,44,.34)";ctx.fillRect(0,y0,W,H-y0);
+   for(let i=0;i<60;i++){const gx=srand(i*7+3)*W,gy=y0+16+srand(i*11+5)*(H-y0-32);
+     ctx.fillStyle=["#d97b2f","#c95a2e","#e8a83e"][i%3];ctx.beginPath();
+     ctx.ellipse(gx,gy,4.4,2.4,srand(i)*3,0,7);ctx.fill();}}
+ else if(sea==="spring"){ctx.fillStyle="rgba(150,230,150,.16)";ctx.fillRect(0,y0,W,H-y0);
+   for(let i=0;i<70;i++){const gx=srand(i*7+3)*W,gy=y0+16+srand(i*11+5)*(H-y0-32);
+     ctx.font="10px serif";ctx.fillText(["🌸","🌼","🌷"][i%3],gx,gy);}}
+ /* summer: lush green as-is */}
 function gbaGround(paths=[]){const sea=season();
  if(!gbaPattern("gba-grass",0,150,W,H-150,1.15)){ctx.fillStyle="#58b84a";ctx.fillRect(0,150,W,H-150);}
- if(sea==="fall"){ctx.fillStyle="rgba(200,140,50,.30)";ctx.fillRect(0,150,W,H-150);}
- const cov=snowCoverAmt();if(cov>0){ctx.fillStyle=`rgba(238,246,253,${0.35+0.65*cov})`;ctx.fillRect(0,150,W,H-150);}
+ seasonWash(150);
+ const cov=snowCoverAmt();if(cov>0){ctx.fillStyle=`rgba(238,246,253,${0.25+0.55*cov})`;ctx.fillRect(0,150,W,H-150);}
  for(const[x,y,w,h]of paths)if(!gbaPattern("gba-dirt",x,y,w,h,1.05)){ctx.fillStyle="#e8c88a";ctx.fillRect(x,y,w,h);}
  for(let x=-16;x<W+30;x+=46)gbaTree(x,198,0.92);
  for(const[x,y,sc]of[[16,340,1],[404,340,1],[14,570,1.05],[406,570,1.05],[18,736,1],[402,736,1]])
@@ -7618,14 +7662,7 @@ function gbaHouse(room,b){const cx=b.x+b.w/2,sea=season(),lit=lampsOn();
    ctx.beginPath();ctx.ellipse(cx,baseY-128,72,13,0,0,7);ctx.fill();}
  if(lit){drawGlow(cx-42,baseY-42,34,"255,214,140",.35);
    drawGlow(cx+42,baseY-42,34,"255,214,140",.35);}
- // wooden sign like mockup, movable
- if(!furnGone("town","sign:"+room)){const[sox,soy]=furnOff("town","sign:"+room);
-  ctx.save();ctx.translate(sox,soy);
-  const sx=cx+(cx<W/2?58:-58); // beside the door path, never in front of the door (nick Dec 17)
-  ctx.fillStyle="#00000030";ctx.beginPath();ctx.ellipse(sx,baseY+22,24,5,0,0,7);ctx.fill();
-  gbaAsset("gba-sign",sx,baseY+22,42);
-  ctx.fillStyle="#4a2e14";ctx.font="bold 10px sans-serif";
-  ctx.fillText(b.label.replace(/^\S+\s/,""),sx,baseY+7);ctx.restore();}
+ // X-marked house signs removed from town (nick Dec 17)
  const open=doorIsOpen("town",room)||doorIsOpen(room,"town");
  if(open){ctx.font="15px serif";ctx.fillText("✨",b.door[0],baseY-78);}
  if(room==="shop")drawBizSign("shop",cx,b.y+64,88);}
@@ -7634,9 +7671,9 @@ function drawGBATown(){drawSky("town");
  // lush textured grass from mockup
  if(!gbaPattern("gba-grass",0,150,W,H-150,1.15)){
    ctx.fillStyle="#58b84a";ctx.fillRect(0,150,W,H-150);}
- if(sea==="fall"){ctx.fillStyle="rgba(200,140,50,.30)";ctx.fillRect(0,150,W,H-150);}
+ seasonWash(150);
  const cov=snowCoverAmt();
- if(cov>0){ctx.fillStyle=`rgba(238,246,253,${0.35+0.65*cov})`;ctx.fillRect(0,150,W,H-150);}
+ if(cov>0){ctx.fillStyle=`rgba(238,246,253,${0.25+0.55*cov})`;ctx.fillRect(0,150,W,H-150);}
  // sandy dirt cross paths exactly like mockup composition
  const dirt=(x,y,w,h)=>{if(!gbaPattern("gba-dirt",x,y,w,h,1.05)){
    ctx.fillStyle="#e8c88a";ctx.fillRect(x,y,w,h);}};
@@ -7653,11 +7690,7 @@ function drawGBATown(){drawSky("town");
  for(let x=-16;x<W+30;x+=46)gbaTree(x,198,0.92);
  for(const[x,y,s]of[[18,330,1],[402,330,1],[14,560,1.05],[406,560,1.05],[20,730,1],[400,736,1]])
    depthObj(y,()=>gbaTree(x,y,s));
- // bushes + flower bushes dense
- for(const[x,y]of[[138,352],[282,352],[140,520],[280,520],[52,640],[368,640]])
-   depthObj(y,()=>gbaAsset("gba-flowerbush",x,y,62,0.5));
- for(const[x,y]of[[96,368],[324,368],[96,540],[324,540]])
-   depthObj(y,()=>gbaAsset("gba-bush",x,y,54,0.5));
+ // X-marked bushes removed from town (nick Dec 17)
  // fences asset runs
  for(const[x,y,w]of[[30,366,64],[106,366,64],[314,366,64],[390,366,52]]) // no fence across Bramble door (nick Dec 17)
    depthObj(y,()=>gbaAsset("gba-fence",x,y,w));
@@ -7688,7 +7721,13 @@ function drawRoute1(){drawSky("route1");
  depthObj(626,()=>gbaBench(96,626));depthObj(626,()=>gbaBench(324,626));
  depthObj(520,()=>{gbaAsset("gh-signpost-directional",210,520,86);
   ctx.fillStyle="#17365e";ctx.font="bold 13px sans-serif";ctx.fillText("Route 1 → Greenhaven",210,478);});
- depthObj(700,()=>gbaAsset("gh-bridge-wooden",210,700,170));
+ depthObj(700,()=>{ // straight plank bridge, rails level (nick Dec 17)
+   ctx.fillStyle="#00000030";ctx.beginPath();ctx.ellipse(210,706,92,10,0,0,7);ctx.fill();
+   for(let i=0;i<9;i++)rr(126+i*19,656,17,44,3,i%2?"#a9744f":"#b9835a"); // planks
+   ctx.strokeStyle="#6e4525";ctx.lineWidth=2;
+   for(let i=0;i<9;i++)ctx.strokeRect(126+i*19,656,17,44);
+   rr(120,646,180,7,3,"#8a5a33");rr(120,696,180,7,3,"#8a5a33"); // rails
+   for(const px of[126,168,210,252,288]){ctx.fillStyle="#6e4525";ctx.fillRect(px,642,7,64);}});
  lampPost(31,520);lampPost(389,520);}
 function drawGreenhaven(){drawSky("greenhaven");
  gbaGround([[0,386,W,104],[178,300,64,460],[30,470,360,54]]);
@@ -7819,10 +7858,7 @@ function drawRoom(){
        const moist=pl?clamp(pl.moisture??70,0,100):35;
        const bed=["int-garden-lettuce-bed","int-garden-carrot-bed",
          "int-garden-tomato-bed"][i%3];
-       intDraw(bed,x-54,y-48,108,82);
-       ctx.globalAlpha=.88;rr(x-40,y-24,80,48,9,soilColor(moist));ctx.globalAlpha=1;
-       ctx.fillStyle=moist>55?"#00000044":"#00000022";
-       for(let k=0;k<3;k++)ctx.fillRect(x-33,y-13+k*14,66,4);
+       drawRaisedBed(x,y,84,52,moist);
        if(pl){const st=growthStage(pl),im=IMG["crop-"+pl.id+"-"+st];
          if(im)ctx.drawImage(im,x-44,y-72,88,88);
          if(st>=3){const t=performance.now()/1000;
@@ -7841,7 +7877,7 @@ function drawRoom(){
    // pendant lamp over the table, lit at dusk/night
    if(!furnGone(r,"table")){const[px,py]=fp(r,"table",345,330); // pendant lamp hangs over the table, wherever it sits
    ctx.strokeStyle="#5a4632";ctx.lineWidth=2.6;
-   ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(px,py+68);ctx.stroke();
+   ctx.beginPath();ctx.moveTo(px,py-130);ctx.lineTo(px,py+68);ctx.stroke();
    ctx.beginPath();ctx.moveTo(px-23,py+94);ctx.lineTo(px+23,py+94);
    ctx.lineTo(px+11,py+68);ctx.lineTo(px-11,py+68);ctx.closePath();
    ctx.fillStyle=vgrad(py+68,26,lampsOn()?"#ffe9b0":"#f2d492",
@@ -7889,16 +7925,13 @@ function drawRoom(){
    // base (408) and north of the second row, so kale leaves never
    // cover its body, while south rows/actors still pass in front.
    if(!furnGone("garden","scarecrow")){const[ox,oy]=furnOff("garden","scarecrow");
-   depthObj(414+oy,()=>{ctx.fillStyle="#8a5a33";ctx.fillRect(207+ox,278+oy,6,26);ctx.fillRect(188+ox,286+oy,44,5);
-   ctx.font="22px serif";ctx.fillText("🎃",210+ox,272+oy);
-   rr(194+ox,282+oy,32,22,7,"#5a7ac8");ctx.font="13px serif";ctx.fillText("🌾",190+ox,292+oy);ctx.fillText("🌾",230+ox,292+oy);});}
+   depthObj(414+oy,()=>{if(!intDraw("int-garden-scarecrow",210+ox-34,414+oy-104,68,104)){
+     ctx.font="30px serif";ctx.fillText("🎃",210+ox,320+oy);}});}
    for(let i=0;i<12;i++){const[x,y]=PLOTPOS[i];const p=S.plots[i];
     depthObj(y+26,()=>{ // plot+crop depth-sorted by its base edge
      // tilled soil visibly darkens as moisture rises (watering or rain)
      const moist=p?clamp(p.moisture??70,0,100):35;
-     rr(x-34,y-26,68,52,10,soilColor(moist));
-     ctx.fillStyle=moist>55?"#00000044":"#00000022";
-     for(let k=0;k<3;k++)ctx.fillRect(x-28,y-16+k*15,56,4);
+     drawRaisedBed(x,y,68,52,moist);
      if(p){const pl=plantById(p.id);const st=growthStage(p);
        // her own seed / sprout / young / mature sprite, anchored on the soil
        const im=IMG["crop-"+p.id+"-"+st];
@@ -8378,8 +8411,11 @@ function drawRoom(){
      "friend-juniper":["📚","🦌"],library:["📚","🦌"],bank:["🏦","🪙"]}[r]||
      ({kitchen:["🧁","🍓"],bath:["🫧","🦆"],bed:["🌙","⭐"],grow:["🌱","🌻"]}[friendSubOf(r)]||["🌼","💙"]);
    for(const[px,ic]of[[52,pics[0]],[336,pics[1]]]){
-     intDraw("int-living-paw-picture",px-4,80,64,80,"top");
-     ctx.font="24px serif";ctx.fillText(ic,px+28,118);}
+     // straight-on framed picture (nick Dec 17: no tilted isometric art)
+     rr(px,84,56,68,4,"#8a5a33");rr(px+5,89,46,58,3,"#bfe0f2");
+     ctx.fillStyle="#ffffff66";ctx.beginPath();
+     ctx.moveTo(px+8,144);ctx.lineTo(px+30,92);ctx.lineTo(px+42,92);ctx.lineTo(px+20,144);ctx.closePath();ctx.fill();
+     ctx.font="26px serif";ctx.fillText(ic,px+28,120);}
    if(r==="kitchen"){ // wall cabinets + tile backsplash + hanging pans
      rr(16,150,104,58,8,"#a9744f");rr(300,150,104,58,8,"#a9744f");
      ctx.strokeStyle="#8a5a33";ctx.lineWidth=2;
@@ -8627,6 +8663,22 @@ function drawTubFront(room,ax,ay){
  ctx.fillStyle="#ffffffdd";
  for(let i=0;i<12;i++){ctx.beginPath();
   ctx.arc(ax-34+(i*29)%68,rim+2-(i*11)%14,4.5+(i%3)*2.6,0,7);ctx.fill();}}
+
+/* Tucked in (nick Dec 17): sleeper head on pillow, blanket redrawn
+   OVER the body — only head/ears peek out, never lying on top. */
+function drawBedCover(room){
+ if(furnGone(room,"bed"))return;
+ const chuRoom=room==="bedroom";
+ const[bx,by]=fp(room,"bed",chuRoom?40:35,chuRoom?300:330);
+ const w=190,h=chuRoom?110:100,im=IMG["int-bedroom-bed"];if(!im)return;
+ const bw=w+16,bh=h+48,sc=Math.min(bw/im.naturalWidth,bh/im.naturalHeight);
+ const dw=im.naturalWidth*sc,dh=im.naturalHeight*sc;
+ const ax=bx-8+(bw-dw)/2,ay=by-34+bh-dh;
+ ctx.save();ctx.beginPath();
+ const pts=[[.32,.38],[.58,.32],[1,.40],[1,1],[.20,1],[.25,.58]];
+ pts.forEach((p,i)=>i?ctx.lineTo(ax+p[0]*dw,ay+p[1]*dh):ctx.moveTo(ax+p[0]*dw,ay+p[1]*dh));
+ ctx.closePath();ctx.clip();ctx.imageSmoothingEnabled=false;
+ ctx.drawImage(im,ax,ay,dw,dh);ctx.restore();}
 // figure height as a fraction of standing height, per sprite (for head/bubble/tap math)
 const SPR_FRAC={"pose-0":.69,"pose-1":.88,"pose-2":.31,"pose-3":.30,"chu-sleep-0":.50,"chu-sleep-1":.50,"pose-4":.98,
  "action-0":.71,"chu-cuddle-0":.76,"chu-cuddle-1":.76,"chu-snow-0":.72,"chu-snow-1":.96,"chu-snow-2":.98,"chu-snow-3":.97,"chu-snow-4":.95,"chu-snow-5":.93,"chu-eat-0":.82,"chu-eat-1":.82,"chu-eat-2":.82,"chu-eat-3":.82,"chu-bath-0":1,"chu-bath-1":1,"chu-bath-2":1,"action-3":.73,"action-4":.95,"hop-1":.79,"hop-3":.77,"hop-5":.73};
@@ -8727,6 +8779,7 @@ function drawChu(){
    !!(tvGame&&(tvGame.turn===0?tvGame.host:tvGame.partner)==="chu"),AS);
  else if(!drawSprite(name,chu.x,chu.y-lift*AS,FIGH*AS*snowBuildScale,flip,sx,sy))
   drawSprite("gba-chu-front",chu.x,chu.y-lift*AS,FIGH*AS,false,sx,sy); // never invisible
+ if((S.sleeping||chu.pose==="sleep")&&chu.room==="bedroom")drawBedCover(chu.room);
  if(chu.pose==="bath"||chu.bathUntil>now()){drawTubFront(chu.room,chu.x,chu.y);
    ctx.font="16px serif";ctx.fillText("🫧",chu.x+38,chu.y-fh-2);}
  if(!chu.tvSit&&chu.tvController)drawController(chu.x+15*AS,chu.y-30*AS,0.68*AS,true);
@@ -8790,6 +8843,7 @@ function drawNPCs(){
    else if(IMG[spr])drawSprite(spr,st.x,st.y-lift,FIGH*ns*sbScale,!!sel.flip,sx,sy,rot);
    else if(IMG["gba-"+npc.id+"-front"])drawSprite("gba-"+npc.id+"-front",st.x,st.y-lift,FIGH*ns*sbScale,false,sx,sy,rot);
    else{ctx.font="44px serif";ctx.fillText(npc.emoji,st.x,st.y-46);}
+   if(npcAsleep(npc.id)&&st.room===friendSub(npc.id,"bed"))drawBedCover(st.room);
    if(st.bathUntil>now()&&!st.path.length)drawTubFront(st.room,st.x,st.y);
    // couch reading: read sprite already holds the book — no emoji overlay (nick, Dec 15)
    if(st.couchUntil>now()&&st.couchKind==="cuddle"&&!st.path.length
@@ -10551,7 +10605,7 @@ function anchorNpcInBed(npc,st){
  // no floor, no vanish cycle.
  st.room=friendSub(npc.id,"bed");
  if(furnGone(st.room,"bed")){st.x=210;st.y=610;} // floor sleep, no bed
- else{const sp=ROOMS[st.room].spots.sleep;st.x=sp[0];st.y=sp[1];}st.path=[];
+ else{const sp=ROOMS[st.room].spots.sleep;const[box,boy]=furnOff(st.room,"bed",true);st.x=sp[0]+box;st.y=sp[1]+boy;}st.path=[];
  st.travel=null;st.face="front";st.sleeping=true;st.doorFade=1;
  st.airY=0;st.hopping=false;st._inSolid=0;st._stuck=null;
  if(st.sleepMemDay!==etDay()){st.sleepMemDay=etDay();
@@ -11850,15 +11904,14 @@ function drawXmasTree(room){
  ctx.fillStyle="#00000030";ctx.fill();
  rr(x-30,base-8,60,12,6,"#c94f6d"); // tree skirt
  rr(x-7,base-26,14,22,4,"#7a4a28"); // trunk
- const tiers=[[64,base-24],[52,base-74],[38,base-118]];
+ if(intDraw("int-living-christmas-tree-gifts",x-62,base-196,124,202)){/* detailed tree */}
+ else{const tiers=[[64,base-24],[52,base-74],[38,base-118]];
  tiers.forEach(([half,yBot],i)=>{
    ctx.beginPath();ctx.moveTo(x-half,yBot);
    ctx.quadraticCurveTo(x-half*.4,yBot-34,x,yBot-58);
    ctx.quadraticCurveTo(x+half*.4,yBot-34,x+half,yBot);
    ctx.quadraticCurveTo(x,yBot+12,x-half,yBot);
-   ctx.fillStyle=["#1e6b3a","#237a42","#2a8a4a"][i];ctx.fill();
-   ctx.fillStyle="#ffffff55"; // snowy tips
-   ctx.beginPath();ctx.ellipse(x,yBot-50,16,6,0,0,7);ctx.fill();});
+   ctx.fillStyle=["#1e6b3a","#237a42","#2a8a4a"][i];ctx.fill();});}
  // garland swags
  ctx.strokeStyle="#ffd94d";ctx.lineWidth=2.4;
  for(let i=0;i<3;i++){const y=base-44-i*40;
