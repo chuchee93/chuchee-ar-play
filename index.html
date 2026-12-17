@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.99";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.00";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.99";
+const W=420,H=760,VERSION="1.36.00";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -2895,15 +2895,54 @@ function drawGreenhavenTruck(){ // on the main road, headlights on
    -> through the bank door to the teller counter and take a loan
    (10% flat interest added to the debt, +2%/day while it stands).
    Half of every earning automatically repays the loan; a flush
-   wallet makes a voluntary repay trip. Savings: surplus over a
-   comfy float is deposited at the counter (+1%/day interest) and
-   withdrawn before borrowing. Debt/savings tracked in the Care
-   Book; every bank visit is a memory. Scripted, zero AI tokens. */
+   wallet makes a voluntary repay trip. Savings (nick, Dec 17):
+   surplus over a 150 C working float is invested at the counter
+   at 25% APY. Interest accrues on the real balance for the real
+   time saved (fractional silver kept, so small savers earn too)
+   and is credited monthly; savings are withdrawn when low or
+   struggling, always before borrowing. Debt/savings tracked in
+   the Care Book; every bank visit is a memory. Zero AI tokens. */
 const BANK_LOAN_AT=40,BANK_LOAN_TO=120,BANK_DEBT_CAP=220;
+const BANK_APY=0.25,BANK_KEEP=150,BANK_DEPOSIT_AT=200;
+function bankMonthKey(at){const p={};
+ for(const x of new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",
+   year:"numeric",month:"numeric"}).formatToParts(new Date(at)))p[x.type]=+x.value;
+ return p.year+"-"+p.month;}
+function fmtBankC(n){n=+n||0;const neg=n<0;n=Math.abs(n);
+ if(n<SILVER_PER_GOLD){const v=Math.round(n*10)/10;
+   return (neg?"-":"")+(Number.isInteger(v)?v:v.toFixed(1))+" C";}
+ let v=(n/SILVER_PER_GOLD).toFixed(4).replace(/0+$/,"").replace(/\.$/,"");
+ const[ip,fp]=v.split(".");v=(+ip).toLocaleString("en-US")+(fp?"."+fp:"");
+ return (neg?"-":"")+v+" C";}
 function bankAcct(who){S.bank=S.bank||{};
  if(!S.bank[who])S.bank[who]={debt:0,savings:0,loans:0,repaid:0,
-   lastInterestDay:null,lastSaveDay:null};
- return S.bank[who];}
+   lastInterestDay:null,lastSaveDay:null,saveAccrued:0,
+   saveAccrualAt:null,saveCreditMonth:null,interestEarned:0};
+ const a=S.bank[who];
+ a.debt=Math.max(0,+a.debt||0);
+ a.savings=clamp(+a.savings||0,0,COIN_CAP);
+ a.saveAccrued=Math.max(0,+a.saveAccrued||0);
+ a.interestEarned=Math.max(0,+a.interestEarned||0);
+ return a;}
+function bankSavingsAccrue(who,at){ // 25% APY, credited monthly
+ at=at||now();const a=bankAcct(who),month=bankMonthKey(at);
+ if(!a.saveAccrualAt||!a.saveCreditMonth){
+   a.saveAccrualAt=at;a.saveCreditMonth=month;return 0;}
+ const days=clamp((at-a.saveAccrualAt)/864e5,0,366);
+ if(days>0&&a.savings>0)
+   a.saveAccrued+=a.savings*(Math.pow(1+BANK_APY,days/365.2425)-1);
+ a.saveAccrualAt=at;
+ if(month===a.saveCreditMonth)return 0;
+ a.saveCreditMonth=month;
+ if(a.saveAccrued<=0)return 0;
+ const credit=Math.min(a.saveAccrued,Math.max(0,COIN_CAP-a.savings));
+ a.savings+=credit;a.saveAccrued=0;a.interestEarned+=credit;
+ if(credit>0){ledgerAdd(who,"interest",credit,
+    "Monthly savings interest (25% APY) at Paw Bank");
+   if(isConscious(who))logAct(who,"bank-savings-interest",
+     bankName(who)+" earned "+fmtBankC(credit)+
+     " monthly savings interest (25% APY) 🏦📈",0);}
+ return credit;}
 const coinsOf=who=>who==="chu"?S.coins:S.villagers[who].coins;
 function addCoinsRaw(who,amt){if(who==="chu")S.coins=clampCoins(S.coins+amt);
  else S.villagers[who].coins=clampCoins(S.villagers[who].coins+amt);}
@@ -2917,10 +2956,8 @@ function bankDaily(){ // interest once per Eastern day, everyone
      a.debt+=i;ledgerAdd(who,"interest",i,"Loan interest at Paw Bank");
      logAct(who,"bank-interest",bankName(who)+"'s loan grew by 🪙"+i+" interest 🏦",1440);}
    a.lastInterestDay=today;changed=true;}
-  if(a.savings>0&&a.lastSaveDay!==today){
-   if(a.lastSaveDay){const i=Math.max(1,Math.floor(a.savings*0.01));
-     a.savings+=i;ledgerAdd(who,"interest",i,"Savings interest at Paw Bank");}
-   a.lastSaveDay=today;changed=true;}}
+  if(bankSavingsAccrue(who)>0)changed=true;
+  if(a.lastSaveDay!==today){a.lastSaveDay=today;changed=true;}}
  if(changed)save();}
 function bankAutoRepay(who,earned){
  const a=bankAcct(who);
@@ -2935,10 +2972,17 @@ function bankAutoRepay(who,earned){
  return pay;}
 function bankNeeds(who){ // what would they do at the counter?
  const a=bankAcct(who),coins=craftCoinsOf(who);
- if(coins<BANK_LOAN_AT&&a.savings>0)return"withdraw";
+ let struggling=false;
+ try{struggling=struggleState(who).score>=45;}catch(e){}
+ // savings first when needed: low wallet, or struggling with a
+ // thin wallet — withdraw before ever borrowing
+ if(Math.floor(a.savings)>0&&(coins<BANK_LOAN_AT||
+    (struggling&&coins<BANK_LOAN_TO)))return"withdraw";
  if(coins<BANK_LOAN_AT&&a.debt<BANK_DEBT_CAP)return"loan";
  if(a.debt>0&&coins>170)return"repay";
- if(coins>320)return"deposit";
+ // invest only true surplus: not while struggling (that coin is
+ // for food/seeds), keeping a 150 C working float in the wallet
+ if(!struggling&&coins>=BANK_DEPOSIT_AT)return"deposit";
  return null;}
 function bankTransact(who,kind){ // executes at the teller counter
  if(!bizOpen("bank"))return ""; // teller gone: no transactions after hours
@@ -2946,13 +2990,15 @@ function bankTransact(who,kind){ // executes at the teller counter
  // Juniper staffs the library through all bank hours, so she banks
  // her own account by phone with Penny from the library counter
  if(_room!=="bank"&&!(who==="juniper"&&_room==="library"))return ""; // ushered out at closing: no counter, no deal
+ bankSavingsAccrue(who); // settle accrual on the old balance first
  const a=bankAcct(who),coins=craftCoinsOf(who);let msg="";
- if(kind==="withdraw"&&a.savings>0){
-  const amt=Math.min(a.savings,BANK_LOAN_TO-coins);
-  a.savings-=amt;addCoinsRaw(who,amt);
-  ledgerAdd(who,"withdraw",amt,"Withdrew savings at Paw Bank");
-  msg="Withdrew 🪙"+amt+" from savings! 🏦";
-  log(bankName(who)+" withdrew 🪙"+amt+" savings at Paw Bank 🏦",who);}
+ if(kind==="withdraw"&&Math.floor(a.savings)>0){
+  const target=coins<BANK_LOAN_AT?BANK_LOAN_TO:BANK_KEEP;
+  const amt=Math.floor(Math.min(a.savings,Math.max(0,target-coins)));
+  if(amt>0){a.savings-=amt;addCoinsRaw(who,amt);
+   ledgerAdd(who,"withdraw",amt,"Withdrew savings at Paw Bank");
+   msg="Withdrew "+fmtC(amt)+" from savings! 🏦";
+   log(bankName(who)+" withdrew "+fmtC(amt)+" savings at Paw Bank 🏦",who);}}
  else if(kind==="loan"){
   const amt=Math.max(50,Math.min(150,BANK_LOAN_TO-coins));
   const interest=Math.ceil(amt*0.10);
@@ -2967,18 +3013,20 @@ function bankTransact(who,kind){ // executes at the teller counter
    msg=a.debt===0?"Loan paid off! 🎉🏦":"Repaid 🪙"+amt+" — 🪙"+a.debt+" left 🏦";
    log(bankName(who)+(a.debt===0?" paid off their Paw Bank loan! 🎉🏦"
      :" repaid 🪙"+amt+" at Paw Bank (🪙"+a.debt+" left) 🏦"),who);}}
- else if(kind==="deposit"&&coins>220){
-  const amt=coins-220;a.savings+=amt;addCoinsRaw(who,-amt);
-  ledgerAdd(who,"save",amt,"Deposited savings at Paw Bank");
-  msg="Saved 🪙"+amt+"! 🏦💰";
-  log(bankName(who)+" deposited 🪙"+amt+" savings at Paw Bank 🏦",who);}
+ else if(kind==="deposit"&&coins>=BANK_DEPOSIT_AT){
+  const amt=Math.min(coins-BANK_KEEP,Math.floor(COIN_CAP-a.savings));
+  if(amt>0){a.savings+=amt;addCoinsRaw(who,-amt);
+   ledgerAdd(who,"save",amt,"Invested surplus savings at Paw Bank (25% APY)");
+   msg="Invested "+fmtC(amt)+" in savings — 25% APY! 🏦💰";
+   log(bankName(who)+" invested "+fmtC(amt)+
+     " surplus in Paw Bank savings (25% APY) 🏦",who);}}
  if(msg){try{sfx("coins",_room);}catch(e){}save();updateHUD();}
  return msg;}
 const BANK_LINES={
  loan:["Coins are low… I have to visit the Paw Bank. 🏦","Time for a little loan to get by. 🏦🥺"],
  withdraw:["Good thing I saved! To the Paw Bank. 🏦","Withdrawing my savings today. 🏦"],
  repay:["Extra coins — paying down my loan! 🏦","Off to repay the bank! 🏦🪙"],
- deposit:["Purse is heavy — saving the extra! 🏦💰","Deposit time at Paw Bank! 🏦"]};
+ deposit:["Surplus coin — investing it at 25% APY! 🏦💰","Deposit time at Paw Bank! 🏦"]};
 function chuBankTrip(kind){
  if(!bizCustomerEntry("bank"))return false; // closed / closing: no entry (you)
  if(S.sleeping||isBedtime()||isStorm()||chu.travel||chu.bankTrip)return false;
@@ -3496,10 +3544,10 @@ const ASSET_BUST={"gba-juniper-fishing-2":"1.35.93","gba-juniper-fishing":"1.35.
 const assetURL=name=>"assets/"+name+".png"+(ASSET_BUST[name]?"?v="+ASSET_BUST[name]:"");
 /* Gold coin (nick Dec 17): the coin emoji renders silver on iOS — every
    coin shown is this gold paw coin instead, DOM and canvas alike. */
-const coinImgHTML=n=>'<img class="coinIco" src="assets/'+coinIconFor(n)+'-coin.png?v=1.35.99" alt="C">';
+const coinImgHTML=n=>'<img class="coinIco" src="assets/'+coinIconFor(n)+'-coin.png?v=1.36.00" alt="C">';
 const COIN_IMG=coinImgHTML(COIN_CAP);
 const fmtCoinHTML=n=>coinImgHTML(n)+" "+fmtC(n);
-const goldCoinImg=new Image();goldCoinImg.src="assets/gold-coin.png?v=1.35.99";
+const goldCoinImg=new Image();goldCoinImg.src="assets/gold-coin.png?v=1.36.00";
 function drawGoldCoin(x,y,r){if(goldCoinImg.complete&&goldCoinImg.naturalWidth)
   ctx.drawImage(goldCoinImg,x-r,y-r,r*2,r*2);
  else{ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fillStyle="#f2c14e";ctx.fill();
@@ -3517,10 +3565,10 @@ function goldifyCoins(root){if(!root)return;
    const raw=m[1]||m[2]||m[3];
    if(raw!=null){const n=parseInt(raw.replace(/,/g,""),10);
     const img=document.createElement("img");img.className="coinIco";
-    img.src="assets/"+coinIconFor(n)+"-coin.png?v=1.35.99";img.alt="C";
+    img.src="assets/"+coinIconFor(n)+"-coin.png?v=1.36.00";img.alt="C";
     frag.appendChild(img);frag.appendChild(document.createTextNode(" "+fmtC(n)));}
    else{const img=document.createElement("img");img.className="coinIco";
-    img.src="assets/gold-coin.png?v=1.35.99";img.alt="C";frag.appendChild(img);}
+    img.src="assets/gold-coin.png?v=1.36.00";img.alt="C";frag.appendChild(img);}
    last=m.index+m[0].length;}
   if(last<t.nodeValue.length)frag.appendChild(document.createTextNode(t.nodeValue.slice(last)));
   t.parentNode.replaceChild(frag,t);}}
@@ -10468,10 +10516,10 @@ function renderPanel(){
        ${NPCS.map(n=>`<div class="card">${n.emoji} <b>${n.name}</b><br>🪙 ${S.villagers[n.id].coins} coins${ghPending(n.id)?`<br>🚚 Awaiting Greenhaven truck: 🪙${ghPending(n.id)} (paid by 6 AM)`:""}<br>Earned 🪙${ledgerOf(n.id).earned} · Spent 🪙${ledgerOf(n.id).spent}</div>`).join("")}
       </div>`+
      `<h3 style="color:#ffe9a8">🏦 Paw Bank (Bank Row, east of town)</h3>
-      <div class="card" style="margin-bottom:6px">Open <b>9 AM–3 PM</b> with Penny the owl teller at the counter (${bizStatus("bank")}). Low on coin? Chu and the villagers walk to the Paw Bank for a loan (10% interest, +2%/day while it stands). Half of every earning repays it automatically. Surplus coins get deposited as savings (+1%/day) and withdrawn before borrowing. Outside hours nobody goes inside — customers leave before close, Penny leaves at close, and even your camera is turned away.</div>
+      <div class="card" style="margin-bottom:6px">Open <b>9 AM–3 PM</b> with Penny the owl teller at the counter (${bizStatus("bank")}). Low on coin? Chu and the villagers walk to the Paw Bank for a loan (10% interest, +2%/day while it stands). Half of every earning repays it automatically. Surplus over a 150 C working float gets invested as savings at <b>25% APY</b>, interest credited monthly, and withdrawn when low or struggling — always before borrowing. Outside hours nobody goes inside — customers leave before close, Penny leaves at close, and even your camera is turned away.</div>
       <div class="grid2">
-       <div class="card">💙 <b>Chuchee</b><br>🏦 Owes 🪙${bankAcct("chu").debt} · Saved 🪙${bankAcct("chu").savings}<br>Loans ×${bankAcct("chu").loans} · Repaid 🪙${bankAcct("chu").repaid}</div>
-       ${NPCS.map(n=>`<div class="card">${n.emoji} <b>${n.name}</b><br>🏦 Owes 🪙${bankAcct(n.id).debt} · Saved 🪙${bankAcct(n.id).savings}<br>Loans ×${bankAcct(n.id).loans} · Repaid 🪙${bankAcct(n.id).repaid}</div>`).join("")}
+       <div class="card">💙 <b>Chuchee</b><br>🏦 Owes ${fmtC(bankAcct("chu").debt)} · Saved ${fmtBankC(bankAcct("chu").savings)}${bankAcct("chu").saveAccrued>=0.05?` (+${fmtBankC(bankAcct("chu").saveAccrued)} interest pending)`:""}${bankAcct("chu").interestEarned>=0.05?`<br>📈 Interest earned ${fmtBankC(bankAcct("chu").interestEarned)}`:""}<br>Loans ×${bankAcct("chu").loans} · Repaid ${fmtC(bankAcct("chu").repaid)}</div>
+       ${NPCS.map(n=>`<div class="card">${n.emoji} <b>${n.name}</b><br>🏦 Owes ${fmtC(bankAcct(n.id).debt)} · Saved ${fmtBankC(bankAcct(n.id).savings)}${bankAcct(n.id).saveAccrued>=0.05?` (+${fmtBankC(bankAcct(n.id).saveAccrued)} interest pending)`:""}${bankAcct(n.id).interestEarned>=0.05?`<br>📈 Interest earned ${fmtBankC(bankAcct(n.id).interestEarned)}`:""}<br>Loans ×${bankAcct(n.id).loans} · Repaid ${fmtC(bankAcct(n.id).repaid)}</div>`).join("")}
       </div>`+
      `<h3 style="color:#ffe9a8">📚 Paw Library (Library Row, east of Bank Row)</h3>
       <div class="card" style="margin-bottom:6px">Book rentals <b>8 AM–4 PM</b> with Juniper the deer librarian at the counter (${bizStatus("library")}) — Chu and the villagers borrow books for a week. The <b>reading nook</b> inside (armchairs, lamp, little bookshelf — Mochi's wish, built for you 💗) is <b>open 24/7</b>: anyone awake can come in any hour to read a borrowed book or a nook book. Juniper leaves the desk at close; the nook lamp stays on.</div>
@@ -10480,7 +10528,7 @@ function renderPanel(){
          return `<div class="card">${w==="chu"?"💙":NPCS.find(n=>n.id===w).emoji} <b>${bankName(w)}</b><br>${bk?bk.icon+" \""+bk.title+"\"<br>Due "+dueLabel(b.dueAt):"No book borrowed"}</div>`;}).join("")}
       </div>`+
      (ledgerOf("chu").entries.length?`<h3 style="color:#9fd0ff">🪙 Chu's recent money</h3>`+
-       ledgerOf("chu").entries.slice(0,8).map(e=>`<div class="card" style="margin-bottom:6px">${{earn:"➕",spend:"➖",loan:"🏦",repay:"✅",save:"💰",withdraw:"🏦",interest:"📈",stall:"🚚"}[e.kind]||"🪙"} 🪙${e.amount} · ${e.label} <span class="ds">(${e.day})</span></div>`).join(""):"")+
+       ledgerOf("chu").entries.slice(0,8).map(e=>`<div class="card" style="margin-bottom:6px">${{earn:"➕",spend:"➖",loan:"🏦",repay:"✅",save:"💰",withdraw:"🏦",interest:"📈",stall:"🚚"}[e.kind]||"🪙"} ${fmtBankC(e.amount)} · ${e.label} <span class="ds">(${e.day})</span></div>`).join(""):"")+
      `<h3 style="color:#9fd0ff">🏆 Achievements</h3>`+
      ACH.map(a=>`<div class="shopitem"><div class="ic">${S.ach[a.id]?"🏆":"🔒"}</div>
        <div class="inf"><div class="nm">${a.name}</div><div class="ds">${a.desc}</div></div></div>`).join("")+
@@ -12076,7 +12124,7 @@ function diaryRememberWish(key,label){
   d.wishes.push({key:String(key||label||"wish").slice(0,80),
     label:String(label||key||"").slice(0,120),day:etDay()});
   diaryPrune(d);if(typeof save==="function")save();}catch(e){}}
-const TOWN_HAS="Pawhaven, their town, with a Community Kitchen south of the park where everyone brings ingredients, cooks together and shares meals at a long table (Mochi's wish, you built it), Pip's craft stall in town where villagers craft scarves, bows, plushies, candles and kites and Pip repairs broken kites (Pip's wish, you built it), a cozy reading nook inside the Paw Library that is open 24/7 with armchairs and a lamp (Mochi's wish, you built it; Juniper's book-rental desk still keeps 8 AM-4 PM), TV game consoles with two controllers in every living room (Juice Pong, Wack-a-Mole, Six-Shooter, Lasso Dodge), Mochi's bakery, Clover's flower stand, Pip's toy and gift stand, the Paw Shop, the Paw Bank, the Paw Library, the park with its bandstand and fishing pond, the Town Sell Stall on Bank Row beside Penny's house, home gardens and backyards, berry bushes and beehives";
+const TOWN_HAS="Pawhaven, their town, with a Community Kitchen south of the park where everyone brings ingredients, cooks together and shares meals at a long table (Mochi's wish, you built it), Pip's craft stall in town where villagers craft scarves, bows, plushies, candles and kites and Pip repairs broken kites (Pip's wish, you built it), a cozy reading nook inside the Paw Library that is open 24/7 with armchairs and a lamp (Mochi's wish, you built it; Juniper's book-rental desk still keeps 8 AM-4 PM), TV game consoles with two controllers in every living room (Juice Pong, Wack-a-Mole, Six-Shooter, Lasso Dodge), Mochi's bakery, Clover's flower stand, Pip's toy and gift stand, the Paw Shop, the Paw Bank (savings earn 25% APY, interest credited monthly; surplus coin gets invested there and withdrawn when needed), the Paw Library, the park with its bandstand and fishing pond, the Town Sell Stall on Bank Row beside Penny's house, home gardens and backyards, berry bushes and beehives";
 const JOY_HOOKS={chu:"Chu loves her garden, muffins and fetch",
  mochi:"Mochi loves baking and cozy food",clover:"Clover loves flowers and hopping races",
  pip:"Pip loves songs, kites and the sky",bramble:"Bramble loves his shop and fair prices",
@@ -15864,7 +15912,7 @@ const TAPZONES={
        {r:[236,466,80,56],info:true,fn:()=>toast("📖 Reading table — quiet pages and warm lamps")}],
  bank:[{r:[44,292,332,72],info:true,fn:()=>toast("🏦 Paw Bank ("+bizStatus("bank")+") — "+
         ["chu",...NPCS.map(n=>n.id)].map(w=>bankName(w)+" owes 🪙"+bankAcct(w).debt+
-        " · saved 🪙"+bankAcct(w).savings).join(" · "))},
+        " · saved "+fmtBankC(bankAcct(w).savings)).join(" · "))},
        {r:[302,470,88,104],info:true,fn:()=>toast("🔐 The vault — everyone's savings sleep here")}],
  shop:[{r:[40,288,340,72],info:true,fn:()=>toast("🐾 Paw Shop ("+bizStatus("shop")+") — Bramble runs the counter; Chu does her own shopping 🛒")}],
  southpark:[{r:[62,226,296,220],info:true,fn:()=>browseRoom("comkitchen")}],
