@@ -140,7 +140,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.65";
+const W=420,H=760,VERSION="1.35.66";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -4112,7 +4112,7 @@ function browseRoom(room){
  if(chu.room==="ar"){ // leaving AR hangout: she heads back home
    endFishing("chu");cancelTravel(chu);chu.room="living";S.room="living";chu.x=210;chu.y=560;
    chu.path=[];chu.pose=null;ball=null;}
- viewRoom=room;if(typeof camPan!=="undefined"){camPan.x=0;camPan.y=0;}
+ viewRoom=room;if(typeof camPan!=="undefined"){camPan.x=0;camPan.y=0;camPan.z=1;}
  followChu=false;
  updateARBar();updateHUD();save();}
 function viewChu(){setFollow("chu");}
@@ -7679,7 +7679,20 @@ berryBush=wrapDepth(berryBush,(x,y)=>y+16);
    Clinton sky. Same coordinates/colliders/doors/save as before —
    skin only. Edge arrows (no names) replace nav pills in Town;
    paw menu unchanged. Trees/plants sway with real Clinton wind. */
-let camPan={x:0,y:0},panDrag=null; // open-world camera pan (nick Dec 17): drag outdoors, no arrows
+let camPan={x:0,y:0,z:1}; /* camera viewport (nick Dec 17): NO manual scroll, NO arrows.
+   Outdoors the camera zooms to a viewport (not whole area visible) and
+   auto-follows Chu by default, or whoever nick chooses to follow;
+   paw menu jump-by-area / follow anyone. Seamless open world phase
+   merges outdoor rooms under this same camera. */
+function updateCamera(){
+ if(!OUTDOOR_ROOMS.includes(viewRoom)){camPan.x=0;camPan.y=0;camPan.z=1;return;}
+ const z=1.35;camPan.z=z;
+ const a=(typeof followActor==="function"&&followActor()&&followActor().room===viewRoom)?followActor()
+   :(chu.room===viewRoom?chu:null);
+ const tx=a?a.x:W/2,ty=a?a.y-40:H/2;
+ const dx=Math.max(W-W*z,Math.min(0,W/2-tx*z));
+ const dy=Math.max(H-H*z,Math.min(0,H/2-ty*z));
+ camPan.x+=(dx-camPan.x)*0.14;camPan.y+=(dy-camPan.y)*0.14;}
 const gbaSway=(x,amp=1)=>Math.sin(performance.now()/620+x*0.045)
   *(0.7+Math.min(4,(WX.wind||0)*0.28))*amp;
 function gbaTree(x,y,s=1){const sea=season(),sw=gbaSway(x,s);
@@ -15187,7 +15200,7 @@ function chuRect(){
  return{left:chu.x-w/2,right:chu.x+w/2,top:chu.y-fh,bottom:chu.y+8,fh};}
 function stagePos(e){const r=$("stage").getBoundingClientRect();
  const t=e.touches?e.touches[0]:e;
- return{x:(t.clientX-r.left)/r.width*W-camPan.x,y:(t.clientY-r.top)/r.height*H-camPan.y};}
+ return{x:((t.clientX-r.left)/r.width*W-camPan.x)/camPan.z,y:((t.clientY-r.top)/r.height*H-camPan.y)/camPan.z};}
 // Furniture/object tap zones = the exact rectangles drawn on screen.
 const TAPZONES={
  living:[{r:()=>furnRect("living","couch"),info:true,fn:()=>toast("Chu's couch 🛋️")},
@@ -15236,7 +15249,6 @@ const TAPZONES={
        else if(WX.temp!=null&&WX.temp<=50){say("Too cold, fish aren't biting much. 🥶🎣");hearts(335,610,5,"🎣","park");}
          else{say("Hi ducky! 🦆");hearts(335,610,5,"💙","park");}}}]};
 cv.addEventListener("pointerdown",e=>{
- if(!furnMode&&OUTDOOR_ROOMS.includes(viewRoom))panDrag={cx:e.clientX,cy:e.clientY,x:camPan.x,y:camPan.y};
  const p=stagePos(e);
  if(furnMode){furnPointerDown(p);return;}
  if(typeof xr!=="undefined"&&xr.active&&xr.placing&&viewRoom==="ar"){xrPlaceAt(p.x/W,p.y/H);return;}
@@ -15307,16 +15319,12 @@ cv.addEventListener("pointerdown",e=>{
  // tapping the floor does nothing — she walks where she decides to walk
 });
 cv.addEventListener("pointermove",e=>{const p=stagePos(e);
- if(panDrag&&!furnMode&&!(ballDrag&&ball&&ball.state==="held")){
-   const r=$("stage").getBoundingClientRect();
-   camPan.x=Math.max(-80,Math.min(80,panDrag.x+(e.clientX-panDrag.cx)/r.width*W));
-   camPan.y=Math.max(-55,Math.min(55,panDrag.y+(e.clientY-panDrag.cy)/r.height*H));}
  if(furnMode){furnPointerMove(p);return;}
  if(ballDrag&&ball&&ball.state==="held"){
    ball.x=clamp(p.x,20,W-20);ball.y=clamp(p.y+12,300,H-36);ball.z=44;
    ballDrag.samples.push({x:p.x,y:p.y,t:performance.now()});
    ballDrag.samples=ballDrag.samples.filter(q=>performance.now()-q.t<160);}});
-cv.addEventListener("pointerup",e=>{panDrag=null;
+cv.addEventListener("pointerup",e=>{
  if(furnMode){furnPointerUp();return;}
  if(ballDrag&&ball&&ball.state==="held"){
    const sm=ballDrag.samples;ballDrag=null;
@@ -15371,10 +15379,11 @@ function frameBody(t){
    g.addColorStop(0,a);g.addColorStop(1,b);ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
    ctx.font="60px serif";ctx.fillText("🛋️",40,560);drawPottedPlant(320,628,3.2);}
  else{depthQueue=[];
-   if(OUTDOOR_ROOMS.includes(viewRoom)&&(camPan.x||camPan.y)){
+   updateCamera();
+   if(camPan.z!==1){
      const[a,b]=skyColors();const g=ctx.createLinearGradient(0,0,0,H);
      g.addColorStop(0,a);g.addColorStop(0.22,b);g.addColorStop(0.23,"#58b84a");g.addColorStop(1,"#4da83e");
-     ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.save();ctx.translate(camPan.x,camPan.y);}
+     ctx.fillStyle=g;ctx.fillRect(0,0,W,H);ctx.save();ctx.translate(camPan.x,camPan.y);ctx.scale(camPan.z,camPan.z);}
    drawRoom();}
  drawBall();
  // only actors actually in the viewed room are drawn; Chu stays put
@@ -15412,7 +15421,7 @@ function frameBody(t){
  drawParticles(dt);
  drawFurnOverlay();
  arActors.forEach(d=>d.fn());
- if(OUTDOOR_ROOMS.includes(viewRoom)&&(camPan.x||camPan.y))ctx.restore();}
+ if(camPan.z!==1)ctx.restore();}
 function drawNPCsOne(npc){const saveRoom=chu.room;
  // draw single NPC by temporarily filtering
  const st=npcState[npc.id];const keep=NPCS.map(n=>npcState[n.id].room);
