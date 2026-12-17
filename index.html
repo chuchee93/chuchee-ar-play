@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.98";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.99";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,19 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.98";
+const W=420,H=760,VERSION="1.35.99";
+/* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
+   Display is decimal gold with a C, never the word coins: 54 silver shows
+   "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
+   "1.1 C" with the gold coin. Wallet cap is 9999 gold = 9,999,000 silver. */
+const SILVER_PER_GOLD=1000,GOLD_CAP=9999,COIN_CAP=GOLD_CAP*SILVER_PER_GOLD;
+const clampCoins=n=>Math.max(0,Math.min(COIN_CAP,Math.round(n)||0));
+function fmtC(n){n=Math.round(+n||0);const neg=n<0;n=Math.abs(n);
+ if(n<SILVER_PER_GOLD)return (neg?"-":"")+n+" C";
+ let v=(n/SILVER_PER_GOLD).toFixed(3).replace(/0+$/,"").replace(/\.$/,"");
+ const[ip,fp]=v.split(".");v=(+ip).toLocaleString("en-US")+(fp?"."+fp:"");
+ return (neg?"-":"")+v+" C";}
+const coinIconFor=n=>Math.abs(+n||0)>=SILVER_PER_GOLD?"gold":"silver";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -1583,6 +1595,8 @@ const forageSpot=node=>{const base=node.spot||[clamp(node.x,40,W-40),clamp(node.
 const bondKey=(a,b)=>[a,b].sort().join("-");
 const bondOf=(a,b)=>S.bonds[bondKey(a,b)]||0;
 function save(){if(window.__townAdopting)return; // adopting server town: don't overwrite it on unload
+ try{S.coins=clampCoins(S.coins);for(const id in S.villagers)
+  S.villagers[id].coins=clampCoins(S.villagers[id].coins);}catch(e){}
  S.last=now();try{if(chu.room!=="ar"){S.room=chu.room;S.x=chu.x;S.y=chu.y;}}catch(e){}try{localStorage.setItem(SAVEKEY,JSON.stringify(S));}catch(e){}}
 /* Memories (Care Book): timestamped entries {t,msg}, organized
    year > day, collapsible (nick, Dec 12 — the flat list was getting
@@ -2756,12 +2770,14 @@ function ledgerAdd(who,kind,amount,label){
  L.entries=L.entries.slice(0,24);}
 function earnCoins(who,amount,label){
  if(amount>0)try{sfx("coins",soundRoomOf(who));}catch(e){}
- if(who==="chu")S.coins+=amount;else S.villagers[who].coins+=amount;
+ if(who==="chu")S.coins=clampCoins(S.coins+amount);
+ else S.villagers[who].coins=clampCoins(S.villagers[who].coins+amount);
  ledgerAdd(who,"earn",amount,label);
  bankAutoRepay(who,amount); // half of every earning pays down a loan
  return amount;}
 function spendCoins(who,amount,label){ // caller checks affordability
- if(who==="chu")S.coins-=amount;else S.villagers[who].coins-=amount;
+ if(who==="chu")S.coins=clampCoins(S.coins-amount);
+ else S.villagers[who].coins=clampCoins(S.villagers[who].coins-amount);
  ledgerAdd(who,"spend",amount,label);return amount;}
 /* ---------- Greenhaven trade + nightly market truck (nick, Dec 15) ----------
    Greenhaven is a real distant town the village trades with — never a
@@ -2889,8 +2905,8 @@ function bankAcct(who){S.bank=S.bank||{};
    lastInterestDay:null,lastSaveDay:null};
  return S.bank[who];}
 const coinsOf=who=>who==="chu"?S.coins:S.villagers[who].coins;
-function addCoinsRaw(who,amt){if(who==="chu")S.coins+=amt;
- else S.villagers[who].coins+=amt;}
+function addCoinsRaw(who,amt){if(who==="chu")S.coins=clampCoins(S.coins+amt);
+ else S.villagers[who].coins=clampCoins(S.villagers[who].coins+amt);}
 const bankName=who=>who==="chu"?"Chu":NPCS.find(n=>n.id===who).name;
 function bankDaily(){ // interest once per Eastern day, everyone
  const today=etDay();let changed=false;
@@ -3480,8 +3496,10 @@ const ASSET_BUST={"gba-juniper-fishing-2":"1.35.93","gba-juniper-fishing":"1.35.
 const assetURL=name=>"assets/"+name+".png"+(ASSET_BUST[name]?"?v="+ASSET_BUST[name]:"");
 /* Gold coin (nick Dec 17): the coin emoji renders silver on iOS — every
    coin shown is this gold paw coin instead, DOM and canvas alike. */
-const COIN_IMG='<img class="coinIco" src="assets/gold-coin.png?v=1.35.98" alt="coins">';
-const goldCoinImg=new Image();goldCoinImg.src="assets/gold-coin.png?v=1.35.98";
+const coinImgHTML=n=>'<img class="coinIco" src="assets/'+coinIconFor(n)+'-coin.png?v=1.35.99" alt="C">';
+const COIN_IMG=coinImgHTML(COIN_CAP);
+const fmtCoinHTML=n=>coinImgHTML(n)+" "+fmtC(n);
+const goldCoinImg=new Image();goldCoinImg.src="assets/gold-coin.png?v=1.35.99";
 function drawGoldCoin(x,y,r){if(goldCoinImg.complete&&goldCoinImg.naturalWidth)
   ctx.drawImage(goldCoinImg,x-r,y-r,r*2,r*2);
  else{ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fillStyle="#f2c14e";ctx.fill();
@@ -3489,11 +3507,22 @@ function drawGoldCoin(x,y,r){if(goldCoinImg.complete&&goldCoinImg.naturalWidth)
 function goldifyCoins(root){if(!root)return;
  const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
  const hits=[];let nd;
- while(nd=walker.nextNode())if(nd.nodeValue.includes("\u{1FA99}"))hits.push(nd);
- for(const t of hits){const frag=document.createDocumentFragment();
-  t.nodeValue.split("\u{1FA99}").forEach((part,i,arr)=>{if(part)frag.appendChild(document.createTextNode(part));
-   if(i<arr.length-1){const img=document.createElement("img");img.className="coinIco";
-    img.src="assets/gold-coin.png?v=1.35.98";img.alt="coins";frag.appendChild(img);}});
+ const has=t=>t.includes("\u{1FA99}")||/\d[\d,]*\s*coins?\b/i.test(t);
+ while(nd=walker.nextNode())if(has(nd.nodeValue))hits.push(nd);
+ const re=/\u{1FA99}\s*(-?[\d,]+)\s*coins?\b|\u{1FA99}\s*(-?[\d,]+)|(-?[\d,]+)\s*coins?\b|\u{1FA99}/giu;
+ for(const t of hits){const frag=document.createDocumentFragment();let last=0,m;
+  re.lastIndex=0;
+  while(m=re.exec(t.nodeValue)){
+   if(m.index>last)frag.appendChild(document.createTextNode(t.nodeValue.slice(last,m.index)));
+   const raw=m[1]||m[2]||m[3];
+   if(raw!=null){const n=parseInt(raw.replace(/,/g,""),10);
+    const img=document.createElement("img");img.className="coinIco";
+    img.src="assets/"+coinIconFor(n)+"-coin.png?v=1.35.99";img.alt="C";
+    frag.appendChild(img);frag.appendChild(document.createTextNode(" "+fmtC(n)));}
+   else{const img=document.createElement("img");img.className="coinIco";
+    img.src="assets/gold-coin.png?v=1.35.99";img.alt="C";frag.appendChild(img);}
+   last=m.index+m[0].length;}
+  if(last<t.nodeValue.length)frag.appendChild(document.createTextNode(t.nodeValue.slice(last)));
   t.parentNode.replaceChild(frag,t);}}
 new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)
   if(n.nodeType===1)goldifyCoins(n);}).observe(document.body,{childList:true,subtree:true});
@@ -10052,7 +10081,7 @@ function pawHeaderHTML(){
    <div><div class="pmName" id="pmName">${h.name}</div>
    <div class="pmSub" id="pmSub">${sub}</div>
    <div class="pmAct" id="pmAct">${h.activity}</div></div>
-   <div class="pmCoins">${h.coins!=null?`<span class="pmCoin" id="pmCoin">${COIN_IMG} ${h.coins} coins</span>`:""}
+   <div class="pmCoins">${h.coins!=null?`<span class="pmCoin" id="pmCoin">${fmtCoinHTML(h.coins)}</span>`:""}
    <span class="pmWx" id="pmWx">${WX.icon} ${WX.temp!=null?WX.temp+"°F ":""}${WX.label}</span></div>
    <button class="pmClose" id="pmClose" aria-label="Close menu">✕</button>`;}
 function refreshPawHeader(){
