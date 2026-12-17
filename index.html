@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.86";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.87";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -179,7 +179,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.86";
+const W=420,H=760,VERSION="1.35.87";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -756,14 +756,49 @@ function craftPlace(id,cr){const c=craftState(id),room=homeRoomOf(id);
  c.placed.push({craft:cr.id,room,x:spot[0],y:spot[1],at:now()});
  if((c.items[cr.id]||0)>0)c.items[cr.id]--;
  return true;}
+/* Crafting for coin while struggling (nick, Dec 17): pick the
+   unlocked craft with the best real profit after bought materials
+   and Pip's help fee, preferring owned/forageable wood+clay so a
+   broke villager never spends food/seed money to earn. */
+function earnCraftPlan(who,cr){
+ const c=craftState(who);
+ const missing=Object.fromEntries(Object.entries(cr.mats)
+  .filter(([m,n])=>(c.mat[m]||0)<n).map(([m,n])=>[m,n-(c.mat[m]||0)]));
+ const buyCost=Object.entries(missing)
+  .filter(([m])=>m!=="wood"&&m!=="clay")
+  .reduce((t,[m,n])=>t+CRAFT_MATS[m].price*n,0);
+ const forage=Object.keys(missing).some(m=>m==="wood"||m==="clay");
+ const profit=stallPrice(cr.id)-buyCost-(who!=="pip"?4:0);
+ return{cr,missing,buyCost,forage,profit};}
+function bestEarnCraft(who){
+ const st=struggleState(who),reserve=st.food<=1?20:15;
+ // simple goods can be learned by necessity at Pip's stall, so a
+ // struggling villager is never locked out of earning by unlocks
+ const simple=["claypot","bow","yoyo","windchime","basket","frame"];
+ const plans=CRAFTS.filter(x=>craftInSeason(x)
+   &&(craftUnlocked(who,x.id)||simple.includes(x.id)))
+  .map(x=>earnCraftPlan(who,x))
+  .filter(pl=>pl.profit>=8
+   &&(pl.buyCost===0||(bizOpen("shop")
+     &&craftCoinsOf(who)-pl.buyCost>=reserve)))
+  .sort((a,b)=>(b.profit-b.buyCost*0.3)-(a.profit-a.buyCost*0.3));
+ return plans[0]||null;}
+function spareCraft(who){ // goods that can be sold without stripping keepsakes
+ const c=craftState(who);
+ const spares=CRAFTS.filter(cr=>{
+  const n=c.items[cr.id]||0;if(!n)return false;
+  const keep=(c.worn[cr.id]||cr.id==="kite"||cr.id==="basket")?1:0;
+  return n>keep;}).sort((a,b)=>stallPrice(b.id)-stallPrice(a.id));
+ return spares[0]||null;}
 function startCraftJob(force,opts={}){
  if(craftJob||tvGame||storyNight||bandPerf||birthdayParty)return false;
  if(isBedtime()||isWindDown())return false;
  const h=etParts().hour+etParts().minute/60;
- if(!force&&(h<8.5||h>19.5))return false;
+ if(opts.earn){if(h<7||h>20.5)return false;}
+ else if(!force&&(h<8.5||h>19.5))return false;
  // broken kite repair comes first — Pip's specialty
  let who=opts.who||null,cr=opts.craft?craftById(opts.craft):null,repair=false;
- if(!who){
+ if(!who&&!opts.earn){
   const broken=ALL_IDS.filter(id=>id!=="pip"&&craftState(id).brokenKite>0&&craftFree(id));
   if(broken.length&&craftFree("pip")){who=pick(broken);repair=true;cr=craftById("kite");}}
  if(!who){
@@ -772,33 +807,58 @@ function startCraftJob(force,opts={}){
   who=pick(free);}
  if(!craftFree(who)&&!force)return false;
  if(!repair&&!cr){
-  const c=craftState(who);
-  const pool=CRAFTS.filter(x=>craftInSeason(x)&&craftUnlocked(who,x.id)
-   &&(c.items[x.id]||0)<2&&!c.placed.some(p=>p.craft===x.id));
-  if(!pool.length)return false;
-  cr=pick(pool);}
+  if(opts.earn){const plan=bestEarnCraft(who);
+   if(!plan)return false;cr=plan.cr;}
+  else{const c=craftState(who);
+   const pool=CRAFTS.filter(x=>craftInSeason(x)&&craftUnlocked(who,x.id)
+    &&(c.items[x.id]||0)<2&&!c.placed.some(p=>p.craft===x.id));
+   if(!pool.length)return false;
+   cr=pick(pool);}}
  const c=craftState(who);
  const missing=repair?{}:Object.fromEntries(Object.entries(cr.mats)
   .filter(([m,n])=>(c.mat[m]||0)<n).map(([m,n])=>[m,n-(c.mat[m]||0)]));
  const cost=Object.entries(missing).reduce((t,[m,n])=>t+CRAFT_MATS[m].price*n,0);
+ const plan=earnCraftPlan(who,cr);
+ if(opts.earn&&!opts.sellItem&&plan.buyCost>0&&!bizOpen("shop"))
+  return false; // cannot finish it honestly until the Paw Shop opens
  craftJob={who,craft:cr.id,repair,stage:"mats",stageAt:now(),nextAt:0,
-  missing,cost,spoken:[],pipHelps:false,startedAt:now()};
+  missing,cost,spoken:[],pipHelps:false,startedAt:now(),
+  earn:!!opts.earn,sell:!!opts.earn||!!opts.sellItem,
+  reason:opts.reason||""};
  craftReserve(who);
- if(repair||!Object.keys(missing).length){
+ const earnLine=opts.earn
+  ?"Crafting a "+cr.name+" to sell — "+(opts.reason||"pulling out of the struggle")+" ✂️🪙":null;
+ if(opts.sellItem){
+  craftJob.stage="sell";
+  craftGo(who,sellStall().room,sellStall().spot,"sell craft");
+  charSay(who,"Selling my spare "+cr.name+" — coins for food and seeds! "+cr.icon+"🪙",3.6);}
+ else if(repair||!Object.keys(missing).length){
   craftJob.stage="stall";
   craftGo(who,"town",craftStall().spot,"craft stall");
   charSay(who,repair?"My kite's broken — Pip can fix it! 🪁"
-   :"Craft time! Making a "+cr.name+" "+cr.icon,3.6);}
- else if(craftCoinsOf(who)>=cost&&bizOpen("shop")){
-  craftGo(who,"shop",ROOMS.shop.spots.counter,"craft materials");
-  charSay(who,"I need materials for a "+cr.name+" "+cr.icon,3.6);}
- else{ // forage wood/clay in the park instead of buying
+   :earnLine||"Craft time! Making a "+cr.name+" "+cr.icon,3.6);}
+ else if(plan.forage){
+  // gather free wood/clay first; bought bits come after, at the shop
   craftJob.forage=true;
   craftGo(who,"park",[120,610],"forage craft materials");
-  charSay(who,"Gathering bits for a "+cr.name+" "+cr.icon,3.6);}
+  charSay(who,earnLine||"Gathering bits for a "+cr.name+" "+cr.icon,3.6);}
+ else if(craftCoinsOf(who)>=cost&&bizOpen("shop")){
+  craftGo(who,"shop",ROOMS.shop.spots.counter,"craft materials");
+  charSay(who,earnLine||"I need materials for a "+cr.name+" "+cr.icon,3.6);}
+ else{craftRelease(who);craftJob=null;return false;}
+ if(opts.earn&&!craftUnlocked(who,cr.id)){
+  S.craftUnlocks[who].push(cr.id);
+  logAct(who,"craft-unlock",MEM_NAMES[who]+" learned to craft a "
+   +cr.name+" "+cr.icon+" out of necessity",720);}
+ if(opts.earn)logAct(who,"craft-earn",MEM_NAMES[who]
+  +(opts.sellItem?" took a spare "+cr.name+" to sell"
+    :" started crafting a "+cr.name+" to sell")
+  +" ("+(opts.reason||"struggling")+") ✂️🪙",240);
  return true;}
 function craftFinishUse(job){
  const{who}=job,cr=craftById(job.craft),c=craftState(who);
+ if(job.sell){job.stage="sell";job.stageAt=now();
+  craftGo(who,sellStall().room,sellStall().spot,"sell craft");return;}
  const dup=(c.items[cr.id]||0)>1||c.placed.some(p=>p.craft===cr.id);
  const roll=Math.random();
  if(cr.kind==="wear"){craftWear(who,cr);
@@ -836,19 +896,32 @@ function craftTick(dt){
    const spot=job.forage?[120,610]:ROOMS.shop.spots.counter;
    if(craftArrived(who,room,spot,64)||now()-job.stageAt>100000){
     const c=craftState(who);
-    if(job.forage){ // gathered wood/clay; the rest bought if affordable
-     for(const[m,n]of Object.entries(job.missing)){
+    if(job.forage){ // gathered wood/clay for real in the park
+     for(const[m,n]of Object.entries(job.missing))
       if(m==="wood"||m==="clay")c.mat[m]=(c.mat[m]||0)+n;
-      else if(craftCoinsOf(who)>=CRAFT_MATS[m].price*n){
-       spendCoins(who,CRAFT_MATS[m].price*n,"Craft materials");
-       if(who!=="bramble")earnCoins("bramble",CRAFT_MATS[m].price*n,"Craft material sale");
-       c.mat[m]=(c.mat[m]||0)+n;}}
-     charSay(who,"Found what I need! "+cr.icon,3.2);}
-    else{spendCoins(who,job.cost,"Craft materials for "+cr.name);
-     if(who!=="bramble")earnCoins("bramble",job.cost,"Craft material sale to "+MEM_NAMES[who]);
-     for(const[m,n]of Object.entries(job.missing))c.mat[m]=(c.mat[m]||0)+n;
-     if(isConscious("bramble")&&actorPos("bramble").room==="shop")
-      charSay("bramble","Fine materials! Happy crafting! 🦊",3.2);}
+     const rest=earnCraftPlan(who,cr);
+     craftUnlockCheck(who);save();
+     if(!Object.keys(rest.missing).length){
+      charSay(who,"Found what I need! "+cr.icon,3.2);
+      job.stage="stall";job.stageAt=now();
+      craftGo(who,"town",craftStall().spot,"craft stall");}
+     else if(bizOpen("shop")&&craftCoinsOf(who)>=rest.buyCost){
+      job.missing=rest.missing;job.cost=rest.buyCost;job.forage=false;
+      job.stageAt=now();
+      charSay(who,"Gathered the free bits — now the shop bits. "+cr.icon,3.2);
+      craftGo(who,"shop",ROOMS.shop.spots.counter,"craft materials");}
+     else{charSay(who,"Still missing bits for the "+cr.name+"… later. "+cr.icon,3.4);
+      logAct(who,"craft-wait",MEM_NAMES[who]+" gathered materials but still needs shop bits for a "+cr.name+" "+cr.icon,360);
+      craftRelease(who);craftJob=null;save();}
+     return;}
+    if(craftCoinsOf(who)<job.cost||!bizOpen("shop")){
+     charSay(who,"Can't get the materials right now… "+cr.icon,3.4);
+     craftRelease(who);craftJob=null;return;}
+    spendCoins(who,job.cost,"Craft materials for "+cr.name);
+    if(who!=="bramble")earnCoins("bramble",job.cost,"Craft material sale to "+MEM_NAMES[who]);
+    for(const[m,n]of Object.entries(job.missing))c.mat[m]=(c.mat[m]||0)+n;
+    if(isConscious("bramble")&&actorPos("bramble").room==="shop")
+     charSay("bramble","Fine materials! Happy crafting! 🦊",3.2);
     craftUnlockCheck(who);save();
     job.stage="stall";job.stageAt=now();
     craftGo(who,"town",craftStall().spot,"craft stall");}
@@ -887,6 +960,10 @@ function craftTick(dt){
     if(isConscious("pip"))charSay("pip","Good as new! Mind the trees! 🐦",3.4);
     logAct(who,"kite-repair",MEM_NAMES[who]+"'s kite was repaired at Pip's craft stall 🪁",360,["pip",who]);}
    else{
+    if(!Object.entries(cr.mats).every(([m,n])=>(c.mat[m]||0)>=n)){
+     charSay(who,"I'm missing materials for the "+cr.name+"… "+cr.icon,3.4);
+     craftRelease(who);if(job.pipHelps)craftRelease("pip");
+     craftJob=null;save();return;}
     for(const[m,n]of Object.entries(cr.mats))
      c.mat[m]=Math.max(0,(c.mat[m]||0)-n);
     c.items[cr.id]=(c.items[cr.id]||0)+1;c.made++;
@@ -943,12 +1020,29 @@ function craftTick(dt){
      ghStockAdd(who,price,1,"Sold handmade "+cr.name+" at Town Sell Stall");
      charSay(who,"Sold my "+cr.name+" — Greenhaven pays by 6 AM! 🪙",3.6);
      logAct(who,"craft-sell",MEM_NAMES[who]+" sold a handmade "+cr.name
-      +" "+cr.icon+" at the Town Sell Stall",360);}
+      +" "+cr.icon+" at the Town Sell Stall for 🪙"+price
+      +(job.earn?" — crafting for coin while "+(job.reason||"struggling"):""),360);}
     job.stage="done";craftRelease(who);
     if(job.pipHelps)craftRelease("pip");craftJob=null;save();updateHUD();}
    return;}
   return;}
- craftCheckT-=dt;if(craftCheckT>0)return;craftCheckT=45;
+ craftCheckT-=dt;if(craftCheckT>0)return;craftCheckT=20;
+ const struggling=ALL_IDS.map(id=>struggleState(id))
+  .filter(st=>st.score>=45&&craftFree(st.id))
+  .sort((a,b)=>b.score-a.score);
+ if(struggling.length){
+  const st=struggling[0];
+  const spare=spareCraft(st.id);
+  if(spare){startCraftJob(false,{who:st.id,craft:spare.id,earn:true,
+    sellItem:true,reason:struggleReasonText(st)});return;}
+  // fishing is first choice; craft when the cap/weather/time says so,
+  // or sometimes alongside it so both coin paths run the same day
+  const fishDone=fishToday(st.id)>=fishDailyCap(st.id)
+   ||!fishTempOK(st.id)||fishingBlocked();
+  if(fishDone||Math.random()<0.4)
+   startCraftJob(false,{who:st.id,earn:true,
+     reason:struggleReasonText(st)});
+  return;}
  if(Math.random()<0.55)startCraftJob(false);}
 /* kite flying in the park on windy days (real Clinton wind) */
 const windyNow=()=>(WX.wind||0)>=8&&!isRaining()&&!isStorm();
@@ -2158,10 +2252,13 @@ const FISH_LINES={
  penny:["Bites tallied, patience budgeted. Hoo. 🦉","The pond keeps excellent books."],
  juniper:["Every cast is a new page. 📚🎣","Stories swim here. I can tell."]};
 let fishNextAt=now()+rnd(8,20)*60e3;
-function startFishing(id,spot,partner){
- const a=actorOf(id),mins=rnd(14,26);
- a.fishing={until:now()+mins*60e3,nextBite:now()+biteWaitMs(),
-  spot,partner:partner||null,castAt:0};
+function startFishing(id,spot,partner,opts={}){
+ const a=actorOf(id),st=struggleState(id);
+ const earn=!!opts.earn||st.score>=45;
+ const mins=earn?(st.score>=70?rnd(38,50):rnd(30,42)):rnd(14,26);
+ a.fishing={until:now()+mins*60e3,nextBite:now()+biteWaitMs(id),
+  spot,partner:partner||null,castAt:0,mode:earn?"earn":"casual",
+  score:st.score,reason:struggleReasonText(st)};
  a.activityUntil=a.fishing.until;
  const arrive=()=>{if(!a.fishing)return;
   if(fishingBlocked()){endFishing(id);return;}
@@ -2172,10 +2269,17 @@ function startFishing(id,spot,partner){
     if(id==="chu")say(l,3.2);else npcSay(id,l,3.2);}return;}
   a.fishing.castAt=now();a.fishing.pose="bait";a.fishing.poseAt=now();
   setTimeout(()=>{if(a.fishing&&a.fishing.pose==="bait"&&fishingAtPond(id)){
-   a.fishing.pose="cast";a.fishing.poseAt=now();a.fishing.nextBite=now()+biteWaitMs();sfx("cast","park");}},4200);
-  if(id==="chu")say(pick(FISH_LINES.chu),3.4);
-  else npcSay(id,pick(FISH_LINES[id]),3.4);
-  logAct(id,"fishing",CHARNAME[id]+" went fishing at Paw Park pond 🎣",360,
+   a.fishing.pose="cast";a.fishing.poseAt=now();a.fishing.nextBite=now()+biteWaitMs(id);sfx("cast","park");}},4200);
+  const line=earn?pick([
+    "Fishing for coin — "+struggleReasonText(st)+". We pull through! 🎣🪙",
+    "Garden's struggling, so the pond pays today. Fishing for coin! 🎣🪙",
+    "Food's tight — fish for the stall, then seeds. Let's go! 🎣🌱"])
+   :pick(FISH_LINES[id]);
+  if(id==="chu")say(line,3.6);else npcSay(id,line,3.6);
+  logAct(id,earn?"fish-earn":"fishing",CHARNAME[id]
+   +(earn?" went fishing for coin ("+struggleReasonText(st)
+     +") to pull out of the struggle 🎣🪙"
+     :" went fishing at Paw Park pond 🎣"),360,
    partner?[id,partner]:undefined);};
  if(id==="chu")chuGo("park",[spot[0],spot[1]],arrive,{purpose:"fishing"});
  else{const st=npcState[id];
@@ -2198,10 +2302,75 @@ function reconcileFishItems(id){ // trim item list if fish left another way (coo
   for(let i=items.length-1;i>=0&&items.filter(x=>x.id===f.id).length>have;i--)
    if(items[i].id===f.id)items.splice(i,1);}
  return items;}
-/* catch limit: max 5 fish per character per Eastern day (nick) */
+/* catch limit per Eastern day (nick): 5 normally, raised while a
+   villager is struggling so fishing can actually pull them out —
+   8 struggling, 10 severe (food shortage / garden struggle /
+   low coins / repeated struggle memories). */
 function fishToday(id){
  if(!S.fishDay||S.fishDay.day!==etDay())S.fishDay={day:etDay(),counts:{}};
  return S.fishDay.counts[id]||0;}
+/* Struggle-driven earning (nick, Dec 17): food shortage, a garden
+   that is not producing, low coins and repeated struggle memories
+   in the needs diary all push a villager to earn their way out —
+   fishing first, crafting for the stall, selling goods, then
+   buying seeds and growing again. One shared score drives the
+   fishing cap, the earning scheduler, crafting and seed trips. */
+function edibleStock(id){
+ let n=0;
+ for(const f of FOODS)n+=totalCount(id,"food",f.id);
+ for(const r of RECIPES)n+=totalCount(id,"products",r.id);
+ for(const pl of ALLPLANTS)if(pl.kind==="crop")n+=totalCount(id,"produce",pl.id);
+ for(const f of FORAGE)if(f.id!=="coffeebeans")n+=totalCount(id,"produce",f.id);
+ for(const f of FISH)n+=totalCount(id,"produce",f.id);
+ return n;}
+function struggleState(id){
+ const coins=coinsOf(id),pending=ghPending(id),wallet=coins+pending;
+ const food=edibleStock(id);
+ const hunger=id==="chu"?S.needs.hunger:ensureVillagerNeeds(S.villagers[id]).hunger;
+ const plots=id==="chu"?S.plots:S.villagers[id].plots;
+ const planted=plots.filter(pl=>pl&&!pl.withered).length;
+ const empty=plots.filter(pl=>!pl).length;
+ const withered=plots.filter(pl=>pl&&pl.withered).length;
+ const dry=plots.filter(pl=>pl&&!pl.withered&&(pl.moisture??100)<35).length;
+ const mature=plots.filter(pl=>pl&&!pl.withered&&growthStage(pl)>=3).length;
+ const seedBag=id==="chu"?(S.inv.seeds||{}):(S.villagers[id].seeds||{});
+ const seeds=seasonalPlants().reduce((t,pl)=>t+(seedBag[pl.id]||0),0);
+ let score=0;const reasons=[];
+ if(wallet<25){score+=38;reasons.push("very low coins");}
+ else if(wallet<50){score+=30;reasons.push("low coins");}
+ else if(wallet<80){score+=18;reasons.push("coins getting low");}
+ else if(wallet<120){score+=8;}
+ if(food<=0){score+=30;reasons.push("no food stored");}
+ else if(food<=2){score+=22;reasons.push("food shortage");}
+ else if(food<=5){score+=12;reasons.push("food running low");}
+ else if(food<=8){score+=5;}
+ if(hunger<=25){score+=16;reasons.push("hungry");}
+ else if(hunger<=40){score+=9;reasons.push("getting hungry");}
+ if(planted===0){score+=24;reasons.push("garden not growing");}
+ else if(planted<=2){score+=14;reasons.push("garden struggling");}
+ else if(empty>=Math.ceil(plots.length/2)){score+=7;reasons.push("many empty plots");}
+ if(withered){score+=Math.min(12,withered*6);reasons.push("withered crops");}
+ if(dry>=3){score+=8;reasons.push("dry garden");}
+ if(empty>0&&seeds===0){score+=8;reasons.push("no seeds to replant");}
+ try{const diary=diaryStruggles().filter(x=>
+   x.key.endsWith(":"+id)||(id==="chu"&&x.key==="noFood:chu")
+   ||x.key==="bakeryEmpty");
+  if(diary.length){score+=Math.min(18,diary.length*6);
+   reasons.push("repeated struggle memories");}}catch(e){}
+ score=Math.min(100,score);
+ return{id,score,level:score>=70?"severe":score>=45?"struggling":"ok",
+  reasons:[...new Set(reasons)],coins,pending,wallet,food,hunger,
+  plots:plots.length,planted,empty,withered,dry,mature,seeds};}
+const fishDailyCap=id=>{const sc=struggleState(id).score;
+ return sc>=70?10:sc>=45?8:5;};
+function fishTempOK(id){
+ const t=WX.temp;if(t==null)return true;
+ if(t>40)return true;
+ const sc=struggleState(id).score;
+ if(sc>=70)return t>=20&&!(pondSkinIce()&&pondIceThick()>=0.55);
+ if(sc>=45)return t>=28&&pondIceThick()<0.55;
+ return false;}
+const struggleReasonText=st=>st.reasons.slice(0,3).join(", ")||"low coins";
 function fishCatch(id){
  const a=actorOf(id),f=rollFish(a.fishing?.bait==="fancy");
  if(a.fishing){a.fishing.pose="catch";a.fishing.poseAt=now();}
@@ -2225,7 +2394,9 @@ function fishCatch(id){
   :"Caught a "+f.name+"! "+lb+" lb — worth ~"+value+" coins at the stall 🎣";
  if(id==="chu")say(line,3.8);else npcSay(id,line,3.8);
  logAct(id,"catch-"+f.id,CHARNAME[id]+" caught a "+lb+" lb "+f.name
-  +(f.rare?" ✨":"")+" at the pond 🎣"
+  +(f.rare?" ✨":"")+" at the pond 🎣 ("+(fishToday(id)+1)+"/"
+  +fishDailyCap(id)+" today"
+  +(a.fishing&&a.fishing.mode==="earn"?" — fishing for coin":"")+")"
   +(isFullMoon()&&isNightNow()?" under the full moon 🌕"
     :isRaining()?" in the rain 🌧️":""),f.rare?0:180,
   partner?[id,partner]:undefined);
@@ -2233,13 +2404,14 @@ function fishCatch(id){
   +" caught the town's first fish — a "+f.name+"! 🎣💙",0);
  if(id==="chu")gainHappy(f.rare?8:4);
  fishToday(id);S.fishDay.counts[id]=(S.fishDay.counts[id]||0)+1; // init day bucket first
- if(S.fishDay.counts[id]>=5&&a.fishing){
+ const cap=fishDailyCap(id);
+ if(S.fishDay.counts[id]>=cap&&a.fishing){
   endFishing(id); // catch already counted; no refund, no ghost line
   setTimeout(()=>{if(isConscious(id)){
-   const l="That's my five for today! 🎣💙";
+   const l="That's my "+cap+" for today! 🎣💙";
    if(id==="chu")say(l,3.6);else npcSay(id,l,3.6);}},4200);
   logAct(id,"fish-limit",CHARNAME[id]
-   +" caught their five fish for today 🎣",720);}
+   +" caught their "+cap+" fish for today 🎣",720);}
  save();}
 function fishingTick(){
  pondIceTick();
@@ -2276,35 +2448,49 @@ function fishingTick(){
    if(!F.bait){endFishing(id);
     if(isConscious(id)){const l="Out of bait — that's fishing done. 🪱";
      if(id==="chu")say(l,3.2);else npcSay(id,l,3.2);}continue;}
-   F.pose="cast";F.poseAt=now();F.castAt=now();F.nextBite=now()+biteWaitMs();
+   F.pose="cast";F.poseAt=now();F.castAt=now();F.nextBite=now()+biteWaitMs(id);
    sfx("cast","park");}
   else if(!F.recastAt&&F.pose==="wait"
    &&now()>=F.nextBite){ // bite! bobber dips under first (nick, Dec 14)
    F.willCatch=true; // guaranteed: one bait, one fish (nick)
    F.pose="bite";F.poseAt=now();}}
  if(now()<fishNextAt||isBedtime())return;
- fishNextAt=now()+rnd(22,48)*60e3;
+ const states=ALL_IDS.map(id=>struggleState(id));
+ const worst=Math.max(...states.map(x=>x.score));
+ fishNextAt=now()+(worst>=70?rnd(6,12):worst>=45?rnd(10,20)
+   :rnd(22,48))*60e3;
  const h=etParts().hour;if(h<6||h>=21)return;
- if(WX.temp!=null&&WX.temp<=40)return; // too cold: nobody chooses to fish
- if(WX.temp!=null&&WX.temp<=50&&Math.random()>0.12)return; // rare stubborn try
  const free=ALL_IDS.filter(id=>isConscious(id)&&!onDuty(id)
   &&!committed(id)&&!actorOf(id).travel&&!actorOf(id).fishing
   &&!(bandPerf&&(bandPerf.performers.includes(id)
     ||bandPerf.audience.includes(id)))
-  &&actorOf(id).room!=="ar"&&fishToday(id)<5);
+  &&actorOf(id).room!=="ar"&&fishToday(id)<fishDailyCap(id)
+  &&fishTempOK(id)
+  // casual cold reluctance stays; struggling villagers push through
+  &&(struggleState(id).score>=45||WX.temp==null||WX.temp>50
+     ||Math.random()<0.12));
  if(!free.length)return;
  const spots=freeFishSpots();
  if(!spots.length)return;
- const first=pick(free);
+ const byStruggle=[...free].sort((x,y)=>
+   struggleState(y).score-struggleState(x).score);
+ const first=struggleState(byStruggle[0]).score>=45?byStruggle[0]:pick(free);
  let partner=null;
- if(free.length>1&&spots.length>1&&Math.random()<0.55){
-  partner=free.filter(id=>id!==first)
+ if(free.length>1&&spots.length>1){
+  const second=byStruggle.find(id=>id!==first);
+  if(second&&struggleState(second).score>=45)partner=second;
+  else if(Math.random()<0.55)partner=free.filter(id=>id!==first)
    .sort((x,y)=>bondScore(first,y)-bondScore(first,x))[0];}
  ensureBait(first,()=>{if(!fishingBlocked()&&isConscious(first)
-   &&!committed(first))startFishing(first,spots[0],partner);});
+   &&!committed(first)&&fishToday(first)<fishDailyCap(first)
+   &&fishTempOK(first))
+   startFishing(first,spots[0],partner,
+     {earn:struggleState(first).score>=45});});
  if(partner)ensureBait(partner,()=>{if(!fishingBlocked()
-   &&isConscious(partner)&&!committed(partner))
-   startFishing(partner,spots[1],first);});}
+   &&isConscious(partner)&&!committed(partner)
+   &&fishToday(partner)<fishDailyCap(partner)&&fishTempOK(partner))
+   startFishing(partner,spots[1],first,
+     {earn:struggleState(partner).score>=45});});}
 /* Rod-tip anchors in sprite-canvas px (480 canvas, feet anchor
    240/465), measured per character/pose from the v1.35.30
    side-profile sprites, so the ONE code-drawn line starts exactly
@@ -2415,12 +2601,16 @@ const isFullMoon=(at=now())=>Math.abs(moonAge(at)-14.77)<=1.5;
 const isNightNow=()=>{const h=etParts().hour;return h>=19||h<6;};
 /* bite wait windows (nick): base 3-7m, rain 1-5m,
    full-moon night 1-3m, full moon + rain 0.5-1.5m */
-function biteWaitMs(){
+function biteWaitMs(id){
  const rain=isRaining(),fm=isFullMoon()&&isNightNow();
+ const t=WX.temp,earn=id&&actorOf(id)&&actorOf(id).fishing
+   &&actorOf(id).fishing.mode==="earn";
+ if(t!=null&&t<=32)return rnd(5,9)*60e3; // cold water: slow nibbles
+ if(t!=null&&t<=40)return rain?rnd(3,6)*60e3:rnd(4,7)*60e3;
  if(fm&&rain)return rnd(0.5,1.5)*60e3;
  if(fm)return rnd(1,3)*60e3;
- if(rain)return rnd(1,5)*60e3;
- return rnd(3,7)*60e3;}
+ if(rain)return earn?rnd(1,3)*60e3:rnd(1,5)*60e3;
+ return earn?rnd(2,4)*60e3:rnd(3,7)*60e3;}
 function biteChance(){
  const t=WX.temp;
  if(pondIceThick()>=0.55||(t!=null&&t<=32))return 0;
@@ -2468,7 +2658,8 @@ function buyBait(id,fancy){
 function ensureBait(id,done){
  if(baitTotal(id)>=4){done&&done();return;}
  const coins=id==="chu"?S.coins:S.villagers[id].coins;
- if(coins>=42&&bizOpen("shop")&&Math.random()<0.45){
+ if(coins>=42&&struggleState(id).score<45&&bizOpen("shop")
+    &&Math.random()<0.45){
   if(buyBait(id,Math.random()<0.35)){done&&done();return;}}
  digWorms(id,done);}
 function snowState(){
@@ -3025,9 +3216,11 @@ function libraryTick(dt){ // rentals 8-4; reading nook visits any waking hour
    &&libraryNeed(n.id));
  if(cand.length){const npc=pick(cand);
    if(npcLibraryTrip(npc))careMark(npc.id+"-library",6*3600);}}
-/* pick a basket of surplus: keep a small reserve unless coins are low */
+/* pick a basket of surplus. While struggling, selling goods must
+   never strip the household's last meals: keep 3 edible items in
+   reserve and sell flowers/coffee/fish/surplus first (nick Dec 17). */
 function planBasket(who,produce,products,coins){
- const keep=(coins+ghPending(who))<50?0:1,items=[];
+ const st=struggleState(who),items=[];
  const add=(id,n,kind)=>{for(let i=0;i<n&&items.length<8;i++){
    const fv=fishById(id)?(fishValsOf(who)[id]||[])[items.filter(x=>x.id===id).length]:null;
    const isFish=!!fishById(id); // fish: Town Sell Stall only (nick)
@@ -3037,11 +3230,29 @@ function planBasket(who,produce,products,coins){
  const merged=(bag,kind)=>{const o={...(bag||{})};
    for(const l of fridgeItems(who))if(l.kind===kind)
      o[l.id]=(o[l.id]||0)+l.qty;return o;};
- for(const[id,n]of Object.entries(merged(products,"products")))
+ if(st.score>=45){
+  let edibleLeft=st.food;const reserve=st.hunger<=40?3:1;
+  const isEdible=(id,kind)=>kind==="products"||!!fishById(id)
+    ||(plantById(id)&&plantById(id).kind==="crop")
+    ||["wildberry","honey"].includes(id);
+  const entries=[
+   ...Object.entries(merged(produce,"produce")).map(([id,n])=>({id,n,kind:"produce"})),
+   ...Object.entries(merged(products,"products")).map(([id,n])=>({id,n,kind:"products"}))];
+  const rank=e=>!isEdible(e.id,e.kind)?0:fishById(e.id)?1
+    :e.kind==="produce"?2:3; // meals are kept longest
+  entries.sort((a,b)=>rank(a)-rank(b));
+  for(const e of entries){
+   let sell=e.n;
+   if(isEdible(e.id,e.kind))sell=Math.min(sell,Math.max(0,edibleLeft-reserve));
+   if(sell>0){add(e.id,sell,e.kind);
+    if(isEdible(e.id,e.kind))edibleLeft-=sell;}}
+ }else{
+  const keep=(coins+ghPending(who))<50?0:1;
+  for(const[id,n]of Object.entries(merged(products,"products")))
    if(n>keep)add(id,n-keep,"products");
- for(const[id,n]of Object.entries(merged(produce,"produce"))){
+  for(const[id,n]of Object.entries(merged(produce,"produce"))){
    const k=fishById(id)?0:keep; // fish never held back: all go to stall
-   if(n>k)add(id,n-k,"produce");}
+   if(n>k)add(id,n-k,"produce");}}
  items.sort((a,b)=>b.price-a.price);
  return items.slice(0,8);}
 const basketValue=items=>items.reduce((t,i)=>t+i.price,0);
@@ -3083,10 +3294,12 @@ function sellSurplus(targetCoins){ // stall goods -> Greenhaven pending (paid 6 
  // target counts wallet + incoming so she never over-sells waiting for the truck
  let guard=0;
  while(S.coins+ghPending("chu")<targetCoins&&guard++<60){
-   const pid=RECIPES.map(r=>r.id).find(k=>totalCount("chu","products",k)>1)||
-     RECIPES.map(r=>r.id).find(k=>totalCount("chu","products",k)>0);
+   const foodLeft=edibleStock("chu");
+   const pid=foodLeft>3?(RECIPES.map(r=>r.id).find(k=>totalCount("chu","products",k)>1)||
+     RECIPES.map(r=>r.id).find(k=>totalCount("chu","products",k)>0)):null;
    const gid=[...ALLPLANTS,...FORAGE].map(p=>p.id)
-     .find(k=>totalCount("chu","produce",k)>0&&!fishById(k)); // fish only sell in person at the stall
+     .find(k=>totalCount("chu","produce",k)>0&&!fishById(k)
+       &&(foodLeft>3||plantById(k).kind==="flower"||k==="coffeebeans")); // fish only sell in person at the stall
    if(pid){consumeItem("chu","products",pid,1);ghStockAdd("chu",stallPrice(pid),1,"Sold "+recipeById(pid).name+" at Town Sell Stall");S.counts.sell++;}
    else if(gid){consumeItem("chu","produce",gid,1);ghStockAdd("chu",stallPrice(gid),1,"Sold "+plantById(gid).name+" at Town Sell Stall");S.counts.sell++;}
    else break;}
@@ -3150,8 +3363,10 @@ function scriptedGarden(days,at=now()){ // offline: water x2/day, harvest, retil
      // best profit-per-day crop she can afford (keeps a food float)
      const pool=seasonalPlants().filter(pl=>pl.kind==="crop")
        .sort((a,b)=>(b.sell-b.seed)/b.days-(a.sell-a.seed)/a.days);
-     const pl=pool.find(pl=>S.coins>=pl.seed+100)||pool[pool.length-1];
-     if(pl&&S.coins>=pl.seed+100){spendCoins("chu",pl.seed,"Bought "+pl.name+" seeds");seedId=pl.id;}
+     const float=struggleState("chu").score>=45?20:100;
+     const pl=pool.find(pl=>S.coins>=pl.seed+float)||pool[pool.length-1];
+     if(pl&&S.coins>=pl.seed+float){spendCoins("chu",pl.seed,"Bought "+pl.name+" seeds");
+       earnCoins("bramble",pl.seed,"Seed sale to Chuchee");seedId=pl.id;}
      else break;}
    else S.inv.seeds[seedId]--;
    S.plots[i]={id:seedId,plantedAt:at,moisture:100,notified:false,
@@ -9696,14 +9911,15 @@ const SUGGESTIONS={
   yes:["Watering time! Drink up, little plants! 💧🌱","Okay! Twice a day keeps them growing! 💧"],
   no:["They’re still damp… later? 💧🥺","Five more minutes… the plants understand. 💙"],
   run:()=>{busy(4);actWater();}},
- fishing:{label:"🎣 Suggest fishing",need:()=>fishingBlocked()||(WX.temp!=null&&WX.temp<=40)||fishToday("chu")>=5?5:55,
+ fishing:{label:"🎣 Suggest fishing",need:()=>fishingBlocked()||!fishTempOK("chu")||fishToday("chu")>=fishDailyCap("chu")?5:(struggleState("chu").score>=45?90:55),
   yes:["Fishing! Pond time! 🎣💙","Yes! Rod, pond, quiet heart. 🎣"],
   no:["Not right now… the fish can wait. 🥺","Five more minutes, then maybe. 💙"],
-  run:()=>{if(fishToday("chu")>=5){say("That's my five for today! 🎣💙",3.2);return;}
+  run:()=>{const cap=fishDailyCap("chu");
+   if(fishToday("chu")>=cap){say("That's my "+cap+" for today! 🎣💙",3.2);return;}
    if(pondFrozenNow()){say("The pond's frozen over! ❄️🎣",3.2);return;}
-   if(WX.temp!=null&&WX.temp<=40){say("Too cold, fish aren't biting. 🥶",3.2);return;}
+   if(!fishTempOK("chu")){say("Too cold, fish aren't biting. 🥶",3.2);return;}
    if(fishingBlocked()){say("Not good fishing weather… 🎣🥺",3);return;}
-   busy(4);ensureBait("chu",()=>{const sp=freeFishSpots()[0];if(sp)startFishing("chu",sp,null);});}},
+   busy(4);ensureBait("chu",()=>{const sp=freeFishSpots()[0];if(sp)startFishing("chu",sp,null,{earn:struggleState("chu").score>=45});});}},
  cook:{label:"🧑‍🍳 Suggest cooking",need:()=>RECIPES.some(r=>canBake(r))?60:5,
   yes:["Cooking! Stir stir stir! ♨️💙","Yes! Something yummy coming up! 🧁"],
   no:["No ingredients ready… shop later? 🥺","Five more minutes, chef is resting. 💙"],
@@ -10265,8 +10481,11 @@ function villagerTendDay(id,at=now()){const v=S.villagers[id];
    if(pl&&growthStage(pl,at)>=3){ // harvest into produce; sold later at the Town Sell Stall
      v.produce[pl.id]=(v.produce[pl.id]||0)+1;did.harvest++;
      pl=null;v.plots[i]=null;}
-   if(!pl){const pool=seasonalPlants();const plant=pick(pool);
-     if(v.coins>=plant.seed){spendCoins(id,plant.seed,"Bought "+plant.name+" seeds");
+   if(!pl){const stg=struggleState(id);
+     const plant=stg.score>=45?bestSeedPlant():pick(seasonalPlants());
+     const reserve=stg.score>=45?15:0;
+     if(v.coins>=plant.seed+reserve){spendCoins(id,plant.seed,"Bought "+plant.name+" seeds");
+       if(id!=="bramble")earnCoins("bramble",plant.seed,"Seed sale to "+MEM_NAMES[id]);
        did.plant++;v.plots[i]={id:plant.id,plantedAt:at,moisture:100,notified:true,
          waterDay:etDay(),waterCount:2,dryPenalty:0};}}
    else{ensureWaterDay(pl);pl.waterCount=2;pl.moisture=100;}} // both waterings done
@@ -11784,6 +12003,11 @@ function townBriefing(aId,bId){
    text+="No repeated struggles lately, so ideas can be joyful. "+
      [JOY_HOOKS[aId],JOY_HOOKS[bId]].filter(Boolean).join("; ")+
      (ev?". Coming up: "+ev:"")+". ";}
+ try{const cur=[aId,bId].map(id=>struggleState(id))
+   .filter(st=>st.score>=45);
+  if(cur.length)text+="Right now "+cur.map(st=>CHARNAME[st.id]
+   +" is struggling ("+struggleReasonText(st)+")").join("; ")
+   +". Their plan is real and already happening: fish for coin at the pond, craft goods for the Town Sell Stall, sell surplus, then buy seeds and grow again. Talk about pulling through that way. ";}catch(e){}
  text+="Greenhaven is a distant town they trade with but can never visit: goods left at the Town Sell Stall are picked up by the Greenhaven truck at about midnight and paid into bank accounts, then wallets, by 6 AM. Never invent other place names, orders, letters or suppliers. ";
  try{const tl=tvState().last;
   if(tl&&Date.now()-tl.at<3*864e5&&(tl.host===aId||tl.host===bId||tl.partner===aId||tl.partner===bId))
@@ -13058,15 +13282,24 @@ function gardenAuto(){
    const acct=dailyAccount("chu");
    const pool=seasonalPlants().filter(pl=>pl.kind==="crop")
      .sort((a,b)=>(b.sell-b.seed)/b.days-(a.sell-a.seed)/a.days);
-   const pl=pool.find(pl=>acct.coins>=pl.seed+100);
+   // struggling: the 100-coin float would block replanting forever,
+   // so keep only a food reserve and put coins back into the garden
+   const st=struggleState("chu");
+   const float=st.score>=70?15:st.score>=45?25:100;
+   const pl=pool.find(pl=>acct.coins>=pl.seed+float);
    acct.affordableSeed=pl?pl.id:null;save();
    if(!pl){if(careDue("seedshop"))careMark("seedshop",3600);}
    else if(bizCustomerEntry("shop")&&careDue("seedshop")){
-     careMark("seedshop",3600);
-     shopTrip("Empty plots — I have to buy seeds! 🌱🛒",()=>{
-       sellSurplus(pl.seed+100);
+     careMark("seedshop",st.score>=45?1800:3600);
+     const want=Math.min(S.plots.filter(x=>!x).length,st.score>=45?6:4);
+     shopTrip(st.score>=45
+       ?"Earned coins go to seeds — garden grows us out! 🌱🛒"
+       :"Empty plots — I have to buy seeds! 🌱🛒",()=>{
+       sellSurplus(pl.seed+float);
        let bought=0;
-       while(S.coins>=pl.seed+100&&bought<4){spendCoins("chu",pl.seed,"Bought "+pl.name+" seeds");
+       while(S.coins>=pl.seed+float&&bought<want){
+         spendCoins("chu",pl.seed,"Bought "+pl.name+" seeds");
+         earnCoins("bramble",pl.seed,"Seed sale to Chuchee");
          S.inv.seeds[pl.id]=(S.inv.seeds[pl.id]||0)+1;bought++;}
        if(bought){say("Bramble: "+pl.icon+" "+pl.name+" seeds ×"+bought+"! 🌱");
          log("Chu bought "+pl.name+" seeds ×"+bought);}
@@ -13632,12 +13865,18 @@ function shoppingTick(dt){
    const v=S.villagers[npc.id],st=npcState[npc.id];
    if(onDuty(npc.id)||!isConscious(npc.id)||committed(npc.id)||st.travel)continue;
    const empty=v.plots.filter(pl=>!pl).length;
+   const stg=struggleState(npc.id);
    if(empty>=2)dailyAccount(npc.id);
-   if(empty>=2&&bizCustomerEntry("shop")&&S.shopDay[npc.id+"-seeds"]!==today){
-     const plant=pick(seasonalPlants());
-     const count=Math.min(empty,4);
-     const price=plant.seed*count,b=shopBudget(npc.id);
-     if(v.coins-price>=40){S.shopDay[npc.id+"-seeds"]=today;
+   const seedDue=stg.score>=45?careDue(npc.id+"-seed-struggle")
+     :S.shopDay[npc.id+"-seeds"]!==today;
+   if(empty>=(stg.score>=45?1:2)&&bizCustomerEntry("shop")&&seedDue){
+     const plant=stg.score>=45?bestSeedPlant():pick(seasonalPlants());
+     const reserve=stg.score>=45?(stg.food<=1?20:15):40;
+     const count=Math.min(empty,stg.score>=45?6:4,
+       Math.floor((v.coins-reserve)/plant.seed));
+     if(count>=1){const price=plant.seed*count;
+       if(stg.score>=45)careMark(npc.id+"-seed-struggle",2*3600);
+       else S.shopDay[npc.id+"-seeds"]=today;
        if(shopTripFor(npc.id,{keeper:"bramble",kind:"seeds",plant,count,
          name:plant.name+" Seeds ×"+count,icon:"🌱",price}))return;}}
    // bait restock trip when low and comfortably able
@@ -13673,92 +13912,159 @@ function shoppingTick(dt){
  const id=pick(cand),want=pickWant(id);
  if(want){S.shopDay[id]=today;shopTripFor(id,want);}}
 
-/* ---------- low-coin priority (nick, Dec 14) ----------
-   Under 50 coins, rebuilding coins comes first (villagers + Chu):
-   sell what's in the basket, else fish (dig free worms if bait
-   money is tight), sell the catch at the stall, repeat until back
-   over 50. Duty, bedtime, care urgencies and fishing rules (5/day,
-   ice/temp gates) still win; no fishing weather -> harvest/forage
-   and sell, bank loan stays the last resort under 40. */
-let lowCoinT=45;
-function lowCoinTick(dt){
- lowCoinT-=dt;if(lowCoinT>0)return;lowCoinT=60;
+/* ---------- struggle earning priority (nick, Dec 17) ----------
+   Food shortage, garden struggle, low coins or repeated struggle
+   memories -> earning comes first, a lot more, every day, until
+   they pull themselves out: sell goods (keeping last meals),
+   harvest, fish for coin (raised cap), craft for the stall,
+   forage, then put earned coins into seeds and grow again.
+   Duty, bedtime, real care urgencies, storms and a frozen pond
+   still win; bank loan stays the last resort under 40. */
+function bestSeedPlant(){
+ return seasonalPlants().filter(pl=>pl.kind==="crop")
+  .sort((a,b)=>(b.sell-b.seed)/b.days-(a.sell-a.seed)/a.days)[0];}
+function struggleSeedTrip(id,st){
+ if(!bizCustomerEntry("shop"))return false;
+ const need=st.empty-st.seeds;
+ if(need<=0)return false;
+ const plant=bestSeedPlant();if(!plant)return false;
+ const reserve=st.food<=1?20:15;
+ const count=Math.min(need,6,Math.floor((st.coins-reserve)/plant.seed));
+ if(count<1)return false;
+ const sayAs=t=>{if(id==="chu")say(t,3.6);else npcSay(id,t,3.6);};
+ sayAs("Coins earned — buying "+plant.name+" seeds to grow again! 🌱🛒");
+ logAct(id,"seed-grow",CHARNAME[id]+" put earned coins into "
+  +plant.name+" seeds ×"+count+" to grow out of the struggle 🌱",240);
+ if(id==="chu"){
+  return shopTrip("Seeds first — the garden grows us out! 🌱🛒",()=>{
+   let bought=0;
+   while(S.coins>=plant.seed+reserve&&bought<count){
+    spendCoins("chu",plant.seed,"Bought "+plant.name+" seeds");
+    earnCoins("bramble",plant.seed,"Seed sale to Chuchee");
+    S.inv.seeds[plant.id]=(S.inv.seeds[plant.id]||0)+1;bought++;}
+   if(bought){say("Bramble: "+plant.icon+" "+plant.name+" seeds ×"+bought+"! 🌱");
+    log("Chu bought "+plant.name+" seeds ×"+bought);}
+  },()=>gardenAuto(),"garden");}
+ return shopTripFor(id,{keeper:"bramble",kind:"seeds",plant,count,
+  name:plant.name+" Seeds ×"+count,icon:"🌱",price:plant.seed*count});}
+function urgentBlocker(id,st){
+ // hunger with no food is exactly what earning fixes; the rest wins
+ if(id==="chu"){const n=S.needs;
+  return n.bathroom>=85||n.cleanliness<=25||n.energy<=25
+   ||(n.hunger<=25&&st.food>0);}
+ const v=ensureVillagerNeeds(S.villagers[id]);
+ return v.bathroom>=85||v.cleanliness<=25||v.energy<=20
+  ||v.health<=25||(v.hunger<=25&&st.food>0);}
+let struggleT=12;
+function struggleEarnTick(dt){
+ struggleT-=dt;if(struggleT>0)return;struggleT=20;
  if(isBedtime()||isWindDown()||isStorm()||isHailing()
     ||tornadoState()==="warning")return;
- const h=etParts().hour;
- for(const id of ALL_IDS){
-   if(coinsOf(id)+ghPending(id)>=50)continue; // Greenhaven money incoming by 6 AM
-   const a=actorOf(id);
-   if(!isConscious(id)||onDuty(id)||committed(id)||a.travel||a.fishing)continue;
-   if(id!=="chu"&&urgentNeed(id))continue;
-   if(!careDue(id+"-lowcoin"))continue;
-   careMark(id+"-lowcoin",8*60);
-   const sayAs=t=>{if(id==="chu")say(t,3.6);else npcSay(id,t,3.6);};
-   S.lowCoinDay=S.lowCoinDay||{};
-   if(S.lowCoinDay[id]!==etDay()){S.lowCoinDay[id]=etDay();
-     sayAs("Coins are low (🪙"+coinsOf(id)+")… time to earn! 💪🪙");
-     logAct(id,"low-coins",CHARNAME[id]+"'s coins dropped under 50 — "
-       +"earning comes first 🪙",720);}
-   // 1) sell whatever is already in the basket
-   const produce=id==="chu"?S.inv.produce:S.villagers[id].produce;
-   const products=id==="chu"?S.inv.products:(S.villagers[id].products||{});
-   const basket=planBasket(id,produce,products,coinsOf(id));
-   if(basket.length>=1){
-     if(id==="chu"){if(chuSellTrip())return;}
-     else if(npcSellTrip(NPCS.find(n=>n.id===id)))return;}
-   // 2) harvest mature crops, then sell next tick
+ const h=etParts().hour+etParts().minute/60;
+ const candidates=ALL_IDS.map(id=>struggleState(id))
+  .filter(st=>st.score>=45||st.wallet<50)
+  .sort((a,b)=>b.score-a.score||a.wallet-b.wallet);
+ const maxStarts=candidates.some(st=>st.score>=70)?3:2;
+ let started=0;
+ for(const st of candidates){
+  if(started>=maxStarts)break;
+  const id=st.id,a=actorOf(id);
+  if(!isConscious(id)||onDuty(id)||a.travel||a.fishing||a.digging
+     ||a.shopTrip||a.sellTrip||a.room==="ar")continue;
+  if(craftJob&&(craftJob.who===id||(id==="pip"&&craftJob.pipHelps)))continue;
+  if(urgentBlocker(id,st))continue;
+  if(committed(id)){
+   // severe struggle interrupts solo relaxing/reading, never
+   // cuddles, TV, events or anything with a partner
+   if(st.score>=70&&a.couchUntil>now()&&!a.couchPartner
+      &&["relax","read"].includes(a.couchKind))clearCouch(id);
+   else continue;}
+  if(!careDue(id+"-struggle-earn"))continue;
+  const sayAs=t=>{if(id==="chu")say(t,3.6);else npcSay(id,t,3.6);};
+  const reason=struggleReasonText(st);
+  S.strugglePlanDay=S.strugglePlanDay||{};
+  if(S.strugglePlanDay[id]!==etDay()){S.strugglePlanDay[id]=etDay();
+   sayAs("Struggling ("+reason+") — fishing, crafting, seeds. We pull through! 💪🎣🌱");
+   logAct(id,"struggle-plan",CHARNAME[id]+" is struggling ("+reason
+    +") — earning first today: fish, craft, sell, buy seeds, grow 💪",720);
+   try{remember(id,CHARNAME[id]+" is struggling ("+reason
+    +") and plans to fish and craft for coin, sell goods, buy seeds and grow again.");}catch(e){}
+   save();}
+  const mark=secs=>careMark(id+"-struggle-earn",secs);
+  // 1) earned coins back into the garden while the Paw Shop is open
+  if(st.empty>st.seeds&&struggleSeedTrip(id,st)){
+   mark(30*60);started++;continue;}
+  // 2) sell goods already in hand (last meals stay reserved)
+  if(fishCountOf(id)>0){a.pendingFishSale=true;}
+  const produce=id==="chu"?S.inv.produce:S.villagers[id].produce;
+  const products=id==="chu"?S.inv.products:(S.villagers[id].products||{});
+  const basket=planBasket(id,produce,products,coinsOf(id));
+  if(basket.length>=1){
+   const went=id==="chu"?chuSellTrip(true)
+    :npcSellTrip(NPCS.find(n=>n.id===id),true);
+   if(went){mark(4*60);started++;continue;}}
+  const spare=spareCraft(id);
+  if(spare&&!craftJob&&h>=7&&h<=20.5
+     &&startCraftJob(false,{who:id,craft:spare.id,earn:true,
+       sellItem:true,reason})){mark(5*60);started++;continue;}
+  // 3) harvest mature crops (food first, surplus sells next tick)
+  if(st.mature>0&&(st.food<=5||st.mature>=2)){
    const plots=id==="chu"?S.plots:S.villagers[id].plots;
-   const mature=plots.filter(pl=>pl&&!pl.withered&&growthStage(pl)>=3).length;
-   if(mature>0){
-     const grow=id==="chu"?"garden":friendSub(id,"grow");
-     sayAs("Harvest time — these crops are coins! 🌱🪙");
-     const arrive=()=>{let got=0;
-       for(let i=0;i<plots.length;i++){const pl=plots[i];
-         if(pl&&!pl.withered&&growthStage(pl)>=3){
-           produce[pl.id]=(produce[pl.id]||0)+1;plots[i]=null;got++;}}
-       if(got){hearts(a.x,a.y-116,6,"🌱",a.room);
-         logAct(id,"harvest",CHARNAME[id]+" harvested ×"+got
-           +" to rebuild coins 🌱🪙",240);save();}
-       S.careCd[id+"-lowcoin"]=0;save();};
-     if(id==="chu")chuGo(grow,[210,560],arrive,{purpose:"harvest to earn"});
-     else{a.visitUntil=Math.max(a.visitUntil||0,now()+4*60e3);
-       npcGo(NPCS.find(n=>n.id===id),grow,[210,560],arrive,
-         {purpose:"harvest to earn"});}
-     return;}
-   // 3) fishing priority
-   const canFish=!fishingBlocked()&&h>=6&&h<21&&fishToday(id)<5
-     &&(WX.temp==null||WX.temp>40);
-   if(canFish){
-     const spots=freeFishSpots();
-     if(spots.length){
-       sayAs("Fishing to earn my coins back! 🎣🪙");
-       const go=()=>{if(isConscious(id)&&!committed(id)&&!fishingBlocked())
-         startFishing(id,spots[0],null);};
-       if(baitTotal(id)>=3)go();
-       else digWorms(id,go); // free worms — no bait money needed
-       return;}}
-   // 4) fishing impossible: forage what's ripe, sell after
-   const node=typeof ripeNodes==="function"?pick(ripeNodes()):null;
-   if(node&&id!=="chu"){
-     const npc=NPCS.find(n=>n.id===id);
-     a.visitUntil=Math.max(a.visitUntil||0,now()+4*60e3);
-     sayAs("Foraging to earn a few coins. 🫐🪙");
-     npcGo(npc,node.room,forageSpot(node),()=>{
-       npcAnim(a,"flavor",2.6);
-       setTimeout(()=>{const got=pickForage(node);
-         if(got){produce[got]=(produce[got]||0)+1;
-           logAct(id,"forage",CHARNAME[id]+" foraged "
-             +plantById(got).name+" to earn coins 🫐🪙",240);save();}
-         S.careCd[id+"-lowcoin"]=0;save();},2600);
-     },{purpose:"forage to earn"});
-     return;}
-   // 5) bank loan last resort (existing rules, under 40)
-   if(coinsOf(id)<40&&bizCustomerEntry("bank")){
-     const kind=bankNeeds(id);
-     if(kind){if(id==="chu"){if(chuBankTrip(kind))return;}
-       else if(npcBankTrip(NPCS.find(n=>n.id===id),kind))return;}}
+   const grow=id==="chu"?"garden":friendSub(id,"grow");
+   sayAs("Harvest time — food and coins from the garden! 🌱🪙");
+   const arrive=()=>{let got=0;
+     for(let i=0;i<plots.length;i++){const pl=plots[i];
+       if(pl&&!pl.withered&&growthStage(pl)>=3){
+         produce[pl.id]=(produce[pl.id]||0)+1;plots[i]=null;got++;}}
+     if(got){hearts(a.x,a.y-116,6,"🌱",a.room);
+       logAct(id,"harvest",CHARNAME[id]+" harvested ×"+got
+         +" while struggling ("+reason+") 🌱🪙",240);save();}
+     S.careCd[id+"-struggle-earn"]=0;save();};
+   if(id==="chu")chuGo(grow,[210,560],arrive,{purpose:"harvest to earn"});
+   else{a.visitUntil=Math.max(a.visitUntil||0,now()+4*60e3);
+     npcGo(NPCS.find(n=>n.id===id),grow,[210,560],arrive,
+       {purpose:"harvest to earn"});}
+   mark(2*60);started++;continue;}
+  // 4) fishing for coin first; crafting alongside / when pond says no
+  const spots=freeFishSpots();
+  const canFish=!fishingBlocked()&&h>=6&&h<21
+   &&fishToday(id)<fishDailyCap(id)&&fishTempOK(id)&&spots.length>0;
+  const canCraft=!craftJob&&h>=7&&h<=20.5&&!!bestEarnCraft(id);
+  const chooseCraft=canCraft&&(!canFish||Math.random()<0.3);
+  if(chooseCraft&&startCraftJob(false,{who:id,earn:true,reason})){
+   mark(5*60);started++;continue;}
+  if(canFish){
+   const go=()=>{if(isConscious(id)&&!committed(id)&&!fishingBlocked()
+      &&fishToday(id)<fishDailyCap(id)&&fishTempOK(id))
+     startFishing(id,freeFishSpots()[0]||spots[0],null,{earn:true});};
+   if(baitTotal(id)>=3)go();else digWorms(id,go);
+   mark(st.score>=70?3*60:5*60);started++;continue;}
+  if(canCraft&&startCraftJob(false,{who:id,earn:true,reason})){
+   mark(5*60);started++;continue;}
+  // 5) forage what's ripe, sell after
+  const node=typeof ripeNodes==="function"?pick(ripeNodes()):null;
+  if(node&&id!=="chu"){
+   const npc=NPCS.find(n=>n.id===id);
+   a.visitUntil=Math.max(a.visitUntil||0,now()+4*60e3);
+   sayAs("Foraging to earn a few coins. 🫐🪙");
+   npcGo(npc,node.room,forageSpot(node),()=>{
+     npcAnim(a,"flavor",2.6);
+     setTimeout(()=>{const got=pickForage(node);
+       if(got){produce[got]=(produce[got]||0)+1;
+         logAct(id,"forage",CHARNAME[id]+" foraged "
+           +plantById(got).name+" to earn coins 🫐🪙",240);save();}
+       S.careCd[id+"-struggle-earn"]=0;save();},2600);
+   },{purpose:"forage to earn"});
+   mark(4*60);started++;continue;}
+  // 6) bank loan last resort (existing rules, under 40)
+  if(coinsOf(id)<40&&bizCustomerEntry("bank")){
+   const kind=bankNeeds(id);
+   if(kind){const went=id==="chu"?chuBankTrip(kind)
+      :npcBankTrip(NPCS.find(n=>n.id===id),kind);
+     if(went){mark(30*60);started++;continue;}}}
+  mark(3*60); // nothing available right now; recheck soon, not in 8 min
  }}
-
+const lowCoinTick=struggleEarnTick;
 
 /* ---------- visible book reading (nick, Dec 14) ----------
    Borrowed books get read in the open: seated cozy spots (home
@@ -15354,7 +15660,9 @@ const TAPZONES={
        {r:()=>furnRect("park","bench",true)||[-99,-99,1,1],info:true,fn:()=>toast("Park bench 🌳")},
        {r:[279,601,112,68],info:true,fn:()=>{if(pondFrozenNow()){say("The pond's frozen over! ❄️");hearts(335,610,5,"❄️","park");}
        else if(pondSkinIce()){say("Skin ice on the pond… too cold for fish. 🧊🎣");hearts(335,610,5,"🧊","park");}
-       else if(WX.temp!=null&&WX.temp<=50){say("Too cold, fish aren't biting much. 🥶🎣");hearts(335,610,5,"🎣","park");}
+       else if(WX.temp!=null&&WX.temp<=50){say(struggleState("chu").score>=45
+         ?"Cold, but fishing for coin pulls us through. 🎣🪙"
+         :"Too cold, fish aren't biting much. 🥶🎣");hearts(335,610,5,"🎣","park");}
          else{say("Hi ducky! 🦆");hearts(335,610,5,"💙","park");}}}]};
 cv.addEventListener("pointerdown",e=>{
  const p=stagePos(e);
@@ -15475,7 +15783,7 @@ function frameBody(t){
  if(chu.path.length&&!S.sleeping)sfx("step",chu.room);
  stepPhysics(dt);stepBall(dt);
  travelTick(chu,dt,true);
- bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);villagerCareTick(dt);shoppingTick(dt);lowCoinTick(dt);readingTick(dt);moonTick(dt);skyChatterTick(dt);meteorGatherTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);stormBehaviorTick();fishingTick();xmasTick(dt);eventsTick(dt);bandTick(dt);storyTick(dt);tvTick(dt);lateNightTick(dt);craftTick(dt);kiteTick(dt);comMealTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);ghTick(dt);
+ bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);villagerCareTick(dt);shoppingTick(dt);struggleEarnTick(dt);readingTick(dt);moonTick(dt);skyChatterTick(dt);meteorGatherTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);stormBehaviorTick();fishingTick();xmasTick(dt);eventsTick(dt);bandTick(dt);storyTick(dt);tvTick(dt);lateNightTick(dt);craftTick(dt);kiteTick(dt);comMealTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);ghTick(dt);
  decayT+=dt;if(decayT>20){decayT=0;applyDecay();stormRoll();}
  hudT+=dt;if(hudT>2){hudT=0;updateHUD();checkMatureCrops();}
  xrTick(dt);arGuestsTick(dt); // tracked AR + guests (desires/play/fetch)
