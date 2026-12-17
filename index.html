@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.35.89";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.35.90";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -179,7 +179,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.35.89";
+const W=420,H=760,VERSION="1.35.90";
 /* Power-nap energy rules (nick, Dec 12): tired autonomy sleep only
    starts at <=40% energy and she wakes at 70%. Scheduled bedtime
    (10 PM-6 AM) and the noon-2 nap are unchanged. Sleeping refills
@@ -2495,7 +2495,7 @@ const ROD_TIP={
  bramble:{bait:[474,240],cast:[458,6],wait:[431,22],tug:[474,270]},
  penny:{bait:[474,320],cast:[452,4],wait:[455,26],tug:[474,116]},
  juniper:{bait:[458,350],cast:[70,10],wait:[467,38],tug:[474,300]}};
-const BOB_SPOT=[[330,626],[340,640],[328,650],[318,620],[318,618],[352,618],[318,652],[352,654]]; // in pond water, per FISH_SPOTS index
+const BOB_SPOT=[[315,645],[322,660],[315,675],[330,642],[325,648],[350,648],[325,678],[350,678]]; // in the NEW pond water, per FISH_SPOTS index (nick Dec 17)
 function drawFishingGear(){ // rod in sprite; ONE visible line + bobber (nick, Dec 14/15)
  for(const id of ALL_IDS){const a=actorOf(id);
   if(!fishingAtPond(id))continue; // central gate: no ghost line, ever
@@ -2522,7 +2522,11 @@ function drawFishingGear(){ // rod in sprite; ONE visible line + bobber (nick, D
    sink=Math.sin(t*14)*2.2;splash=1;}
   else sink=Math.sin(t*2.2+a.x)*1.8; // gentle bobbing while waiting
   const inWater=pose==="wait"||pose==="bite"||pose==="tug";
-  depthObj(Math.max(a.y,boby)+3,()=>{
+  /* Gear renders OVER the new pond (depth 700) and its ice (701):
+    at actor depth the pond asset painted over the line end and
+    bobber, hiding them at every spot (nick Dec 17). */
+ const pondOy=(typeof furnOff==="function"?furnOff("park","pond"):[0,0])[1];
+ depthObj(Math.max(a.y,boby,702+pondOy)+3,()=>{
    // ONE line, dark outline + bright core: reads on grass, pond,
    // bandstand and sky alike (plain white vanished, nick Dec 15)
    const path=()=>{ctx.beginPath();ctx.moveTo(tipx,tipy);
