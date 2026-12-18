@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.43";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.44";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.43";
+const W=420,H=760,VERSION="1.36.44";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -8808,8 +8808,14 @@ function gbaBench(x,y){ // high-res straight-on bench asset (nick Dec 17)
  ctx.fillStyle="#6e4525";ctx.fillRect(x-38,y+2,7,16);ctx.fillRect(x+31,y+2,7,16);
  for(let i=0;i<3;i++)rr(x-42,y-26+i*9,84,6,3,i?"#a9744f":"#b9835a");
  rr(x-44,y+0,88,8,3,"#c99a68");}
-function gbaBuilding(asset,cx,baseY,w,label,signSide=1){ctx.fillStyle="#00000030";
- ctx.beginPath();ctx.ellipse(cx,baseY+4,w/2+12,10,0,0,7);ctx.fill();
+function gbaBuilding(asset,cx,baseY,w,label,signSide=1){
+ /* Contact shadow tucked under the footprint (nick, Dec 18): the old
+    wide ellipse centered below the base read as a detached saucer and
+    made the shrunk bank/library look like they float. Centered on the
+    base line and narrower than the walls, the building covers its top
+    half and only a tight ground line peeks out. */
+ ctx.fillStyle="#0000001f";ctx.beginPath();ctx.ellipse(cx,baseY-1,w*0.46,7,0,0,7);ctx.fill();
+ ctx.fillStyle="#00000033";ctx.beginPath();ctx.ellipse(cx,baseY-2,w*0.42,5,0,0,7);ctx.fill();
  gbaAsset(asset,cx,baseY,w);
  if(label){const sx=cx+signSide*(w/2+6);ctx.fillStyle="#00000030";
   ctx.beginPath();ctx.ellipse(sx,baseY+18,26,5,0,0,7);ctx.fill();
@@ -8818,8 +8824,9 @@ const GBA_HOUSE={shop:"gba-house-bakery","friend-mochi":"gba-house-red",
  "friend-clover":"gba-house-teal","friend-pip":"gba-house-purple",
  "friend-bramble":"gba-house-yellow"};
 function gbaHouse(room,b){const cx=b.x+b.w/2,sea=season(),lit=lampsOn();
- ctx.fillStyle="#00000030";ctx.beginPath();ctx.ellipse(cx,b.y+b.h+6,b.w/2+14,10,0,0,7);ctx.fill();
  const baseY=b.y+b.h+6;
+ ctx.fillStyle="#0000001f";ctx.beginPath();ctx.ellipse(cx,baseY-1,68,7,0,0,7);ctx.fill();
+ ctx.fillStyle="#00000033";ctx.beginPath();ctx.ellipse(cx,baseY-2,62,5,0,0,7);ctx.fill();
  if(!gbaAsset(GBA_HOUSE[room],cx,baseY,148)){
    ctx.fillStyle=b.wall;ctx.fillRect(b.x,b.y+38,b.w,b.h-38);
    ctx.fillStyle=b.roof;ctx.fillRect(b.x-7,b.y,b.w+14,44);}
