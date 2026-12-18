@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.07";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.08";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.07";
+const W=420,H=760,VERSION="1.36.08";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -3138,9 +3138,10 @@ const LIBRARY_READ_SPOTS=[[144,548],[276,548],[144,448],[276,448]];
    movable furniture; read spots follow the chairs. */
 function nookReadSpots(){
  const spots=[];
- for(const label of["nook armchair","nook armchair 2"]){
-  const r=furnRect("library",label,true);
-  if(r)spots.push(seatAdj("library","nook seat "+(spots.length+1),[r[0]+r[2]/2,r[1]+r[3]+12]).pt);}
+ ["nook armchair","nook armchair 2"].forEach((label,i)=>{
+  if(furnGone("library",label))return;
+  spots.push(seatAdj("library","nook seat "+(i+1),
+   seatSpots("library")["nook seat "+(i+1)]).pt);});
  return spots.length?spots:LIBRARY_READ_SPOTS;}
 const LIBRARY_LOAN_DAYS=7;
 function libraryState(){S.library=S.library||{borrowed:{},lastVisit:{}};
@@ -3225,17 +3226,24 @@ function libraryVisitScene(id,done){
  // settle at a reading table for a while, borrowed book or library copy
  setTimeout(()=>{
    if(actor.room!=="library"||!isConscious(id)){if(done)done();return;}
-   const nookSpots=nookReadSpots().filter(sp=>
+   const libCands=[];
+   ["nook seat 1","nook seat 2"].forEach((lb,i)=>{
+     if(furnGone("library","nook armchair"+(i?" 2":"")))return;
+     const base=seatSpots("library")[lb];
+     libCands.push({label:lb,base,pt:seatAdj("library",lb,base).pt,nook:true});});
+   LIBRARY_READ_SPOTS.forEach((base,i)=>{
+     const lb="chair seat "+(i%2+1);
+     libCands.push({label:lb,base,pt:seatAdj("library",lb,base).pt,nook:false});});
+   const freeC=libCands.filter(c=>
      ![chu,...NPCS.map(n=>npcState[n.id])].some(a=>a&&a!==actor&&
-       a.room==="library"&&Math.hypot(a.x-sp[0],a.y-sp[1])<34));
-   const spot=(!rentalOpen||Math.random()<0.6)&&nookSpots.length
-     ?pick(nookSpots):pick(LIBRARY_READ_SPOTS);
-   const inNook=nookSpots.includes(spot);
-   const libSeat=inNook?("nook seat "+(nookReadSpots().indexOf(spot)+1||1))
-     :("chair seat "+(LIBRARY_READ_SPOTS.indexOf(spot)%2+1));
+       a.room==="library"&&Math.hypot(a.x-c.pt[0],a.y-c.pt[1])<34));
+   const nookC=freeC.filter(c=>c.nook);
+   const cand=(!rentalOpen||Math.random()<0.6)&&nookC.length
+     ?pick(nookC):pick(freeC.length?freeC:libCands);
+   const spot=cand.pt,inNook=cand.nook,libSeat=cand.label,libBase=cand.base;
    const settle=()=>{
      if(actor.room!=="library"){if(done)done();return;}
-     seatAnchor(actor,"library",libSeat,spot,"front",null);
+     seatAnchor(actor,"library",libSeat,libBase,"front",null);
      actor.readUntil=now()+8000;
      if(id==="chu"){setPose("read",8);busy(9);}
      else{npcAnim(actor,"sit",8);
@@ -3822,8 +3830,30 @@ function seatSpots(room){
  if(friendSubOf(room)==="kitchen")return{"table seat 1":[138,600],"table seat 2":[282,600]};
  return{};}
 const SEAT_FACES=["front","right","back","left"];
+/* Seat follows its furniture (nick Dec 17): a seat spot is not a
+   free-floating piece — its live place = default + parent furniture
+   offset + nick's own seat adjustment. Moving the couch/bench/table
+   carries every seat (and anyone seated) with it, live during the
+   drag; dragging the seat itself only changes its own adjustment. */
+function seatParent(room,label){
+ if(/^couch seat/.test(label))return"couch";
+ if(room==="living"&&label==="armchair seat")return"armchair";
+ if(room==="library"){
+  if(label==="nook seat 1")return"nook armchair";
+  if(label==="nook seat 2")return"nook armchair 2";
+  if(label==="armchair seat 1")return"armchair";
+  if(label==="armchair seat 2")return"armchair 2";
+  if(label==="chair seat 1")return"reading table";
+  if(label==="chair seat 2")return"reading table 2";}
+ if(label==="bench seat"&&["park","town","libraryrow"].includes(room))return"bench";
+ if(label==="bench seat"&&room==="bank")return"queue bench";
+ if(label==="bench seat 1")return"bench-1";
+ if(label==="bench seat 2")return"bench-2";
+ if(/^(table seat|chair seat)/.test(label))return"table";
+ return null;}
+const isSeatLabel=(room,label)=>!!seatSpots(room)[label];
 function seatAdj(room,label,pt,baseFace="front"){
- const[ox,oy]=furnOff(room,label,true),dir=furnDir(room,label);
+ const[ox,oy]=furnOff(room,label),dir=furnDir(room,label);
  const bi=Math.max(0,SEAT_FACES.indexOf(baseFace));
  return{pt:[pt[0]+ox,pt[1]+oy],face:SEAT_FACES[(bi+dir)%4]};}
 /* Seated anchor (nick Dec 17): remember WHICH adjusted seat spot an
@@ -3833,10 +3863,9 @@ function seatAdj(room,label,pt,baseFace="front"){
    with (couch/table), so moving the furniture carries the seat. */
 function seatAnchor(a,room,label,base,baseFace="front",furnLabel=null){
  a.seatRoom=room;a.seatLabel=label;a.seatBase=[base[0],base[1]];
- a.seatFaceBase=baseFace;a.seatFurn=furnLabel;
- const sd=seatAdj(room,label,base,baseFace);
- const[fx,fy]=furnLabel?furnOff(room,furnLabel,true):[0,0];
- a.x=sd.pt[0]+fx;a.y=sd.pt[1]+fy;a.face=sd.face;a.path=[];
+ a.seatFaceBase=baseFace;a.seatFurn=furnLabel||seatParent(room,label);
+ const sd=seatAdj(room,label,base,baseFace); // parent offset already inside
+ a.x=sd.pt[0];a.y=sd.pt[1];a.face=sd.face;a.path=[];
  return[a.x,a.y];}
 const seatedNow=a=>!!a&&!a.travel&&!(a.path&&a.path.length)
  &&((a.couchUntil||0)>now()||(a.readUntil||0)>now()||(a.eatUntil||0)>now()
@@ -3986,6 +4015,9 @@ const OUT_PIECES={
   "lamp-1":[26,488,10,20],"lamp-2":[384,488,10,20],
   "tree-1":[40,300,24,40],"tree-2":[356,300,24,40],
   "flower-bed-1":[70,440,90,18],"flower-bed-2":[260,440,90,18]},
+ route1:{"bench-1":[52,640,88,30],"bench-2":[280,640,88,30],
+  "lamp-1":[26,488,10,20],"lamp-2":[384,488,10,20],
+  "tree-1":[40,300,24,40],"tree-2":[356,300,24,40]},
  garden:{scarecrow:[192,352,36,44],"garden lantern":[304,586,28,84]}};
 const OUT_LABELS=new Set(Object.values(OUT_PIECES).flatMap(o=>Object.keys(o)));
 const PAW_DEFAULT=[177,646,66,66]; // bottom-center above Town pills
@@ -4049,7 +4081,15 @@ function furnRect(room,label,ignoreDrag){
   return[furnDrag.x,furnDrag.y,d[2],d[3]];
  if(furnGone(room,label))return null; // deleted: no rect, no collider
  const p=label==="paw button"?furnPos()._ui?.["paw button"]:furnPos()[room]?.[label];
- return Array.isArray(p)&&isFinite(p[0])&&isFinite(p[1])?[p[0],p[1],d[2],d[3]]:d;}
+ const saved=Array.isArray(p)&&isFinite(p[0])&&isFinite(p[1]);
+ if(isSeatLabel(room,label)){
+  // saved seat pos is stored WITHOUT the parent offset (see
+  // furnPointerUp), so the seat rides its furniture wherever it goes
+  const own=saved?[p[0]-d[0],p[1]-d[1]]:[0,0];
+  const par=seatParent(room,label);
+  const[px,py]=par?furnOff(room,par,ignoreDrag):[0,0];
+  return[d[0]+own[0]+px,d[1]+own[1]+py,d[2],d[3]];}
+ return saved?[p[0],p[1],d[2],d[3]]:d;}
 function furnOff(room,label,ignoreDrag){
  const d=furnDefault(room,label),r=furnRect(room,label,ignoreDrag);
  return d&&r?[r[0]-d[0],r[1]-d[1]]:[0,0];}
@@ -4090,9 +4130,8 @@ function applyFurniture(){
    seatAnchor(a,a.seatRoom,a.seatLabel,a.seatBase,a.seatFaceBase||"front",a.seatFurn);
   else if(a&&a.seatLabel&&(a.couchUntil||0)>now()){
    const base=seatSpots(a.seatRoom)[a.seatLabel];if(!base)continue;
-   const[cox,coy]=furnOff(a.seatRoom,"couch",true);
    const sd=seatAdj(a.seatRoom,a.seatLabel,base);
-   a.x=sd.pt[0]+cox;a.y=sd.pt[1]+coy;a.face=sd.face;}}}catch(e){}
+   a.x=sd.pt[0];a.y=sd.pt[1];a.face=sd.face;}}}catch(e){}
  try{if(S.sleeping)ensureChuInBed();
   for(const n of NPCS){const st=npcState[n.id];if(st&&st.sleeping)anchorNpcInBed(n,st);}}catch(e){}}
 /* Paw button place (nick, Dec 16): draggable in Move mode, saved
@@ -4139,8 +4178,10 @@ function furnPieces(room){
    labels.push("birthday table","party trash bin");}catch(e){}
  return [...new Set(labels)]
   .filter(l=>!furnGone(room,l))
+  .filter(l=>{const par=isSeatLabel(room,l)?seatParent(room,l):null;
+   return !par||!furnGone(room,par);}) // no ghost seat for deleted furniture
   .filter(l=>!(treeUp&&l==="flower pot")) // pot hides behind the tree
-  .map(label=>({label,rect:furnRect(room,label,true)}))
+  .map(label=>({label,rect:furnRect(room,label)}))
   .filter(p=>p.rect);}
 function furnBarEl(){
  let el=$("furnBar");
@@ -4198,7 +4239,7 @@ function furnBarEl(){
   $("furnReset").onclick=()=>{delete furnPos()[viewRoom];
    if(furnPos()._ui)delete furnPos()._ui["paw button"];applyPawPos();
    furnDrag=null;furnSel=null;applyFurniture();furnDirty();
-   try{validateAllPositions();}catch(e){}
+   walkOutOfFurniture(viewRoom);
    furnBarRefresh();
    toast("↩️ "+(ROOMNAMES[viewRoom]||"Room")+" furniture back to its original places (deleted pieces too)");};
   $("furnDone").onclick=()=>exitFurnMode();
@@ -4219,7 +4260,7 @@ function furnBarEl(){
    const pos=furnPos();pos[viewRoom]=pos[viewRoom]||{};
    pos[viewRoom][label]={deleted:true};
    applyFurniture();furnDirty();
-   try{validateAllPositions();}catch(e){}
+   walkOutOfFurniture(viewRoom);
    furnBarRefresh();
    toast("🗑️ "+label+" deleted — ♻️ Restore or Reset room brings it back");};
   $("furnRestore").onclick=()=>{
@@ -4237,7 +4278,7 @@ function furnBarEl(){
     b.onclick=()=>{const label=b.getAttribute("data-furn-restore");
      delete furnPos()[viewRoom][label];
      applyFurniture();furnDirty();
-     try{validateAllPositions();}catch(e){}
+     walkOutOfFurniture(viewRoom);
      panel.style.display="none";furnBarRefresh();
      toast("♻️ "+label+" is back in its original place");};});
    panel.style.display="flex";};}
@@ -4264,56 +4305,107 @@ function enterFurnMode(){
  furnBarEl().style.display="flex";furnBarRefresh();
  const pb=$("pawBtn");if(pb){pb.style.pointerEvents="none";
   pb.style.boxShadow="0 0 0 3px #ffcf4d,0 6px 18px #0007";}
- toast("🛋️ Move mode: drag ANYTHING anywhere — no boundaries. Tap a piece to 🔄 rotate it (front/right/back/left) or 🗑️ delete it"); }
+ toast("🛋️ Move mode: drag anything — tap overlapping pieces to cycle through them. 👻 ghost = where they'll sit"); }
 function exitFurnMode(){
  furnMode=false;furnDrag=null;furnSel=null;
  const pb=$("pawBtn");if(pb){pb.style.pointerEvents="";pb.style.boxShadow="";}
  applyPawPos();
  const el=$("furnBar");if(el)el.style.display="none";
  const panel=$("furnRestorePanel");if(panel)panel.style.display="none";}
-function furnPointerDown(p){
- const hits=furnPieces(viewRoom)
-  .filter(({label,rect})=>{const pad=/^(door:|doorslab:|sign:)/.test(label)?14:6;
+/* Nobody teleports when furniture moves (nick Dec 17): anyone left
+   standing inside the moved piece WALKS out to free ground (or
+   repaths to where they were going). Seated/sleeping actors are
+   carried by their seat/bed anchor, never ejected. */
+function walkOutOfFurniture(room){
+ try{for(const a of[chu,...Object.values(npcState||{})]){
+  if(!a||a.room!==room||a.travel&&a.travel.stage!=="walk-door"&&a.travel.stage!=="walk-target")continue;
+  if(seatedNow(a)||a.sleeping||(a.couchUntil||0)>now()||(a.bathUntil||0)>now())continue;
+  if(a===chu&&S.sleeping)continue;
+  if(!blocked(room,a.x,a.y))continue;
+  const dest=typeof actorDest==="function"?actorDest(a):null;
+  if(dest&&(Math.hypot(dest[0]-a.x,dest[1]-a.y)>24))
+   a.path=findPath(room,a.x,a.y,dest[0],dest[1]);
+  else{const[fx,fy]=nearestFree(room,a.x,a.y);a.path=[[fx,fy]];}}}catch(e){}}
+/* Precise Move control (nick Dec 17, video): the couch itself is
+   the first grab — seat spots overlapping it no longer steal the
+   drag. TAP cycles through every overlapping piece at that point
+   (couch -> couch seat 1 -> ... -> none), and the selected piece
+   is the one a drag moves, even under other pieces. Dragging is
+   1:1 from the grab point: no snap, no rounding jump, camera
+   frozen (updateCamera), pointer captured so a finger sliding
+   off the piece never drops it. */
+let furnTapCycle=null;
+function furnHits(p){
+ return furnPieces(viewRoom)
+  .filter(({label,rect})=>{const pad=/^(door:|doorslab:|sign:)/.test(label)?14:4;
    return p.x>=rect[0]-pad&&p.x<=rect[0]+rect[2]+pad
    &&p.y>=rect[1]-pad&&p.y<=rect[1]+rect[3]+pad;})
-  .sort((a,b)=>{const pr=l=>l==="paw button"?0:/^(door:|doorslab:|sign:)/.test(l)?1:2;
-   return pr(a.label)-pr(b.label)||a.rect[2]*a.rect[3]-b.rect[2]*b.rect[3]});
- if(!hits.length)return;
- const{label,rect}=hits[0];
- furnDrag={room:viewRoom,label,x:rect[0],y:rect[1],
-  dx:p.x-rect[0],dy:p.y-rect[1],sx:p.x,sy:p.y};}
+  .sort((a,b)=>{
+   const pr=l=>l==="paw button"?0:/^(door:|doorslab:|sign:)/.test(l)?1
+    :isSeatLabel(viewRoom,l)||/sleeping spot/.test(l)?3:2;
+   return pr(a.label)-pr(b.label)
+    ||a.rect[2]*a.rect[3]-b.rect[2]*b.rect[3]});}
+function furnPointerDown(p){
+ const hits=furnHits(p);
+ if(!hits.length){furnTapCycle=null;return;}
+ // drag the selected piece if it's under the finger, else top piece
+ const pick=hits.find(h=>h.label===furnSel)||hits[0];
+ furnDrag={room:viewRoom,label:pick.label,
+  x:pick.rect[0],y:pick.rect[1],ox:pick.rect[0],oy:pick.rect[1],
+  sx:p.x,sy:p.y,moved:false,hits:hits.map(h=>h.label)};}
 function furnPointerMove(p){
  if(!furnDrag)return;
- furnDrag.x=Math.round(p.x-furnDrag.dx);
- furnDrag.y=Math.round(p.y-furnDrag.dy);
+ const dx=p.x-furnDrag.sx,dy=p.y-furnDrag.sy;
+ if(!furnDrag.moved&&Math.hypot(dx,dy)<4)return; // tap jitter never shifts a piece
+ furnDrag.moved=true;
+ furnDrag.x=furnDrag.ox+dx; // exact 1:1, sub-pixel kept until placed
+ furnDrag.y=furnDrag.oy+dy;
  if(furnDrag.label==="paw button"){const b=$("pawBtn");
   if(b){b.style.left=(furnDrag.x/W*100)+"%";b.style.top=(furnDrag.y/H*100)+"%";
-   b.style.bottom="auto";b.style.transform="none";}}}
-function furnPointerUp(){
+   b.style.bottom="auto";b.style.transform="none";}}
+ // seats + seated actors ride the furniture live, not on drop
+ try{applyFurniture();}catch(e){}}
+function furnPointerUp(p){
  if(!furnDrag)return;
- const{room,label,x,y,sx,sy}=furnDrag;furnDrag=null;
- // a tap (barely moved) selects the piece for deletion instead
- const movedPx=Math.hypot(x-(furnRect(room,label,true)?.[0]??x),
-  y-(furnRect(room,label,true)?.[1]??y));
- if(movedPx<7){furnSel=furnSel===label?null:label;
+ const drag=furnDrag;furnDrag=null;
+ const{room,label,hits}=drag;
+ if(!drag.moved){
+  // TAP: cycle overlapping pieces at this point
+  const same=furnTapCycle&&Math.hypot(p.x-furnTapCycle.x,p.y-furnTapCycle.y)<28
+   &&furnTapCycle.hits.join("|")===hits.join("|");
+  let idx;
+  if(same&&furnSel&&hits.includes(furnSel))idx=hits.indexOf(furnSel)+1;
+  else idx=hits.indexOf(label);
+  furnSel=idx<hits.length?hits[idx]:null;
+  furnTapCycle={x:p.x,y:p.y,hits};
   const bar=$("furnBar");
   if(furnSel&&bar&&bar.dataset.collapsed==="1")$("furnCollapse")?.click();
   furnBarRefresh();
-  if(furnSel)toast("🛋️ "+furnLabelName(label)+" selected — drag to move it"
-   +(label==="paw button"?"":" , or 🗑️ Delete above"));
+  if(furnSel)toast("🛋️ "+furnLabelName(furnSel)+" selected — drag to move it"
+   +(hits.length>1?" · tap again for the piece under it ("+(hits.indexOf(furnSel)+1)+"/"+hits.length+")":"")
+   +(furnSel==="paw button"?"":" · 🗑️ Delete above"));
+  else toast("🛋️ Nothing selected");
   return;}
- furnSel=null;furnBarRefresh();
+ furnTapCycle=null;
+ const x=Math.round(drag.x),y=Math.round(drag.y);
+ furnSel=label; // stays selected: rotate/delete/next drag hit THIS piece
  if(furnValid(room,label,x,y)){
   const pos=furnPos();
   const store=label==="paw button"?(pos._ui=pos._ui||{}):(pos[room]=pos[room]||{});
   const d=furnDefault(room,label),dir=furnDir(room,label);
-  if(x===d[0]&&y===d[1]&&!dir)delete store[label];
-  else store[label]=dir?[x,y,dir]:[x,y];
+  // seat spots store their own adjustment only — parent offset is
+  // added back live by furnRect, so they follow their furniture
+  let sx=x,sy=y;
+  if(isSeatLabel(room,label)){const par=seatParent(room,label);
+   if(par){const[px,py]=furnOff(room,par,true);sx-=px;sy-=py;}}
+  if(sx===d[0]&&sy===d[1]&&!dir)delete store[label];
+  else store[label]=dir?[sx,sy,dir]:[sx,sy];
   if(label==="paw button")applyPawPos();
   applyFurniture();furnDirty(); // saved now: reopening keeps this place
-  try{validateAllPositions();}catch(e){}
+  walkOutOfFurniture(room);
+  furnBarRefresh();
   toast("🛋️ "+furnLabelName(label)+" placed — it'll stay right there, even after you close the game 💙");
- }else{applyPawPos();
+ }else{applyPawPos();applyFurniture();furnBarRefresh();
   toast("🚫 Too far off-screen — keep a bit of the "+furnLabelName(label)+" where you can grab it");}}
 /* Live stall places: dragging the stall moves its sign, counter,
    seller spot, tap zone, lantern and the Greenhaven truck stop. */
@@ -4333,6 +4425,42 @@ function drawFurnOverlay(){
   ctx.strokeStyle=drag?(furnValid(viewRoom,label,r[0],r[1])?"#7ee08a":"#ff6b6b")
    :label===furnSel?"#ffcf4d":"#ffffffaa";
   ctx.beginPath();ctx.roundRect(r[0]-3,r[1]-3,r[2]+6,r[3]+6,10);ctx.stroke();
+  if(isSeatLabel(viewRoom,label)){
+   /* Ghost preview (nick Dec 17): a translucent seated figure at
+      the EXACT seat point, shown even when nobody is sitting, so
+      placement can be judged before anyone uses it. Facing arrow
+      + bent legs turn with Rotate. Occupied seats show fainter. */
+   const gx=r[0]+r[2]/2,gy=r[1]+48; // seat point (feet anchor)
+   const gdir=furnDir(viewRoom,label);
+   const[gdx,gdy]=[[0,1],[1,0],[0,-1],[-1,0]][gdir];
+   const occupied=[chu,...Object.values(npcState||{})].some(a=>
+    a&&a.room===viewRoom&&Math.hypot(a.x-gx,a.y-gy)<20&&seatedNow(a));
+   ctx.save();ctx.setLineDash([]);
+   ctx.globalAlpha=occupied?0.18:0.62;
+   ctx.fillStyle="#bfe3ff";ctx.strokeStyle="#eaf6ff";ctx.lineWidth=2;
+   // shadow ellipse at seat point
+   ctx.beginPath();ctx.ellipse(gx,gy+4,17,5,0,0,7);
+   ctx.fillStyle="#00000055";ctx.fill();ctx.fillStyle="#bfe3ff";
+   // seated body: torso leaning back from facing, head above
+   const hx=gx-gdx*4,hy=gy-46;
+   ctx.beginPath();ctx.arc(hx,hy,11,0,7);ctx.fill();ctx.stroke(); // head
+   ctx.beginPath(); // torso
+   ctx.moveTo(hx-12,hy+8);ctx.lineTo(hx+12,hy+8);
+   ctx.lineTo(gx+gdx*6+11,gy-8);ctx.lineTo(gx+gdx*6-11,gy-8);
+   ctx.closePath();ctx.fill();ctx.stroke();
+   // bent legs toward facing: thigh then shin down to seat point
+   ctx.lineWidth=6;ctx.lineCap="round";ctx.strokeStyle="#bfe3ff";
+   for(const sgn of[-1,1]){
+    const px=-gdy*sgn*7,py=gdx*sgn*7;
+    ctx.beginPath();
+    ctx.moveTo(gx+px,gy-10);
+    ctx.lineTo(gx+px+gdx*15,gy-10+gdy*15);
+    ctx.lineTo(gx+px+gdx*15,gy+2+gdy*10);
+    ctx.stroke();}
+   ctx.globalAlpha=occupied?0.35:0.9;
+   ctx.font="15px sans-serif";ctx.textAlign="center";
+   ctx.fillText("👻",hx,hy-13);
+   ctx.restore();}
   if(/seat|sleeping spot/.test(label)){ // little arrow shows facing
    const dir=furnDir(viewRoom,label),cx=r[0]+r[2]/2,cy=r[1]+r[3]/2;
    const[dx,dy]=[[0,1],[1,0],[0,-1],[-1,0]][dir];
@@ -8189,6 +8317,7 @@ const worldOff=()=>[0,0]; // no world offsets: one area, one screen
 const isWorldRoom=r=>OUTDOOR_AREAS.has(r);
 let camSnap=false;
 function updateCamera(){
+ if(typeof furnMode!=="undefined"&&furnMode)return; // frozen while arranging: precise drag
  if(!isOutdoorRoom(viewRoom)){camPan.x=0;camPan.y=0;camPan.z=1;return;}
  /* Sky band (nick Dec 17): outdoors zoomed out a touch (1.07->0.99)
     and the whole area shifted down 26-42px, so ~15% of the screen
@@ -10806,7 +10935,7 @@ function seatFor(room,side){ // [x,y] seats + table centre per room, following a
   :(side?{seat:[282,545],table:[210,472]}:{seat:[138,545],table:[210,472]});
  const[ox,oy]=furnOff(room,"table",true);
  const sd=seatAdj(room,"table seat "+(side+1),base.seat,side?"left":"right");
- return{seat:[sd.pt[0]+ox,sd.pt[1]+oy],face:sd.face,table:[base.table[0]+ox,base.table[1]+oy]};}
+ return{seat:sd.pt,face:sd.face,table:[base.table[0]+ox,base.table[1]+oy]};}
 function sharedMeal(aId,bId,room,dish){
  if(!allConscious([aId,bId]))return null; // asleep = no meal, no chat log
  if(furnGone(room,"table"))return null; // no table, no shared meal
@@ -11000,10 +11129,9 @@ function startCouch(aId,bId,hostId,kind,mins=COUCH_MINS){
  if(ids.some(id=>committed(id)||actorOf(id).travel||onDuty(id)))return false;
  const room=hostId==="chu"?"living":NPCS.find(n=>n.id===hostId).home;
  if(furnGone(room,"couch"))return false;
- const[cox,coy]=furnOff(room,"couch",true);
  const seatDefs=bId?COUCH_SEATS.map((pt,i)=>seatAdj(room,"couch seat "+(i+1),pt))
   :[seatAdj(room,"couch seat 1",COUCH_CENTER)];
- const seats=seatDefs.map(d=>[d.pt[0]+cox,d.pt[1]+coy]);
+ const seats=seatDefs.map(d=>[...d.pt]);
  if(bId&&kind==="cuddle"){const dx=seats[1][0]-seats[0][0];
   if(Math.abs(dx)<82){const mx=(seats[0][0]+seats[1][0])/2,sgn=dx<0?-1:1;
    seats[0][0]=mx-41*sgn;seats[1][0]=mx+41*sgn;
@@ -16001,7 +16129,8 @@ const TAPZONES={
          else{say("Hi ducky! 🦆");hearts(335,610,5,"💙","park");}}}]};
 cv.addEventListener("pointerdown",e=>{
  const p=stagePos(e);
- if(furnMode){furnPointerDown(p);return;}
+ if(furnMode){try{cv.setPointerCapture(e.pointerId);}catch(_){}
+  furnPointerDown(p);return;}
  if(typeof xr!=="undefined"&&xr.active&&xr.placing&&viewRoom==="ar"){xrPlaceAt(p.x/W,p.y/H);return;}
  if(ball&&ball.room===viewRoom&&ball.state==="idle"&&
     Math.hypot(p.x-ball.x,p.y-(ball.y-12))<44){
@@ -16073,14 +16202,15 @@ cv.addEventListener("pointermove",e=>{const p=stagePos(e);
    ballDrag.samples.push({x:p.x,y:p.y,t:performance.now()});
    ballDrag.samples=ballDrag.samples.filter(q=>performance.now()-q.t<160);}});
 cv.addEventListener("pointerup",e=>{
- if(furnMode){furnPointerUp();return;}
+ if(furnMode){furnPointerUp(stagePos(e));return;}
  if(ballDrag&&ball&&ball.state==="held"){
    const sm=ballDrag.samples;ballDrag=null;
    let vx=0,vy=0;
    if(sm.length>1){const a=sm[0],b=sm[sm.length-1],dt=Math.max(0.016,(b.t-a.t)/1000);
      vx=(b.x-a.x)/dt;vy=(b.y-a.y)/dt;}
    throwBall(vx,vy);}});
-cv.addEventListener("pointercancel",()=>{furnDrag=null;if(ballDrag&&ball&&ball.state==="held"){
+cv.addEventListener("pointercancel",()=>{if(furnDrag){furnDrag=null;
+  try{applyFurniture();applyPawPos();}catch(_){}}if(ballDrag&&ball&&ball.state==="held"){
   ball.state="drop";ball.z=44;ball.vz=0;}ballDrag=null;});
 /* ---------- main loop ---------- */
 let lastT=performance.now(),decayT=0,hudT=0;
