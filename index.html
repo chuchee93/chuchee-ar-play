@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.19";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.20";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.19";
+const W=420,H=760,VERSION="1.36.20";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -303,7 +303,7 @@ const NPCS=[
 {id:"penny",name:"Penny",kind:"banker",emoji:"🦉",color:"#b08968",home:"friend-penny",lines:["Welcome to the Paw Bank! 🦉","Every coin accounted for.","Save a little, smile a lot."]},
 {id:"juniper",name:"Juniper",kind:"librarian",emoji:"🦌",color:"#a9744f",home:"friend-juniper",lines:["Welcome to the Paw Library! 🦌📚","Shh… just kidding, tell me everything.","Every book has a home on the shelf."]}];
 const ALL_IDS=["chu",...NPCS.map(n=>n.id)];
-const ROOMNAMES={living:"Living Room",kitchen:"Kitchen",bathroom:"Bathroom",bedroom:"Bedroom",garden:"Garden",town:"Town",shop:"Paw Shop",park:"Park","friend-mochi":"Mochi's House","friend-clover":"Clover's House","friend-pip":"Pip's House","friend-bramble":"Bramble's House","friend-penny":"Penny's House","friend-juniper":"Juniper's House",easttown:"Bank Row",bank:"Paw Bank",libraryrow:"Library Row",library:"Paw Library",southpark:"South Park Path",comkitchen:"Community Kitchen",route1:"Route 1",greenhaven:"Greenhaven",ar:"Your Room"};
+const ROOMNAMES={living:"Living Room",kitchen:"Kitchen",bathroom:"Bathroom",bedroom:"Bedroom",garden:"Garden",town:"Town",shop:"Paw Shop",park:"Park","friend-mochi":"Mochi's House","friend-clover":"Clover's House","friend-pip":"Pip's House","friend-bramble":"Bramble's House","friend-penny":"Penny's House","friend-juniper":"Juniper's House",easttown:"Bank Row",bank:"Paw Bank",libraryrow:"Library Row",library:"Paw Library",southpark:"South Park Path",comkitchen:"Community Kitchen",greenhouse:"Community Greenhouse",route1:"Route 1",greenhaven:"Greenhaven",ar:"Your Room"};
 const ACH=[
 {id:"first-feed",name:"First Meal",desc:"Chuchee eats a meal"},
 {id:"first-bath",name:"Squeaky Clean",desc:"Chuchee takes a bath"},
@@ -1200,6 +1200,296 @@ function comMealTick(dt){
   return;}
  comCheckT-=dt;if(comCheckT>0)return;comCheckT=60;
  if(Math.random()<0.6)startComMeal(false);}
+
+/* ---------- Community Greenhouse (Pip's wish, nick approved Dec 17) ----------
+   Pip wished for "a community greenhouse to help Chuchee replenish
+   her [garden]" because Chu's garden sat mostly empty 3 of 7 days.
+   Built on the Route 1 north-east plot, set back off the road
+   (zoning rule). Eight SHARED plots grow year-round in any season
+   (glass + grow lamps), watered twice a day like every plot — rain
+   does NOT water indoors. Nothing faked: seeds come from the seed
+   bank (saved from harvests), the planter's own seed bag, or bought
+   at the Paw Shop with real coins paid to Bramble. Harvests go to
+   the community fridge for shared meals, one seed is saved back to
+   the bank, and when Chu's own garden is running low the harvester
+   physically carries the crop to her garden and hands it over. */
+const CG_PLOTPOS=Array.from({length:8},(_,i)=>[60+(i%4)*100,438+Math.floor(i/4)*128]);
+let cgJob=null,cgCheckT=25,cgFlipDone=false;
+function cgState(){
+ if(!S.communityGreenhouse||typeof S.communityGreenhouse!=="object")S.communityGreenhouse={};
+ const g=S.communityGreenhouse;
+ if(!Array.isArray(g.plots)||g.plots.length!==8)
+   g.plots=Array.from({length:8},(_,i)=>(g.plots||[])[i]||null);
+ g.seedBank=g.seedBank||{};g.harvests=g.harvests||0;g.planted=g.planted||0;
+ return g;}
+const cgSeedBag=id=>id==="chu"?(S.inv.seeds=S.inv.seeds||{})
+  :(S.villagers[id].seeds=S.villagers[id].seeds||{});
+function cgTask(){
+ const g=cgState();
+ const mature=g.plots.findIndex(p=>p&&growthStage(p)>=3);
+ if(mature>=0)return{kind:"harvest",idx:mature};
+ const water=plotsNeedingWater(g.plots);
+ if(water.length)return{kind:"water",idx:water[0],all:water};
+ const empty=g.plots.findIndex(p=>!p);
+ if(empty>=0)return{kind:"plant",idx:empty};
+ return null;}
+function cgPlantChoice(who){
+ const g=cgState();
+ // seed bank first (saved seeds), then own bag, then buy best crop
+ const banked=ALLPLANTS.filter(pl=>(g.seedBank[pl.id]||0)>0)
+   .sort((a,b)=>(g.seedBank[b.id]-g.seedBank[a.id]));
+ if(banked.length)return{pl:banked[0],source:"bank"};
+ const bag=cgSeedBag(who);
+ const own=ALLPLANTS.filter(pl=>(bag[pl.id]||0)>0)
+   .sort((a,b)=>(b.kind==="crop")-(a.kind==="crop"));
+ if(own.length)return{pl:own[0],source:"bag"};
+ const best=ALLPLANTS.filter(pl=>pl.kind==="crop")
+   .sort((a,b)=>(b.sell-b.seed)/b.days-(a.sell-a.seed)/a.days)[0];
+ if(bizOpen("shop")&&craftCoinsOf(who)>=best.seed+15)
+   return{pl:best,source:"buy"};
+ return null;}
+function cgRelease(who){const a=actorOf(who);if(a)a.cgPose=null;craftRelease(who);}
+function startGhJob(){
+ if(cgJob||tvGame||storyNight||bandPerf||birthdayParty)return false;
+ if(isBedtime()||isWindDown())return false;
+ const h=etParts().hour+etParts().minute/60;
+ if(h<7||h>20.5)return false;
+ const task=cgTask();if(!task)return false;
+ const chuLow=S.plots.filter(p=>p&&!p.withered).length<3;
+ // Pip wished it, Clover loves plants, Chu first when her garden is low
+ const order=chuLow?["chu","pip","clover","mochi","juniper","bramble","penny"]
+   :["pip","clover","chu","mochi","juniper","bramble","penny"];
+ let who=null,choice=null;
+ for(const id of order){
+   if(!craftFree(id))continue;
+   if(task.kind==="plant"){choice=cgPlantChoice(id);if(!choice)continue;}
+   who=id;break;}
+ if(!who)return false;
+ cgJob={who,...task,pl:choice?choice.pl.id:null,source:choice?choice.source:null,
+   stage:choice&&choice.source==="buy"?"shop":"go",stageAt:now(),startedAt:now()};
+ craftReserve(who,10);
+ const pl=choice?choice.pl:null;
+ charSay(who,task.kind==="harvest"?"Greenhouse harvest time! 🌿"
+   :task.kind==="water"?"The greenhouse plots need water! 💧🌱"
+   :choice.source==="buy"?"Buying "+pl.name+" seeds for the greenhouse! 🌱🛒"
+   :"Planting "+pl.name+" in the greenhouse! "+pl.icon+"🌱",3.6);
+ if(cgJob.stage==="shop")craftGo(who,"shop",ROOMS.shop.spots.counter,"greenhouse seeds");
+ else craftGo(who,"greenhouse",cgStand(task),"community greenhouse");
+ return true;}
+function cgStand(task){
+ if(task.kind==="water")return[210,505];
+ const[x,y]=CG_PLOTPOS[task.idx];return[x,y+54];}
+function cgTick(dt){
+ if(!cgFlipDone){cgFlipDone=true;
+  try{registerWishFulfilled("greenhouse",
+   "I wish our town had a community greenhouse to help Chuchee replenish her");
+  }catch(e){}}
+ if(!cgJob){cgCheckT-=dt;if(cgCheckT>0)return;cgCheckT=40;
+  // tend promptly when something needs it; planting fills gradually
+  const t=cgTask();
+  if(t&&(t.kind!=="plant"||Math.random()<0.75))startGhJob();
+  return;}
+ const job=cgJob,who=job.who,a=actorOf(who),g=cgState();
+ if(!isConscious(who)||now()-job.startedAt>14*60e3){
+   cgRelease(who);cgJob=null;return;}
+ a.activityUntil=now()+10*60e3;
+ if(job.stage==="shop"){
+   if(craftArrived(who,"shop",ROOMS.shop.spots.counter,64)||now()-job.stageAt>100000){
+     const pl=plantById(job.pl);
+     if(craftCoinsOf(who)<pl.seed||!bizOpen("shop")){
+       charSay(who,"Can't get greenhouse seeds right now… 🌱",3.4);
+       cgRelease(who);cgJob=null;return;}
+     spendCoins(who,pl.seed,"Greenhouse "+pl.name+" seeds");
+     if(who!=="bramble")earnCoins("bramble",pl.seed,"Greenhouse seed sale to "+MEM_NAMES[who]);
+     const bag=cgSeedBag(who);bag[pl.id]=(bag[pl.id]||0)+1;job.source="bag";
+     if(isConscious("bramble")&&actorPos("bramble").room==="shop")
+       charSay("bramble","Fine seeds! Happy growing! 🦊🌱",3.2);
+     save();job.stage="go";job.stageAt=now();
+     craftGo(who,"greenhouse",cgStand(job),"community greenhouse");}
+   return;}
+ if(job.stage==="go"){
+   if(craftArrived(who,"greenhouse",cgStand(job),70)||now()-job.stageAt>120000){
+     a.travel=null;a.path=[];const[tx,ty]=cgStand(job);a.x=tx;a.y=ty;a.face="back";
+     a.cgPose=job.kind==="water"?"garden-water":job.kind==="harvest"?"harvest":"dig";
+     if(who==="chu")setPose(job.kind==="water"?"water":"grab",4.5);
+     job.stage="work";job.stageAt=now();job.nextAt=now()+4200;}
+   return;}
+ if(job.stage==="work"){
+   if(now()<job.nextAt)return;
+   a.cgPose=null;
+   if(job.kind==="water"){
+     let n=0;for(const i of plotsNeedingWater(g.plots))
+       if(waterPlot(g.plots[i])){n++;
+         const[x,y]=CG_PLOTPOS[i];
+         hearts(x,y-30,3,"💧","greenhouse");}
+     if(n){sfx("water","greenhouse");
+       charSay(who,"All watered, little sprouts! 💧🌱",3.4);
+       logAct(who,"greenhouse-water",MEM_NAMES[who]+" watered "+n
+         +" community greenhouse plot"+(n>1?"s":"")+" 💧🌱",240);}
+     cgRelease(who);cgJob=null;save();return;}
+   if(job.kind==="plant"){
+     const pl=plantById(job.pl);
+     if(g.plots[job.idx]||!pl){cgRelease(who);cgJob=null;return;}
+     if(job.source==="bank"){
+       if((g.seedBank[pl.id]||0)<1){cgRelease(who);cgJob=null;return;}
+       g.seedBank[pl.id]--;}
+     else{const bag=cgSeedBag(who);
+       if((bag[pl.id]||0)<1){cgRelease(who);cgJob=null;return;}
+       bag[pl.id]--;}
+     g.plots[job.idx]={id:pl.id,plantedAt:now(),moisture:80,notified:false,
+       waterDay:etDay(),waterCount:0,dryPenalty:0,by:who};
+     g.planted++;
+     hearts(a.x,a.y-110,6,pl.icon,"greenhouse");
+     charSay(who,"Grow strong, "+pl.name+"! "+pl.icon+"🌱",3.6);
+     logAct(who,"greenhouse-plant",MEM_NAMES[who]+" planted "+pl.name+" "
+       +pl.icon+" in the community greenhouse ("
+       +(job.source==="bank"?"seed-bank seed":job.source==="buy"?"bought seed":"own seed")
+       +") 🌱",360);
+     cgRelease(who);cgJob=null;save();updateHUD();return;}
+   if(job.kind==="harvest"){
+     const p=g.plots[job.idx];
+     if(!p||growthStage(p)<3){cgRelease(who);cgJob=null;return;}
+     const pl=plantById(p.id);g.plots[job.idx]=null;g.harvests++;
+     // one seed saved back to the bank for replanting
+     g.seedBank[pl.id]=(g.seedBank[pl.id]||0)+1;
+     hearts(a.x,a.y-110,7,pl.icon,"greenhouse");
+     const chuLow=S.plots.filter(x=>x&&!x.withered).length<3;
+     if(pl.kind==="crop"&&who!=="chu"&&chuLow){
+       // the wish itself: carry it to Chu's garden and hand it over
+       job.carry=pl.id;job.stage="deliver";job.stageAt=now();
+       charSay(who,"Greenhouse "+pl.name+" for Chu's garden! "+pl.icon+"💙",3.8);
+       logAct(who,"greenhouse-harvest",MEM_NAMES[who]+" harvested "+pl.name
+         +" "+pl.icon+" in the community greenhouse and carried it to Chu 🌱",360,["chu",who]);
+       craftGo(who,"garden",[210,620],"greenhouse delivery to Chu");
+       save();return;}
+     let where;
+     if(pl.kind==="crop"){
+       const left=fridgeAdd("community","produce",pl.id,1);
+       if(left>0){const bag=bagOf(who,"produce");bag[pl.id]=(bag[pl.id]||0)+left;
+         where="carried home (shared fridge full)";}
+       else where="into the community fridge for shared meals";}
+     else{const bag=bagOf(who,"produce");bag[pl.id]=(bag[pl.id]||0)+1;
+       where="carried home";}
+     charSay(who,"Greenhouse "+pl.name+"! "+pl.icon+"🌿",3.6);
+     logAct(who,"greenhouse-harvest",MEM_NAMES[who]+" harvested "+pl.name
+       +" "+pl.icon+" in the community greenhouse — "+where
+       +", one seed saved to the bank 🌱",360);
+     cgRelease(who);cgJob=null;save();updateHUD();return;}
+   cgRelease(who);cgJob=null;return;}
+ if(job.stage==="deliver"){
+   if(craftArrived(who,"garden",[210,620],90)||now()-job.stageAt>120000){
+     const pl=plantById(job.carry);
+     if(pl&&isConscious("chu")){
+       S.inv.produce[pl.id]=(S.inv.produce[pl.id]||0)+1;
+       charSay(who,"For your garden, Chu! "+pl.icon+"💙",3.8);
+       setTimeout(()=>{if(isConscious("chu"))
+         say("Greenhouse "+pl.name+"! Thank you! "+pl.icon+"💙🌱",3.8);},1600);
+       hearts(210,520,8,pl.icon,"garden");
+       if(who!=="chu")S.friends[who]=clamp((S.friends[who]||0)+0.2,0,10);}
+     cgRelease(who);cgJob=null;save();updateHUD();}
+   return;}}
+/* drawing: glasshouse exterior on its Route 1 plot (set back off the
+   road) + interior with shared beds, seed shelf, potting bench */
+function drawGreenhouseExterior(){
+ const cx=300,base=374,x=cx-78,w=156;
+ ctx.fillStyle="#00000030";ctx.beginPath();
+ ctx.ellipse(cx,base+4,w/2+8,9,0,0,7);ctx.fill();
+ // stone foundation + glass walls with plants glowing inside
+ rr(x,base-16,w,16,3,"#8a7a5c");
+ const glass=ctx.createLinearGradient(0,base-120,0,base);
+ glass.addColorStop(0,"rgba(190,235,225,.92)");
+ glass.addColorStop(1,"rgba(120,190,170,.92)");
+ ctx.fillStyle=glass;ctx.fillRect(x+4,base-86,w-8,72);
+ ctx.font="24px serif";ctx.textAlign="center";
+ for(const[px,ic]of[[-52,"🌿"],[-26,"🪴"],[26,"🌻"],[52,"🌿"]])
+   ctx.fillText(ic,cx+px,base-26);
+ // pitched glass roof
+ ctx.beginPath();ctx.moveTo(x-4,base-84);ctx.lineTo(cx,base-132);
+ ctx.lineTo(x+w+4,base-84);ctx.closePath();
+ ctx.fillStyle="rgba(205,242,232,.95)";ctx.fill();
+ ctx.strokeStyle="#3f6b5a";ctx.lineWidth=3;ctx.stroke();
+ // frame mullions
+ ctx.strokeStyle="#3f6b5a";ctx.lineWidth=2.4;
+ for(let i=0;i<=4;i++){const fx=x+4+i*(w-8)/4;
+   ctx.beginPath();ctx.moveTo(fx,base-86);ctx.lineTo(fx,base-14);ctx.stroke();}
+ ctx.beginPath();ctx.moveTo(x+4,base-50);ctx.lineTo(x+w-4,base-50);ctx.stroke();
+ for(const sgn of[-1,1]){ctx.beginPath();
+   ctx.moveTo(cx+sgn*(w/4),base-108);ctx.lineTo(cx+sgn*(w/4),base-84);ctx.stroke();}
+ // ridge finial + weathervane sprout
+ rr(cx-3,base-140,6,10,2,"#3f6b5a");
+ ctx.font="15px serif";ctx.fillText("🌱",cx,base-140);
+ // door (detailed, centered) with warm light + step
+ const open=doorIsOpen("route1","greenhouse")||doorIsOpen("greenhouse","route1");
+ rr(cx-23,base-78,46,78,8,open?"#1d2b24":"#2e5c4a");
+ rr(cx-18,base-72,36,34,5,open?"#ffe9a8":"rgba(220,248,238,.9)");
+ ctx.strokeStyle="#23483a";ctx.lineWidth=2;
+ ctx.beginPath();ctx.moveTo(cx,base-72);ctx.lineTo(cx,base-38);ctx.stroke();
+ ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(cx+15,base-30,3.2,0,7);ctx.fill();
+ rr(cx-30,base-4,60,7,3,"#a08a68");
+ if(open){ctx.font="16px serif";ctx.fillText("✨",cx,base-92);}
+ // hanging sign board beside the door (icon only, no text labels)
+ rr(cx+34,base-96,30,24,5,"#6e4525");ctx.font="16px serif";
+ ctx.fillText("🌱",cx+49,base-78);
+ // flower boxes flanking the door
+ for(const sgn of[-1,1]){rr(cx+sgn*52-20,base-18,40,14,4,"#8a5a33");
+   ctx.font="15px serif";ctx.fillText("🌸🌼",cx+sgn*52,base-18);}
+ ctx.textAlign="left";}
+function drawGreenhouse(){
+ const g=cgState();
+ // glass shell: sky-tinted walls, mullions, grow lamps
+ const wall=ctx.createLinearGradient(0,0,0,330);
+ wall.addColorStop(0,"#cfeee4");wall.addColorStop(1,"#9fd3bd");
+ ctx.fillStyle=wall;ctx.fillRect(0,0,W,330);
+ ctx.strokeStyle="#3f6b5a88";ctx.lineWidth=3;
+ for(let i=0;i<=4;i++){ctx.beginPath();ctx.moveTo(i*W/4,0);
+   ctx.lineTo(i*W/4,330);ctx.stroke();}
+ ctx.beginPath();ctx.moveTo(0,110);ctx.lineTo(W,110);
+ ctx.moveTo(0,220);ctx.lineTo(W,220);ctx.stroke();
+ ctx.fillStyle="#7a5c3e";ctx.fillRect(0,330,W,H-330);
+ ctx.fillStyle="#8a6a48";
+ for(let y=330;y<H;y+=44)ctx.fillRect(0,y,W,3);
+ ctx.fillStyle="#00000020";ctx.fillRect(0,322,W,8);
+ // hanging grow lamps over the beds (dynamic light in overlay)
+ for(const lx of[110,310]){ctx.strokeStyle="#5a4632";ctx.lineWidth=2.4;
+   ctx.beginPath();ctx.moveTo(lx,0);ctx.lineTo(lx,318);ctx.stroke();
+   rr(lx-26,318,52,16,7,"#3f6b5a");
+   ctx.fillStyle=lampsOn()?"#fff3b0":"#e8f4dc";
+   ctx.beginPath();ctx.ellipse(lx,336,22,5,0,0,7);ctx.fill();}
+ // seed shelf (left) with saved-seed jars
+ depthObj(360,()=>{rr(16,250,96,110,6,"#6e4525");
+   for(let r2=0;r2<3;r2++){rr(22,282+r2*30,84,6,3,"#a9744f");
+     ctx.font="17px serif";ctx.textAlign="center";
+     for(let j=0;j<3;j++)ctx.fillText(["🫙","🌱","🫘"][(r2+j)%3],40+j*28,280+r2*30);}
+   ctx.font="19px serif";ctx.fillText("🌱",64,246);ctx.textAlign="left";});
+ // potting bench (right)
+ depthObj(360,()=>{rr(308,300,96,60,6,"#8a5a33");
+   rr(302,288,108,16,6,"#a9744f");
+   ctx.font="20px serif";ctx.textAlign="center";
+   ctx.fillText("🪴",336,288);ctx.fillText("🧤",376,288);
+   ctx.font="17px serif";ctx.fillText("🪣",356,338);ctx.textAlign="left";});
+ // compost bin + watering cans
+ depthObj(674,()=>{rr(16,620,84,54,8,"#5a4632");
+   ctx.font="22px serif";ctx.textAlign="center";
+   ctx.fillText("🍂",58,650);ctx.textAlign="left";});
+ depthObj(674,()=>{ctx.font="26px serif";ctx.textAlign="center";
+   ctx.fillText("🪣",348,656);ctx.fillText("💧",382,656);ctx.textAlign="left";});
+ // the eight shared beds, ground rank like garden plots
+ for(let i=0;i<8;i++){const[x,y]=CG_PLOTPOS[i];const p=g.plots[i];
+   depthObj(y+26,()=>{
+     const moist=p?clamp(p.moisture??70,0,100):35;
+     drawRaisedBed(x,y,76,54,moist);
+     if(p){const pl=plantById(p.id);const st=growthStage(p);
+       const im=IMG["crop-"+p.id+"-"+st];
+       if(im)ctx.drawImage(im,x-38,y-54,76,76);
+       else{ctx.font="30px serif";ctx.textAlign="center";
+         ctx.fillText(pl.icon,x,y-6);ctx.textAlign="left";}
+       if(st>=3){const t=performance.now()/1000;
+         ctx.font="14px serif";ctx.textAlign="center";
+         for(let k=0;k<3;k++)ctx.fillText("⭐",x-24+k*24,
+           y-56+Math.sin(t*2.2+k*2.1)*3);
+         ctx.textAlign="left";}
+       if(canWater(p)&&p.moisture<35&&st<3){
+         ctx.font="14px serif";ctx.fillText("💧?",x-30,y-36);}}},"ground");}}
 /* ---------- drawing: south park path + community kitchen ---------- */
 function drawSouthPark(){
  drawSky("southpark");gbaGround([[178,430,64,330],[0,600,W,58]]);
@@ -2795,14 +3085,14 @@ function spendCoins(who,amount,label){ // caller checks affordability
    and instantly into their wallet. One true ledger, lots move
    stockpile -> in-transit -> paid exactly once (idempotent by date,
    offline catch-up included). Specialist counter sales stay instant. */
-function ghState(){S.greenhaven=S.greenhaven||{stock:[],transit:[],lastPickup:null,lastPaid:null,lastTruckDay:null};
+function greenhouseState(){S.greenhaven=S.greenhaven||{stock:[],transit:[],lastPickup:null,lastPaid:null,lastTruckDay:null};
  const g=S.greenhaven;g.stock=g.stock||[];g.transit=g.transit||[];return g;}
 const ghName=who=>who==="chu"?"Chu":(NPCS.find(n=>n.id===who)||{}).name||who;
-function ghPending(who){const g=ghState();
+function ghPending(who){const g=greenhouseState();
  return g.stock.filter(l=>l.who===who).reduce((t,l)=>t+l.coins,0)
   +g.transit.filter(l=>l.who===who).reduce((t,l)=>t+l.coins,0);}
 function ghStockAdd(who,coins,items,label){
- if(coins<=0)return 0;const g=ghState(),day=etDay();
+ if(coins<=0)return 0;const g=greenhouseState(),day=etDay();
  const lot=g.stock.find(l=>l.who===who&&l.day===day);
  if(lot){lot.coins+=coins;lot.items+=items;}
  else g.stock.push({who,coins,items,day});
@@ -2817,7 +3107,7 @@ let ghTruck=null; // runtime only: {t0,items,depart} — t0/depart are ET-second
    when no lots were ready, so an empty stall meant no truck at
    all — nick watched midnight in Town and saw nothing. */
 function ghPickup(){ // midnight: stockpile -> in-transit, exactly once
- const g=ghState(),today=etDay();
+ const g=greenhouseState(),today=etDay();
  const ready=g.stock.filter(l=>l.day<today);
  if(!ready.length)return 0;
  g.stock=g.stock.filter(l=>l.day>=today);
@@ -2828,7 +3118,7 @@ function ghPickup(){ // midnight: stockpile -> in-transit, exactly once
    +ready.reduce((t,l)=>t+l.items,0)+" item(s) for Greenhaven — payment by 6 AM");
  save();return ready.reduce((t,l)=>t+l.items,0);}
 function ghTruckRun(){ // start tonight's run if it hasn't run yet
- const g=ghState(),today=etDay(),p=etParts();
+ const g=greenhouseState(),today=etDay(),p=etParts();
  if(g.lastTruckDay===today||ghTruck)return false;
  if(p.hour%24!==0||p.minute!==0)return false; // the midnight minute only
  const sec=p.second||0;
@@ -2844,7 +3134,7 @@ function ghTruckRun(){ // start tonight's run if it hasn't run yet
    :"🚚 The Greenhaven truck just checked the stall — nothing waiting tonight");}catch(e){}
  return true;}
 function ghPayDue(){ // 6 AM: bank account -> wallet, instantly, once
- const g=ghState(),today=etDay(),hour=etParts().hour%24;
+ const g=greenhouseState(),today=etDay(),hour=etParts().hour%24;
  const due=g.transit.filter(l=>l.payDay<today||(l.payDay===today&&hour>=6));
  if(!due.length)return 0;
  g.transit=g.transit.filter(l=>!due.includes(l));
@@ -3757,7 +4047,9 @@ const ROOMS={
    spots:{door:[210,470],grass:[210,600]}},
  comkitchen:{indoor:true,colliders:[[20,240,90,150,"fridge"],[140,288,150,72,"stove counter"],[70,470,280,64,"table"],[316,250,74,110,"shelf"]],
    spots:{fridge:[132,420],oven:[215,420],table:[210,578]}},
- route1:{indoor:false,colliders:[[40,300,24,40,"tree-1"],[356,300,24,40,"tree-2"],[70,578,90,16,"flower bed 1"],[260,578,90,16,"flower bed 2"],[52,640,88,30,"bench-1"],[280,640,88,30,"bench-2"],[26,488,10,20,"lamp-1"],[384,488,10,20,"lamp-2"]],spots:{street:[210,492],grass:[210,600]}},
+ greenhouse:{indoor:true,colliders:[[16,250,96,110,"seed shelf"],[308,250,96,110,"potting bench"],[16,620,84,54,"compost bin"],[320,620,84,54,"watering cans"]],
+   spots:{door:[210,680],plots:[210,505]}},
+ route1:{indoor:false,colliders:[[222,252,156,122,"community greenhouse"],[40,300,24,40,"tree-1"],[356,300,24,40,"tree-2"],[70,578,90,16,"flower bed 1"],[260,578,90,16,"flower bed 2"],[52,640,88,30,"bench-1"],[280,640,88,30,"bench-2"],[26,488,10,20,"lamp-1"],[384,488,10,20,"lamp-2"]],spots:{street:[210,492],grass:[210,600]}},
  greenhaven:{indoor:false,colliders:[[36,210,150,150,"market hall"],[234,210,150,150,"inn"],[36,540,150,140,"depot"],[234,540,150,140,"city shop"],[26,488,10,20,"lamp-1"],[384,488,10,20,"lamp-2"]],spots:{street:[210,492],plaza:[210,600]}},
  ar:{indoor:false,colliders:[],spots:{}}};
 /* Garden grid tightened + shifted south (nick, Dec 15): spacing
@@ -4054,6 +4346,7 @@ function doorSlabDefaultRect(room,next){
  const[dx,dy]=pt;
  if(dy>=700)return null; // bottom doors are pills only
  if(room==="town"||room==="southpark")return null; // building door is the door: piece
+ if(room==="route1"&&next==="greenhouse")return null; // greenhouse door is drawn on the glasshouse
  if(room==="easttown"&&(next==="bank"||next==="friend-penny"||next==="libraryrow"))return null;
  if(room==="libraryrow"&&(next==="library"||next==="friend-juniper"))return null;
  return[dx<100?0:W-24,dy-28,24,56];}
@@ -4794,6 +5087,7 @@ function actionPose(a,id){
  if(a.bunkerUntil>now()&&(isHailing()||tornadoState()==="warning")
    &&!a.travel)return gbaAct(id,"scared",3);
  if(a.craftPose&&!a.path.length)return gbaAct(id,"craft",2.6);
+ if(a.greenhousePose&&!a.path.length)return gbaAct(id,a.greenhousePose,2.4);
  return null;}
 function npcSprite(npc,st){
  const id=npc.id;
@@ -5074,7 +5368,7 @@ const WORLD_GRAPH={
  garden:["living","kitchen","town","park"],
  town:["living","garden","park","shop","friend-mochi","friend-clover","friend-pip","friend-bramble","easttown"],
  easttown:["town","bank","friend-penny","libraryrow"],bank:["easttown"],
- libraryrow:["easttown","library","friend-juniper","route1"],library:["libraryrow"],route1:["libraryrow","greenhaven"],greenhaven:["route1"],
+ libraryrow:["easttown","library","friend-juniper","route1"],library:["libraryrow"],route1:["libraryrow","greenhaven","greenhouse"],greenhaven:["route1"],greenhouse:["route1"],
  park:["town","garden","southpark"],southpark:["park","comkitchen"],comkitchen:["southpark"],shop:["town"],
  "friend-mochi":["town"],"friend-clover":["town"],
  "friend-pip":["town"],"friend-bramble":["town"],"friend-penny":["easttown"],
@@ -5098,7 +5392,7 @@ const DOOR_POINTS={
    "friend-bramble":TOWN_BUILDINGS["friend-bramble"].door,easttown:[368,492]},
  easttown:{town:[56,492],bank:[210,370],"friend-penny":[99,528],libraryrow:[364,492]},
  bank:{easttown:[210,716]},
- libraryrow:{easttown:[56,492],library:[210,370],"friend-juniper":[99,528],route1:[368,492]},route1:{libraryrow:[56,492],greenhaven:[368,492]},greenhaven:{route1:[56,492]},
+ libraryrow:{easttown:[56,492],library:[210,370],"friend-juniper":[99,528],route1:[368,492]},route1:{libraryrow:[56,492],greenhaven:[368,492],greenhouse:[300,392]},greenhaven:{route1:[56,492]},greenhouse:{route1:[210,716]},
  library:{libraryrow:[210,716]},
  shop:{town:[210,716]}};
 for(const n of NPCS){
@@ -5107,7 +5401,7 @@ for(const n of NPCS){
    [friendSub(n.id,"bed")]:[28,470],[friendSub(n.id,"grow")]:[392,470]};
  for(const k of FRIEND_SUBS)DOOR_POINTS[friendSub(n.id,k)]={[n.home]:[210,716]};}
 const DOOR_LABELS={living:"🏠 Home",kitchen:"🍳 Kitchen",bedroom:"🛏️ Bedroom",
- bathroom:"🛁 Bathroom",garden:"🌻 Garden",town:"🏘️ Town",park:"🌳 Park",shop:"🐾 Paw Shop",easttown:"🏦 Bank Row",bank:"🏦 Paw Bank",libraryrow:"📚 Library Row",library:"📚 Paw Library",southpark:"🌳 South Park ↓",comkitchen:"🍲 Community Kitchen",route1:"🌲 Route 1",greenhaven:"🏙️ Greenhaven"};
+ bathroom:"🛁 Bathroom",garden:"🌻 Garden",town:"🏘️ Town",park:"🌳 Park",shop:"🐾 Paw Shop",easttown:"🏦 Bank Row",bank:"🏦 Paw Bank",libraryrow:"📚 Library Row",library:"📚 Paw Library",southpark:"🌳 South Park ↓",comkitchen:"🍲 Community Kitchen",greenhouse:"🌱 Community Greenhouse",route1:"🌲 Route 1",greenhaven:"🏙️ Greenhaven"};
 /* Slim labelled door pills (nick, Dec 13): the old generic overlay drew
    huge 46x92 brown door slabs along every room's bottom (four across
    the garden) and 34x104 side doors, burying the labels. Now every
@@ -5143,6 +5437,7 @@ function doorDefaultRect(room,next){
   if(next==="friend-juniper")return[73,608,52,78];
   return null;}
  if(room==="southpark"&&next==="comkitchen")return[187,362,46,78];
+ if(room==="route1"&&next==="greenhouse")return[277,296,46,78];
  const pt=DOOR_POINTS[room]?.[next];if(!pt)return null;
  const[dx,dy]=pt,w=clamp([...doorLabel(next)].length*6+22,62,124);
  if(dy>=700)return[clamp(dx-w/2,4,W-w-4),716,w,32];
@@ -5179,7 +5474,7 @@ function routeRooms(from,to){
  return[from,to];}
 function roomHomeSpot(room){
  return{garden:[210,680],park:[210,610],town:[210,492],shop:[210,410],southpark:[210,600],comkitchen:[210,620],
-  easttown:[210,560],bank:[210,470],libraryrow:[210,560],library:[210,470],route1:[210,560],greenhaven:[210,600],
+  easttown:[210,560],bank:[210,470],libraryrow:[210,560],library:[210,470],route1:[210,560],greenhaven:[210,600],greenhouse:[210,640],
   "friend-mochi":[205,470],"friend-clover":[205,470],
   "friend-pip":[205,470],"friend-bramble":[205,470],"friend-penny":[205,470],
   "friend-juniper":[205,470]}[room]||
@@ -7629,6 +7924,12 @@ function drawLightingOverlay(room){
    if(typeof comMeal!=="undefined"&&comMeal&&comMeal.stage==="cook"){
      const o=at("stove counter",215,326);
      if(o)drawGlow(o[0],o[1],86*fl,"255,150,50",.5*fl);}
+ }else if(room==="greenhouse"){
+   if(L.lampsOn){lamp(110,360,120,.5);lamp(310,360,120,.5);lamp(210,540,140,.42);}
+ }else if(room==="route1"){
+   drawGlow(300,320,74,"190,255,205",.4);
+   [[31,520,"lamp-1"],[389,520,"lamp-2"]].forEach(([x,y,l])=>{
+    if(furnGone(room,l))return;const[a,b]=fp(room,l,x,y);lamp(a,b-64,92,.5);});
  }else if(room==="garden"){
    if(!furnGone("garden","garden lantern")){const[a,b]=fp("garden","garden lantern",368,664);lamp(a,b,80,.42*fl);} // garden lantern glow follows it
  }}
@@ -8480,6 +8781,7 @@ function drawRoute1(){drawSky("route1");
  gbaGround([[0,386,W,104],[178,300,64,460]]);
  depthObj(356,()=>{gbaAsset("gh-tree-pine",52,356,130,0.7);gbaAsset("gh-tree-round-large",368,356,140,0.7);});
  depthObj(724,()=>{gbaTree(52,724,0.95);gbaTree(368,724,0.95);});
+ depthObj(374,()=>drawGreenhouseExterior());
  flowerBedPiece("route1","flower bed 1",70,578,90);flowerBedPiece("route1","flower bed 2",260,578,90);
  depthObj(626,()=>gbaBench(96,626));depthObj(626,()=>gbaBench(324,626));
  depthObj(520,()=>gbaAsset("gh-signpost-directional",210,520,86));
@@ -8932,6 +9234,7 @@ function drawRoom(){
    if(!furnGone(r,"counter")){const[cx,cy]=fp(r,"counter",40,288);
      drawShopCounter(cx,cy,340,72,"bramble");}} // no interior title/subtitle/open sign (you)
  else if(r==="southpark")drawSouthPark();
+ else if(r==="greenhouse")drawGreenhouse();
  else if(r==="comkitchen")drawComKitchen();
  else if(r==="park"){drawSky(r);gbaGround([[178,380,64,380],[0,540,W,64],[40,660,340,54]]); {const[pox,poy]=furnOff("park","pond");/* Pond is ground: depth below every fishing spot (586+) so it
       never swallows a villager standing on its bank; actors and
@@ -9102,6 +9405,7 @@ function drawRoom(){
    if(r==="easttown"&&(next==="bank"||next==="friend-penny"||next==="libraryrow"))continue; // real building doors + Library signpost already drawn; no duplicate edge door/label (you)
    if(r==="libraryrow"&&(next==="library"||next==="friend-juniper"))continue; // real building doors already drawn
    if(r==="southpark"&&next==="comkitchen")continue; // real building door drawn on the kitchen
+   if(r==="route1"&&next==="greenhouse")continue; // real glasshouse door drawn on the greenhouse
    if(r==="libraryrow"&&next==="easttown"){ // smaller Bank Row door, label beside it
      if(!furnGone(r,"doorslab:"+next)){const[sox,soy]=furnOff(r,"doorslab:"+next);
      ctx.save();ctx.translate(sox,soy);
@@ -10398,7 +10702,7 @@ function buildDrawer(){
  else if(pawTab==="town"){
   const roomIcon={living:"🏠",kitchen:"🍳",bedroom:"🛏️",bathroom:"🛁",
    garden:"🌻",town:"🏘️",park:"🌳",southpark:"🌿",comkitchen:"🍲",
-   easttown:"🏦",bank:"🏦",libraryrow:"📚",library:"📚",shop:"🐾",
+   easttown:"🏦",bank:"🏦",libraryrow:"📚",library:"📚",shop:"🐾",greenhouse:"🌱",
    route1:"🌲",greenhaven:"🏙️",ar:"📷"};
   const npcIcon={mochi:"🐱",clover:"🐰",pip:"🐦",bramble:"🦊",penny:"🦉",juniper:"🦌"};
   const iconFor=r=>roomIcon[r]||npcIcon[friendIdOf(r)]
@@ -10611,12 +10915,14 @@ function renderPanel(){
     ${node("garden","Gardens",16,60,"🌻")}
     ${node("park","Park + Pond",42,60,"🌳")}
     ${node("route1","Route 1",86,50,"🌲")}
+    ${node("greenhouse","Greenhouse",66,50,"🌱")}
     ${node("greenhaven","Greenhaven",86,62,"🏙️")}
     ${node("southpark","South Park",28,86,"🌿")}
     ${node("comkitchen","Kitchen",60,86,"🍲")}
    </div>
    <div class='small' style="line-height:1.65;margin-top:14px">
     <div style="padding:7px 2px">🏙️ <b>Greenhaven</b><br><span style="opacity:.85">Real visitable city — walk Route 1 east from Library Row. The truck depot is here.</span></div>
+    <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14)">🌱 <b>Community Greenhouse</b><br><span style="opacity:.85">On Route 1, set back off the road — Pip\u2019s wish, built for you. Shared plots grow year-round; harvests restock the community fridge and Chu when her garden runs low.</span></div>
     <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14)">🌲 <b>Northwood</b><br><span style="opacity:.85">Forest village, via Route 3.</span></div>
     <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14)">🌊 <b>Lakeside</b><br><span style="opacity:.85">Water town, beyond the library road.</span></div>
     <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14);opacity:.85">More towns join the region as routes open.</div>
@@ -10671,6 +10977,7 @@ function renderPanel(){
        const fc=fishCountOf(n.id);
        return `<div class="card">${n.emoji} <b>${n.name}</b><br>🍽️ ${Math.round(v.hunger)}% · 💙 ${Math.round(v.happiness)}% · ⚡ ${Math.round(v.energy)}%<br>🫧 ${Math.round(v.cleanliness)}% · 🚽 ${Math.round(v.bathroom)}% · ❤️ ${Math.round(v.health)}%${fc?`<br>🎣 ${fc} fish in inventory — for the Town Sell Stall`:""}</div>`;}).join("")}
      <div class="card">🍲 <b>Community Kitchen</b> (south of the park)<br>Shared meals, shared fridge (${fridgeTotal("community")}/${FRIDGE_CAP}) — Mochi's wish, built for you 💗<br><span class="ds">Everyone brings ingredients, cooks together, eats at the long table</span></div>
+     <div class="card">🌱 <b>Community Greenhouse</b> (Route 1)<br>Shared plots ${cgState().plots.filter(Boolean).length}/8 planted · harvests ×${cgState().harvests||0} · seed bank ${Object.values(cgState().seedBank).reduce((t,n)=>t+n,0)} — Pip's wish, built for you 💗<br><span class="ds">Grows year-round in any season; harvests restock the community fridge and Chu when her garden runs low</span></div>
      <div class="card">✂️ <b>Pip's Craft Stall</b> (in town)<br>Crafts made town-wide ×${ALL_IDS.reduce((t,id)=>t+craftState(id).made,0)} · kite repairs by Pip 🪁<br><span class="ds">Scarves, bows, plushies, candles, kites — worn, placed, gifted, sold</span></div>
      <div class="card">🎾 Fetch ×${S.counts.fetch}<br>🌱 Harvests ×${S.counts.harvest}<br>🧑‍🍳 Baked ×${S.counts.bake||0}</div>
      <div class="card">📖 Bandstand story nights ×${storyState().told||0}${storyState().lastTitle?`<br>Last tale: '${storyState().lastTitle}' told by ${CHAR_NAMES[storyState().lastTeller]||""}`:"<br>No tale told yet — some evening soon, at the park"}<br><span class="ds">One tale a night at most, never back-to-back nights</span></div>
@@ -12049,6 +12356,14 @@ const WISH_THANKS={
  penny:["Logged in gold: thank you. 🦉💗","Hoo! Thank you — precisely wonderful."],
  juniper:["Oh — thank you. This means everything. 🦌💗","A new chapter for the town, thanks to you! 📚"]};
 const WISH_LINES={
+ greenhouse:{
+  chu:"A GREENHOUSE! My garden will never sit empty again — thank you!! 🌱💙",
+  mochi:"Mrrp! Fresh herbs all winter — thank you! 🐱🌿",
+  clover:"Hop hop! A greenhouse! Flowers in every season — thank you!! 🐰🌸",
+  pip:"Tweet tweet! You built my greenhouse wish! Thank you! 🐦🌱💗",
+  bramble:"A proper glasshouse on Route 1. Fine work — thank you. 🦊🌿",
+  penny:"A greenhouse, seeds banked and accounted. Thank you. 🦉🌱",
+  juniper:"Oh — a glass garden to read beside. Thank you. 🦌🌿💗"},
  library:{
   chu:"A LIBRARY! You built us a library! Thank you thank you!! 📚💙",
   mochi:"Mrrp! A library! Cookbooks as far as the eye can see — thank you! 🐱📚",
@@ -12331,7 +12646,7 @@ function diaryRememberWish(key,label){
   d.wishes.push({key:String(key||label||"wish").slice(0,80),
     label:String(label||key||"").slice(0,120),day:etDay()});
   diaryPrune(d);if(typeof save==="function")save();}catch(e){}}
-const TOWN_HAS="Pawhaven, their town, with a Community Kitchen south of the park where everyone brings ingredients, cooks together and shares meals at a long table (Mochi's wish, you built it), Pip's craft stall in town where villagers craft scarves, bows, plushies, candles and kites and Pip repairs broken kites (Pip's wish, you built it), a cozy reading nook inside the Paw Library that is open 24/7 with armchairs and a lamp (Mochi's wish, you built it; Juniper's book-rental desk still keeps 8 AM-4 PM), TV game consoles with two controllers in every living room (Juice Pong, Wack-a-Mole, Six-Shooter, Lasso Dodge), Mochi's bakery, Clover's flower stand, Pip's toy and gift stand, the Paw Shop, the Paw Bank (everyone wants to save silver there toward 1 gold for strong earnings; savings earn 150% APY, interest credited monthly; surplus coin gets invested there and withdrawn when needed), the Paw Library, the park with its bandstand and fishing pond, the Town Sell Stall on Bank Row beside Penny's house, home gardens and backyards, berry bushes and beehives";
+const TOWN_HAS="Pawhaven, their town, with a Community Kitchen south of the park where everyone brings ingredients, cooks together and shares meals at a long table (Mochi's wish, you built it), Pip's craft stall in town where villagers craft scarves, bows, plushies, candles and kites and Pip repairs broken kites (Pip's wish, you built it), a community greenhouse on Route 1 with shared year-round plots and a seed bank that helps replenish Chu\u2019s garden (Pip\u2019s wish, you built it), a cozy reading nook inside the Paw Library that is open 24/7 with armchairs and a lamp (Mochi's wish, you built it; Juniper's book-rental desk still keeps 8 AM-4 PM), TV game consoles with two controllers in every living room (Juice Pong, Wack-a-Mole, Six-Shooter, Lasso Dodge), Mochi's bakery, Clover's flower stand, Pip's toy and gift stand, the Paw Shop, the Paw Bank (everyone wants to save silver there toward 1 gold for strong earnings; savings earn 150% APY, interest credited monthly; surplus coin gets invested there and withdrawn when needed), the Paw Library, the park with its bandstand and fishing pond, the Town Sell Stall on Bank Row beside Penny's house, home gardens and backyards, berry bushes and beehives";
 const JOY_HOOKS={chu:"Chu loves her garden, muffins and fetch",
  mochi:"Mochi loves baking and cozy food",clover:"Clover loves flowers and hopping races",
  pip:"Pip loves songs, kites and the sky",bramble:"Bramble loves his shop and fair prices",
@@ -16125,6 +16440,10 @@ const TAPZONES={
        {r:[302,470,88,104],info:true,fn:()=>toast("🔐 The vault — everyone's savings sleep here")}],
  shop:[{r:[40,288,340,72],info:true,fn:()=>toast("🐾 Paw Shop ("+bizStatus("shop")+") — Bramble runs the counter; Chu does her own shopping 🛒")}],
  southpark:[{r:[62,226,296,220],info:true,fn:()=>browseRoom("comkitchen")}],
+ route1:[{r:[222,220,156,154],info:true,fn:()=>browseRoom("greenhouse")}],
+ greenhouse:[{r:[16,250,96,110],info:true,fn:()=>toast("🌱 Seed bank — "+(Object.values(cgState().seedBank).reduce((t,n)=>t+n,0)||0)+" saved seeds for replanting")},
+       {r:[308,250,96,110],info:true,fn:()=>toast("🪴 Potting bench — shared plots grow year-round, any season")},
+       {r:[40,390,340,220],info:true,fn:()=>toast("🌿 Community plots — "+cgState().plots.filter(Boolean).length+"/8 planted · harvests ×"+(cgState().harvests||0))}],
  comkitchen:[{r:()=>furnRect("comkitchen","fridge"),info:true,fn:()=>openFridgePanel("community")},
        {r:()=>furnRect("comkitchen","stove counter"),info:true,fn:()=>toast("🍲 Community stove — whoever cooks, everyone eats")},
        {r:()=>furnRect("comkitchen","table"),info:true,fn:()=>toast("🍽️ The long shared table — room for everyone")}],
@@ -16259,7 +16578,7 @@ function frameBody(t){
  if(chu.path.length&&!S.sleeping)sfx("step",chu.room);
  stepPhysics(dt);stepBall(dt);
  travelTick(chu,dt,true);
- bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);villagerCareTick(dt);shoppingTick(dt);struggleEarnTick(dt);readingTick(dt);moonTick(dt);skyChatterTick(dt);meteorGatherTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);stormBehaviorTick();fishingTick();xmasTick(dt);eventsTick(dt);bandTick(dt);storyTick(dt);tvTick(dt);lateNightTick(dt);craftTick(dt);kiteTick(dt);comMealTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);ghTick(dt);
+ bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);villagerCareTick(dt);shoppingTick(dt);struggleEarnTick(dt);readingTick(dt);moonTick(dt);skyChatterTick(dt);meteorGatherTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);stormBehaviorTick();fishingTick();xmasTick(dt);eventsTick(dt);bandTick(dt);storyTick(dt);tvTick(dt);lateNightTick(dt);craftTick(dt);kiteTick(dt);comMealTick(dt);cgTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);ghTick(dt);
  decayT+=dt;if(decayT>20){decayT=0;applyDecay();stormRoll();}
  hudT+=dt;if(hudT>2){hudT=0;updateHUD();checkMatureCrops();}
  xrTick(dt);arGuestsTick(dt); // tracked AR + guests (desires/play/fetch)
