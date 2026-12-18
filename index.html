@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.27";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.28";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.27";
+const W=420,H=760,VERSION="1.36.28";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -1402,11 +1402,107 @@ function cgTick(dt){
    just the door step. Interior below unchanged. */
 function drawGreenhouse(){
  const g=cgState();
- // glass shell: sky-tinted walls, mullions, grow lamps
- const wall=ctx.createLinearGradient(0,0,0,330);
- wall.addColorStop(0,"#cfeee4");wall.addColorStop(1,"#9fd3bd");
- ctx.fillStyle=wall;ctx.fillRect(0,0,W,330);
- ctx.strokeStyle="#3f6b5a88";ctx.lineWidth=3;
+ /* Glass back wall (nick Dec 18): a greenhouse is totally
+    see-through -- the whole back wall is glass and you look out
+    on the real land, bushes, trees, sky and mountains. The view
+    follows the real sun/weather/season like every outdoor room;
+    only a faint tint, reflections and the mullions sit on top. */
+ {const sea=season(),L=lightState(),w=weatherSkyState();
+  const dim=(0.35+0.65*L.daylight)*L.weatherDim;
+  const shade=(hex,f)=>{const n=parseInt(hex.slice(1),16);
+    return`rgb(${[16,8,0].map(s=>Math.round(((n>>s)&255)*f)).join(",")})`;};
+  ctx.save();ctx.beginPath();ctx.rect(0,0,W,330);ctx.clip();
+  // sky: real gradient, stars/moon at night, real sun by day
+  const[sa,sb]=skyColors();
+  const sky=ctx.createLinearGradient(0,0,0,330);
+  sky.addColorStop(0,sa);sky.addColorStop(1,sb);
+  ctx.fillStyle=sky;ctx.fillRect(0,0,W,330);
+  if(L.alt<-1&&w!=="storm"&&w!=="rain"){
+    drawRealStars(0,0,W,230,{clear:.06,partly:.38,cloudy:.92,snow:.85}[w]??.3);
+    const mx=clamp(210-(L.az-180)*1.35,44,W-44);
+    drawGlow(mx,56,58,"220,228,255",.30);
+    ctx.beginPath();ctx.arc(mx,56,20,0,7);ctx.fillStyle="#f6efce";ctx.fill();
+    ctx.beginPath();ctx.arc(mx-8,50,17,0,7);ctx.fillStyle=sa;ctx.fill();}
+  if(L.alt>-3){const core=L.warm>.55?"#ffb35e":"#ffe27a";
+    drawGlow(L.sunX,L.sunY,72,"255,214,110",.8*L.weatherDim*(0.5+0.5*L.sunI));
+    ctx.globalAlpha=clamp(.35+.65*L.weatherDim,0,1);
+    ctx.beginPath();ctx.arc(L.sunX,L.sunY,20,0,7);ctx.fillStyle=core;ctx.fill();
+    ctx.beginPath();ctx.arc(L.sunX,L.sunY,15,0,7);
+    ctx.fillStyle=L.warm>.55?"#ffd9a0":"#fff3b0";ctx.fill();ctx.globalAlpha=1;}
+  {const pal=cloudPalette(w),drift=(performance.now()/1000*(w==="storm"?14:w==="rain"?9:5))%560;
+   [[84,44,.5],[286,32,.42],[196,86,.6]].forEach(([cx,cy,cs],i)=>{
+     if(w==="clear"&&i===2)return;
+     drawCloud(((cx+drift*(0.5+i*0.16))%560)-70,cy,cs,pal,i*13+3);});}
+  // far mountains with shaded facets + snow caps
+  const peaks=[[-40,238],[26,128],[82,188],[138,104],[196,178],[254,118],[314,184],[372,140],[460,238]];
+  ctx.beginPath();ctx.moveTo(-40,244);
+  for(const[px,py]of peaks)ctx.lineTo(px,py);
+  ctx.lineTo(460,244);ctx.closePath();
+  ctx.fillStyle=shade(sea==="winter"?"#8fa9c4":"#7d9bbd",dim);ctx.fill();
+  for(let i=1;i<peaks.length-1;i++){const[px,py]=peaks[i];
+    if(py>170)continue;
+    ctx.beginPath();ctx.moveTo(px,py);
+    ctx.lineTo(px+32,py+54);ctx.lineTo(px,py+54);ctx.closePath();
+    ctx.fillStyle=shade("#5f7fa3",dim);ctx.fill();
+    ctx.beginPath();ctx.moveTo(px-16,py+23);ctx.lineTo(px,py);
+    ctx.lineTo(px+16,py+23);ctx.lineTo(px+7,py+16);ctx.lineTo(px,py+25);
+    ctx.lineTo(px-8,py+15);ctx.closePath();
+    ctx.fillStyle=shade(sea==="summer"?"#eaf4fb":"#ffffff",Math.min(1,dim+.25));ctx.fill();}
+  // mid rolling hills
+  ctx.beginPath();ctx.moveTo(-20,258);
+  for(let x=-20;x<=440;x+=20)
+    ctx.lineTo(x,224+Math.sin(x*.021)*14+Math.sin(x*.008)*8);
+  ctx.lineTo(440,258);ctx.closePath();
+  ctx.fillStyle=shade(sea==="winter"?(snowCoverAmt()>0.3?"#c9dcee":"#8d8471")
+    :sea==="fall"?"#b98a4e":sea==="spring"?"#3f9e52":"#6d9e5a",dim);ctx.fill();
+  // the land itself: seasonal grass up to the glass
+  if(!gbaPattern("gba-grass",0,240,W,90,0.85)){
+    ctx.fillStyle="#58b84a";ctx.fillRect(0,240,W,90);}
+  seasonWash(240);
+  {const cov=snowCoverAmt();
+   if(cov>0){ctx.fillStyle=`rgba(238,246,253,${0.25+0.55*cov})`;
+     ctx.fillRect(0,240,W,90);}}
+  // distant trees + bushes on the horizon, near ones at the glass:
+  // same seasonal sprites as outdoors (fall colors, winter bare,
+  // pine evergreen, berry/flower bushes by season)
+  const pine=sea==="winter"?"gh-tree-pine-winter"
+    :sea==="spring"?"gh-tree-pine-spring":"gh-tree-pine";
+  const fbush=sea==="summer"?"gba-flowerbush":"gba-flowerbush-"+sea;
+  const bbush=sea==="summer"?"gba-berrybush-summer":"gba-berrybush-"+sea;
+  for(const x of[24,98,208,322,400])gbaTree(x,264,0.34);
+  for(const x of[62,154,264,362])gbaAsset(fbush,x,270,42,0.4);
+  gbaAsset(pine,50,336,104,0.5);
+  gbaTree(158,334,0.62);
+  gbaAsset(pine,274,336,92,0.5);
+  gbaTree(374,334,0.68);
+  gbaAsset(fbush,104,336,64,0.5);
+  gbaAsset(bbush,214,336,80,0.5);
+  gbaAsset(fbush,324,336,64,0.5);
+  // weather seen through the glass, never inside
+  if(isRaining()||isStorm()){
+    ctx.strokeStyle="#cfe9ffcc";ctx.lineWidth=2;ctx.lineCap="round";
+    for(let i=0;i<80;i++){const x=((i*47)+performance.now()/14)%(W+60)-30,
+      y=((i*83)+performance.now()/3.2)%370-20;
+      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-5,y+18);ctx.stroke();}}
+  if(isSnowing()){ctx.fillStyle="#fff";
+    for(let i=0;i<80;i++){const sp=14+(i%5)*5;
+      const x=(((i*53)+Math.sin(performance.now()/900+i*1.7)*18)%(W+20)+W+20)%(W+20)-10,
+        y=((i*71)+performance.now()/sp)%350-10;
+      ctx.globalAlpha=.55+.45*srand(i*3);
+      ctx.beginPath();ctx.arc(x,y,1.6+(i%4)*.8,0,7);ctx.fill();}
+    ctx.globalAlpha=1;}
+  // night/weather dimming over the view (indoor overlay adds its own)
+  const dark=(1-L.daylight)*.34+(1-L.weatherDim)*.08;
+  if(dark>0.02){ctx.fillStyle=`rgba(12,20,52,${dark})`;ctx.fillRect(0,0,W,330);}
+  // the glass itself: faint tint + diagonal reflections only
+  ctx.fillStyle="rgba(190,235,225,.07)";ctx.fillRect(0,0,W,330);
+  ctx.fillStyle="rgba(255,255,255,.07)";
+  for(const[rx,ry]of[[30,0],[238,0]]){
+    ctx.beginPath();ctx.moveTo(rx,330);ctx.lineTo(rx+86,ry);
+    ctx.lineTo(rx+122,ry);ctx.lineTo(rx+36,330);ctx.closePath();ctx.fill();}
+  ctx.restore();}
+ // mullions + frame over the glass
+ ctx.strokeStyle="#3f6b5acc";ctx.lineWidth=3;
  for(let i=0;i<=4;i++){ctx.beginPath();ctx.moveTo(i*W/4,0);
    ctx.lineTo(i*W/4,330);ctx.stroke();}
  ctx.beginPath();ctx.moveTo(0,110);ctx.lineTo(W,110);
