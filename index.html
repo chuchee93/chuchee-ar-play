@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.49";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.50";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.49";
+const W=420,H=760,VERSION="1.36.50";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -3141,12 +3141,16 @@ function earnCoins(who,amount,label){
  if(who==="chu")S.coins=clampCoins(S.coins+amount);
  else S.villagers[who].coins=clampCoins(S.villagers[who].coins+amount);
  ledgerAdd(who,"earn",amount,label);
+ if(amount>0)try{bankDayTrack(who).earnedToday+=amount;}catch(e){}
  bankAutoRepay(who,amount); // half of every earning pays down a loan
  return amount;}
 function spendCoins(who,amount,label){ // caller checks affordability
  if(who==="chu")S.coins=clampCoins(S.coins-amount);
  else S.villagers[who].coins=clampCoins(S.villagers[who].coins-amount);
- ledgerAdd(who,"spend",amount,label);return amount;}
+ ledgerAdd(who,"spend",amount,label);
+ if(amount>0&&/seed/i.test(label||""))
+  try{bankDayTrack(who).gardenSpentToday+=amount;}catch(e){}
+ return amount;}
 /* ---------- Greenhaven trade + nightly market truck (nick, Dec 15) ----------
    Greenhaven is a real distant town the village trades with — never a
    place villagers can go. Everything left at the Town Sell Stall waits
@@ -3271,13 +3275,20 @@ function drawGreenhavenTruck(){ // on the main road, headlights on
    in one deposit, savings never exceed 90% of wallet+savings
    combined, always keep at least a 60 C working float, and do not
    deposit at all while struggling — the 1-gold goal must not make
-   them struggle in the meantime. Interest accrues on the real balance for the real
+   them struggle in the meantime. Nick, Dec 18 (later): save at
+   least 25% of each day's earnings until savings reach 1 gold
+   (shortfalls carry to the next day); once 1 gold is saved, no
+   more deposits — that daily 25% goes to the garden (seeds for
+   empty plots) instead. Nick, Dec 18 (later still): if they need
+   seeds for empty plots and the wallet cannot cover seeds plus a
+   working reserve, withdraw savings for seeds first — before any
+   loan, and instead of depositing that day. Interest accrues on the real balance for the real
    time saved (fractional silver kept, so small savers earn too)
    and is credited monthly; savings are withdrawn when low or
    struggling, always before borrowing. Debt/savings tracked in
    the Care Book; every bank visit is a memory. Zero AI tokens. */
 const BANK_LOAN_AT=40,BANK_LOAN_TO=120,BANK_DEBT_CAP=220;
-const BANK_APY=1.50,BANK_KEEP=60,BANK_DEPOSIT_AT=80,BANK_GOAL=1000,BANK_SAVE_MAX_FRAC=0.90; // goal: 1 gold saved, max 90% of wallet per deposit (nick, Dec 18)
+const BANK_APY=1.50,BANK_KEEP=60,BANK_DEPOSIT_AT=80,BANK_GOAL=1000,BANK_SAVE_MAX_FRAC=0.90,BANK_DAILY_SAVE_FRAC=0.25; // goal: 1 gold saved, max 90% per deposit, at least 25% of daily earnings saved until goal, then garden (nick, Dec 18)
 function bankMonthKey(at){const p={};
  for(const x of new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",
    year:"numeric",month:"numeric"}).formatToParts(new Date(at)))p[x.type]=+x.value;
@@ -3301,9 +3312,36 @@ function bankAcct(who){S.bank=S.bank||{};
 function bankGoalPct(who){return Math.min(100,Math.floor(
  bankAcct(who).savings/BANK_GOAL*100));}
 function bankDepositAmt(coins,savings){ // 90% caps + 60 C float (nick, Dec 18)
+ if(savings>=BANK_GOAL)return 0; // 1 gold saved: garden next, no more deposits
  return Math.max(0,Math.floor(Math.min(coins*BANK_SAVE_MAX_FRAC,
   coins-BANK_KEEP,(coins+savings)*BANK_SAVE_MAX_FRAC-savings,
-  COIN_CAP-savings)));}
+  Math.ceil(BANK_GOAL-savings),COIN_CAP-savings)));}
+function bankDayTrack(who){ // today's earnings / saved / garden seed spend
+ const a=bankAcct(who),today=etDay();
+ if(a.earnDay!==today){ // yesterday's 25% shortfall carries over
+  if(a.earnDay&&a.savings<BANK_GOAL)
+   a.saveDueCarry=Math.max(0,(+a.saveDueCarry||0)
+    +Math.ceil((+a.earnedToday||0)*BANK_DAILY_SAVE_FRAC)-(+a.savedToday||0));
+  a.earnDay=today;a.earnedToday=0;a.savedToday=0;a.gardenSpentToday=0;}
+ a.earnedToday=+a.earnedToday||0;a.savedToday=+a.savedToday||0;
+ a.gardenSpentToday=+a.gardenSpentToday||0;a.saveDueCarry=+a.saveDueCarry||0;
+ return a;}
+function bankDailySaveDue(who){ // at least 25% of daily earnings, until 1 gold
+ const a=bankDayTrack(who);if(a.savings>=BANK_GOAL)return 0;
+ return Math.max(0,Math.min(a.saveDueCarry
+  +Math.ceil(a.earnedToday*BANK_DAILY_SAVE_FRAC)-a.savedToday,
+  Math.ceil(BANK_GOAL-a.savings)));}
+function bankGardenDue(who){ // after 1 gold: daily 25% goes to the garden
+ const a=bankDayTrack(who);if(a.savings<BANK_GOAL)return 0;
+ return Math.max(0,Math.ceil(a.earnedToday*BANK_DAILY_SAVE_FRAC)
+  -a.gardenSpentToday);}
+function bankSeedShortfall(who,st){ // coin missing to buy seeds for empty plots
+ try{st=st||struggleState(who);
+  const need=st.empty-st.seeds;if(need<=0)return 0;
+  const plant=bestSeedPlant();if(!plant)return 0;
+  const reserve=st.score>=70?15:st.score>=45?25:60;
+  const target=reserve+plant.seed*Math.min(need,6);
+  return Math.max(0,target-coinsOf(who));}catch(e){return 0;}}
 function bankGoalCheck(who){ // milestone memories toward 1 gold
  const a=bankAcct(who),pct=bankGoalPct(who);
  const mark=pct>=100?100:pct>=75?75:pct>=50?50:pct>=25?25:0;
@@ -3363,18 +3401,25 @@ function bankAutoRepay(who,earned){
  return pay;}
 function bankNeeds(who){ // what would they do at the counter?
  const a=bankAcct(who),coins=craftCoinsOf(who);
- let struggling=false,severe=false;
- try{const sc=struggleState(who).score;struggling=sc>=45;severe=sc>=70;}catch(e){}
- // savings first when needed: low wallet, or struggling with a
- // thin wallet — withdraw before ever borrowing
+ let struggling=false,severe=false,_st=null;
+ try{_st=struggleState(who);struggling=_st.score>=45;severe=_st.score>=70;}catch(e){}
+ // savings first when needed: low wallet, struggling with a thin
+ // wallet, or seeds needed for empty plots the wallet cannot
+ // cover (nick, Dec 18) — withdraw before ever borrowing, and
+ // instead of depositing
  if(Math.floor(a.savings)>0&&(coins<BANK_LOAN_AT||
-    (struggling&&coins<BANK_LOAN_TO)))return"withdraw";
+    (struggling&&coins<BANK_LOAN_TO)||bankSeedShortfall(who,_st)>0))
+  return"withdraw";
  if(coins<BANK_LOAN_AT&&a.debt<BANK_DEBT_CAP)return"loan";
  if(a.debt>0&&coins>170)return"repay";
  // desire to save toward 1 gold: deposit surplus as soon as the
- // wallet hits 80 C, but never while struggling (nick, Dec 18) —
- // food/seeds/working coin come first, savings second.
- if(!struggling&&coins>=BANK_DEPOSIT_AT&&bankDepositAmt(coins,a.savings)>0)return"deposit";
+ // wallet hits 80 C, and deposit the daily 25%-of-earnings amount
+ // even below 80 C so the day's saving actually happens — but
+ // never while struggling (nick, Dec 18): food/seeds/working coin
+ // come first, savings second. At 1 gold saved, deposits stop.
+ const _due=bankDailySaveDue(who),_maxAmt=bankDepositAmt(coins,a.savings);
+ if(!struggling&&_maxAmt>0&&(coins>=BANK_DEPOSIT_AT
+   ||(_due>0&&Math.min(_maxAmt,_due)>=Math.min(_due,5))))return"deposit";
  return null;}
 function bankTransact(who,kind){ // executes at the teller counter
  if(!bizOpen("bank"))return ""; // teller gone: no transactions after hours
@@ -3385,12 +3430,17 @@ function bankTransact(who,kind){ // executes at the teller counter
  bankSavingsAccrue(who); // settle accrual on the old balance first
  const a=bankAcct(who),coins=craftCoinsOf(who);let msg="";
  if(kind==="withdraw"&&Math.floor(a.savings)>0){
-  const target=BANK_LOAN_TO; // withdraw back to a 120 C working wallet
+  const seedShort=bankSeedShortfall(who); // seeds for empty plots (nick, Dec 18)
+  const target=Math.max(BANK_LOAN_TO,coins+seedShort);
   const amt=Math.floor(Math.min(a.savings,Math.max(0,target-coins)));
   if(amt>0){a.savings-=amt;addCoinsRaw(who,amt);
-   ledgerAdd(who,"withdraw",amt,"Withdrew savings at Paw Bank");
-   msg="Withdrew "+fmtC(amt)+" from savings! 🏦";
-   log(bankName(who)+" withdrew "+fmtC(amt)+" savings at Paw Bank 🏦",who);}}
+   ledgerAdd(who,"withdraw",amt,seedShort>0
+    ?"Withdrew savings at Paw Bank for seeds":"Withdrew savings at Paw Bank");
+   msg="Withdrew "+fmtC(amt)+" from savings"+(seedShort>0?" for seeds! 🌱🏦":"! 🏦");
+   log(bankName(who)+" withdrew "+fmtC(amt)+" savings at Paw Bank"
+    +(seedShort>0?" for seeds 🌱":"")+" 🏦",who);
+   if(seedShort>0)try{remember(who,bankName(who)
+    +" withdrew savings to buy seeds for empty garden plots.");}catch(e){}}}
  else if(kind==="loan"){
   const amt=Math.max(50,Math.min(150,BANK_LOAN_TO-coins));
   const interest=Math.ceil(amt*0.10);
@@ -3405,14 +3455,18 @@ function bankTransact(who,kind){ // executes at the teller counter
    msg=a.debt===0?"Loan paid off! 🎉🏦":"Repaid 🪙"+amt+" — 🪙"+a.debt+" left 🏦";
    log(bankName(who)+(a.debt===0?" paid off their Paw Bank loan! 🎉🏦"
      :" repaid 🪙"+amt+" at Paw Bank (🪙"+a.debt+" left) 🏦"),who);}}
- else if(kind==="deposit"&&coins>=BANK_DEPOSIT_AT){
+ else if(kind==="deposit"){
   // max 90% of the wallet per deposit AND keep >=60 C float,
   // whichever leaves more in hand (nick, Dec 18); recheck struggle
-  // at the counter in case it started during the walk over
+  // at the counter in case it started during the walk over.
+  // Amount: surplus sweep at 80 C+, otherwise the daily 25% due.
   let _struggling=false;
   try{_struggling=struggleState(who).score>=45;}catch(e){}
-  const amt=_struggling?0:bankDepositAmt(coins,a.savings);
+  const _maxAmt=bankDepositAmt(coins,a.savings),_due=bankDailySaveDue(who);
+  const amt=_struggling?0:Math.min(_maxAmt,
+   Math.max(_due,coins>=BANK_DEPOSIT_AT?_maxAmt:0));
   if(amt>0){a.savings+=amt;addCoinsRaw(who,-amt);
+   bankDayTrack(who).savedToday+=amt;
    ledgerAdd(who,"save",amt,"Saved toward 1 gold at Paw Bank (150% APY)");
    const pct=bankGoalPct(who);
    msg="Saved "+fmtC(amt)+" — "+pct+"% to 1 gold! 🏦💰";
@@ -11396,7 +11450,7 @@ function renderPanel(){
        ${NPCS.map(n=>`<div class="card">${n.emoji} <b>${n.name}</b><br>🪙 ${S.villagers[n.id].coins} coins${ghPending(n.id)?`<br>🚚 Awaiting Greenhaven truck: 🪙${ghPending(n.id)} (paid by 6 AM)`:""}<br>Earned 🪙${ledgerOf(n.id).earned} · Spent 🪙${ledgerOf(n.id).spent}</div>`).join("")}
       </div>`+
      `<h3 style="color:#ffe9a8">🏦 Paw Bank (Bank Row, east of town)</h3>
-      <div class="card" style="margin-bottom:6px">Open <b>9 AM–5 PM</b> with Penny the owl teller at the counter (${bizStatus("bank")}). Low on coin? Chu and the villagers walk to the Paw Bank for a loan (10% interest, +2%/day while it stands). Half of every earning repays it automatically. Everyone wants to save toward <b>1 gold (1,000 C)</b>: surplus gets invested as savings at <b>150% APY</b> from 80 C up — never more than 90% of their wallet at once and savings never over 90% of wallet+savings combined, always keeping at least 60 C in hand, and never while struggling, so saving for 1 gold does not make them struggle meantime. Interest credited monthly, and withdrawn when low or struggling — always before borrowing. Outside hours nobody goes inside — customers leave before close, Penny leaves at close, and even your camera is turned away.</div>
+      <div class="card" style="margin-bottom:6px">Open <b>9 AM–5 PM</b> with Penny the owl teller at the counter (${bizStatus("bank")}). Low on coin? Chu and the villagers walk to the Paw Bank for a loan (10% interest, +2%/day while it stands). Half of every earning repays it automatically. Everyone wants to save toward <b>1 gold (1,000 C)</b>: everyone saves at least 25% of each day's earnings at <b>150% APY</b> until they reach 1 gold — never more than 90% of their wallet at once and savings never over 90% of wallet+savings combined, always keeping at least 60 C in hand, and never while struggling, so saving for 1 gold does not make them struggle meantime. Once 1 gold is saved, deposits stop and that daily 25% goes to their garden (seeds) instead. Interest credited monthly, and withdrawn when low, struggling, or needed for seeds for empty plots — always before borrowing. Outside hours nobody goes inside — customers leave before close, Penny leaves at close, and even your camera is turned away.</div>
       <div class="grid2">
        <div class="card">💙 <b>Chuchee</b><br>🏦 Owes ${fmtC(bankAcct("chu").debt)} · Saved ${fmtBankC(bankAcct("chu").savings)} (${bankGoalPct("chu")}% to 1 gold)${bankAcct("chu").saveAccrued>=0.05?` (+${fmtBankC(bankAcct("chu").saveAccrued)} interest pending)`:""}${bankAcct("chu").interestEarned>=0.05?`<br>📈 Interest earned ${fmtBankC(bankAcct("chu").interestEarned)}`:""}<br>Loans ×${bankAcct("chu").loans} · Repaid ${fmtC(bankAcct("chu").repaid)}</div>
        ${NPCS.map(n=>`<div class="card">${n.emoji} <b>${n.name}</b><br>🏦 Owes ${fmtC(bankAcct(n.id).debt)} · Saved ${fmtBankC(bankAcct(n.id).savings)} (${bankGoalPct(n.id)}% to 1 gold)${bankAcct(n.id).saveAccrued>=0.05?` (+${fmtBankC(bankAcct(n.id).saveAccrued)} interest pending)`:""}${bankAcct(n.id).interestEarned>=0.05?`<br>📈 Interest earned ${fmtBankC(bankAcct(n.id).interestEarned)}`:""}<br>Loans ×${bankAcct(n.id).loans} · Repaid ${fmtC(bankAcct(n.id).repaid)}</div>`).join("")}
@@ -13039,7 +13093,7 @@ function diaryRememberWish(key,label){
   d.wishes.push({key:String(key||label||"wish").slice(0,80),
     label:String(label||key||"").slice(0,120),day:etDay()});
   diaryPrune(d);if(typeof save==="function")save();}catch(e){}}
-const TOWN_HAS="Pawhaven, their town, with a Community Kitchen south of the park where everyone brings ingredients, cooks together and shares meals at a long table (Mochi's wish, you built it), Pip's craft stall in town where villagers craft scarves, bows, plushies, candles and kites and Pip repairs broken kites (Pip's wish, you built it), a community greenhouse on Route 1 with shared year-round plots and a seed bank that helps replenish Chu\u2019s garden (Pip\u2019s wish, you built it), a cozy reading nook inside the Paw Library that is open 24/7 with armchairs and a lamp (Mochi's wish, you built it; Juniper's book-rental desk still keeps 8 AM-4 PM), TV game consoles with two controllers in every living room (Juice Pong, Wack-a-Mole, Six-Shooter, Lasso Dodge), Mochi's bakery, Clover's flower stand, Pip's toy and gift stand, the Paw Shop, the Paw Bank (everyone wants to save silver there toward 1 gold for strong earnings; savings earn 150% APY, interest credited monthly; surplus coin gets invested there and withdrawn when needed), the Paw Library, the park with its bandstand and fishing pond, the Town Sell Stall on Bank Row beside Penny's house, home gardens and backyards, berry bushes and beehives";
+const TOWN_HAS="Pawhaven, their town, with a Community Kitchen south of the park where everyone brings ingredients, cooks together and shares meals at a long table (Mochi's wish, you built it), Pip's craft stall in town where villagers craft scarves, bows, plushies, candles and kites and Pip repairs broken kites (Pip's wish, you built it), a community greenhouse on Route 1 with shared year-round plots and a seed bank that helps replenish Chu\u2019s garden (Pip\u2019s wish, you built it), a cozy reading nook inside the Paw Library that is open 24/7 with armchairs and a lamp (Mochi's wish, you built it; Juniper's book-rental desk still keeps 8 AM-4 PM), TV game consoles with two controllers in every living room (Juice Pong, Wack-a-Mole, Six-Shooter, Lasso Dodge), Mochi's bakery, Clover's flower stand, Pip's toy and gift stand, the Paw Shop, the Paw Bank (everyone wants to save silver there toward 1 gold for strong earnings; savings earn 150% APY, interest credited monthly; everyone saves at least 25% of daily earnings there until 1 gold is saved, then that daily 25% goes to their garden seeds instead; savings withdrawn when needed), the Paw Library, the park with its bandstand and fishing pond, the Town Sell Stall on Bank Row beside Penny's house, home gardens and backyards, berry bushes and beehives";
 const JOY_HOOKS={chu:"Chu loves her garden, muffins and fetch",
  mochi:"Mochi loves baking and cozy food",clover:"Clover loves flowers and hopping races",
  pip:"Pip loves songs, kites and the sky",bramble:"Bramble loves his shop and fair prices",
@@ -14418,13 +14472,21 @@ function gardenAuto(){
    // struggling: the 100-coin float would block replanting forever,
    // so keep only a food reserve and put coins back into the garden
    const st=struggleState("chu");
-   const float=st.score>=70?15:st.score>=45?25:100;
+   const gardenDue=bankGardenDue("chu"); // 1 gold saved: daily 25% -> garden
+   const float=st.score>=70?15:st.score>=45?25:gardenDue>0?60:100;
    const pl=pool.find(pl=>acct.coins>=pl.seed+float);
    acct.affordableSeed=pl?pl.id:null;save();
-   if(!pl){if(careDue("seedshop"))careMark("seedshop",3600);}
+   if(!pl){ // need seeds, wallet short: withdraw savings first (nick, Dec 18)
+     if(bankAcct("chu").savings>0&&bankSeedShortfall("chu",st)>0
+       &&bizCustomerEntry("bank")&&careDue("bank")){
+       careMark("bank",6*3600);
+       say("I need seeds — withdrawing savings first! 🌱🏦",3.6);
+       if(chuBankTrip("withdraw"))return true;}
+     if(careDue("seedshop"))careMark("seedshop",3600);}
    else if(bizCustomerEntry("shop")&&careDue("seedshop")){
      careMark("seedshop",st.score>=45?1800:3600);
-     const want=Math.min(S.plots.filter(x=>!x).length,st.score>=45?6:4);
+     const want=Math.min(S.plots.filter(x=>!x).length,
+       Math.max(st.score>=45?6:4,gardenDue>0?Math.ceil(gardenDue/pl.seed):0));
      shopTrip(st.score>=45
        ?"Earned coins go to seeds — garden grows us out! 🌱🛒"
        :"Empty plots — I have to buy seeds! 🌱🛒",()=>{
@@ -15000,13 +15062,23 @@ function shoppingTick(dt){
    const empty=v.plots.filter(pl=>!pl).length;
    const stg=struggleState(npc.id);
    if(empty>=2)dailyAccount(npc.id);
+   const gardenDue=bankGardenDue(npc.id); // 1 gold saved: daily 25% -> garden
    const seedDue=stg.score>=45?careDue(npc.id+"-seed-struggle")
-     :S.shopDay[npc.id+"-seeds"]!==today;
-   if(empty>=(stg.score>=45?1:2)&&bizCustomerEntry("shop")&&seedDue){
-     const plant=stg.score>=45?bestSeedPlant():pick(seasonalPlants());
-     const reserve=stg.score>=45?(stg.food<=1?20:15):40;
-     const count=Math.min(empty,stg.score>=45?6:4,
+     :gardenDue>0?true:S.shopDay[npc.id+"-seeds"]!==today;
+   if(empty>=(stg.score>=45||gardenDue>0?1:2)&&bizCustomerEntry("shop")&&seedDue){
+     const plant=stg.score>=45||gardenDue>0?bestSeedPlant():pick(seasonalPlants());
+     const reserve=stg.score>=45?(stg.food<=1?20:15):gardenDue>0?60:40;
+     const count=Math.min(empty,
+       Math.max(stg.score>=45?6:4,gardenDue>0?Math.ceil(gardenDue/plant.seed):0),
        Math.floor((v.coins-reserve)/plant.seed));
+     if(count<1&&bankAcct(npc.id).savings>0
+       &&bankSeedShortfall(npc.id,stg)>0&&bizCustomerEntry("bank")
+       &&careDue(npc.id+"-bank")){
+       // need seeds, wallet short: withdraw savings first (nick, Dec 18)
+       if(npcState[npc.id].room===chu.room)
+         npcSay(npc.id,"I need seeds — withdrawing savings first! 🌱🏦",3.6);
+       if(npcBankTrip(npc,"withdraw")){
+         careMark(npc.id+"-bank",6*3600);return;}}
      if(count>=1){const price=plant.seed*count;
        if(stg.score>=45)careMark(npc.id+"-seed-struggle",2*3600);
        else S.shopDay[npc.id+"-seeds"]=today;
@@ -15063,7 +15135,16 @@ function struggleSeedTrip(id,st){
  const plant=bestSeedPlant();if(!plant)return false;
  const reserve=st.food<=1?20:15;
  const count=Math.min(need,6,Math.floor((st.coins-reserve)/plant.seed));
- if(count<1)return false;
+ if(count<1){ // need seeds, wallet short: withdraw savings (nick, Dec 18)
+  if(bankAcct(id).savings>0&&bankSeedShortfall(id,st)>0
+    &&bizCustomerEntry("bank")){
+   const sayW=t=>{if(id==="chu")say(t,3.6);else npcSay(id,t,3.6);};
+   sayW("I need seeds — withdrawing savings first! 🌱🏦");
+   logAct(id,"seed-withdraw",CHARNAME[id]
+    +" withdrew savings to buy seeds for empty plots 🌱🏦",240);
+   return id==="chu"?chuBankTrip("withdraw")
+    :npcBankTrip(NPCS.find(n=>n.id===id),"withdraw");}
+  return false;}
  const sayAs=t=>{if(id==="chu")say(t,3.6);else npcSay(id,t,3.6);};
  sayAs("Coins earned — buying "+plant.name+" seeds to grow again! 🌱🛒");
  logAct(id,"seed-grow",CHARNAME[id]+" put earned coins into "
