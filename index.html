@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.33";
+const W=420,H=760,VERSION="1.36.34";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -4576,7 +4576,7 @@ function furnBarEl(){
      reaches the pieces underneath. Drag the ⠿ handle to park the
      bar anywhere; ▾ collapses it to a tiny pill. Position and
      collapsed state persist on this device. */
-  el.style.cssText="position:absolute;top:calc(4px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:12;display:none;gap:4px;align-items:center;flex-wrap:nowrap;max-width:98vw;overflow-x:auto;scrollbar-width:none;background:#10233fb8;border:1.5px solid #3f8cff99;border-radius:999px;padding:3px 5px;box-shadow:0 4px 12px #0006;pointer-events:none;touch-action:none";
+  el.style.cssText="position:absolute;top:calc(4px + env(safe-area-inset-top));right:8px;z-index:12;display:none;gap:4px;align-items:center;flex-wrap:nowrap;max-width:98vw;overflow-x:auto;scrollbar-width:none;background:#10233fb8;border:1.5px solid #3f8cff99;border-radius:999px;padding:3px 96px 3px 5px;box-shadow:0 4px 12px #0006;pointer-events:none;touch-action:none";
   const fb="min-height:34px;padding:4px 8px;pointer-events:auto;border-radius:999px;border:1.5px solid #fff;color:#fff;font-weight:900;font-size:13px;cursor:pointer;white-space:nowrap;flex:0 0 auto";
   el.innerHTML='<button id="furnGrip" title="Drag to move this bar" style="'+fb+';background:#334155;cursor:grab;touch-action:none">⠿</button>'
    +'<span id="furnTitle" style="font-weight:900;font-size:13px;white-space:nowrap;flex:0 0 auto">🛋️ Move</span>'
@@ -4585,12 +4585,31 @@ function furnBarEl(){
    +'<button id="furnRestore" style="display:none;'+fb+';background:#7a5ac8">♻️ Restore</button>'
    +'<button id="furnReset" style="'+fb+';background:#5a4632">↩️ Reset</button>'
    +'<button id="furnCollapse" title="Shrink this bar" style="'+fb+';background:#334155">▾</button>'
-   +'<button id="furnDone" style="'+fb+';background:#1b7a43">✅ Done</button>';
+   +'<button id="furnDone" style="'+fb+';background:#1b7a43;position:absolute;right:3px;top:50%;transform:translateY(-50%)">✅ Done</button>';
   $("stage").appendChild(el);
+  /* Done button position permanent (nick Dec 18): the bar is
+     anchored by its RIGHT edge, where Done lives, so Rotate/
+     Delete/Restore appearing, collapsing, or reopening the game
+     never shifts Done. Saved as right-offset + top in stage px,
+     clamped back on-screen if the stage size changed. */
   const furnBarSave=()=>{try{const r=el.getBoundingClientRect(),st=$("stage").getBoundingClientRect();
    localStorage.setItem("chu-move-bar",JSON.stringify({
-    x:Math.round(r.left-st.left),y:Math.round(r.top-st.top),
+    right:Math.round(st.right-r.right),y:Math.round(r.top-st.top),
     c:el.dataset.collapsed==="1"}));}catch(e){}};
+  const furnBarApplyPos=()=>{try{
+   const saved=JSON.parse(localStorage.getItem("chu-move-bar")||"null");
+   const st=$("stage").getBoundingClientRect();
+   if(saved&&isFinite(saved.y)){
+    el.style.top=Math.max(0,Math.min(st.height-40,saved.y))+"px";
+    el.style.transform="none";
+    if(isFinite(saved.right)){
+     el.style.left="auto";
+     el.style.right=Math.max(0,Math.min(st.width-60,saved.right))+"px";}
+    else if(isFinite(saved.x)){ // legacy left-anchored save
+     el.style.right="auto";
+     el.style.left=Math.max(0,Math.min(st.width-60,saved.x))+"px";}}
+  }catch(e){}};
+  el._applyPos=furnBarApplyPos;
   const furnBarApplyCollapsed=()=>{const c=el.dataset.collapsed==="1";
    for(const id of["furnTitle","furnReset"])$(id).style.display=c?"none":"";
    $("furnCollapse").textContent=c?"▸":"▾";
@@ -4598,23 +4617,23 @@ function furnBarEl(){
      $(id).style.display="none";}
    else furnBarRefresh();};
   try{const saved=JSON.parse(localStorage.getItem("chu-move-bar")||"null");
-   if(saved&&isFinite(saved.x)&&isFinite(saved.y)){
-    el.style.left=saved.x+"px";el.style.top=saved.y+"px";el.style.transform="none";}
    if(saved&&saved.c)el.dataset.collapsed="1";}catch(e){}
+  furnBarApplyPos();
   $("furnCollapse").onclick=()=>{
    el.dataset.collapsed=el.dataset.collapsed==="1"?"":"1";
-   furnBarApplyCollapsed();furnBarSave();};
+   furnBarApplyCollapsed();furnBarSave();furnBarApplyPos();};
   const furnBarDragStart=ev=>{
    ev.preventDefault();ev.stopPropagation();
    const st=$("stage").getBoundingClientRect(),r=el.getBoundingClientRect();
    const dx=ev.clientX-r.left,dy=ev.clientY-r.top;
-   el.style.transform="none";
+   el.style.transform="none";el.style.right="auto";
+   el.style.left=(r.left-st.left)+"px";el.style.top=(r.top-st.top)+"px";
    const mv=e2=>{const w=el.offsetWidth,h=el.offsetHeight;
     el.style.left=Math.max(0,Math.min(st.width-w,e2.clientX-st.left-dx))+"px";
     el.style.top=Math.max(0,Math.min(st.height-h,e2.clientY-st.top-dy))+"px";};
    const up=()=>{removeEventListener("pointermove",mv);
     removeEventListener("pointerup",up);removeEventListener("pointercancel",up);
-    furnBarSave();};
+    furnBarSave();furnBarApplyPos();}; // re-anchor on Done's edge
    addEventListener("pointermove",mv);addEventListener("pointerup",up);
    addEventListener("pointercancel",up);};
   $("furnGrip").addEventListener("pointerdown",furnBarDragStart);
@@ -4686,7 +4705,9 @@ function enterFurnMode(){
   toast("🏠 Open an area first (paw menu → Look around), then Move furniture");return;}
  furnMode=true;furnDrag=null;furnSel=null;closeDrawer();
  followTarget=null;followChu=false;updateHUD(); // camera stays in this room while rearranging
- furnBarEl().style.display="flex";furnBarRefresh();
+ const _fb=furnBarEl();_fb.style.display="flex";
+ if(_fb._applyPos)_fb._applyPos(); // Done back exactly where nick parked it
+ furnBarRefresh();
  const pb=$("pawBtn");if(pb){pb.style.pointerEvents="none";
   pb.style.boxShadow="0 0 0 3px #ffcf4d,0 6px 18px #0007";}
  toast("🛋️ Move mode: drag anything — tap overlapping pieces to cycle through them. 👻 ghost = where they'll sit"); }
