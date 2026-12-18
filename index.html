@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.46";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.47";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.46";
+const W=420,H=760,VERSION="1.36.47";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -451,7 +451,7 @@ function maybeAskAR(reason){const d=arDesire();
  d.active=true;d.reason=reason;d.askedAt=now();d.lastAskAt=now();d.asks++;
  d.wistful=false;
  say(pick(reason==="missing"?AR_ASK_MISS:AR_ASK_BORED)+(isStorm()?" Cozy inside with you sounds perfect 🌩️🏠":""),5);
- toast("📷 Chu wants to hang out in your world! Tap 🐾 → Look around → Your Room");
+ toast("📷 Chu wants to hang out in your world! Tap 🐾 — gold dot on Your Room");
  log("Chu asked to hang out in your world 📷💙","chu");
  updateARBadge();save();updateHUD();
  return true;}
@@ -11003,9 +11003,14 @@ function buildDrawer(){
  const _nw=wishUnseenCount(),_ev=activeEvent()||todaysEvents()[0];
  const ready=maturePlots().length,wanting=arWantingGuests();
  const arWant=arDesire().active&&chu.room!=="ar";
- const lowNeed=["hunger","happiness","energy","cleanliness","health"].some(k=>S.needs[k]<28)||S.needs.bathroom>75;
- const dots={chu:!!(ready||arWant||lowNeed),town:!!(_nw||_ev||ready),
-  friends:!!wanting.length,book:!!(_nw||_ev),more:false};
+ const needSrc=fv?(ensureVillagerNeeds(S.villagers[fv]),S.villagers[fv]):S.needs;
+ const lowNeed=["hunger","happiness","energy","cleanliness","health"].some(k=>needSrc[k]<28)||needSrc.bathroom>75;
+ /* Gold dots land properly (nick Dec 18): a tab dot only for something
+    dotted/visible inside that tab. Chu tab: Your Room card (arWant),
+    Invite card (wanting), low stat bars (lowNeed). Garden-ready lands
+    on Book's Garden card, not Chu/Town. More: Your Room card. */
+ const dots={chu:!!(arWant||wanting.length||lowNeed),town:!!(_nw||_ev),
+  friends:!!wanting.length,book:!!(_nw||_ev||ready),more:!!arWant};
  const lookNeighbours=viewRoom==="ar"?["living"]
   :[...(WORLD_GRAPH[viewRoom]||[]),...(viewRoom==="living"?["ar"]:[])];
  const rooms=[viewRoom,...lookNeighbours.filter(r=>r!==viewRoom)];
@@ -11053,7 +11058,8 @@ function buildDrawer(){
   card(g,{icon:"🤚",title:"Head pats",sub:"Play together",fn:()=>{if(fv)villagerAffection(fv,"pats");else{viewChu();petHer();}closeDrawer();}});
   card(g,{icon:"💗",title:"Belly rubs",sub:"Play together",fn:()=>{if(fv)villagerAffection(fv,"rubs");else{viewChu();bellyRub();}closeDrawer();}});
   card(g,{icon:"👃",title:"Boop nose",sub:"Play together",fn:()=>{if(fv)villagerAffection(fv,"boop");else{viewChu();boop();}closeDrawer();}});
-  card(g,{icon:"🎾",title:"Play Fetch",sub:"Throw the ball",dot:arWant,fn:()=>{if(fv)actFetchVillager(fv);else{viewChu();actFetch();}closeDrawer();}});
+  card(g,{icon:"🎾",title:"Play Fetch",sub:"Throw the ball",fn:()=>{if(fv)actFetchVillager(fv);else{viewChu();actFetch();}closeDrawer();}});
+  if(arWant)card(g,{icon:"📷",title:"Your Room",sub:"Chu wants to hang out!",cls:"pink",dot:true,fn:()=>{enterAR();closeDrawer();}});
   if(fv&&npcState[fv].room!=="ar")card(g,{icon:"📷",title:"Bring "+fvName,sub:"To Your Room",cls:"pink",fn:()=>{bringVillagerToAR(fv);closeDrawer();}});
   if(fv&&npcState[fv].room==="ar")card(g,{icon:"🏠",title:"Send "+fvName+" home",sub:"From Your Room",fn:()=>{sendGuestHome(fv);closeDrawer();}});
   if(wanting.length)card(g,{icon:"📷",title:"Invite "+wanting.map(arGuestName).join(" + "),sub:"Wanting to hang out!",cls:"pink",dot:true,fn:()=>{inviteARGuests(wanting);closeDrawer();}});
