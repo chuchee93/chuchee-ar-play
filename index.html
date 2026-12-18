@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.42";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.43";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.42";
+const W=420,H=760,VERSION="1.36.43";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -2189,12 +2189,12 @@ function isBedtime(){const p=etParts();const h=p.hour;if(h>=22||h<6){try{if(even
 function isWindDown(){const q=etParts();return q.hour===21&&q.minute>=30;}
 /* ---------- business hours, staffed (nick, Dec 13) ----------
    Paw Shop 8 AM-3 PM Eastern, Bramble runs it at the counter.
-   Paw Bank 9 AM-3 PM Eastern, owl teller present. Outside hours:
+   Paw Bank 9 AM-5 PM Eastern (nick, Dec 18), owl teller present. Outside hours:
    CLOSED sign up, no shopping and no bank transactions — trips
    defer until opening; emergency food falls back to friends
    sharing. Other villager shops keep their existing routines. */
 const BUSINESS_HOURS={shop:{open:8,close:15,name:"Paw Shop",label:"8 AM–3 PM"},
- bank:{open:9,close:15,name:"Paw Bank",label:"9 AM–3 PM"},
+ bank:{open:9,close:17,name:"Paw Bank",label:"9 AM–5 PM"},
  library:{open:8,close:16,name:"Paw Library",label:"8 AM–4 PM"}};
 function bizOpen(kind){const b=BUSINESS_HOURS[kind],q=etParts();
  const mins=q.hour*60+q.minute;
@@ -2202,7 +2202,7 @@ function bizOpen(kind){const b=BUSINESS_HOURS[kind],q=etParts();
 function bizStatus(kind){const b=BUSINESS_HOURS[kind];
  return bizOpen(kind)?"OPEN · "+b.label:"CLOSED · hours "+b.label;}
 const brambleOnDuty=()=>bizOpen("shop");
-const pennyOnDuty=()=>bizOpen("bank"); // Penny staffs the teller counter 9 AM-3 PM
+const pennyOnDuty=()=>bizOpen("bank"); // Penny staffs the teller counter 9 AM-5 PM
 const juniperOnDuty=()=>bizOpen("library"); // Juniper staffs the library counter 8 AM-4 PM
 const onDuty=id=>(id==="bramble"&&brambleOnDuty())||(id==="penny"&&pennyOnDuty())||(id==="juniper"&&juniperOnDuty());
 /* Closed means closed (nick, Dec 13): outside hours NOBODY goes inside
@@ -3372,8 +3372,8 @@ function bankNeeds(who){ // what would they do at the counter?
 function bankTransact(who,kind){ // executes at the teller counter
  if(!bizOpen("bank"))return ""; // teller gone: no transactions after hours
  const _room=who==="chu"?chu.room:npcState[who]?.room;
- // Juniper staffs the library through all bank hours, so she banks
- // her own account by phone with Penny from the library counter
+ // While Juniper staffs the library (8-4, inside bank hours 9-5)
+ // she banks her own account by phone with Penny from her counter
  if(_room!=="bank"&&!(who==="juniper"&&_room==="library"))return ""; // ushered out at closing: no counter, no deal
  bankSavingsAccrue(who); // settle accrual on the old balance first
  const a=bankAcct(who),coins=craftCoinsOf(who);let msg="";
@@ -3433,7 +3433,7 @@ function chuBankTrip(kind){
  return true;}
 function npcBankTrip(npc,kind){
  const st=npcState[npc.id];
- if(npc.id!=="penny"&&npc.id!=="juniper"&&!bizCustomerEntry("bank"))return false; // closed / closing: no entry (staff bank own account)
+ if(npc.id!=="penny"&&!(npc.id==="juniper"&&juniperOnDuty())&&!bizCustomerEntry("bank"))return false; // closed / closing: no entry (staff bank own account)
  if(npc.id==="penny"){ // teller banks her own account at her counter, on duty
    if(!bizOpen("bank"))return false;
    if(st.room!=="bank"||st.travel)return false;
@@ -3442,9 +3442,10 @@ function npcBankTrip(npc,kind){
      if(st.room===chu.room)npcSay("penny",msg+" (teller's own account! 🦉)",3.6);
      logAct("penny","bank","Penny did her own banking at the counter 🏦🦉",360);}
    return !!msg;}
- if(npc.id==="juniper"){ // bank hours sit entirely inside her library
-   // shift (8-4 vs 9-3) and closed/staffed rules keep her at the
-   // counter, so she banks by phone with Penny — visibly, at her desk
+ if(npc.id==="juniper"&&juniperOnDuty()){ // library shift 8-4 sits
+   // inside bank hours 9-5 and staffed rules keep her at the counter,
+   // so she banks by phone with Penny — visibly, at her desk. After
+   // 4 she is off duty and walks to the bank in person like anyone.
    if(!bizOpen("bank")||st.room!=="library"||st.travel||st.bankTrip)return false;
    st.bankTrip=true;st.visitUntil=Math.max(st.visitUntil||0,now()+3*60e3);
    npcGo(npc,"library",LIBRARY_COUNTER_SPOT,()=>{
@@ -4051,7 +4052,7 @@ const ROOMS={
  /* Town expansion east (nick, Dec 13): Bank Row, right of town —
     the Paw Bank stands here; tap it to look inside, everyone walks
     town -> Bank Row -> through the bank door to the teller counter. */
- easttown:{indoor:false,colliders:[[70,162,280,190,"bank"],[26,488,10,20,"lamp-1"],[384,488,10,20,"lamp-2"],
+ easttown:{indoor:false,colliders:[[98,200,224,152,"bank"],[26,488,10,20,"lamp-1"],[384,488,10,20,"lamp-2"],
    [36,268,10,32,"tree-1"],[374,268,10,32,"tree-2"],
    [6,324,58,20,"fence"],[356,324,58,20,"fence"],[96,356,72,16,"flower bed"],[252,356,72,16,"flower bed"],
    [24,536,150,150,"penny house"],[234,574,96,62,"sell stall"],
@@ -4063,7 +4064,7 @@ const ROOMS={
  /* Town expansion further east (nick, Dec 13): Library Row, right of
     Bank Row — the Paw Library stands here with Juniper's house at the
     bottom, mirroring Bank Row / Penny. */
- libraryrow:{indoor:false,colliders:[[70,162,280,190,"library"],[26,488,10,20,"lamp-1"],[384,488,10,20,"lamp-2"],
+ libraryrow:{indoor:false,colliders:[[98,200,224,152,"library"],[26,488,10,20,"lamp-1"],[384,488,10,20,"lamp-2"],
    [36,268,10,32,"tree-1"],[374,268,10,32,"tree-2"],
    [6,324,58,20,"fence"],[356,324,58,20,"fence"],[96,356,72,16,"flower bed"],[252,356,72,16,"flower bed"],
    [24,536,150,150,"juniper house"],[220,560,80,16,"flower bed"],
@@ -4394,8 +4395,8 @@ const SIGN_PIECES={town:["shop","friend-mochi","friend-clover","friend-pip","fri
 function signDefaultRect(room,next){
  if(room==="town"){const b=TOWN_BUILDINGS[next];
   return b?[b.x+b.w/2-46,b.y+30,92,22]:null;}
- if(room==="easttown"&&next==="bank")return[138,204,144,26];
- if(room==="libraryrow"&&next==="library")return[130,204,160,26];
+ if(room==="easttown"&&next==="bank")return[152,235,115,21];
+ if(room==="libraryrow"&&next==="library")return[146,235,128,21];
  if((room==="easttown"&&next==="friend-penny")||(room==="libraryrow"&&next==="friend-juniper"))
   return[53,566,92,22];
  if(room==="southpark"&&next==="comkitchen")return[124,282,172,24];
@@ -9158,7 +9159,7 @@ function drawRoom(){
  else if(r==="easttown"){drawSky(r);gbaGround([[178,340,64,420],[0,386,W,104],[240,490,84,210]]);
    const sea=season();
    depthObj(690,()=>gbaBuilding("gba-house-penny",99,690,184,null,1));
-   depthObj(356,()=>gbaBuilding("gba-bank",210,360,318,null,1));
+   depthObj(356,()=>gbaBuilding("gba-bank",210,360,254,null,1)); // 20% smaller (nick, Dec 18)
    depthObj(350,()=>gbaAsset("gba-fence",34,350,64));depthObj(350,()=>gbaAsset("gba-fence",386,350,64));
    flowerBedPiece(r,"flower bed 1",96,356,72);flowerBedPiece(r,"flower bed 2",252,356,72); // front-yard beds flanking the door path // stone path from sidewalk to the Town Sell Stall lot
    // Penny's house, bottom of Bank Row (nick): owl banker lives here
@@ -9176,8 +9177,8 @@ function drawRoom(){
    // open/closed dot centered over the door
    depthObj(364,()=>{const cx=210;
     const open=doorIsOpen("easttown","bank")||doorIsOpen("bank","easttown");
-    if(open){ctx.font="16px serif";ctx.fillText("✨",cx,250);}
-    drawBizSign("bank",cx,244,88);});
+    if(open){ctx.font="16px serif";ctx.fillText("✨",cx,272);}
+    drawBizSign("bank",cx,267,88);});
    // coin sign by the bench lot + hours board
    if(!furnGone("easttown","coin sign")){const[ox,oy]=furnOff("easttown","coin sign");
    depthObj(666+oy,()=>{rr(368+ox,632+oy,10,34,3,"#5a4632");rr(348+ox,606+oy,52,30,8,"#17365e");
@@ -9232,7 +9233,7 @@ function drawRoom(){
  else if(r==="libraryrow"){drawSky(r);gbaGround([[178,340,64,420],[0,386,W,104],[240,490,84,210]]);
    const sea=season();
    depthObj(690,()=>gbaBuilding("gba-house-juniper",99,690,184,null,1));
-   depthObj(356,()=>gbaBuilding("gba-library",210,360,318,null,1));
+   depthObj(356,()=>gbaBuilding("gba-library",210,360,254,null,1)); // 20% smaller (nick, Dec 18)
    depthObj(350,()=>gbaAsset("gba-fence",34,350,64));depthObj(350,()=>gbaAsset("gba-fence",386,350,64));
    flowerBedPiece(r,"flower bed 1",96,356,72);flowerBedPiece(r,"flower bed 2",252,356,72); // front-yard beds flanking the door path
    flowerBedPiece("libraryrow","flower bed 3",220,560,80);
@@ -9252,8 +9253,8 @@ function drawRoom(){
    // open/closed dot centered over the door
    depthObj(364,()=>{const cx=210;
     const open=doorIsOpen("libraryrow","library")||doorIsOpen("library","libraryrow");
-    if(open){ctx.font="16px serif";ctx.fillText("✨",cx,250);}
-    drawBizSign("library",cx+2,244,88);}); // dot centered over baked door (nick Dec 17)
+    if(open){ctx.font="16px serif";ctx.fillText("✨",cx,272);}
+    drawBizSign("library",cx+2,267,88);}); // dot centered over baked door (nick Dec 17)
    // book sign by the bench lot
    if(!furnGone("libraryrow","book sign")){const[ox,oy]=furnOff("libraryrow","book sign");
    depthObj(666+oy,()=>{rr(368+ox,632+oy,10,34,3,"#5a4632");rr(348+ox,606+oy,52,30,8,"#2e4a2e");
@@ -11366,7 +11367,7 @@ function renderPanel(){
        ${NPCS.map(n=>`<div class="card">${n.emoji} <b>${n.name}</b><br>🪙 ${S.villagers[n.id].coins} coins${ghPending(n.id)?`<br>🚚 Awaiting Greenhaven truck: 🪙${ghPending(n.id)} (paid by 6 AM)`:""}<br>Earned 🪙${ledgerOf(n.id).earned} · Spent 🪙${ledgerOf(n.id).spent}</div>`).join("")}
       </div>`+
      `<h3 style="color:#ffe9a8">🏦 Paw Bank (Bank Row, east of town)</h3>
-      <div class="card" style="margin-bottom:6px">Open <b>9 AM–3 PM</b> with Penny the owl teller at the counter (${bizStatus("bank")}). Low on coin? Chu and the villagers walk to the Paw Bank for a loan (10% interest, +2%/day while it stands). Half of every earning repays it automatically. Everyone wants to save toward <b>1 gold (1,000 C)</b>: surplus over a 60 C working float gets invested as savings at <b>150% APY</b> from 80 C up, interest credited monthly, and withdrawn when low or struggling — always before borrowing. Outside hours nobody goes inside — customers leave before close, Penny leaves at close, and even your camera is turned away.</div>
+      <div class="card" style="margin-bottom:6px">Open <b>9 AM–5 PM</b> with Penny the owl teller at the counter (${bizStatus("bank")}). Low on coin? Chu and the villagers walk to the Paw Bank for a loan (10% interest, +2%/day while it stands). Half of every earning repays it automatically. Everyone wants to save toward <b>1 gold (1,000 C)</b>: surplus over a 60 C working float gets invested as savings at <b>150% APY</b> from 80 C up, interest credited monthly, and withdrawn when low or struggling — always before borrowing. Outside hours nobody goes inside — customers leave before close, Penny leaves at close, and even your camera is turned away.</div>
       <div class="grid2">
        <div class="card">💙 <b>Chuchee</b><br>🏦 Owes ${fmtC(bankAcct("chu").debt)} · Saved ${fmtBankC(bankAcct("chu").savings)} (${bankGoalPct("chu")}% to 1 gold)${bankAcct("chu").saveAccrued>=0.05?` (+${fmtBankC(bankAcct("chu").saveAccrued)} interest pending)`:""}${bankAcct("chu").interestEarned>=0.05?`<br>📈 Interest earned ${fmtBankC(bankAcct("chu").interestEarned)}`:""}<br>Loans ×${bankAcct("chu").loans} · Repaid ${fmtC(bankAcct("chu").repaid)}</div>
        ${NPCS.map(n=>`<div class="card">${n.emoji} <b>${n.name}</b><br>🏦 Owes ${fmtC(bankAcct(n.id).debt)} · Saved ${fmtBankC(bankAcct(n.id).savings)} (${bankGoalPct(n.id)}% to 1 gold)${bankAcct(n.id).saveAccrued>=0.05?` (+${fmtBankC(bankAcct(n.id).saveAccrued)} interest pending)`:""}${bankAcct(n.id).interestEarned>=0.05?`<br>📈 Interest earned ${fmtBankC(bankAcct(n.id).interestEarned)}`:""}<br>Loans ×${bankAcct(n.id).loans} · Repaid ${fmtC(bankAcct(n.id).repaid)}</div>`).join("")}
@@ -12036,7 +12037,7 @@ function villagerRoutine(){
    if(now()<st.visitUntil)continue;
    let room;
    if(isWindDown())room=npc.home;
-   else if(npc.id==="penny"){ // Paw Bank hours 9 AM-3 PM: she runs it
+   else if(npc.id==="penny"){ // Paw Bank hours 9 AM-5 PM: she runs it
      if(h<9)room=friendSub(npc.id,"grow"); // early garden before opening
      else if(bizOpen("bank"))room="bank";
      else if(h<17)room=npc.home;
