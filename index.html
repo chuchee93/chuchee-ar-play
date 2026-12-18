@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.48";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.49";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.48";
+const W=420,H=760,VERSION="1.36.49";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -3265,15 +3265,19 @@ function drawGreenhavenTruck(){ // on the main road, headlights on
    Half of every earning automatically repays the loan; a flush
    wallet makes a voluntary repay trip. Savings (nick, Dec 17):
    They WANT to save (nick, Dec 17): a shared goal of 1 gold
-   (1,000 C) in savings for strong earnings, so surplus over a
-   small 60 C working float is invested at the counter at 150% APY
-   as soon as the wallet reaches 80 C. Interest accrues on the real balance for the real
+   (1,000 C) in savings for strong earnings, so surplus is invested
+   at the counter at 150% APY as soon as the wallet reaches 80 C.
+   Nick, Dec 18: never put more than 90% of the wallet into savings
+   in one deposit, savings never exceed 90% of wallet+savings
+   combined, always keep at least a 60 C working float, and do not
+   deposit at all while struggling — the 1-gold goal must not make
+   them struggle in the meantime. Interest accrues on the real balance for the real
    time saved (fractional silver kept, so small savers earn too)
    and is credited monthly; savings are withdrawn when low or
    struggling, always before borrowing. Debt/savings tracked in
    the Care Book; every bank visit is a memory. Zero AI tokens. */
 const BANK_LOAN_AT=40,BANK_LOAN_TO=120,BANK_DEBT_CAP=220;
-const BANK_APY=1.50,BANK_KEEP=60,BANK_DEPOSIT_AT=80,BANK_GOAL=1000; // goal: 1 gold saved
+const BANK_APY=1.50,BANK_KEEP=60,BANK_DEPOSIT_AT=80,BANK_GOAL=1000,BANK_SAVE_MAX_FRAC=0.90; // goal: 1 gold saved, max 90% of wallet per deposit (nick, Dec 18)
 function bankMonthKey(at){const p={};
  for(const x of new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",
    year:"numeric",month:"numeric"}).formatToParts(new Date(at)))p[x.type]=+x.value;
@@ -3296,6 +3300,10 @@ function bankAcct(who){S.bank=S.bank||{};
  return a;}
 function bankGoalPct(who){return Math.min(100,Math.floor(
  bankAcct(who).savings/BANK_GOAL*100));}
+function bankDepositAmt(coins,savings){ // 90% caps + 60 C float (nick, Dec 18)
+ return Math.max(0,Math.floor(Math.min(coins*BANK_SAVE_MAX_FRAC,
+  coins-BANK_KEEP,(coins+savings)*BANK_SAVE_MAX_FRAC-savings,
+  COIN_CAP-savings)));}
 function bankGoalCheck(who){ // milestone memories toward 1 gold
  const a=bankAcct(who),pct=bankGoalPct(who);
  const mark=pct>=100?100:pct>=75?75:pct>=50?50:pct>=25?25:0;
@@ -3363,11 +3371,10 @@ function bankNeeds(who){ // what would they do at the counter?
     (struggling&&coins<BANK_LOAN_TO)))return"withdraw";
  if(coins<BANK_LOAN_AT&&a.debt<BANK_DEBT_CAP)return"loan";
  if(a.debt>0&&coins>170)return"repay";
- // desire to save toward 1 gold: deposit surplus over the 60 C
- // float as soon as the wallet hits 80 C — even mildly struggling,
- // because saved silver earning 150% APY is how they pull ahead.
- // Severe struggle keeps every coin for food/seeds first.
- if(!severe&&coins>=BANK_DEPOSIT_AT&&a.savings<COIN_CAP)return"deposit";
+ // desire to save toward 1 gold: deposit surplus as soon as the
+ // wallet hits 80 C, but never while struggling (nick, Dec 18) —
+ // food/seeds/working coin come first, savings second.
+ if(!struggling&&coins>=BANK_DEPOSIT_AT&&bankDepositAmt(coins,a.savings)>0)return"deposit";
  return null;}
 function bankTransact(who,kind){ // executes at the teller counter
  if(!bizOpen("bank"))return ""; // teller gone: no transactions after hours
@@ -3399,7 +3406,12 @@ function bankTransact(who,kind){ // executes at the teller counter
    log(bankName(who)+(a.debt===0?" paid off their Paw Bank loan! 🎉🏦"
      :" repaid 🪙"+amt+" at Paw Bank (🪙"+a.debt+" left) 🏦"),who);}}
  else if(kind==="deposit"&&coins>=BANK_DEPOSIT_AT){
-  const amt=Math.min(coins-BANK_KEEP,Math.floor(COIN_CAP-a.savings));
+  // max 90% of the wallet per deposit AND keep >=60 C float,
+  // whichever leaves more in hand (nick, Dec 18); recheck struggle
+  // at the counter in case it started during the walk over
+  let _struggling=false;
+  try{_struggling=struggleState(who).score>=45;}catch(e){}
+  const amt=_struggling?0:bankDepositAmt(coins,a.savings);
   if(amt>0){a.savings+=amt;addCoinsRaw(who,-amt);
    ledgerAdd(who,"save",amt,"Saved toward 1 gold at Paw Bank (150% APY)");
    const pct=bankGoalPct(who);
@@ -11384,7 +11396,7 @@ function renderPanel(){
        ${NPCS.map(n=>`<div class="card">${n.emoji} <b>${n.name}</b><br>🪙 ${S.villagers[n.id].coins} coins${ghPending(n.id)?`<br>🚚 Awaiting Greenhaven truck: 🪙${ghPending(n.id)} (paid by 6 AM)`:""}<br>Earned 🪙${ledgerOf(n.id).earned} · Spent 🪙${ledgerOf(n.id).spent}</div>`).join("")}
       </div>`+
      `<h3 style="color:#ffe9a8">🏦 Paw Bank (Bank Row, east of town)</h3>
-      <div class="card" style="margin-bottom:6px">Open <b>9 AM–5 PM</b> with Penny the owl teller at the counter (${bizStatus("bank")}). Low on coin? Chu and the villagers walk to the Paw Bank for a loan (10% interest, +2%/day while it stands). Half of every earning repays it automatically. Everyone wants to save toward <b>1 gold (1,000 C)</b>: surplus over a 60 C working float gets invested as savings at <b>150% APY</b> from 80 C up, interest credited monthly, and withdrawn when low or struggling — always before borrowing. Outside hours nobody goes inside — customers leave before close, Penny leaves at close, and even your camera is turned away.</div>
+      <div class="card" style="margin-bottom:6px">Open <b>9 AM–5 PM</b> with Penny the owl teller at the counter (${bizStatus("bank")}). Low on coin? Chu and the villagers walk to the Paw Bank for a loan (10% interest, +2%/day while it stands). Half of every earning repays it automatically. Everyone wants to save toward <b>1 gold (1,000 C)</b>: surplus gets invested as savings at <b>150% APY</b> from 80 C up — never more than 90% of their wallet at once and savings never over 90% of wallet+savings combined, always keeping at least 60 C in hand, and never while struggling, so saving for 1 gold does not make them struggle meantime. Interest credited monthly, and withdrawn when low or struggling — always before borrowing. Outside hours nobody goes inside — customers leave before close, Penny leaves at close, and even your camera is turned away.</div>
       <div class="grid2">
        <div class="card">💙 <b>Chuchee</b><br>🏦 Owes ${fmtC(bankAcct("chu").debt)} · Saved ${fmtBankC(bankAcct("chu").savings)} (${bankGoalPct("chu")}% to 1 gold)${bankAcct("chu").saveAccrued>=0.05?` (+${fmtBankC(bankAcct("chu").saveAccrued)} interest pending)`:""}${bankAcct("chu").interestEarned>=0.05?`<br>📈 Interest earned ${fmtBankC(bankAcct("chu").interestEarned)}`:""}<br>Loans ×${bankAcct("chu").loans} · Repaid ${fmtC(bankAcct("chu").repaid)}</div>
        ${NPCS.map(n=>`<div class="card">${n.emoji} <b>${n.name}</b><br>🏦 Owes ${fmtC(bankAcct(n.id).debt)} · Saved ${fmtBankC(bankAcct(n.id).savings)} (${bankGoalPct(n.id)}% to 1 gold)${bankAcct(n.id).saveAccrued>=0.05?` (+${fmtBankC(bankAcct(n.id).saveAccrued)} interest pending)`:""}${bankAcct(n.id).interestEarned>=0.05?`<br>📈 Interest earned ${fmtBankC(bankAcct(n.id).interestEarned)}`:""}<br>Loans ×${bankAcct(n.id).loans} · Repaid ${fmtC(bankAcct(n.id).repaid)}</div>`).join("")}
