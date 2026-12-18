@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.38";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.39";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.38";
+const W=420,H=760,VERSION="1.36.39";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -5174,7 +5174,7 @@ function actionPose(a,id){
 function npcSprite(npc,st){
  const id=npc.id;
  if(npcAsleep(id))return gbaAct(id,"sleep",0.36); // breathing blanket frames
- if(st.bathUntil>now()&&!st.path.length)return gbaAct(id,"bath",2.2);
+ if(st.bathUntil>now()&&!st.path.length&&friendSubOf(st.room)==="bath")return gbaAct(id,"bath",2.2);
  if(st.kiteFly)return gbaAct(id,"kite",1.6);
  if(st.tvSit)return gbaAct(id,"tv-seated",0.8);
  if(st.cakeFrame!=null&&IMG["gba-"+id+"-cake-"+st.cakeFrame])
@@ -5592,6 +5592,7 @@ function startTravel(actor,dest,target,onArrive,opts={}){
  if(actor===chu&&chu.room==="ar"){exitAR();chu.room="living";S.room="living";chu.x=210;chu.y=560;
    if(viewRoom==="ar")viewRoom="living";}
  const from=actor.room,route=routeRooms(from,dest);
+ actor.bathUntil=0; // leaving the tub ends the bath — tub sprite never follows to the couch (nick Dec 18)
  actor.pose=null;if(actor.anim!==undefined)actor.anim=null;
  actor.doorFade=1;
  const t={dest,target:target||roomHomeSpot(dest),onArrive,route,leg:0,
@@ -9573,7 +9574,7 @@ function currentSprite(){
  if(chu.pose==="eatmeal")return gbaAct("chu","seated-eat",1.8); // table seat
  if(chu.pose==="eat")return gbaAct("chu","eat",1.8); // standing sip/snack
  const cap=actionPose(chu,"chu");if(cap)return cap;
- if(chu.pose==="bath"||chu.bathUntil>now())return gbaAct("chu","bath",2.2);
+ if((chu.pose==="bath"||chu.bathUntil>now())&&(chu.room==="bathroom"||friendSubOf(chu.room)==="bath"))return gbaAct("chu","bath",2.2);
  if(chu.couchUntil>now()){
    if(chu.couchKind==="cuddle")return gbaAct("chu","couch-sit",0.8); // pair cuddle: two sprites side by side, arms visible (nick Dec 17)
    if(chu.stormHangoutUntil>now())return gbaAct("chu","cozy",0.8);
@@ -10024,7 +10025,7 @@ function drawChu(){
  else if(!drawSprite(name,chu.x,chu.y-lift*AS,FIGH*AS,flip,sx,sy))
   drawSprite("gba-chu-front",chu.x,chu.y-lift*AS,FIGH*AS,false,sx,sy); // never invisible
  if((S.sleeping||chu.pose==="sleep")&&chu.room==="bedroom")drawBedCover(chu.room);
- if(chu.pose==="bath"||chu.bathUntil>now()){drawTubFront(chu.room,chu.x,chu.y);
+ if((chu.pose==="bath"||chu.bathUntil>now())&&(chu.room==="bathroom"||friendSubOf(chu.room)==="bath")){drawTubFront(chu.room,chu.x,chu.y);
    ctx.font="16px serif";ctx.fillText("🫧",chu.x+38*AS,chu.y-fh-2);}
  if(!chu.tvSit&&chu.tvController)drawController(chu.x+15*AS,chu.y-30*AS,0.68*AS,true);
  drawWornCrafts("chu",chu.x,chu.y-lift*AS,chu.face,AS,{spr:name,sx,sy,seated:!!chu.tvSit,gba:name.startsWith("gba-")});
@@ -10087,7 +10088,7 @@ function drawNPCs(){
    else if(IMG["gba-"+npc.id+"-front"])drawSprite("gba-"+npc.id+"-front",st.x,st.y-lift,FIGH*ns,false,sx,sy,rot);
    else{ctx.font=Math.round(44*ns)+"px serif";ctx.fillText(npc.emoji,st.x,st.y-46*ns);}
    if(npcAsleep(npc.id)&&st.room===friendSub(npc.id,"bed"))drawBedCover(st.room);
-   if(st.bathUntil>now()&&!st.path.length)drawTubFront(st.room,st.x,st.y);
+   if(st.bathUntil>now()&&!st.path.length&&friendSubOf(st.room)==="bath")drawTubFront(st.room,st.x,st.y);
    // couch reading: read sprite already holds the book — no emoji overlay (nick, Dec 15)
    if(st.couchUntil>now()&&st.couchKind==="cuddle"&&!st.path.length
       &&now()>(st._cuddleHeartAt||0)){st._cuddleHeartAt=now()+900;
@@ -10249,7 +10250,7 @@ function actEatProduct(id){const r=recipeById(id);if(!r||totalCount("chu","produ
 function actBath(){convince("bath",()=>{
   if(furnGone("bathroom","tub")){say("No tub… splash bath in the sink? 🫧");return;}
   const[tx,ty]=ROOMS.bathroom.spots.tub;busy(1);
-  chuGo("bathroom",[tx,ty],()=>{chu.x=tx;chu.y=ty-27;chu.bathUntil=now()+20000;setPose("bath",20);busy(20);sfx("bath","bathroom");say("Splash splash! 🫧");
+  chuGo("bathroom",[tx,ty],()=>{chu.x=tx;chu.y=ty-27;chu.bathUntil=now()+20000;chu.activityUntil=chu.bathUntil;setPose("bath",20);busy(20);sfx("bath","bathroom");say("Splash splash! 🫧");
     S.needs.cleanliness=100;gainHappy(10);
     S.counts.bath++;award("first-bath");hearts(chu.x,chu.y-130,7,"🫧");
     logChu("bath","Chu took a bubble bath 🛁🫧",120);afterCare();});});}
@@ -11746,7 +11747,7 @@ const COUCH_SEATS=[[78,374],[162,374]],COUCH_CENTER=[120,374];
 const COUCH_MINS=35; // a proper sit-down, not a blink
 const actorOf=id=>id==="chu"?chu:npcState[id];
 const committed=id=>{const a=actorOf(id);
- return !!a&&(a.couchUntil>now()||a.activityUntil>now()||a.fridgeBusy||a.tvReserved);};
+ return !!a&&(a.couchUntil>now()||a.activityUntil>now()||a.bathUntil>now()||a.cookUntil>now()||a.eatUntil>now()||a.brushUntil>now()||a.fridgeBusy||a.tvReserved);}; // bath counts: couch must never interrupt a bubble bath (nick Dec 18)
 function urgentNeed(id){
  if(id==="chu"){const n=S.needs;
   return n.bathroom>=85||n.hunger<=25||n.cleanliness<=25||n.energy<=25;}
@@ -11815,6 +11816,7 @@ function startCouch(aId,bId,hostId,kind,mins=COUCH_MINS){
  let arrived=0;
  const begin=()=>{if(++arrived<ids.length)return;
    if(!allConscious(ids)||isBedtime())return;
+   if(ids.some(id=>actorOf(id).bathUntil>now()))return; // never settle onto couch mid-bath
    ids.forEach((id,i)=>couchSettle(id,seats[i],i,kind,
      bId?(id===aId?bId:aId):null,mins,seatDefs[i].face));
    const lines=[];
