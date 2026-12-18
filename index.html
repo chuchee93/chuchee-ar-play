@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.31";
+const W=420,H=760,VERSION="1.36.32";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -9674,16 +9674,35 @@ function vRound(g,x,y,w,h,r,fill){g.beginPath();g.roundRect(x,y,w,h,r);
  g.fillStyle=fill;g.fill();}
 function vShade(g,x,y,w,h,r){vRound(g,x,y,w,h,r,"rgba(0,0,0,0.16)");}
 function drawVariantScarf(g,A,col){
- const w=A.bh*(A.profile?0.30:0.39),h=A.bh*0.078;
- const x=A.cx+(A.profile?A.side*A.bh*0.03:0)-w/2,y=A.neckY-h/2;
- vRound(g,x,y,w,h,h/2,col);
- g.fillStyle="rgba(255,255,255,0.35)";g.fillRect(x+4,y+h*0.28,w-8,h*0.22);
- g.strokeStyle="rgba(0,0,0,0.18)";g.lineWidth=Math.max(2,A.bh*0.008);
- for(let i=1;i<6;i++){g.beginPath();g.moveTo(x+w*i/6,y+3);
-  g.lineTo(x+w*i/6,y+h-3);g.stroke();}
- const tw=A.bh*0.095,th=A.bh*0.175;
- const tx=A.cx+(A.back?-A.bh*0.10:A.bh*0.045)-tw/2,ty=y+h-3;
+ /* Wrapped around the neck under the chin (nick Dec 18): a curved
+    crescent band tucked up at the sides, not a straight bar across
+    the chest, with an offset hanging tail. */
+ const w=A.bh*(A.profile?0.27:0.36),h=A.bh*0.092;
+ const cx=A.cx+(A.profile?A.side*A.bh*0.02:0),cy=A.neckY+A.bh*0.004;
+ const x0=cx-w/2,x1=cx+w/2;
+ // main curved wrap: top edge dips under the chin, bottom edge sags
+ g.beginPath();
+ g.moveTo(x0,cy-h*0.55);
+ g.quadraticCurveTo(cx,cy+h*0.05,x1,cy-h*0.55);
+ g.quadraticCurveTo(cx,cy+h*1.05,x0,cy-h*0.55);
+ g.closePath();g.fillStyle=col;g.fill();
+ g.strokeStyle="rgba(0,0,0,0.22)";g.lineWidth=Math.max(2,A.bh*0.008);g.stroke();
+ // knit ribs following the curve + soft top light
+ g.strokeStyle="rgba(0,0,0,0.16)";
+ for(let i=1;i<7;i++){const t=i/7,rx=x0+w*t;
+  const dip=Math.sin(t*Math.PI)*h*0.55;
+  g.beginPath();g.moveTo(rx,cy-h*0.55+dip);
+  g.lineTo(rx,cy+h*0.35+dip);g.stroke();}
+ g.strokeStyle="rgba(255,255,255,0.35)";g.lineWidth=Math.max(2,A.bh*0.010);
+ g.beginPath();g.moveTo(x0+4,cy-h*0.42);
+ g.quadraticCurveTo(cx,cy+h*0.16,x1-4,cy-h*0.42);g.stroke();
+ // offset hanging tail from under the wrap, with fringe
+ const tw=A.bh*0.088,th=A.bh*0.165;
+ const tx=cx+(A.back?-A.bh*0.085:A.bh*0.055)-tw/2,ty=cy+h*0.55;
  vRound(g,tx,ty,tw,th,tw*0.32,col);vShade(g,tx+tw*0.62,ty,tw*0.38,th,tw*0.3);
+ g.strokeStyle="rgba(0,0,0,0.16)";g.lineWidth=Math.max(2,A.bh*0.007);
+ for(let i=1;i<4;i++){g.beginPath();g.moveTo(tx+tw*i/4,ty+3);
+  g.lineTo(tx+tw*i/4,ty+th-3);g.stroke();}
  g.strokeStyle=col;g.lineWidth=Math.max(3,A.bh*0.014);g.lineCap="round";
  for(let i=0;i<4;i++){const fx=tx+tw*(0.16+i*0.23);
   g.beginPath();g.moveTo(fx,ty+th-2);g.lineTo(fx,ty+th+A.bh*0.045);g.stroke();}}
@@ -9692,11 +9711,11 @@ function drawVariantMitten(g,x,y,A,col,dir){
  g.save();g.translate(x,y);g.rotate(dir*0.16);
  g.beginPath();g.ellipse(0,0,w/2,h/2,0,0,7);g.fillStyle=col;g.fill();
  g.strokeStyle="rgba(0,0,0,0.22)";g.lineWidth=Math.max(2,A.bh*0.008);g.stroke();
- g.beginPath();g.ellipse(dir*w*0.48,h*0.14,w*0.24,h*0.30,dir*0.4,0,7);
+ g.beginPath();g.ellipse(-dir*w*0.48,h*0.10,w*0.24,h*0.30,-dir*0.4,0,7); // thumb faces inward, toward the body
  g.fillStyle=col;g.fill();g.stroke();
  g.fillStyle="rgba(255,255,255,0.30)";
- g.beginPath();g.ellipse(-w*0.16,-h*0.18,w*0.20,h*0.26,-0.3,0,7);g.fill();
- vRound(g,-w/2,h*0.34,w,h*0.24,h*0.10,"#fff8ec");
+ g.beginPath();g.ellipse(-w*0.16,h*0.16,w*0.20,h*0.26,-0.3,0,7);g.fill();
+ vRound(g,-w/2,-h*0.54,w,h*0.28,h*0.10,"#fff8ec"); // cuff at the wrist (top); rounded fingertips point down like the hanging paw
  g.restore();}
 function drawVariantBow(g,A,col){
  const w=A.bh*0.17,h=A.bh*0.11;
@@ -10543,6 +10562,11 @@ function villagerActivity(id){const st=npcState[id];if(!st)return"";
  if(onDuty(id))return id==="bramble"?"🛒 running the Paw Shop":id==="penny"?"🏦 at the bank counter":"📚 at the library counter";
  if(st.room==="ar")return st.ar&&st.ar.pose==="cuddle"?"💗 cuddling in your room (AR)"
    :st.ar&&st.ar.act?"🧗 playing on your furniture (AR)":"📷 hanging out in your room (AR)";
+ if(st.fishing&&!st.travel)return"🎣 fishing";
+ if(st.digging&&!st.travel)return"⛏️ digging for worms";
+ if(st.kiteFly)return"🪁 flying a kite";
+ if(st.yoyoUntil>now())return"🪀 playing with a yo-yo";
+ if(st.plushUntil>now())return"🧸 hugging a plush";
  if(st.travel)return"🚶 "+(st.travel.purpose||"walking");
  if(st.couchUntil>now())return st.couchKind==="cuddle"?"💗 cuddling on the couch"
    :st.couchKind==="read"?"📖 reading on the couch":"🛋️ relaxing on the couch";
