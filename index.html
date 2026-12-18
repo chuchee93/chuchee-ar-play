@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.09";
+const W=420,H=760,VERSION="1.36.10";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -8414,7 +8414,7 @@ function gbaHouse(room,b){const cx=b.x+b.w/2,sea=season(),lit=lampsOn();
  // X-marked house signs removed from town (nick Dec 17)
  const open=doorIsOpen("town",room)||doorIsOpen(room,"town");
  if(open){ctx.font="15px serif";ctx.fillText("✨",b.door[0],baseY-78);}
- if(room==="shop")drawBizSign("shop",cx,b.y+64,88);}
+ if(room==="shop")drawBizSign("shop",cx+39,b.y+109,88);} // dot at nick's red mark beside door (was on roof sign, Dec 17)
 function drawGBATown(){drawSky("town");
  const sea=season();
  // lush textured grass from mockup
@@ -9264,7 +9264,7 @@ function drawBasket(x,y,face,items,scale=1){
 function drawCoffeeMug(x,y,scale=1){
  const t=performance.now()/1000;
  const sip=Math.max(0,Math.sin(t*2.6))**3; // periodic raise to mouth
- const mx=x+(15-8*sip)*scale,my=y-(31+15*sip)*scale; // paw -> mouth, chibi
+ const mx=x+(15-13*sip)*scale,my=y-(22+11.4*sip)*scale; // paw -> mouth (mouth anchor y-33.4*scale, nick Dec 17)
  ctx.strokeStyle="#ffffffaa";ctx.lineWidth=2*scale;ctx.lineCap="round";
  for(const off of[-5,3]){ctx.beginPath();
    ctx.moveTo(mx+off*scale,my-12*scale);
@@ -9275,10 +9275,10 @@ function drawCoffeeMug(x,y,scale=1){
    the mouth scrubbing side to side, foam builds, then spit + rinse */
 function drawToothbrush(x,y,scale,startedAt,basin){
  const e=(now()-startedAt)/1000,t=performance.now()/1000;
- const mouthX=x+4*scale,mouthY=y-46*scale; // chibi mouth
+ const mouthX=x,mouthY=y-33.4*scale; // chibi mouth measured on front sprite (old -46 put foam over her face, nick Dec 17)
  if(e<3.6){ // scrubbing
    const scrub=Math.sin(t*16)*5*scale;
-   const hx=x+15*scale+scrub*.5,hy=y-30*scale; // paw grip
+   const hx=x+15*scale+scrub*.5,hy=y-22*scale; // paw grip at hand height
    ctx.strokeStyle="#3f8cff";ctx.lineWidth=4.4*scale;ctx.lineCap="round";
    ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(mouthX+scrub,mouthY);ctx.stroke();
    ctx.fillStyle="#fff"; // bristles at the teeth
@@ -9286,23 +9286,23 @@ function drawToothbrush(x,y,scale,startedAt,basin){
    ctx.fillStyle="#bfe9ff";
    ctx.beginPath();ctx.ellipse(mouthX+scrub,mouthY-2*scale,5*scale,2.6*scale,0,0,7);ctx.fill();
    // foam bubbles around the mouth, growing as she brushes
-   const n=Math.min(9,2+Math.floor(e*2.2));
+   const n=Math.min(8,2+Math.floor(e*2));
    ctx.fillStyle="#ffffffee";
-   for(let i=0;i<n;i++){const a=i*2.4,r=(7+(i%3)*3)*scale;
+   for(let i=0;i<n;i++){const a=i*2.4,r=(3.6+(i%3)*1.9)*scale;
      ctx.beginPath();
-     ctx.arc(mouthX+Math.cos(a)*r,mouthY+Math.sin(a)*r*.62,(2.4+(i%3))*scale,0,7);ctx.fill();}
+     ctx.arc(mouthX+Math.cos(a)*r,mouthY+Math.abs(Math.sin(a))*r*.45,(1.7+(i%3)*.7)*scale,0,7);ctx.fill();}
  }else if(e<4.4){ // spit into the sink
    ctx.strokeStyle="#dff3ff";ctx.lineWidth=3*scale;ctx.lineCap="round";
    ctx.beginPath();ctx.moveTo(mouthX,mouthY+3*scale);
    const bx=basin?basin[0]:mouthX+4*scale,by=basin?basin[1]:y-34*scale;
    ctx.quadraticCurveTo((mouthX+bx)/2,mouthY+18*scale,bx,by);ctx.stroke(); // spit lands in the basin
    ctx.fillStyle="#ffffffdd";ctx.font=Math.round(15*scale)+"px serif";
-   ctx.fillText("🫧",mouthX+10*scale,y-30*scale);
+   ctx.fillText("🫧",mouthX+10*scale,y-24*scale);
  }else if(e<5.6){ // rinse cup to the mouth
    const lift=Math.min(1,(e-4.4)/0.35),drop=e>5.25?Math.min(1,(e-5.25)/0.35):0;
    const dip=basin&&e<4.75?1:0; // cup dips in the basin first, then lifts to the mouth
-   const cx=dip?basin[0]+10*scale:x+(15-8*(lift-drop))*scale,
-         cy=dip?basin[1]-4*scale:y-(30+15*(lift-drop))*scale;
+   const cx=dip?basin[0]+10*scale:x+(15-13*(lift-drop))*scale,
+         cy=dip?basin[1]-4*scale:y-(22+11.4*(lift-drop))*scale;
    ctx.font=Math.round(15*scale)+"px serif";ctx.fillText("🥛",cx,cy);
    if(lift>=1&&!drop){ctx.strokeStyle="#bfe9ff";ctx.lineWidth=2*scale;
      ctx.beginPath();ctx.moveTo(cx-4*scale,cy-6*scale);
