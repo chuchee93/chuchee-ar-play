@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.37";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.38";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.37";
+const W=420,H=760,VERSION="1.36.38";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -2933,16 +2933,9 @@ function drawFishingGear(){
   const inWater=pose==="wait"||pose==="bite"||pose==="tug";
   const pondOy=(typeof furnOff==="function"?furnOff("park","pond"):[0,0])[1];
   depthObj(Math.max(a.y,hy,705+pondOy)+3,()=>{
-   /* Rod redrawn in the gear layer (nick Dec 18): the bench depth
-      line swallowed Pip's rod tip while the string (this layer)
-      showed — rod + string now always render together, over bench. */
-   ctx.lineCap="round";
-   ctx.strokeStyle="#5a3a1e";ctx.lineWidth=3;
-   ctx.beginPath();ctx.moveTo(a.x+13*flip,a.y-33);
-   ctx.quadraticCurveTo((a.x+13*flip+tipx)/2,(a.y-33+tipy)/2-3,tipx,tipy);ctx.stroke();
-   ctx.strokeStyle="#a9744f";ctx.lineWidth=1.3;
-   ctx.beginPath();ctx.moveTo(a.x+13*flip,a.y-34);
-   ctx.quadraticCurveTo((a.x+13*flip+tipx)/2,(a.y-34+tipy)/2-3,tipx,tipy);ctx.stroke();
+   /* ONE rod only (nick Dec 18): the sprite's original built-in rod.
+      No code-drawn second rod — the physics string above is pinned
+      at tipx/tipy, the measured tip of that original rod. */
    /* String exactly like nick's perfect example: pale cream line with a
       soft shadow edge so it reads over water/grass, physics sag kept. */
    ctx.lineCap="round";ctx.lineJoin="round";
