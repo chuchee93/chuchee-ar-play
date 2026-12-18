@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.41";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.42";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.41";
+const W=420,H=760,VERSION="1.36.42";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -8708,7 +8708,9 @@ gbaTree=wrapDepth(gbaTree,(x,y)=>y+8); // tree base line = trunk foot
    base line against the NPC shadow (actor y+6): shadow north of the
    line = object over NPC; shadow south = NPC over object. Only flat
    ground (garden plots, pond) is ground rank, always behind; seated
-   actors stay over furniture (never swallowed, nick Dec 17). */
+   actors clear their own seat furniture's base (never swallowed,
+   nick Dec 17) but stay behind actors south of their shadow
+   (bench-reading Chu behind fishing Bramble, nick Dec 18). */
 
 /* ===== GBA Town (nick Dec 17): Pokemon-style tiles under the real
    Clinton sky. Same coordinates/colliders/doors/save as before —
@@ -16974,28 +16976,56 @@ function frameBody(t){
  // by feet/base y, so things in front overlap things behind correctly
  const drawables=[];
  if(depthQueue)drawables.push(...depthQueue);depthQueue=null;
+ /* Seated depth (nick Dec 17 + Dec 18): adjusted furniture never
+    swallows a seated/sleeping actor, so her sort Y clears her own
+    seat furniture's base line wherever nick moved it — but she is
+    NOT over everyone: actor-vs-actor still follows the shadow
+    crossing rule, so an actor standing/fishing south of her shadow
+    (Bramble at the pond, Chu reading on the bench behind him)
+    draws over her. The old rank-2 "seated after everything" put
+    bench-reading Chu over the fishing fox in front of her. */
+ const seatedDepthY=(a,room,shadow)=>{
+   const labels=[];
+   if(a.seatRoom===room&&a.seatFurn)labels.push(a.seatFurn);
+   if((a.bathUntil||0)>now())labels.push("tub");
+   if(a.couchUntil>now())labels.push("couch");
+   if(room==="bedroom"||/bed$/.test(room))labels.push("bed");
+   let y=shadow;
+   for(const label of labels){const r=furnRect(room,label);
+     if(r)y=Math.max(y,r[1]+r[3]+1);}
+   return y;};
  for(const n of npcsHere){const st=npcState[n.id];const[ox,oy]=worldOff(st.room);
-   drawables.push({actor:true,seated:seatedNow(st)||((st.sleeping||npcAsleep(n.id))&&st.room===friendSub(n.id,"bed")),
-     y:oy+((st.sleeping||npcAsleep(n.id))&&st.room===friendSub(n.id,"bed")?445
-     :st.couchUntil>now()?Math.max(st.y,374):st.y+6), // shadow center
+   const seated=seatedNow(st)||((st.sleeping||npcAsleep(n.id))&&st.room===friendSub(n.id,"bed"));
+   const shadow=oy+((st.sleeping||npcAsleep(n.id))&&st.room===friendSub(n.id,"bed")?445
+     :st.couchUntil>now()?Math.max(st.y,374):st.y+6); // shadow center
+   drawables.push({actor:true,seated,shadow,
+     y:seated?seatedDepthY(st,st.room,shadow):shadow,
      fn:()=>{ctx.save();ctx.translate(ox,oy);drawNPCsOne(n);ctx.restore();}});}
  if(chuHere){const[ox,oy]=worldOff(chu.room);
-  drawables.push({actor:true,seated:seatedNow(chu)||((S.sleeping||chu.pose==="sleep")&&chu.room==="bedroom"),
-   y:oy+((S.sleeping||chu.pose==="sleep")&&chu.room==="bedroom"?425
+  const seated=seatedNow(chu)||((S.sleeping||chu.pose==="sleep")&&chu.room==="bedroom");
+  const shadow=oy+((S.sleeping||chu.pose==="sleep")&&chu.room==="bedroom"?425
    :(chu.couchUntil>now()
    ||["sit","dangle","lay","read","cuddle"].includes(chu.pose))
    &&(chu.room==="living"||isFriendLiving(chu.room))
-   ?Math.max(chu.y,374):chu.y+6), // shadow center
+   ?Math.max(chu.y,374):chu.y+6); // shadow center
+  drawables.push({actor:true,seated,shadow,
+   y:seated?seatedDepthY(chu,chu.room,shadow):shadow,
    fn:()=>{ctx.save();ctx.translate(ox,oy);drawChu();ctx.restore();}});}
  for(const d of foregroundDecor(viewRoom)){const[ox,oy]=worldOff(viewRoom);
    drawables.push({y:d.y+oy,fn:()=>{ctx.save();ctx.translate(ox,oy);d.fn();ctx.restore();}});}
- /* Adjusted furniture NEVER swallows a seated NPC (nick Dec 17):
-    a seated/sleeping actor sorts after every furniture/decor
-    drawable in the room, wherever nick moved that furniture.
-    Standing actors keep normal feet-Y depth. */
- drawables.sort((a,b)=>{
-  const rank=d=>d.ground?0:(d.actor&&d.seated)?2:1;
-  return rank(a)-rank(b)||a.y-b.y;});
+ drawables.sort((a,b)=>((a.ground?0:1)-(b.ground?0:1))||a.y-b.y);
+ /* Shadow crossing wins actor-vs-actor even when clearing the seat
+    furniture pushed a seated actor's sort Y past a southern actor's
+    shadow (actor right in front of the bench): reinsert each seated
+    actor before the first actor south of her shadow, and before
+    any object whose base line is south of her cleared depth. */
+ for(const d of drawables.filter(d=>d.actor&&d.seated)
+     .sort((a,b)=>a.shadow-b.shadow)){
+   drawables.splice(drawables.indexOf(d),1);
+   let at=drawables.findIndex(o=>!o.ground&&
+     ((o.actor&&(o.shadow??o.y)>d.shadow)||(!o.actor&&o.y>d.y)));
+   if(at<0)at=drawables.length;
+   drawables.splice(at,0,d);}
  // AR (nick): characters over EVERYTHING — actor sprites are the
  // final canvas layer, after decor, Santa, snowballs and particles.
  const arActors=viewRoom==="ar"?drawables.filter(d=>d.actor):[];
