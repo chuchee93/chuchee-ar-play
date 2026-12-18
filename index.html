@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.26";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.27";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.26";
+const W=420,H=760,VERSION="1.36.27";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -2644,13 +2644,9 @@ function struggleState(id){
   reasons:[...new Set(reasons)],coins,pending,wallet,food,hunger,
   plots:plots.length,planted,empty,withered,dry,mature,seeds};}
 const fishDailyCap=()=>10;
-function fishTempOK(id){
+function fishTempOK(id){ // nick Dec 18: below 40F villagers know: do not fish, no exceptions
  const t=WX.temp;if(t==null)return true;
- if(t>40)return true;
- const sc=struggleState(id).score;
- if(sc>=70)return t>=20&&!(pondSkinIce()&&pondIceThick()>=0.55);
- if(sc>=45)return t>=28&&pondIceThick()<0.55;
- return false;}
+ return t>40&&!pondFrozenNow();}
 const struggleReasonText=st=>st.reasons.slice(0,3).join(", ")||"low coins";
 function fishCatch(id){
  const a=actorOf(id),f=rollFish(a.fishing?.bait==="fancy");
@@ -2702,7 +2698,7 @@ function fishingTick(){
  for(const id of ALL_IDS){const a=actorOf(id);
   if(a.fishing&&((!a.fishing.pose&&!a.travel)
    ||(a.fishing.pose&&!fishingAtPond(id))))endFishing(id);}
- if(fishingBlocked()){
+ if(fishingBlocked()||(WX.temp!=null&&WX.temp<=40)){
   for(const id of ALL_IDS)endFishing(id);
   return;}
  /* fish in inventory -> physically walk them to the Town Sell Stall
@@ -2728,7 +2724,7 @@ function fishingTick(){
    setTimeout(()=>{if(a.fishing&&a.fishing.pose==="bait"&&fishingAtPond(id)){a.fishing.pose="cast";a.fishing.poseAt=now();a.fishing.nextBite=now()+biteWaitMs(id);sfx("cast","park");}},2600);}
   else if(!F.recastAt&&F.pose==="wait"
    &&now()>=F.nextBite){ // bite window: roll the real odds (nick Dec 17)
-   if(Math.random()<biteChance()){
+   if(Math.random()<biteChance(id)){
     F.willCatch=true;F.pose="bite";F.poseAt=now();}
    else F.nextBite=now()+biteWaitMs(id);}} // no bite: bait stays, wait again
  if(now()<fishNextAt||isBedtime())return;
@@ -2895,23 +2891,24 @@ function moonAge(at=now()){
  return (((at-ref)/864e5)%syn+syn)%syn;}
 const isFullMoon=(at=now())=>Math.abs(moonAge(at)-14.77)<=1.5;
 const isNightNow=()=>{const h=etParts().hour;return h>=19||h<6;};
-/* bite wait windows (nick): base 3-7m, rain 1-5m,
-   full-moon night 1-3m, full moon + rain 0.5-1.5m */
-function biteWaitMs(id){
- const rain=isRaining(),fm=isFullMoon()&&isNightNow();
- const t=WX.temp,earn=id&&actorOf(id)&&actorOf(id).fishing
-   &&actorOf(id).fishing.mode==="earn";
- if(t!=null&&t<=32)return rnd(5,9)*60e3; // cold water: slow nibbles
- if(t!=null&&t<=40)return rain?rnd(3,6)*60e3:rnd(4,7)*60e3;
- if(fm&&rain)return rnd(0.5,1.5)*60e3;
- if(fm)return rnd(1,3)*60e3;
- if(rain)return earn?rnd(1,3)*60e3:rnd(1,5)*60e3;
- return earn?rnd(2,4)*60e3:rnd(3,7)*60e3;}
-function biteChance(){ // nick Dec 17: below 40F catch chance under 1%; frozen pond = impossible
+/* Fishing dice (nick Dec 18): roll every minute exactly.
+   Pacing-matched temperature curve he approved: 41-50 10%, 51-60 15%,
+   61-75 22%, 76-85 19%, 86-95 14%, 96-105 8%, 106-110+ 4%.
+   Below 40F nobody fishes (0.8% kept as the theoretical odds);
+   frozen pond 0%. Rain / full-moon night / earn mode were shorter
+   waits before; now they are chance boosts of the same relative size
+   (rain x1.67, full-moon x2.5, both x5, earn x1.67), capped 95%. */
+function biteWaitMs(id){return 60e3;} // one roll per minute, no random window
+function biteChance(id){
  const t=WX.temp;
- if(pondFrozenNow())return 0; // frozen over: no fish, no fishing
- if(t!=null&&t<40)return 0.008; // 0.8% per bite window
- return 1;} // 40F and up: normal guaranteed bite, as before
+ if(pondFrozenNow())return 0;
+ if(t!=null&&t<=40)return 0.008;
+ let p=t==null?0.22:t<=50?0.10:t<=60?0.15:t<=75?0.22:t<=85?0.19:t<=95?0.14:t<=105?0.08:0.04;
+ const rain=isRaining(),fm=isFullMoon()&&isNightNow();
+ if(fm&&rain)p*=5;else if(fm)p*=2.5;else if(rain)p*=1.67;
+ const earn=id&&actorOf(id)&&actorOf(id).fishing&&actorOf(id).fishing.mode==="earn";
+ if(earn)p*=1.67;
+ return Math.min(0.95,p);}
 const baitOf=id=>{const o=id==="chu"?S:S.villagers[id];
  o.bait=o.bait||{worms:3,fancy:0};return o.bait;};
 const baitTotal=id=>baitOf(id).worms+baitOf(id).fancy;
