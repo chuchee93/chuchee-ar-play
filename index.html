@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.32";
+const W=420,H=760,VERSION="1.36.33";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -336,6 +336,29 @@ if(!S.needs)S=freshState();
    Whichever copy (dedicated key vs save) carries the newer
    furnitureTs wins wholesale on load. */
 const FURN_LS="chu-furniture-pos-v1";
+/* Sitting positions locked (nick Dec 18: they bounced back after
+   close/reopen). Adjusted seat spots also live in their OWN lock
+   key, written the moment a seat is placed/rotated/reset, and the
+   lock wins over both the big save and any cloud-adopted town —
+   a server heartbeat or stale window can never move a seat nick
+   placed. Reset/Delete rewrite the lock too (via furnDirty), so
+   intentionally cleared seats stay cleared. */
+const SEAT_LS="chu-seat-lock-v1";
+function seatLockExtract(pos){const out={};
+ for(const[room,labels]of Object.entries(pos||{})){
+  if(!labels||typeof labels!=="object")continue;
+  for(const[label,v]of Object.entries(labels))
+   if(/seat/.test(label))(out[room]=out[room]||{})[label]=v;}
+ return out;}
+function seatLockMerge(pos){try{
+  const lk=JSON.parse(localStorage.getItem(SEAT_LS)||"null");
+  if(!lk||!lk.pos)return pos;
+  pos=pos&&typeof pos==="object"?pos:{};
+  for(const[room,labels]of Object.entries(lk.pos)){
+   pos[room]=pos[room]||{};
+   for(const[label,v]of Object.entries(labels))pos[room][label]=v;}
+ }catch(e){}
+ return pos;}
 try{const _fd=JSON.parse(localStorage.getItem(FURN_LS)||"null");
  if(_fd&&_fd.pos&&(_fd.ts||0)>(S.furnitureTs||0)){
   S.furniturePos=_fd.pos;S.furnitureTs=_fd.ts;}
@@ -344,13 +367,19 @@ try{const _fd=JSON.parse(localStorage.getItem(FURN_LS)||"null");
   S.furnitureTs=S.furnitureTs||Date.now();
   localStorage.setItem(FURN_LS,JSON.stringify(
    {pos:S.furniturePos,ts:S.furnitureTs}));}}catch(e){}
+try{const _before=JSON.stringify(S.furniturePos||{});
+ S.furniturePos=seatLockMerge(S.furniturePos||{});
+ if(JSON.stringify(S.furniturePos)!==_before)
+  S.furnitureTs=Math.max(S.furnitureTs||0,Date.now());}catch(e){}
 let _furnSyncTimer=null;
 function furnDirty(){S.furnitureTs=Date.now();
  try{localStorage.setItem(FURN_LS,JSON.stringify(
-  {pos:S.furniturePos||{},ts:S.furnitureTs}));}catch(e){}
+  {pos:S.furniturePos||{},ts:S.furnitureTs}));
+  localStorage.setItem(SEAT_LS,JSON.stringify(
+  {pos:seatLockExtract(S.furniturePos),ts:S.furnitureTs}));}catch(e){}
  save();
  clearTimeout(_furnSyncTimer);
- _furnSyncTimer=setTimeout(()=>{try{townSyncNow("furn");}catch(e){}},3000);}
+ _furnSyncTimer=setTimeout(()=>{try{townSyncNow("furn");}catch(e){}},800);}
 // migrations for older saves
 /* Greenhouse moved + redesigned (nick Dec 17): its door is baked into
    the new building centered on the path, so any saved old door-piece
@@ -4759,7 +4788,9 @@ function furnPointerUp(p){
   applyFurniture();furnDirty(); // saved now: reopening keeps this place
   walkOutOfFurniture(room);
   furnBarRefresh();
-  toast("🛋️ "+furnLabelName(label)+" placed — it'll stay right there, even after you close the game 💙");
+  toast(isSeatLabel(room,label)
+   ?"🔒 "+furnLabelName(label)+" locked — that sitting position stays, even after you close and reopen 💙"
+   :"🛋️ "+furnLabelName(label)+" placed — it'll stay right there, even after you close the game 💙");
  }else{applyPawPos();applyFurniture();furnBarRefresh();
   toast("🚫 Too far off-screen — keep a bit of the "+furnLabelName(label)+" where you can grab it");}}
 /* Live stall places: dragging the stall moves its sign, counter,
@@ -17077,8 +17108,9 @@ async function townSyncNow(reason){
    let _adoptText=env.saveText;
    try{const _srv=JSON.parse(env.saveText);
     if((S.furnitureTs||0)>(_srv.furnitureTs||0)){
-     _srv.furniturePos=S.furniturePos;_srv.furnitureTs=S.furnitureTs;
-     _adoptText=JSON.stringify(_srv);}}catch(e){}
+     _srv.furniturePos=S.furniturePos;_srv.furnitureTs=S.furnitureTs;}
+    _srv.furniturePos=seatLockMerge(_srv.furniturePos||{});
+    _adoptText=JSON.stringify(_srv);}catch(e){}
    try{if(TOWN_RAW_AT_LOAD)localStorage.setItem(SAVEKEY+"-backup",TOWN_RAW_AT_LOAD);
     localStorage.setItem(SAVEKEY,_adoptText);}catch(e){}
    townMetaSet({...meta,rev:env.rev,checksum:env.checksum,
