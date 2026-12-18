@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.35";
+const W=420,H=760,VERSION="1.36.36";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -2896,7 +2896,7 @@ function drawFishingGear(){
    bramble:{bait:[39,-.8],cast:[39,-86.1],wait:[58.5,-68],bite:[58.5,-68],tug:[60,-78.8]},
    penny:{bait:[50.6,-86.4],cast:[13.7,-86.8],wait:[44.1,-79.6],bite:[44.1,-79.6],tug:[44.8,-86.1]},
    juniper:{bait:[25.3,-34],cast:[-33.2,-82.4],wait:[32.5,-86.1],bite:[32.5,-86.1],tug:[34.7,-83.9]}};
-  const _fs={chu:1.22,mochi:1.12,clover:1.08,pip:1.18,bramble:1.10,penny:1.14,juniper:1.22}[id]||1; // one-size fishing normalization (nick Dec 18)
+  const _fs=({chu:{bait:.92,pocket:.92,cast:1.08,wait:1.25,bite:1.25,tug:1.25},mochi:{bait:.91,pocket:.91,cast:1.12,wait:1.10,bite:1.10,tug:1.05},clover:{bait:1.19,pocket:1.23,cast:1.19,wait:1.12,bite:1.12,tug:1.29},pip:{bait:1.04,pocket:1.15,cast:1.26,wait:1.12,bite:1.12,tug:1.27},bramble:{bait:1.10,pocket:1.10,cast:1.10,wait:1.10,bite:1.10,tug:1.10},penny:{bait:1.14,pocket:1.14,cast:1.14,wait:1.14,bite:1.14,tug:1.14},juniper:{bait:1.22,pocket:1.22,cast:1.22,wait:1.22,bite:1.22,tug:1.22}}[id]||{})[pose]||1; // one-size fishing normalization per pose (nick Dec 18)
   const _tp0=(TIP[id]||TIP.chu)[pose]||[40,-84];const tp=[_tp0[0]*_fs,_tp0[1]*_fs];
   const BAIT_HOOK={chu:[10.6,-45.4],mochi:[16.6,-23.2],clover:[20.2,-47],pip:[44.2,-51.7],bramble:[14.5,-29.7],penny:[28.2,-40.2],juniper:[16.6,-36.2]};
   const tipx=a.x+tp[0]*flip,tipy=a.y+tp[1];
@@ -3946,8 +3946,8 @@ let _loadedSprites=0;
    name, add/update its entry here with the new version so phones fetch the
    fresh art in place -- no re-adding the web app, no full re-download
    (unchanged sprites keep their cache). */
-for(const _id of["chu","mochi","clover","pip","bramble","penny","juniper"])for(const _d of["front","back","left","right","se","sw","ne","nw"])for(const _s of["","-w1","-w2"])ASSET_BUST["gba-"+_id+"-"+_d+_s]="1.36.35"; // high-res directional standard (nick Dec 17)
-const assetURL=name=>"assets/"+name+".png"+(/^gba-(chu|mochi|clover|pip|bramble|penny|juniper)-/.test(name)?"?v=1.36.35":ASSET_BUST[name]?"?v="+ASSET_BUST[name]:""); // all villager sprites high-res 256 standard
+for(const _id of["chu","mochi","clover","pip","bramble","penny","juniper"])for(const _d of["front","back","left","right","se","sw","ne","nw"])for(const _s of["","-w1","-w2"])ASSET_BUST["gba-"+_id+"-"+_d+_s]="1.36.36"; // high-res directional standard (nick Dec 17)
+const assetURL=name=>"assets/"+name+".png"+(/^gba-(chu|mochi|clover|pip|bramble|penny|juniper)-/.test(name)?"?v=1.36.36":ASSET_BUST[name]?"?v="+ASSET_BUST[name]:""); // all villager sprites high-res 256 standard
 /* Gold coin (nick Dec 17): the coin emoji renders silver on iOS — every
    coin shown is this gold paw coin instead, DOM and canvas alike. */
 const coinImgHTML=n=>'<img class="coinIco" src="assets/'+coinIconFor(n)+'-coin.png?v=1.36.00" alt="C">';
