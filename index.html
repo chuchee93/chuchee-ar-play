@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.47";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.48";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.47";
+const W=420,H=760,VERSION="1.36.48";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -8750,7 +8750,11 @@ function updateCamera(){
  const dy=clamp(H/2-ty*z,26,42);
  if(camSnap){camPan.x=dx;camPan.y=dy;camSnap=false;return;}
  camPan.x+=(dx-camPan.x)*0.14;camPan.y+=(dy-camPan.y)*0.14;}
-const gbaSway=(x,amp=1)=>Math.sin(performance.now()/620+x*0.045)
+/* Tree sway only when real Clinton wind is 5 mph or more
+   (nick, Dec 18): below that — or before weather loads — trees
+   stand still. WX.wind is real mph from Open-Meteo. */
+const gbaSway=(x,amp=1)=>(WX.wind||0)<5?0
+  :Math.sin(performance.now()/620+x*0.045)
   *(0.7+Math.min(4,(WX.wind||0)*0.28))*amp;
 function gbaAsset(name,cx,baseY,w,sway=0){const im=IMG[name];if(!im)return false;
  const h=w*im.naturalHeight/im.naturalWidth,sw=sway?gbaSway(cx,sway):0;
