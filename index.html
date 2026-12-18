@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.45";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.46";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.45";
+const W=420,H=760,VERSION="1.36.46";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -11018,7 +11018,7 @@ function buildDrawer(){
    <button class="pmMap" id="pmMapBtn">Map</button>
    <button class="pmMove" id="pmMoveBtn">Move</button></div>`;
  const tabsEl=$("pmTabs"),body=$("pmBody");
- for(const[id,label]of[["chu","Chu"],["town","Town"],["friends","Friends"],["book","Book"],["more","More"]]){
+ for(const[id,label]of[["chu",fvName||"Chu"],["town","Town"],["friends","Friends"],["book","Book"],["more","More"]]){
   const b=document.createElement("button");b.className="pmTab"+(pawTab===id?" on":"");
   b.textContent=label;if(dots[id])b.innerHTML+=`<span class="pmDot"></span>`;
   b.onclick=()=>{pawTab=id;buildDrawer();};tabsEl.appendChild(b);}
@@ -11061,8 +11061,8 @@ function buildDrawer(){
   if(awakeOff.length>1)card(g,{icon:"📷",title:"Invite everyone awake",sub:awakeOff.length+" villagers",cls:"pink",fn:()=>{inviteARGuests(awakeOff);closeDrawer();}});
   if(arGuests.length)card(g,{icon:"🏠",title:"Send AR guests home",sub:arGuests.length+" visiting",fn:()=>{sendAllGuestsHome();closeDrawer();}});
   g=sec("🍳 Kitchen & stuff");
-  card(g,{icon:"🧊",title:"Chu's Fridge",sub:"Food inside",fn:()=>openFridgePanel("chu")});
-  card(g,{icon:"🧑‍🍳",title:"Recipe Book",sub:"Chu's recipes",cls:"gold",fn:()=>openRecipePanel("chu")});
+  card(g,{icon:"🧊",title:(fvName||"Chu")+"'s Fridge",sub:"Food inside",fn:()=>openFridgePanel(fv||"chu")});
+  card(g,{icon:"🧑‍🍳",title:"Recipe Book",sub:(fvName||"Chu")+"'s recipes",cls:"gold",fn:()=>openRecipePanel(fv||"chu")});
   card(g,{icon:"🎒",title:"Inventory",sub:"Food, crafts, gifts",fn:()=>openPanel("inv")});
   card(g,{icon:"💬",title:"Chat Log",sub:"What they said",fn:()=>openPanel("chatlog")});
   g=sec("💡 Suggest (she decides)");
