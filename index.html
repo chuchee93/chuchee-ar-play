@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.20";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.21";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.20";
+const W=420,H=760,VERSION="1.36.21";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -352,6 +352,12 @@ function furnDirty(){S.furnitureTs=Date.now();
  clearTimeout(_furnSyncTimer);
  _furnSyncTimer=setTimeout(()=>{try{townSyncNow("furn");}catch(e){}},3000);}
 // migrations for older saves
+/* Greenhouse moved + redesigned (nick Dec 17): its door is baked into
+   the new building centered on the path, so any saved old door-piece
+   position on Route 1 is obsolete and cleared once. */
+if(S.furniturePos&&S.furniturePos.route1&&
+   S.furniturePos.route1["door:greenhouse"]){
+  delete S.furniturePos.route1["door:greenhouse"];furnDirty();}
 S.inv.products=S.inv.products||{};S.counts.bake=S.counts.bake||0;
 if(!S.winterGift){S.inv.seeds.kale=(S.inv.seeds.kale||0)+2;S.winterGift=true;}
 S.inv.toys=S.inv.toys||{};
@@ -1388,52 +1394,12 @@ function cgTick(dt){
        if(who!=="chu")S.friends[who]=clamp((S.friends[who]||0)+0.2,0,10);}
      cgRelease(who);cgJob=null;save();updateHUD();}
    return;}}
-/* drawing: glasshouse exterior on its Route 1 plot (set back off the
-   road) + interior with shared beds, seed shelf, potting bench */
-function drawGreenhouseExterior(){
- const cx=300,base=374,x=cx-78,w=156;
- ctx.fillStyle="#00000030";ctx.beginPath();
- ctx.ellipse(cx,base+4,w/2+8,9,0,0,7);ctx.fill();
- // stone foundation + glass walls with plants glowing inside
- rr(x,base-16,w,16,3,"#8a7a5c");
- const glass=ctx.createLinearGradient(0,base-120,0,base);
- glass.addColorStop(0,"rgba(190,235,225,.92)");
- glass.addColorStop(1,"rgba(120,190,170,.92)");
- ctx.fillStyle=glass;ctx.fillRect(x+4,base-86,w-8,72);
- ctx.font="24px serif";ctx.textAlign="center";
- for(const[px,ic]of[[-52,"🌿"],[-26,"🪴"],[26,"🌻"],[52,"🌿"]])
-   ctx.fillText(ic,cx+px,base-26);
- // pitched glass roof
- ctx.beginPath();ctx.moveTo(x-4,base-84);ctx.lineTo(cx,base-132);
- ctx.lineTo(x+w+4,base-84);ctx.closePath();
- ctx.fillStyle="rgba(205,242,232,.95)";ctx.fill();
- ctx.strokeStyle="#3f6b5a";ctx.lineWidth=3;ctx.stroke();
- // frame mullions
- ctx.strokeStyle="#3f6b5a";ctx.lineWidth=2.4;
- for(let i=0;i<=4;i++){const fx=x+4+i*(w-8)/4;
-   ctx.beginPath();ctx.moveTo(fx,base-86);ctx.lineTo(fx,base-14);ctx.stroke();}
- ctx.beginPath();ctx.moveTo(x+4,base-50);ctx.lineTo(x+w-4,base-50);ctx.stroke();
- for(const sgn of[-1,1]){ctx.beginPath();
-   ctx.moveTo(cx+sgn*(w/4),base-108);ctx.lineTo(cx+sgn*(w/4),base-84);ctx.stroke();}
- // ridge finial + weathervane sprout
- rr(cx-3,base-140,6,10,2,"#3f6b5a");
- ctx.font="15px serif";ctx.fillText("🌱",cx,base-140);
- // door (detailed, centered) with warm light + step
- const open=doorIsOpen("route1","greenhouse")||doorIsOpen("greenhouse","route1");
- rr(cx-23,base-78,46,78,8,open?"#1d2b24":"#2e5c4a");
- rr(cx-18,base-72,36,34,5,open?"#ffe9a8":"rgba(220,248,238,.9)");
- ctx.strokeStyle="#23483a";ctx.lineWidth=2;
- ctx.beginPath();ctx.moveTo(cx,base-72);ctx.lineTo(cx,base-38);ctx.stroke();
- ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(cx+15,base-30,3.2,0,7);ctx.fill();
- rr(cx-30,base-4,60,7,3,"#a08a68");
- if(open){ctx.font="16px serif";ctx.fillText("✨",cx,base-92);}
- // hanging sign board beside the door (icon only, no text labels)
- rr(cx+34,base-96,30,24,5,"#6e4525");ctx.font="16px serif";
- ctx.fillText("🌱",cx+49,base-78);
- // flower boxes flanking the door
- for(const sgn of[-1,1]){rr(cx+sgn*52-20,base-18,40,14,4,"#8a5a33");
-   ctx.font="15px serif";ctx.fillText("🌸🌼",cx+sgn*52,base-18);}
- ctx.textAlign="left";}
+/* Community Greenhouse exterior (nick Dec 17): new detailed GBA
+   building design matching bank/library/kitchen, baked centered door;
+   the old procedural glasshouse design and its old door are deleted.
+   Drawn in drawRoute1 at modest size (not bank-ginormous), door
+   centered on the path, base set back so the path's top edge meets
+   just the door step. Interior below unchanged. */
 function drawGreenhouse(){
  const g=cgState();
  // glass shell: sky-tinted walls, mullions, grow lamps
@@ -3938,7 +3904,7 @@ const SPRITES=["gba-bandstand","dir-front","dir-back","dir-left","dir-right","di
  "reindeer-gallop-0","reindeer-gallop-1","reindeer-gallop-2","reindeer-gallop-3","reindeer-landing","reindeer-takeoff","reindeer-paw","reindeer-breath",
  ...ALL_IDS.flatMap(id=>["front","back","left","right","se","sw","ne","nw"].flatMap(d=>["gba-"+id+"-"+d,"gba-"+id+"-"+d+"-w1","gba-"+id+"-"+d+"-w2"])),
  ...["market-hall","inn","depot-truck-stop","shop-general","tree-pine","tree-round-large","signpost-directional","bridge-wooden","crates-barrels","market-stall-green","route-gate-arch"].map(k=>"gh-"+k),
- ...["house-red","house-teal","house-purple","house-bakery","house-yellow","bank","library","house-penny","house-juniper","comkitchen","bandstand","tree-big","tree","bush","flowerbush","flowerbush-r","flowerbush-b","flowerbush-l","stall","lamp","sign","bench","fence","pond","grass","dirt"].map(k=>"gba-"+k),
+ ...["house-red","house-teal","house-purple","house-bakery","house-yellow","bank","library","house-penny","house-juniper","comkitchen","greenhouse","bandstand","tree-big","tree","bush","flowerbush","flowerbush-r","flowerbush-b","flowerbush-l","stall","lamp","sign","bench","fence","pond","grass","dirt"].map(k=>"gba-"+k),
  /* GBA chibi action set (nick Dec 17): every action pose for Chu + all
     villagers, wired in currentSprite/npcSprite/actionPose below. */
  ...ALL_IDS.flatMap(id=>["fish-bait","fish-cast","fish-bite","fish-struggle","fish-pull","fish-pocket"].map(a=>"gba-"+id+"-"+a)),
@@ -4049,7 +4015,7 @@ const ROOMS={
    spots:{fridge:[132,420],oven:[215,420],table:[210,578]}},
  greenhouse:{indoor:true,colliders:[[16,250,96,110,"seed shelf"],[308,250,96,110,"potting bench"],[16,620,84,54,"compost bin"],[320,620,84,54,"watering cans"]],
    spots:{door:[210,680],plots:[210,505]}},
- route1:{indoor:false,colliders:[[222,252,156,122,"community greenhouse"],[40,300,24,40,"tree-1"],[356,300,24,40,"tree-2"],[70,578,90,16,"flower bed 1"],[260,578,90,16,"flower bed 2"],[52,640,88,30,"bench-1"],[280,640,88,30,"bench-2"],[26,488,10,20,"lamp-1"],[384,488,10,20,"lamp-2"]],spots:{street:[210,492],grass:[210,600]}},
+ route1:{indoor:false,colliders:[[95,300,196,86,"community greenhouse"],[40,300,24,40,"tree-1"],[356,300,24,40,"tree-2"],[70,578,90,16,"flower bed 1"],[260,578,90,16,"flower bed 2"],[52,640,88,30,"bench-1"],[280,640,88,30,"bench-2"],[26,488,10,20,"lamp-1"],[384,488,10,20,"lamp-2"]],spots:{street:[210,492],grass:[210,600]}},
  greenhaven:{indoor:false,colliders:[[36,210,150,150,"market hall"],[234,210,150,150,"inn"],[36,540,150,140,"depot"],[234,540,150,140,"city shop"],[26,488,10,20,"lamp-1"],[384,488,10,20,"lamp-2"]],spots:{street:[210,492],plaza:[210,600]}},
  ar:{indoor:false,colliders:[],spots:{}}};
 /* Garden grid tightened + shifted south (nick, Dec 15): spacing
@@ -4346,7 +4312,7 @@ function doorSlabDefaultRect(room,next){
  const[dx,dy]=pt;
  if(dy>=700)return null; // bottom doors are pills only
  if(room==="town"||room==="southpark")return null; // building door is the door: piece
- if(room==="route1"&&next==="greenhouse")return null; // greenhouse door is drawn on the glasshouse
+ if(room==="route1"&&next==="greenhouse")return null; // greenhouse door is baked into the new building
  if(room==="easttown"&&(next==="bank"||next==="friend-penny"||next==="libraryrow"))return null;
  if(room==="libraryrow"&&(next==="library"||next==="friend-juniper"))return null;
  return[dx<100?0:W-24,dy-28,24,56];}
@@ -5392,7 +5358,7 @@ const DOOR_POINTS={
    "friend-bramble":TOWN_BUILDINGS["friend-bramble"].door,easttown:[368,492]},
  easttown:{town:[56,492],bank:[210,370],"friend-penny":[99,528],libraryrow:[364,492]},
  bank:{easttown:[210,716]},
- libraryrow:{easttown:[56,492],library:[210,370],"friend-juniper":[99,528],route1:[368,492]},route1:{libraryrow:[56,492],greenhaven:[368,492],greenhouse:[300,392]},greenhaven:{route1:[56,492]},greenhouse:{route1:[210,716]},
+ libraryrow:{easttown:[56,492],library:[210,370],"friend-juniper":[99,528],route1:[368,492]},route1:{libraryrow:[56,492],greenhaven:[368,492],greenhouse:[210,396]},greenhaven:{route1:[56,492]},greenhouse:{route1:[210,716]},
  library:{libraryrow:[210,716]},
  shop:{town:[210,716]}};
 for(const n of NPCS){
@@ -5437,7 +5403,7 @@ function doorDefaultRect(room,next){
   if(next==="friend-juniper")return[73,608,52,78];
   return null;}
  if(room==="southpark"&&next==="comkitchen")return[187,362,46,78];
- if(room==="route1"&&next==="greenhouse")return[277,296,46,78];
+ if(room==="route1"&&next==="greenhouse")return[187,300,46,86]; // baked door, centered on path
  const pt=DOOR_POINTS[room]?.[next];if(!pt)return null;
  const[dx,dy]=pt,w=clamp([...doorLabel(next)].length*6+22,62,124);
  if(dy>=700)return[clamp(dx-w/2,4,W-w-4),716,w,32];
@@ -8778,10 +8744,18 @@ function drawGBATown(){drawSky("town");
    ctx.font="11px serif";ctx.fillText(["🌼","🌸","🌷","🌻"][i%4],gx+sw,gy);}
 }
 function drawRoute1(){drawSky("route1");
- gbaGround([[0,386,W,104],[178,300,64,460]]);
+ /* path top edge (y=386) meets just the greenhouse door step; the
+    vertical path runs south from the horizontal path, never under
+    the building (nick Dec 17) */
+ gbaGround([[0,386,W,104],[178,490,64,270]]);
  depthObj(356,()=>{gbaAsset("gh-tree-pine",52,356,130,0.7);gbaAsset("gh-tree-round-large",368,356,140,0.7);});
  depthObj(724,()=>{gbaTree(52,724,0.95);gbaTree(368,724,0.95);});
- depthObj(374,()=>drawGreenhouseExterior());
+ /* modest size, not bank-ginormous: 280 wide vs bank 318, door
+    centered at x=210 on the path, base 386 = path edge */
+ depthObj(386,()=>{gbaBuilding("gba-greenhouse",210,386,280,null,1);
+  const open=doorIsOpen("route1","greenhouse")||doorIsOpen("greenhouse","route1");
+  if(open){ctx.font="16px serif";ctx.textAlign="center";
+   ctx.fillText("✨",210,292);ctx.textAlign="left";}});
  flowerBedPiece("route1","flower bed 1",70,578,90);flowerBedPiece("route1","flower bed 2",260,578,90);
  depthObj(626,()=>gbaBench(96,626));depthObj(626,()=>gbaBench(324,626));
  depthObj(520,()=>gbaAsset("gh-signpost-directional",210,520,86));
@@ -9405,7 +9379,7 @@ function drawRoom(){
    if(r==="easttown"&&(next==="bank"||next==="friend-penny"||next==="libraryrow"))continue; // real building doors + Library signpost already drawn; no duplicate edge door/label (you)
    if(r==="libraryrow"&&(next==="library"||next==="friend-juniper"))continue; // real building doors already drawn
    if(r==="southpark"&&next==="comkitchen")continue; // real building door drawn on the kitchen
-   if(r==="route1"&&next==="greenhouse")continue; // real glasshouse door drawn on the greenhouse
+   if(r==="route1"&&next==="greenhouse")continue; // real baked greenhouse door drawn on the building
    if(r==="libraryrow"&&next==="easttown"){ // smaller Bank Row door, label beside it
      if(!furnGone(r,"doorslab:"+next)){const[sox,soy]=furnOff(r,"doorslab:"+next);
      ctx.save();ctx.translate(sox,soy);
@@ -16440,7 +16414,7 @@ const TAPZONES={
        {r:[302,470,88,104],info:true,fn:()=>toast("🔐 The vault — everyone's savings sleep here")}],
  shop:[{r:[40,288,340,72],info:true,fn:()=>toast("🐾 Paw Shop ("+bizStatus("shop")+") — Bramble runs the counter; Chu does her own shopping 🛒")}],
  southpark:[{r:[62,226,296,220],info:true,fn:()=>browseRoom("comkitchen")}],
- route1:[{r:[222,220,156,154],info:true,fn:()=>browseRoom("greenhouse")}],
+ route1:[{r:[70,141,280,245],info:true,fn:()=>browseRoom("greenhouse")}],
  greenhouse:[{r:[16,250,96,110],info:true,fn:()=>toast("🌱 Seed bank — "+(Object.values(cgState().seedBank).reduce((t,n)=>t+n,0)||0)+" saved seeds for replanting")},
        {r:[308,250,96,110],info:true,fn:()=>toast("🪴 Potting bench — shared plots grow year-round, any season")},
        {r:[40,390,340,220],info:true,fn:()=>toast("🌿 Community plots — "+cgState().plots.filter(Boolean).length+"/8 planted · harvests ×"+(cgState().harvests||0))}],
