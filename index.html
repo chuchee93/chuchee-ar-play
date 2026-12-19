@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.17";
+const W=420,H=760,VERSION="1.37.18";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -10637,55 +10637,124 @@ function cloudPalette(w){
   storm:["#5d6a7a","#39434f","#7d8a99"],
   hurricane:["#4c5a6b","#2e3947","#68788c"],
   snow:["#f4f7fa","#c3d0dd","#ffffff"]}[w]||["#fff","#d7e9f7","#fff"];}
-/* Parallax depth: far snow-capped mountains, mid hills, near tree line.
-   Layers shift by room so town/garden/park feel like one world. */
+/* Parallax depth (nick Dec 19, approved sheet): THREE mountain ranges —
+   FAR tallest/palest/haziest, least detail; MID soft facets; FRONT darkest,
+   full detail (rock facets, ridge lines, scree, pines on lower slopes);
+   foreground rolling hill + treeline. Layers shift at different rates by
+   room + camera so the depth actually moves. Seasonal palettes + snow caps
+   from the sheet; day/night/dusk from the real sun (lightState). */
 function drawBackdrop(room){
- const sea=season(),w=weatherSkyState(),p=phase();
- const off={town:0,garden:-34,park:36}[room]||0;
- const dim=(0.32+0.68*lightState().daylight)*lightState().weatherDim+(lightState().warm*.08);
- const shade=(hex,f)=>{const n=parseInt(hex.slice(1),16);
-   const r=Math.round(((n>>16)&255)*f),g=Math.round(((n>>8)&255)*f),b=Math.round((n&255)*f);
-   return`rgb(${r},${g},${b})`;};
- // far mountain range with detailed facets + snow caps
- const peaks=[[-40,300],[30,196],[86,252],[140,168],[198,238],[258,182],[318,246],[374,204],[460,300]];
- ctx.beginPath();ctx.moveTo(-40,312);
- for(const[px,py]of peaks)ctx.lineTo(px+off*.35,py);
- ctx.lineTo(460,312);ctx.closePath();
- ctx.fillStyle=shade(sea==="winter"?"#8fa9c4":"#7d9bbd",dim);ctx.fill();
- for(let i=1;i<peaks.length-1;i++){const[px,py]=peaks[i];
-   if(py>230)continue;
-   // shaded facet
-   ctx.beginPath();ctx.moveTo(px+off*.35,py);
-   ctx.lineTo(px+34+off*.35,py+58);ctx.lineTo(px+off*.35,py+58);ctx.closePath();
-   ctx.fillStyle=shade("#5f7fa3",dim);ctx.fill();
-   // snow cap with jagged edge
-   ctx.beginPath();ctx.moveTo(px-17+off*.35,py+24);
-   ctx.lineTo(px+off*.35,py);ctx.lineTo(px+17+off*.35,py+24);
-   ctx.lineTo(px+8+off*.35,py+17);ctx.lineTo(px+off*.35,py+26);
-   ctx.lineTo(px-9+off*.35,py+16);ctx.closePath();
-   ctx.fillStyle=shade(sea==="summer"?"#eaf4fb":"#ffffff",Math.min(1,dim+.25));ctx.fill();}
- // mid rolling hills
- ctx.beginPath();ctx.moveTo(-20,318);
- for(let x=-20;x<=440;x+=20){
-   const y=282+Math.sin((x+off*.6)*.021)*17+Math.sin((x+off)*.008)*10;
+ const sea=season(),snow=snowOnGround(),cov=snowCoverAmt(),L=lightState();
+ const off={garden:-52,town:0,easttown:44,libraryrow:82,park:30,southpark:58,
+   route1:16,route2:96,route3:118,lakeside:140,northwood:158,greenhaven:110}[room]||0;
+ const cam=(typeof camPan!=="undefined")?-camPan.x:0;
+ const dim=(0.30+0.70*L.daylight)*L.weatherDim+(L.warm*.06);
+ const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+ const mix=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t));
+ /* shade + dusk purple shift when the sun is low (sheet dusk variant) */
+ const C=(hex,f=dim)=>{let c=rgb(hex).map(v=>v*f);
+   if(L.warm>0.35&&L.daylight>0.05)c=mix(c,[86,72,128],(L.warm-.35)*.55);
+   return`rgb(${c.map(v=>Math.round(Math.min(255,v))).join(",")})`;};
+ const PAL=snow?{far:"#c8dcee",mid:"#a9c2da",fl:"#a4bacc",fm:"#7f9ab2",fd:"#5c7892",hill:"#e8f2fa",snow:1}
+  :{spring:{far:"#a8c4e2",mid:"#6f97b8",fl:"#7d94a8",fm:"#55748e",fd:"#3a5872",hill:"#2f9e3e",snow:.55},
+    summer:{far:"#9dbfdd",mid:"#648cae",fl:"#7490a6",fm:"#4c6e8a",fd:"#33516c",hill:"#3d8f43",snow:.25},
+    fall:{far:"#9fb0cc",mid:"#7d8fb0",fl:"#8a8ba0",fm:"#5f6d8a",fd:"#424e68",hill:"#8a7a3c",snow:.4},
+    winter:{far:"#bcd2e8",mid:"#8fa9c4",fl:"#93a8bc",fm:"#6d86a0",fd:"#4c6480",hill:"#7f7642",snow:.85}}[sea];
+ const snowAmt=Math.min(1,PAL.snow+cov*.5),BASE=172; /* sky band is 0-150; bases tuck behind ground */
+ /* peaks: [x, peakY] in a 560-wide world strip, shifted by parallax */
+ const range=(peaks,par,light,midC,dark,detail,haze,seed)=>{
+  const sh=off*par+cam*par*.35;
+  const pts=peaks.map(([x,y],i)=>{
+    const jx=i&&i<peaks.length-1?(srand(seed+i*7)-.5)*[3,6,10][detail]:0;
+    return[x+sh+jx,y];});
+  const sil=()=>{ctx.beginPath();ctx.moveTo(-70,BASE);
+    for(const[x,y]of pts)ctx.lineTo(x,y);
+    ctx.lineTo(490,BASE);ctx.closePath();};
+  sil();ctx.fillStyle=C(midC);ctx.fill();
+  ctx.save();sil();ctx.clip();
+  for(let i=1;i<pts.length-1;i++){const[px,py]=pts[i];
+    if(py>BASE-26)continue;
+    const spread=(BASE-py)*.95;
+    ctx.beginPath();ctx.moveTo(px,py); /* shadow facet right */
+    ctx.lineTo(px+spread*.72,BASE);ctx.lineTo(px+5,BASE);ctx.closePath();
+    ctx.fillStyle=C(dark);ctx.fill();
+    ctx.beginPath();ctx.moveTo(px,py); /* light facet left */
+    ctx.lineTo(px-spread*.52,BASE);ctx.lineTo(px-4,BASE);ctx.closePath();
+    ctx.fillStyle=C(light);ctx.fill();
+    if(detail>=1){ /* inner ridge lines */
+      ctx.strokeStyle=C(dark);ctx.globalAlpha=.45;ctx.lineWidth=1.6;
+      const n=detail===2?5:2;
+      for(let k=0;k<n;k++){const fx=px+(srand(seed+i*31+k*7)-.42)*spread,
+          fy=py+(BASE-py)*(.28+srand(seed+i*17+k*3)*.5);
+        ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(fx,fy);ctx.stroke();}
+      ctx.globalAlpha=1;}}
+  if(detail===2){ /* scree speckle + strata */
+    for(let i=0;i<340;i++){const x=-40+srand(seed+i*3)*500,
+        y=BASE-24-srand(seed+i*5)*46;
+      ctx.strokeStyle=C([light,dark,midC][i%3]);ctx.globalAlpha=.5;
+      ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(x,y);
+      ctx.lineTo(x+3+srand(seed+i*7)*8,y+1+srand(seed+i*11)*3);ctx.stroke();}
+    ctx.globalAlpha=1;
+    for(let i=0;i<46;i++){ /* pine clusters, lower slopes */
+      const x=-30+srand(seed+900+i*3)*480,y=BASE-20-srand(seed+900+i*5)*22,
+        s=5+srand(seed+900+i*7)*6;
+      ctx.fillStyle=C(sea==="winter"||snow?"#33503c":"#1e4a2c");
+      for(let k=0;k<3;k++){const ww=s*(1-k*.28),yy=y-s*k*.55;
+        ctx.beginPath();ctx.moveTo(x-ww,yy);ctx.lineTo(x,yy-s*1.1);
+        ctx.lineTo(x+ww,yy);ctx.closePath();ctx.fill();}}}
+  if(snowAmt>0.05)for(let i=1;i<pts.length-1;i++){const[px,py]=pts[i];
+    if(py>BASE-26)continue;
+    const capH=(BASE-py)*.20*snowAmt+3,capW=capH*1.05;
+    ctx.beginPath();ctx.moveTo(px-capW,py+capH);
+    for(let k=1;k<6;k++){const t=k/6;
+      ctx.lineTo(px-capW+2*capW*t,py+capH*(.55+.45*Math.abs(Math.sin(k*2.3+seed+i))));}
+    ctx.lineTo(px+capW,py+capH);ctx.lineTo(px,py-2);ctx.closePath();
+    ctx.fillStyle=C("#ffffff",Math.min(1,dim+.3));ctx.fill();
+    ctx.beginPath();ctx.moveTo(px,py-2);ctx.lineTo(px+capW,py+capH);
+    ctx.lineTo(px+capW*.35,py+capH*.8);ctx.closePath();
+    ctx.fillStyle=C("#d7e6f4",Math.min(1,dim+.22));ctx.fill();
+    if(detail===2&&snowAmt>.6){ /* snow streaks down gullies */
+      ctx.strokeStyle=C("#ffffff",Math.min(1,dim+.25));ctx.globalAlpha=.55;
+      ctx.lineWidth=1.8;
+      for(let k=0;k<4;k++){const gx=px+(srand(seed+i*41+k*9)-.5)*64;
+        ctx.beginPath();ctx.moveTo(gx,py+12);
+        ctx.lineTo(gx+(srand(seed+i*43+k)-.5)*22,
+          py+(BASE-py)*(.3+srand(seed+i*47+k)*.18));ctx.stroke();}
+      ctx.globalAlpha=1;}}
+  if(haze>0){ctx.fillStyle=`rgba(196,218,240,${haze*L.daylight})`;
+    ctx.fillRect(-70,24,560,BASE-24);}
+  ctx.restore();};
+ /* FAR: tallest, haziest, flat */
+ range([[-90,140],[-30,58],[34,102],[96,46],[156,94],[216,62],[276,100],
+        [336,72],[398,108],[462,80],[540,144]],.16,PAL.far,PAL.far,PAL.mid,0,.34,11);
+ /* MID: soft facets */
+ range([[-90,152],[-16,88],[52,122],[118,76],[182,116],[248,84],[314,120],
+        [380,92],[452,126],[540,156]],.36,PAL.mid,PAL.mid,PAL.fd,1,.15,23);
+ /* FRONT: shortest, darkest, most detailed */
+ range([[-90,162],[-24,112],[40,140],[104,102],[168,136],[232,108],[296,138],
+        [360,110],[424,142],[492,118],[560,164]],.62,PAL.fl,PAL.fm,PAL.fd,2,0,37);
+ /* foreground rolling hill */
+ const hsh=off*.85+cam*.3;
+ ctx.beginPath();ctx.moveTo(-20,176);
+ for(let x=-20;x<=440;x+=16){
+   const y=140+Math.sin((x+hsh)*.021)*8+Math.sin((x+hsh*1.4)*.008)*5;
    ctx.lineTo(x,y);}
- ctx.lineTo(440,318);ctx.closePath();
- ctx.fillStyle=shade(sea==="winter"?(snowCoverAmt()>0.3?"#c9dcee":"#8a6238"):sea==="fall"?"#7a8f52":sea==="spring"?"#34c43a":"#549e4e",dim);ctx.fill();
- // near tree line silhouettes (pines + round trees)
- const treeCol=shade(sea==="winter"?"#4a5d4a":sea==="fall"?"#b85a2a":sea==="spring"?"#1f7a38":"#4a7a44",dim);
- for(let i=0;i<15;i++){
-   const tx=((i*47+off*1.4)%470+470)%470-25;
-   const base=322,th=30+srand(i*3+off)*30;
+ ctx.lineTo(440,176);ctx.closePath();ctx.fillStyle=C(PAL.hill);ctx.fill();
+ /* near treeline (pines + round/bare trees), fastest layer */
+ const treeCol=C(sea==="winter"||snow?"#4a5d4a":sea==="fall"?"#b85a2a":
+   sea==="spring"?"#1f7a38":"#2e6b34");
+ for(let i=0;i<16;i++){
+   const tx=((i*47+off*1.25+cam*.45)%480+480)%480-30;
+   const base=172,th=20+srand(i*3+7)*18;
    ctx.fillStyle=treeCol;
-   if(i%3===0){ // pine
-     for(let k=0;k<3;k++){const ww=17-k*4,yy=base-th+k*th*.3;
+   if(i%3===0){for(let k=0;k<3;k++){const ww=17-k*4,yy=base-th+k*th*.3;
        ctx.beginPath();ctx.moveTo(tx-ww,yy+th*.36);ctx.lineTo(tx,yy);
-       ctx.lineTo(tx+ww,yy+th*.36);ctx.fill();}
-     if(sea==="winter"&&snowCoverAmt()>0.3){ctx.fillStyle=shade("#ffffff",dim);
+       ctx.lineTo(tx+ww,yy+th*.36);ctx.closePath();ctx.fill();}
+     if(snow||(sea==="winter"&&cov>0.3)){ctx.fillStyle=C("#ffffff",Math.min(1,dim+.25));
        ctx.beginPath();ctx.moveTo(tx-7,base-th+13);ctx.lineTo(tx,base-th);
-       ctx.lineTo(tx+7,base-th+13);ctx.fill();}}
-   else if(sea==="winter"){ // deciduous: bare branches, no canopy
-     ctx.strokeStyle=shade("#4a3a2c",dim);ctx.lineWidth=2.6;ctx.lineCap="round";
+       ctx.lineTo(tx+7,base-th+13);ctx.closePath();ctx.fill();}}
+   else if(sea==="winter"||snow){
+     ctx.strokeStyle=C("#4a3a2c");ctx.lineWidth=2.6;ctx.lineCap="round";
      ctx.beginPath();ctx.moveTo(tx,base);ctx.lineTo(tx,base-th*.55);ctx.stroke();
      ctx.lineWidth=1.7;
      for(const[dx,dy]of[[-th*.34,-th*.82],[th*.34,-th*.82],[-th*.2,-th],[th*.2,-th],[0,-th*1.05]]){
@@ -10777,6 +10846,7 @@ function drawSky(room){
  g.addColorStop(0,a);g.addColorStop(1,b);ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
  const t=performance.now()/1000;
  const L=lightState();
+ drawBackdrop(room||viewRoom);
  if(L.alt<-1&&w!=="storm"&&w!=="rain"){
    const cover={clear:.06,partly:.38,cloudy:.92,rain:.95,storm:1,hurricane:1,snow:.85}[w]??.3;
    drawRealStars(0,0,W,300,cover);
@@ -10818,7 +10888,6 @@ function drawSky(room){
      ctx.fillStyle="rgba(24,20,38,.96)";ctx.fill();
      ctx.fillStyle="rgba(10,12,34,"+(sev.bite*.55)+")";
      ctx.fillRect(0,0,W,H);}}
- drawBackdrop(room||viewRoom);
  // clouds by weather, drifting slowly (parallax speed by layer)
  const pal=cloudPalette(w);
  const drift=(t*(w==="hurricane"?38:w==="storm"?14:w==="rain"?9:5))%560;
