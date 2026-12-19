@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.70";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.71";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.70";
+const W=420,H=760,VERSION="1.36.71";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -303,7 +303,7 @@ const NPCS=[
 {id:"penny",name:"Penny",kind:"banker",emoji:"🦉",color:"#b08968",home:"friend-penny",lines:["Welcome to the Paw Bank! 🦉","Every coin accounted for.","Save a little, smile a lot."]},
 {id:"juniper",name:"Juniper",kind:"librarian",emoji:"🦌",color:"#a9744f",home:"friend-juniper",lines:["Welcome to the Paw Library! 🦌📚","Shh… just kidding, tell me everything.","Every book has a home on the shelf."]}];
 const ALL_IDS=["chu",...NPCS.map(n=>n.id)];
-const ROOMNAMES={living:"Living Room",kitchen:"Kitchen",bathroom:"Bathroom",bedroom:"Bedroom",garden:"Garden",town:"Town",shop:"Paw Shop",park:"Park","friend-mochi":"Mochi's House","friend-clover":"Clover's House","friend-pip":"Pip's House","friend-bramble":"Bramble's House","friend-penny":"Penny's House","friend-juniper":"Juniper's House",easttown:"Bank Row",bank:"Paw Bank",libraryrow:"Library Row",library:"Paw Library",southpark:"South Park Path",comkitchen:"Community Kitchen",greenhouse:"Community Greenhouse",route1:"Route 1",route2:"Route 2",route3:"Route 3",greenhaven:"Greenhaven","gh-inn":"Greenhaven Inn","gh-shop":"Greenhaven City Shop","gh-market":"Greenhaven Market","gh-depot":"Greenhaven Depot",ar:"Your Room"};
+const ROOMNAMES={living:"Living Room",kitchen:"Kitchen",bathroom:"Bathroom",bedroom:"Bedroom",garden:"Garden",town:"Town",shop:"Paw Shop",park:"Park","friend-mochi":"Mochi's House","friend-clover":"Clover's House","friend-pip":"Pip's House","friend-bramble":"Bramble's House","friend-penny":"Penny's House","friend-juniper":"Juniper's House",easttown:"Bank Row",bank:"Paw Bank",libraryrow:"Library Row",library:"Paw Library",southpark:"South Park Path",comkitchen:"Community Kitchen",greenhouse:"Community Greenhouse",route1:"Route 1",route2:"Route 2",route3:"Route 3",lakeside:"Lakeside",northwood:"Northwood",greenhaven:"Greenhaven","gh-inn":"Greenhaven Inn","gh-shop":"Greenhaven City Shop","gh-market":"Greenhaven Market","gh-depot":"Greenhaven Depot",ar:"Your Room"};
 const ACH=[
 {id:"first-feed",name:"First Meal",desc:"Chuchee eats a meal"},
 {id:"first-bath",name:"Squeaky Clean",desc:"Chuchee takes a bath"},
@@ -839,6 +839,62 @@ function spareCraft(who){ // goods that can be sold without stripping keepsakes
   const keep=(c.worn[cr.id]||cr.id==="kite"||cr.id==="basket")?1:0;
   return n>keep;}).sort((a,b)=>stallPrice(b.id)-stallPrice(a.id));
  return spares[0]||null;}
+
+/* Northwood wood (nick Dec 19): real trees with real stock.
+   Villagers walk Library Row -> Route 3 -> west into Northwood,
+   chop at a tree, wood lands in their craft materials (the same
+   🪵 wood kites/baskets/frames use). Trees regrow over ~2 days. */
+const WOOD_NODES=[
+ {id:"nw-1",x:64,y:326,spot:[92,356],max:3},{id:"nw-2",x:144,y:326,spot:[168,356],max:3},
+ {id:"nw-3",x:304,y:326,spot:[280,356],max:3},{id:"nw-4",x:368,y:326,spot:[344,356],max:3},
+ {id:"nw-5",x:64,y:600,spot:[96,580],max:3},{id:"nw-6",x:368,y:600,spot:[336,580],max:3}];
+function woodNodeState(nd){S.woodNodes=S.woodNodes||{};
+ if(!S.woodNodes[nd.id])S.woodNodes[nd.id]={n:nd.max,regrowAt:0};
+ const st=S.woodNodes[nd.id];
+ if(st.n<nd.max&&st.regrowAt&&now()>=st.regrowAt){st.n=nd.max;st.regrowAt=0;}
+ return st;}
+const ripeWoodNode=()=>WOOD_NODES.filter(n=>woodNodeState(n).n>0)
+ .sort(()=>Math.random()-0.5)[0]||null;
+function startWoodTrip(id,need,onDone){
+ const nd=ripeWoodNode();if(!nd)return false;
+ const a=actorOf(id);if(!a||a.chopping)return false;
+ craftReserve(id,12);
+ craftGo(id,"northwood",nd.spot,"chop wood in Northwood");
+ charSay(id,"Off to Northwood for wood 🪵🌲",3.4);
+ a.woodTrip={node:nd.id,need:need||3,onDone:onDone||null,startedAt:now()};
+ return true;}
+let woodNextAt=now()+rnd(10,25)*60e3;
+function woodTick(){
+ for(const id of ALL_IDS){const a=actorOf(id);if(!a)continue;
+  if(a.woodTrip&&!a.chopping&&!a.travel&&a.room==="northwood"
+     &&(!a.path||!a.path.length)){
+   const nd=WOOD_NODES.find(n=>n.id===a.woodTrip.node);
+   if(nd&&Math.hypot(a.x-nd.spot[0],a.y-nd.spot[1])<70){
+    a.x=nd.spot[0];a.y=nd.spot[1];a.face=nd.x<a.x?"left":"right";
+    a.chopping={until:now()+40000,node:nd.id};
+    a.activityUntil=a.chopping.until;
+    if(isConscious(id))charSay(id,"Chop chop… 🪓🪵",3);}}
+  if(a.chopping&&now()>=a.chopping.until){
+   const nd=WOOD_NODES.find(n=>n.id===a.chopping.node);
+   const trip=a.woodTrip;a.chopping=null;a.woodTrip=null;a.activityUntil=0;
+   let got=0;
+   if(nd){const st=woodNodeState(nd);
+    got=Math.min(trip?trip.need:3,st.n);st.n-=got;
+    if(st.n<nd.max&&!st.regrowAt)st.regrowAt=now()+2*864e5;
+    if(st.n<=0)st.regrowAt=now()+2*864e5;}
+   if(got>0){const c=craftState(id);c.mat.wood=(c.mat.wood||0)+got;
+    craftUnlockCheck(id);
+    if(isConscious(id))charSay(id,"Got "+got+" wood! 🪵",3.4);
+    hearts(a.x,a.y-110,5,"🪵","northwood");
+    logAct(id,"wood",MEM_NAMES[id]+" chopped "+got+" wood in Northwood 🪵🌲",360);}
+   save();
+   if(trip&&trip.onDone)trip.onDone(got);}}
+ if(now()<woodNextAt||isBedtime()||isWindDown())return;
+ woodNextAt=now()+rnd(20,40)*60e3;
+ const h=etParts().hour;if(h<8||h>=19)return;
+ const free=ALL_IDS.filter(id=>craftFree(id)
+   &&(craftState(id).mat.wood||0)<2&&!(craftJob&&craftJob.who===id));
+ if(free.length&&ripeWoodNode())startWoodTrip(pick(free),3);}
 function startCraftJob(force,opts={}){
  if(craftJob||tvGame||storyNight||bandPerf||birthdayParty)return false;
  if(isBedtime()||isWindDown())return false;
@@ -886,8 +942,26 @@ function startCraftJob(force,opts={}){
   craftGo(who,"town",craftStall().spot,"craft stall");
   charSay(who,repair?"My kite's broken — Pip can fix it! 🪁"
    :earnLine||"Craft time! Making a "+cr.name+" "+cr.icon,3.6);}
+ else if(plan.forage&&missing.wood){
+  // wood comes from Northwood trees for real (nick Dec 19)
+  craftJob.forage=true;craftJob.stage="wood";
+  if(!startWoodTrip(who,missing.wood,got=>{
+    if(!craftJob||craftJob.who!==who)return;
+    const rest=earnCraftPlan(who,cr);craftUnlockCheck(who);save();
+    if(rest.missing.clay){craftJob.stage="mats";craftJob.stageAt=now();
+     craftGo(who,"park",[120,610],"forage craft materials");}
+    else if(!Object.keys(rest.missing).length){
+     craftJob.stage="stall";craftJob.stageAt=now();
+     craftGo(who,"town",craftStall().spot,"craft stall");}
+    else if(bizOpen("shop")&&craftCoinsOf(who)>=rest.buyCost){
+     craftJob.missing=rest.missing;craftJob.cost=rest.buyCost;
+     craftJob.forage=false;craftJob.stage="mats";craftJob.stageAt=now();
+     craftGo(who,"shop",ROOMS.shop.spots.counter,"craft materials");}
+    else{craftRelease(who);craftJob=null;save();}})){
+   craftRelease(who);craftJob=null;return false;}
+  if(earnLine)charSay(who,earnLine,3.6);}
  else if(plan.forage){
-  // gather free wood/clay first; bought bits come after, at the shop
+  // clay gathered in the park; bought bits come after, at the shop
   craftJob.forage=true;
   craftGo(who,"park",[120,610],"forage craft materials");
   charSay(who,earnLine||"Gathering bits for a "+cr.name+" "+cr.icon,3.6);}
@@ -946,6 +1020,7 @@ function craftTick(dt){
    craftRelease(who);if(job.pipHelps)craftRelease("pip");
    craftJob=null;return;}
   a.activityUntil=now()+9*60e3;
+  if(job.stage==="wood")return; // Northwood trip drives this stage
   if(job.stage==="mats"){
    const room=job.forage?"park":"shop";
    const spot=job.forage?[120,610]:ROOMS.shop.spots.counter;
@@ -953,7 +1028,7 @@ function craftTick(dt){
     const c=craftState(who);
     if(job.forage){ // gathered wood/clay for real in the park
      for(const[m,n]of Object.entries(job.missing))
-      if(m==="wood"||m==="clay")c.mat[m]=(c.mat[m]||0)+n;
+      if(m==="clay")c.mat[m]=(c.mat[m]||0)+n; // wood only from Northwood
      const rest=earnCraftPlan(who,cr);
      craftUnlockCheck(who);save();
      if(!Object.keys(rest.missing).length){
@@ -2577,7 +2652,7 @@ function endFishing(id){const a=actorOf(id);if(!a||!a.fishing)return false;
    not doing anything else (band frame/pose, cake, event, couch,
    cook/eat/bath). Future interruptions cannot leak the line. */
 function fishingAtPond(id){const a=actorOf(id),f=a&&a.fishing;
- return !!f&&!!f.pose&&a.room==="park"&&!a.travel
+ return !!f&&!!f.pose&&a.room===(f.spot[4]||"park")&&!a.travel
   &&!(a.path&&a.path.length)&&isConscious(id)
   &&Math.hypot(a.x-f.spot[0],a.y-f.spot[1])<34
   &&(id==="chu"?!chu.pose:a.bandFrame==null)
@@ -2613,14 +2688,22 @@ function pondXform(pt){
  let[x,y]=[pt[0]-POND_C[0],pt[1]-POND_C[1]];
  for(let i=0;i<dir;i++)[x,y]=[-y,x];
  return[POND_C[0]+x+ox,POND_C[1]+y+oy];}
+/* Lakeside shore spots (nick Dec 19): [x,y,face,idx,room,bobX,bobY]
+   south shore faces north into the lake, side shores face in. */
+const LAKE_SPOTS=[[90,628,"back",0,"lakeside",90,545],[160,642,"back",1,"lakeside",160,555],
+ [260,642,"back",2,"lakeside",260,555],[330,628,"back",3,"lakeside",330,545],
+ [30,500,"right",4,"lakeside",95,500],[390,500,"left",5,"lakeside",325,500]];
 function fishSpotsLive(){
- if(typeof furnGone==="function"&&furnGone("park","pond"))return[];
+ const lake=LAKE_SPOTS.map(sp=>[...sp]);
+ if(typeof furnGone==="function"&&furnGone("park","pond"))return lake;
  const dir=typeof furnDir==="function"?furnDir("park","pond"):0;
  const face=["right","down","left","up"][dir];
- return FISH_SPOTS.map((sp,i)=>{const q=pondXform(sp);return[q[0],q[1],face,i];});}
+ return [...FISH_SPOTS.map((sp,i)=>{const q=pondXform(sp);
+   const b=pondXform(BOB_SPOT[i])||BOB_SPOT[i];
+   return[q[0],q[1],face,i,"park",b[0],b[1]];}),...lake];}
 function freeFishSpots(){const taken=ALL_IDS.map(id=>actorOf(id))
    .filter(a=>a.fishing&&a.fishing.spot).map(a=>a.fishing.spot);
-  return fishSpotsLive().filter(sp=>!taken.some(t=>Math.hypot(t[0]-sp[0],t[1]-sp[1])<44))
+  return fishSpotsLive().filter(sp=>!taken.some(t=>(t[4]||"park")===(sp[4]||"park")&&Math.hypot(t[0]-sp[0],t[1]-sp[1])<44))
    .sort(()=>Math.random()-0.5);}
 const FISH_LINES={
  chu:["Here fishy fishy… 💙🎣","Pond time is quiet-heart time."],
@@ -2648,7 +2731,7 @@ function startFishing(id,spot,partner,opts={}){
     if(id==="chu")say(l,3.2);else npcSay(id,l,3.2);}return;}
   a.fishing.castAt=now();a.fishing.pose="bait";a.fishing.poseAt=now();
   setTimeout(()=>{if(a.fishing&&a.fishing.pose==="bait"&&fishingAtPond(id)){
-   a.fishing.pose="cast";a.fishing.poseAt=now();a.fishing.nextBite=now()+biteWaitMs(id);sfx("cast","park");}},4200);
+   a.fishing.pose="cast";a.fishing.poseAt=now();a.fishing.nextBite=now()+biteWaitMs(id);sfx("cast",spot[4]||"park");}},4200);
   const line=earn?pick([
     "Fishing for coin — "+struggleReasonText(st)+". We pull through! 🎣🪙",
     "Garden's struggling, so the pond pays today. Fishing for coin! 🎣🪙",
@@ -2658,12 +2741,13 @@ function startFishing(id,spot,partner,opts={}){
   logAct(id,earn?"fish-earn":"fishing",CHARNAME[id]
    +(earn?" went fishing for coin ("+struggleReasonText(st)
      +") to pull out of the struggle 🎣🪙"
-     :" went fishing at Paw Park pond 🎣"),360,
+     :" went fishing at "+((spot[4]||"park")==="lakeside"?"Lakeside 🌊":"Paw Park pond")+" 🎣"),360,
    partner?[id,partner]:undefined);};
- if(id==="chu")chuGo("park",[spot[0],spot[1]],arrive,{purpose:"fishing"});
+ const fishRoom=spot[4]||"park";
+ if(id==="chu")chuGo(fishRoom,[spot[0],spot[1]],arrive,{purpose:"fishing"});
  else{const st=npcState[id];
   st.visitUntil=Math.max(st.visitUntil||0,now()+(mins+6)*60e3);
-  npcGo(NPCS.find(n=>n.id===id),"park",[spot[0],spot[1]],arrive,
+  npcGo(NPCS.find(n=>n.id===id),fishRoom,[spot[0],spot[1]],arrive,
    {purpose:"fishing"});}
  return true;}
 const fishValsOf=id=>{const o=id==="chu"?S:S.villagers[id];
@@ -2761,13 +2845,13 @@ function fishCatch(id){
  else{const v=S.villagers[owner];v.produce[f.id]=(v.produce[f.id]||0)+1;}
  (fishValsOf(owner)[f.id]=fishValsOf(owner)[f.id]||[]).push(value);
  fishItemsOf(owner).push({id:f.id,lb,value,at:now()});
- sfx("catch","park");hearts(a.x,a.y-116,6,f.icon,"park");
+ sfx("catch",a.room);hearts(a.x,a.y-116,6,f.icon,a.room);
  const line=f.rare?"A "+f.name+"!! "+lb+" lb! ✨🎣"
   :big&&rec.count>1?"Biggest "+f.name+" yet — "+lb+" lb! 🎣"
   :"Caught a "+f.name+"! "+lb+" lb — worth ~"+value+" coins at the stall 🎣";
  if(id==="chu")say(line,3.8);else npcSay(id,line,3.8);
  logAct(id,"catch-"+f.id,CHARNAME[id]+" caught a "+lb+" lb "+f.name
-  +(f.rare?" ✨":"")+" at the pond 🎣 ("+(fishToday(id)+1)+"/"
+   +(f.rare?" ✨":"")+" at "+(a.room==="lakeside"?"Lakeside":"the pond")+" 🎣 ("+(fishToday(id)+1)+"/"
   +fishDailyCap(id)+" today"
   +(a.fishing&&a.fishing.mode==="earn"?" — fishing for coin":"")+")"
   +(isFullMoon()&&isNightNow()?" under the full moon 🌕"
@@ -2801,13 +2885,13 @@ function fishingTick(){
     (nick Dec 15); never an instant/remote sale */
  fishDepositTick();
  for(const id of ALL_IDS){const a=actorOf(id);
-  if(!a.fishing||a.room!=="park"||a.travel)continue;
+  if(!a.fishing||!["park","lakeside"].includes(a.room)||a.travel)continue;
   if(now()>=a.fishing.until){const hadFish=fishCountOf(id)>0;endFishing(id);
    if(isConscious(id)){const l=hadFish?"That's enough fishing — fish to the Town Sell Stall! 🎣🧺":"That's enough fishing for now. 🎣";
     if(id==="chu")say(l,3);else npcSay(id,l,3);}continue;}
   const F=a.fishing,age=now()-(F.poseAt||0);
   if(F.pose==="cast"&&age>=1600){F.pose="wait";F.poseAt=now();} // line landed: waiting pose (you Dec 15)
-  else if(F.pose==="bite"&&age>=900){F.pose="tug";F.poseAt=now();sfx("plop","park");}
+  else if(F.pose==="bite"&&age>=900){F.pose="tug";F.poseAt=now();sfx("plop",a.room);}
   else if(F.pose==="tug"&&age>=1900){
    fishCatch(id);if(a.fishing)a.fishing.recastAt=now()+3900;}
   else if(F.pose==="catch"&&F.recastAt&&now()>=F.recastAt-1900){F.pose="pocket";F.poseAt=now();} // fish into pocket
@@ -2817,7 +2901,7 @@ function fishingTick(){
     if(isConscious(id)){const l="Out of bait — that's fishing done. 🪱";
      if(id==="chu")say(l,3.2);else npcSay(id,l,3.2);}continue;}
    F.pose="bait";F.poseAt=now();F.castAt=now();
-   setTimeout(()=>{if(a.fishing&&a.fishing.pose==="bait"&&fishingAtPond(id)){a.fishing.pose="cast";a.fishing.poseAt=now();a.fishing.nextBite=now()+biteWaitMs(id);sfx("cast","park");}},2600);}
+   setTimeout(()=>{if(a.fishing&&a.fishing.pose==="bait"&&fishingAtPond(id)){a.fishing.pose="cast";a.fishing.poseAt=now();a.fishing.nextBite=now()+biteWaitMs(id);sfx("cast",a.room);}},2600);}
   else if(!F.recastAt&&F.pose==="wait"
    &&now()>=F.nextBite){ // bite window: roll the real odds (nick Dec 17)
    if(Math.random()<biteChance(id)){
@@ -2839,8 +2923,11 @@ function fishingTick(){
   &&(struggleState(id).score>=45||WX.temp==null||WX.temp>50
      ||Math.random()<0.12));
  if(!free.length)return;
- const spots=freeFishSpots();
- if(!spots.length)return;
+ const allSpots=freeFishSpots();
+ if(!allSpots.length)return;
+ const lakeSpots=allSpots.filter(sp=>sp[4]==="lakeside");
+ const parkSpots=allSpots.filter(sp=>sp[4]!=="lakeside");
+ const spots=(lakeSpots.length&&(Math.random()<0.45||!parkSpots.length))?lakeSpots:parkSpots;
  const byStruggle=[...free].sort((x,y)=>
    struggleState(y).score-struggleState(x).score);
  const first=struggleState(byStruggle[0]).score>=45?byStruggle[0]:pick(free);
@@ -2905,7 +2992,8 @@ function drawFishingGear(){
   const BAIT_HOOK={chu:[10.6,-45.4],mochi:[16.6,-23.2],clover:[20.2,-47],pip:[44.2,-51.7],bramble:[14.5,-29.7],penny:[28.2,-40.2],juniper:[16.6,-36.2]};
   const tipx=a.x+tp[0]*flip,tipy=a.y+tp[1];
   const si=a.fishing.spot[3]??0;
-  const bobQ=pondXform(BOB_SPOT[si])||BOB_SPOT[si];
+  const bobQ=a.fishing.spot[5]!=null?[a.fishing.spot[5],a.fishing.spot[6]]
+   :(pondXform(BOB_SPOT[si])||BOB_SPOT[si]);
   // hook target strictly along facing from the fisher, into pond water
   let hx=a.x+dirVec[0]*78,hy=a.y+dirVec[1]*52+6;
   if(pose==="wait"||pose==="bite"||pose==="tug"){hx=bobQ[0];hy=bobQ[1];}
@@ -2935,8 +3023,8 @@ function drawFishingGear(){
    if(i>0){p.x+=dx*diff;p.y+=dy*diff;}
    if(i<12){q.x-=dx*diff;q.y-=dy*diff;}}
   const inWater=pose==="wait"||pose==="bite"||pose==="tug";
-  const pondOy=(typeof furnOff==="function"?furnOff("park","pond"):[0,0])[1];
-  depthObj(Math.max(a.y,hy,705+pondOy)+3,()=>{
+  const pondOy=a.room==="park"&&(typeof furnOff==="function")?furnOff("park","pond")[1]:0;
+  depthObj(Math.max(a.y,hy,a.room==="park"?705+pondOy:0)+3,()=>{
    /* ONE rod only (nick Dec 18): the sprite's original built-in rod.
       No code-drawn second rod — the physics string above is pinned
       at tipx/tipy, the measured tip of that original rod. */
@@ -4912,6 +5000,15 @@ const ROOMS={
     to Lakeside, west branch to Northwood, both coming soon.
     Open grass, plain packed dirt, no tire tracks, design later. */
  route3:{indoor:false,colliders:[[356,300,24,40,"tree-2"],[40,640,24,40,"tree-3"],[356,640,24,40,"tree-4"]],spots:{street:[210,492],grass:[110,600]}},
+ /* Lakeside (nick Dec 19): big lake, trees AROUND it never in it,
+    fishing shore + open south shore for future activities. */
+ lakeside:{indoor:false,colliders:[[80,292,260,58,"lake"],[52,350,316,118,"lake"],[80,468,260,92,"lake"],
+   [24,286,24,40,"tree-1"],[372,286,24,40,"tree-2"],[16,540,24,40,"tree-3"],[380,540,24,40,"tree-4"]],
+  spots:{street:[210,680],grass:[110,680],shore:[210,640]}},
+ /* Northwood (nick Dec 19): dense woods, real wood gathering. */
+ northwood:{indoor:false,colliders:[[52,286,24,40,"tree-1"],[132,286,24,40,"tree-2"],[292,286,24,40,"tree-3"],[356,286,24,40,"tree-4"],
+   [52,560,24,40,"tree-5"],[132,620,24,40,"tree-6"],[292,620,24,40,"tree-7"],[356,560,24,40,"tree-8"]],
+  spots:{street:[210,492],grass:[210,600],clearing:[210,492]}},
  greenhaven:{indoor:false,colliders:[[12,200,144,160,"market hall"],[264,200,144,160,"inn"],[12,530,144,150,"depot"],[264,545,144,135,"city shop"],[26,488,10,20,"lamp-1"],[384,488,10,20,"lamp-2"]],spots:{street:[210,492],plaza:[132,512]}},
  /* Greenhaven interiors (nick, Dec 19): each crew member's own
     business, detailed and simple, buildings stay off the road */
@@ -5087,7 +5184,7 @@ function extraPieces(room){
    selectable, movable anywhere, deletable, rotatable. Rects match
    the drawn art exactly; draw/collider/forage all follow. */
 const GBA_GROUND_BUSH=[[52,640],[368,640],[70,520],[350,520]];
-const GBA_GROUND_ROOMS=["garden","park","easttown","libraryrow","southpark","route1","route2","route3","greenhaven"];
+const GBA_GROUND_ROOMS=["garden","park","easttown","libraryrow","southpark","route1","route2","route3","lakeside","northwood","greenhaven"];
 const FLOWER_BEDS={town:[[164,352,36],[220,352,36]],
  garden:[[84,700,36],[160,700,70],[270,700,66]],
  easttown:[[96,356,72],[252,356,72]],
@@ -5983,7 +6080,7 @@ function actionPose(a,id){
  if(f&&fishingAtPond(id)){
   const stage={bait:"fish-bait",cast:"fish-cast",wait:"fish-bite",bite:"fish-bite",tug:"fish-struggle",catch:"fish-pull",pocket:"fish-pocket"}[f.pose]||"fish-bite";
   return{name:"gba-"+id+"-"+stage,flip:a.face==="left"};}
- if(a.digging&&!a.travel)return gbaAct(id,"dig",2.6);
+ if((a.digging||a.chopping)&&!a.travel)return gbaAct(id,"dig",2.6);
  if(a.wormUntil>now())return{name:"gba-"+id+"-worm"};
  if(a.bunkerUntil>now()&&(isHailing()||tornadoState()==="warning")
    &&!a.travel)return gbaAct(id,"scared",3);
@@ -6278,7 +6375,7 @@ const WORLD_GRAPH={
  garden:["living","park"],
  town:["living","shop","friend-mochi","friend-clover","friend-pip","friend-bramble","easttown","route1"],
  easttown:["town","bank","friend-penny","libraryrow"],bank:["easttown"],
- libraryrow:["easttown","library","friend-juniper","route2","route3"],route3:["libraryrow"],library:["libraryrow"],route1:["town","greenhouse","park"],route2:["libraryrow","greenhaven"],greenhaven:["route2","gh-inn","gh-shop","gh-market","gh-depot"],"gh-inn":["greenhaven"],"gh-shop":["greenhaven"],"gh-market":["greenhaven"],"gh-depot":["greenhaven"],greenhouse:["route1"],
+ libraryrow:["easttown","library","friend-juniper","route2","route3"],route3:["libraryrow","lakeside","northwood"],lakeside:["route3"],northwood:["route3"],library:["libraryrow"],route1:["town","greenhouse","park"],route2:["libraryrow","greenhaven"],greenhaven:["route2","gh-inn","gh-shop","gh-market","gh-depot"],"gh-inn":["greenhaven"],"gh-shop":["greenhaven"],"gh-market":["greenhaven"],"gh-depot":["greenhaven"],greenhouse:["route1"],
  park:["garden","southpark","route1"],southpark:["park","comkitchen"],comkitchen:["southpark"],shop:["town"],
  "friend-mochi":["town"],"friend-clover":["town"],
  "friend-pip":["town"],"friend-bramble":["town"],"friend-penny":["easttown"],
@@ -6302,7 +6399,7 @@ const DOOR_POINTS={
    "friend-bramble":TOWN_BUILDINGS["friend-bramble"].door,easttown:[368,492],route1:[210,716]},
  easttown:{town:[56,492],bank:[210,370],"friend-penny":[99,528],libraryrow:[364,492]},
  bank:{easttown:[210,716]},
- libraryrow:{easttown:[56,492],library:[210,370],"friend-juniper":[99,528],route2:[210,732],route3:[392,444]},route3:{libraryrow:[28,444]},route1:{town:[28,438],greenhouse:[210,396],park:[210,732]},route2:{libraryrow:[210,300],greenhaven:[210,716]},greenhaven:{route2:[210,320],"gh-market":[86,392],"gh-inn":[334,392],"gh-depot":[150,700],"gh-shop":[344,706]},"gh-inn":{greenhaven:[210,716]},"gh-shop":{greenhaven:[210,716]},"gh-market":{greenhaven:[210,716]},"gh-depot":{greenhaven:[210,716]},greenhouse:{route1:[210,716]},
+ libraryrow:{easttown:[56,492],library:[210,370],"friend-juniper":[99,528],route2:[210,732],route3:[392,444]},route3:{libraryrow:[28,444],lakeside:[210,216],northwood:[28,270]},lakeside:{route3:[210,732]},northwood:{route3:[392,444]},route1:{town:[28,438],greenhouse:[210,396],park:[210,732]},route2:{libraryrow:[210,300],greenhaven:[210,716]},greenhaven:{route2:[210,320],"gh-market":[86,392],"gh-inn":[334,392],"gh-depot":[150,700],"gh-shop":[344,706]},"gh-inn":{greenhaven:[210,716]},"gh-shop":{greenhaven:[210,716]},"gh-market":{greenhaven:[210,716]},"gh-depot":{greenhaven:[210,716]},greenhouse:{route1:[210,716]},
  library:{libraryrow:[210,716]},
  shop:{town:[210,716]}};
 for(const n of NPCS){
@@ -6311,7 +6408,7 @@ for(const n of NPCS){
    [friendSub(n.id,"bed")]:[28,470],[friendSub(n.id,"grow")]:[392,470]};
  for(const k of FRIEND_SUBS)DOOR_POINTS[friendSub(n.id,k)]={[n.home]:k==="grow"?[210,300]:[210,716]};} // backyard exit at house back door, top/north (nick Dec 19)
 const DOOR_LABELS={living:"🏠 Home",kitchen:"🍳 Kitchen",bedroom:"🛏️ Bedroom",
- bathroom:"🛁 Bathroom",garden:"🌻 Garden",town:"🏘️ Town",park:"🌳 Park",shop:"🐾 Paw Shop",easttown:"🏦 Bank Row",bank:"🏦 Paw Bank",libraryrow:"📚 Library Row",library:"📚 Paw Library",southpark:"🌳 South Park ↓",comkitchen:"🍲 Community Kitchen",greenhouse:"🌱 Community Greenhouse",route1:"🌲 Route 1",route2:"🌾 Route 2",route3:"🌲 Route 3",greenhaven:"🏙️ Greenhaven","gh-inn":"🛎️ Greenhaven Inn","gh-shop":"🦝 City Shop","gh-market":"🦔 Market Hall","gh-depot":"🚚 Depot"};
+ bathroom:"🛁 Bathroom",garden:"🌻 Garden",town:"🏘️ Town",park:"🌳 Park",shop:"🐾 Paw Shop",easttown:"🏦 Bank Row",bank:"🏦 Paw Bank",libraryrow:"📚 Library Row",library:"📚 Paw Library",southpark:"🌳 South Park ↓",comkitchen:"🍲 Community Kitchen",greenhouse:"🌱 Community Greenhouse",route1:"🌲 Route 1",route2:"🌾 Route 2",route3:"🌲 Route 3",lakeside:"🌊 Lakeside",northwood:"🌲 Northwood",greenhaven:"🏙️ Greenhaven","gh-inn":"🛎️ Greenhaven Inn","gh-shop":"🦝 City Shop","gh-market":"🦔 Market Hall","gh-depot":"🚚 Depot"};
 /* Slim labelled door pills (nick, Dec 13): the old generic overlay drew
    huge 46x92 brown door slabs along every room's bottom (four across
    the garden) and 34x104 side doors, burying the labels. Now every
@@ -6348,6 +6445,8 @@ const EXIT_ARROWS={
  "libraryrow:easttown":[[4,424,56,40],"left"],"libraryrow:route2":[[182,712,56,40],"down"], // centred on central dirt road south end (nick Dec 19)
  "libraryrow:route3":[[360,424,56,40],"right"], // east end of horizontal road to Route 3 (nick Dec 19)
  "route3:libraryrow":[[4,424,56,40],"left"], // west/south end back to Library Row
+ "route3:lakeside":[[182,196,56,40],"up"],"route3:northwood":[[4,250,56,40],"left"],
+ "lakeside:route3":[[182,712,56,40],"down"],"northwood:route3":[[360,424,56,40],"right"],
  "route1:town":[[4,418,56,40],"left"], // west end of horizontal road, off greenhouse roof (nick Dec 19)
  "route1:park":[[182,712,56,40],"down"], // south over bridge to Park+Pond, map road (nick Dec 19)
  "park:route1":[[182,344,56,40],"up"], // north end of park path back to Route 1
@@ -6372,9 +6471,7 @@ for(const n of NPCS){
    villager routing are unchanged, only these two arrows go. */
 /* Coming-soon exits (nick Dec 19): gold arrows on real paths to
    unbuilt towns; tap = toast, no travel, villagers never route. */
-const COMING_SOON_ARROWS={route3:[
- [[182,196,56,40],"up","🌊 Lakeside — coming soon"],
- [[4,250,56,40],"left","🌲 Northwood — coming soon"]]};
+const COMING_SOON_ARROWS={}; // Lakeside/Northwood built Dec 19: real arrows above
 const HIDDEN_EXIT_ARROWS=new Set(["town:garden","town:park",
  "garden:town","park:town","garden:kitchen"]); // garden: one south arrow only, kitchen via living // chain: Town->living->garden->park, no shortcuts
 /* Interior/backyard exit arrows are fixed (nick Dec 19: Chu's
@@ -6521,7 +6618,7 @@ function routeRooms(from,to){
  return[from,to];}
 function roomHomeSpot(room){
  return{garden:[210,680],park:[210,610],town:[210,492],shop:[210,410],southpark:[210,600],comkitchen:[210,620],
-  easttown:[210,560],bank:[210,470],libraryrow:[210,560],library:[210,470],route1:[210,560],route2:[210,560],route3:[210,560],greenhaven:[210,600],greenhouse:[210,640],
+  easttown:[210,560],bank:[210,470],libraryrow:[210,560],library:[210,470],route1:[210,560],route2:[210,560],route3:[210,560],lakeside:[210,680],northwood:[210,560],greenhaven:[210,600],greenhouse:[210,640],
   "gh-inn":[210,560],"gh-shop":[210,560],"gh-market":[210,560],"gh-depot":[210,560],
   "friend-mochi":[205,470],"friend-clover":[205,470],
   "friend-pip":[205,470],"friend-bramble":[205,470],"friend-penny":[205,470],
@@ -8330,7 +8427,7 @@ function audioSave(){try{localStorage.setItem(AUDIO_KEY,
    so a future sound can never leak globally by omission. Active
    sounds carry their own gain node, re-gated by the scheduler, so
    moving the camera away mid-sound stops hearing it. */
-const OUTDOOR_ROOMS=["garden","town","park","easttown","libraryrow","southpark","route1","route2","route3","greenhaven"];
+const OUTDOOR_ROOMS=["garden","town","park","easttown","libraryrow","southpark","route1","route2","route3","lakeside","northwood","greenhaven"];
 const isOutdoorRoom=r=>OUTDOOR_ROOMS.includes(r)||friendSubOf(r)==="grow"; // villager backyards are outdoors (nick Dec 17)
 const soundRooms=room=>Array.isArray(room)?room.filter(Boolean):room?[room]:[];
 const soundAudible=room=>soundRooms(room).includes(viewRoom);
@@ -9796,7 +9893,7 @@ let camPan={x:0,y:0,z:1}; /* separate area screens (nick Dec 17):
    door point), paw-menu jump/follow unchanged. Greenhaven and
    Route 1 stay reachable the same way. */
 const OUTDOOR_AREAS=new Set(["garden","town","easttown","libraryrow",
- "route1","route2","route3","greenhaven","park","southpark"]);
+ "route1","route2","route3","lakeside","northwood","greenhaven","park","southpark"]);
 const worldOff=()=>[0,0]; // no world offsets: one area, one screen
 const isWorldRoom=r=>OUTDOOR_AREAS.has(r);
 let camSnap=false;
@@ -9875,6 +9972,7 @@ function gbaGround(paths=[],treelineGap=null){const sea=season();
    if(viewRoom==="garden"&&(y===340||y===570))continue;
    if((viewRoom==="park"||viewRoom==="southpark")&&x<100&&(y===570||y===736))continue;
    if(viewRoom==="route3"&&x<100)continue; // west arrows/branches clear
+   if(viewRoom==="lakeside"||viewRoom==="northwood")continue; // own tree layouts, none in lake
    depthObj(y,()=>gbaTree(x,y,sc));}
  {const room=viewRoom;
   GBA_GROUND_BUSH.forEach(([x,y],i)=>{const label="flower bush "+(i+1);
@@ -9885,6 +9983,8 @@ function gbaGround(paths=[],treelineGap=null){const sea=season();
  if(sea!=="winter")for(let i=0;i<56;i++){const gx=8+srand(i*5+11)*404,gy=215+srand(i*7+13)*520;
   if(viewRoom==="route2"&&gx>146&&gx<274)continue; // never flowers on the dirt road
   if(viewRoom==="route3"&&((gx>146&&gx<274&&gy<500)||(gy>382&&gy<494&&gx<274)||(gy>226&&gy<294&&gx<214)))continue;
+  if(viewRoom==="lakeside"&&((gx-210)/185)**2+((gy-430)/175)**2<1)continue; // no flowers in lake
+  if(viewRoom==="northwood"&&gy>382&&gy<494)continue;
   if(viewRoom==="greenhaven"&&gx>164&&gx<256)continue; // nor on Greenhaven's north road
   ctx.font="11px serif";ctx.fillText(["🌼","🌸","🌷","🌻"][i%4],gx+gbaSway(gx+i,0.7),gy);}}
 function gbaLamp(x,y){const lit=lampsOn();
@@ -10055,6 +10155,53 @@ function drawRoute3(){drawSky("route3");
   ctx.fillRect(150,150,120,340);ctx.fillRect(0,386,270,104);ctx.fillRect(0,230,210,60);}
  depthObj(356,()=>{gbaTree(368,356,0.95);});
  depthObj(700,()=>{gbaTree(52,700,0.95);gbaTree(368,700,0.95);});}
+
+function drawLakeside(){drawSky("lakeside");
+ /* Lakeside (nick Dec 19): BIG lake, plenty of trees AROUND it
+    and none inside it, fishing shore, open south shore left
+    clear for activities yet to be added. No invented buildings. */
+ gbaGround([[178,600,64,160],[0,600,W,54]],[150,270]);
+ depthObj(430,()=>{ // sandy shore then water, frozen skin when ice forms
+  ctx.beginPath();ctx.ellipse(210,430,188,178,0,0,7);ctx.fillStyle="#e8d29a";ctx.fill();
+  const g=ctx.createLinearGradient(0,262,0,598);
+  g.addColorStop(0,"#7fd4e8");g.addColorStop(.5,"#3fa8c9");g.addColorStop(1,"#2b7fa8");
+  ctx.beginPath();ctx.ellipse(210,430,175,165,0,0,7);ctx.fillStyle=g;ctx.fill();
+  ctx.strokeStyle="rgba(255,255,255,.5)";ctx.lineWidth=2;
+  for(let i=0;i<16;i++){const sx=70+(i*53+((Date.now()/50+i*17)%29))%280,sy=320+(i%7)*36;
+   if(((sx-210)/165)**2+((sy-430)/155)**2>0.92)continue;
+   ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(sx+24,sy);ctx.stroke();}
+  ctx.font="17px serif";ctx.textAlign="center";
+  for(const[lx,ly]of[[120,380],[300,360],[150,500],[285,505],[215,300]])ctx.fillText("🪷",lx,ly);
+  const ice=typeof pondIceThick==="function"?pondIceThick():0;
+  if(ice>=0.25){ctx.globalAlpha=ice>=1?0.92:0.3+0.6*(ice-0.25)/0.75;
+   ctx.beginPath();ctx.ellipse(210,430,175,165,0,0,7);
+   ctx.fillStyle="#dceef7";ctx.fill();ctx.globalAlpha=1;
+   ctx.strokeStyle="rgba(140,180,205,.8)";ctx.lineWidth=1.6;
+   for(const[cx,cy]of[[150,380],[260,450],[190,520]]){
+    ctx.beginPath();ctx.moveTo(cx-34,cy);ctx.lineTo(cx,cy+12);ctx.lineTo(cx+38,cy-6);ctx.stroke();}}
+ },"ground");
+ /* trees ring the lake — trunks on shore/grass, never in water */
+ for(const[tx,ty,sc]of[[36,326,0.95],[384,326,0.95],[28,452,1],[392,452,1],
+   [28,580,0.95],[392,580,0.95],[70,724,0.95],[350,724,0.95]])
+  depthObj(ty,()=>gbaTree(tx,ty,sc));}
+function drawNorthwood(){drawSky("northwood");
+ /* Northwood (nick Dec 19): heavily dense woods where villagers
+    get wood. Dirt path in from the east, centre clearing, wood
+    trees with real stock. No buildings, no tire tracks. */
+ gbaGround([[0,386,W,104],[178,230,64,530]],[150,270]);
+ const rows=[[36,300],[100,286],[164,300],[256,300],[320,286],[384,300],
+  [36,368],[100,356],[320,356],[384,368],
+  [36,560],[100,640],[164,700],[256,700],[320,640],[384,560],
+  [52,724],[368,724],[36,452],[100,520],[320,520],[384,640],
+  [68,452],[352,452]]; // dense woods, path + east arrow kept clear
+ for(const[tx,ty]of rows)depthObj(ty,()=>gbaTree(tx,ty,1.02));
+ for(const nd of WOOD_NODES){const st=woodNodeState(nd);
+  depthObj(nd.y+16,()=>{ // log pile shows real remaining stock
+   for(let i=0;i<Math.min(3,st.n);i++){const lx=nd.x+18+i*13,ly=nd.y+18-(i===1?7:0);
+    ctx.fillStyle="#8a5a33";ctx.beginPath();ctx.ellipse(lx,ly,8,6,0,0,7);ctx.fill();
+    ctx.fillStyle="#d9b078";ctx.beginPath();ctx.ellipse(lx,ly,4.5,3.4,0,0,7);ctx.fill();
+    ctx.strokeStyle="#a9743f";ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(lx,ly,2.4,1.8,0,0,7);ctx.stroke();}
+   if(st.n<=0){ctx.fillStyle="#7a4a28";ctx.beginPath();ctx.ellipse(nd.x+30,nd.y+20,10,5,0,0,7);ctx.fill();}});}}
 function drawGreenhaven(){drawSky("greenhaven");
  /* Houses shifted out of the way (nick Dec 19): Market Hall west,
     Paw Inn east, City Shop east (Depot west to match), all 164 wide
@@ -10377,6 +10524,8 @@ function drawRoom(){
  else if(r==="route1"){drawRoute1();}
  else if(r==="route2"){drawRoute2();}
  else if(r==="route3"){drawRoute3();}
+ else if(r==="lakeside"){drawLakeside();}
+ else if(r==="northwood"){drawNorthwood();}
  else if(r==="greenhaven"){drawGreenhaven();}
  else if(r==="easttown"){drawSky(r);gbaGround([[178,340,64,420],[0,386,W,104],[240,490,84,210]]);
    const sea=season();
@@ -11808,6 +11957,7 @@ function villagerActivity(id){
  if(st.room==="ar")return st.ar&&st.ar.pose==="cuddle"?"💗 cuddling in your room (AR)"
    :st.ar&&st.ar.act?"🧗 playing on your furniture (AR)":"📷 hanging out in your room (AR)";
  if(st.fishing&&!st.travel)return"🎣 fishing";
+ if(st.chopping)return"🪓 chopping wood in Northwood";
  if(st.digging&&!st.travel)return"⛏️ digging for worms";
  if(st.kiteFly)return"🪁 flying a kite";
  if(st.yoyoUntil>now())return"🪀 playing with a yo-yo";
@@ -12298,7 +12448,7 @@ function buildDrawer(){
   const roomIcon={living:"🏠",kitchen:"🍳",bedroom:"🛏️",bathroom:"🛁",
    garden:"🌻",town:"🏘️",park:"🌳",southpark:"🌿",comkitchen:"🍲",
    easttown:"🏦",bank:"🏦",libraryrow:"📚",library:"📚",shop:"🐾",greenhouse:"🌱",
-   route1:"🌲",route2:"🌾",route3:"🌲",greenhaven:"🏙️","gh-inn":"🛎️","gh-shop":"🦝",
+   route1:"🌲",route2:"🌾",route3:"🌲",lakeside:"🌊",northwood:"🌲",greenhaven:"🏙️","gh-inn":"🛎️","gh-shop":"🦝",
    "gh-market":"🦔","gh-depot":"🚚",ar:"📷"};
   const npcIcon={mochi:"🐱",clover:"🐰",pip:"🐦",bramble:"🦊",penny:"🦉",juniper:"🦌"};
   const iconFor=r=>roomIcon[r]||npcIcon[friendIdOf(r)]
@@ -12500,16 +12650,16 @@ function renderPanel(){
      <path d="M40 34 V46 H59 M86 34 V64" fill="none" stroke="#c9a86a" stroke-width="2.4"/>
      <path d="M16 34 V60 H40 V86 H60" fill="none" stroke="#c9a86a" stroke-width="2.4"/>
      <path d="M33 46 V60 H42" fill="none" stroke="#c9a86a" stroke-width="2.4"/>
-     <path d="M86 34 V14" fill="none" stroke="#fff" stroke-width="1.4" stroke-dasharray="3 2.4"/>
-     <path d="M86 24 H62 V16" fill="none" stroke="#fff" stroke-width="1.4" stroke-dasharray="3 2.4"/>
+     <path d="M86 34 V14" fill="none" stroke="#c9a86a" stroke-width="2.4"/>
+     <path d="M86 24 H62 V16" fill="none" stroke="#c9a86a" stroke-width="2.4"/>
     </svg>
     <div style="position:absolute;left:3%;top:10.5%;font-size:17px;letter-spacing:3px">🌲🌲</div>
     <div style="position:absolute;left:30%;top:12%;transform:translate(-50%,-50%);font-weight:800;color:#14532d;font-size:10px;white-space:nowrap">🌲 Whisper Forest</div>
     <div style="position:absolute;left:14%;top:4.5%;transform:translate(-50%,-50%);font-weight:900;font-size:12px;color:#17365e;background:#fff8ec;border:2px solid #8a5a33;border-radius:10px;padding:3px 9px;white-space:nowrap;z-index:2">🐾 Pawhaven</div>
     
     ${node("route3","Route 3",86,24,"🌲")}
-    ${place("Northwood",62,14,"🌲")}
-    ${place("Lakeside",86,14,"🌊")}
+    ${node("northwood","Northwood",62,14,"🌲")}
+    ${node("lakeside","Lakeside",86,14,"🌊")}
     ${node("living","Chu's House",16,34,"🏠")}
     ${node("town","Town",40,34,"🏘️")}
     ${node("easttown","Bank Row",63,34,"🏦")}
@@ -12526,9 +12676,9 @@ function renderPanel(){
    <div class='small' style="line-height:1.65;margin-top:14px">
     <div style="padding:7px 2px">🏙️ <b>Greenhaven</b><br><span style="opacity:.85">Real visitable city — walk Route 2 south from Library Row. Bramwell, Marigold, Rocco, Hettie and Otis live and work here; the truck depot is here.</span></div>
     <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14)">🌱 <b>Community Greenhouse</b><br><span style="opacity:.85">On Route 1, set back off the road — Pip\u2019s wish, built for you. Shared plots grow year-round; harvests restock the community fridge and Chu when her garden runs low.</span></div>
-    <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14)">🌲 <b>Route 3</b><br><span style="opacity:.85">Real visitable dirt road east of Library Row — north to Lakeside, west branch to Northwood, both coming soon.</span></div>
-    <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14)">🌲 <b>Northwood</b><br><span style="opacity:.85">Forest village — west branch off Route 3, coming soon.</span></div>
-    <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14)">🌊 <b>Lakeside</b><br><span style="opacity:.85">Water town — north end of Route 3, coming soon.</span></div>
+    <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14)">🌲 <b>Route 3</b><br><span style="opacity:.85">Real visitable dirt road east of Library Row — north to Lakeside, west branch to Northwood.</span></div>
+    <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14)">🌲 <b>Northwood</b><br><span style="opacity:.85">Dense woods west off Route 3 — villagers chop real wood here for crafting.</span></div>
+    <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14)">🌊 <b>Lakeside</b><br><span style="opacity:.85">Big lake at the north end of Route 3 — fishing shore, trees all around, open shore for more to come.</span></div>
     <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14);opacity:.85">More towns join the region as routes open.</div>
    </div>`;
    body.querySelectorAll("[data-map-room]").forEach(b=>b.onclick=()=>{
@@ -14281,6 +14431,7 @@ function townBriefing(aId,bId){
   if(cur.length)text+="Right now "+cur.map(st=>CHARNAME[st.id]
    +" is struggling ("+struggleReasonText(st)+")").join("; ")
    +". Their plan is real and already happening: fish for coin at the pond, craft goods for the Town Sell Stall, sell surplus, then buy seeds and grow again. Talk about pulling through that way. ";}catch(e){}
+ text+="Route 3 east of Library Row leads north to Lakeside (big fishing lake) and west to Northwood (dense woods where villagers chop wood for crafting); Pawhaven villagers walk Route 3. ";
  text+="Greenhaven is a real town south down Route 2 where Bramwell the badger driver, Marigold the goat innkeeper, Rocco the raccoon shopkeeper, Hettie the hedgehog market keeper and Otis the otter mechanic live and work; Pawhaven villagers never walk Route 2. Goods left at the Town Sell Stall are picked up by Bramwell in the Greenhaven truck at 1:00 AM and paid into bank accounts, then wallets, by 6 AM. Never invent other place names, orders, letters or suppliers. ";
  try{const tl=tvState().last;
   if(tl&&Date.now()-tl.at<3*864e5&&(tl.host===aId||tl.host===bId||tl.partner===aId||tl.partner===bId))
@@ -18080,6 +18231,8 @@ const TAPZONES={
  shop:[{r:[40,288,340,72],info:true,fn:()=>toast("🐾 Paw Shop ("+bizStatus("shop")+") — Bramble runs the counter; Chu does her own shopping 🛒")}],
  southpark:[{r:[75,250,296,220],info:true,fn:()=>browseRoom("comkitchen")}],
  route1:[{r:[70,141,280,245],info:true,fn:()=>browseRoom("greenhouse")}],
+ lakeside:[{r:[45,265,330,330],info:true,fn:()=>toast(pondFrozenNow()?"🌊 Lakeside — frozen over! ❄️🎣":"🌊 Lakeside — big lake, fishing shore, trees all around 🎣")}],
+ northwood:[{r:[0,230,420,500],info:true,fn:()=>toast("🌲 Northwood — dense woods, wood stock "+WOOD_NODES.reduce((t,n)=>t+woodNodeState(n).n,0)+" 🪵 villagers chop here for crafting")}],
  greenhouse:[{r:[16,250,96,110],info:true,fn:()=>toast("🌱 Seed bank — "+(Object.values(cgState().seedBank).reduce((t,n)=>t+n,0)||0)+" saved seeds for replanting")},
        {r:[308,250,96,110],info:true,fn:()=>toast("🪴 Potting bench — shared plots grow year-round, any season")},
        {r:[40,390,340,220],info:true,fn:()=>toast("🌿 Community plots — "+cgState().plots.filter(Boolean).length+"/8 planted · harvests ×"+(cgState().harvests||0))}],
@@ -18242,7 +18395,7 @@ function frameBody(t){
  if(chu.path.length&&!S.sleeping)sfx("step",chu.room);
  stepPhysics(dt);stepBall(dt);
  travelTick(chu,dt,true);ghCrewTick(dt);
- bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);villagerCareTick(dt);shoppingTick(dt);struggleEarnTick(dt);readingTick(dt);moonTick(dt);skyChatterTick(dt);meteorGatherTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);stormBehaviorTick();fishingTick();xmasTick(dt);eventsTick(dt);bandTick(dt);storyTick(dt);tvTick(dt);lateNightTick(dt);craftTick(dt);kiteTick(dt);craftPlayTick(dt);comMealTick(dt);cgTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);ghTick(dt);
+ bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);villagerCareTick(dt);shoppingTick(dt);struggleEarnTick(dt);readingTick(dt);moonTick(dt);skyChatterTick(dt);meteorGatherTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);stormBehaviorTick();fishingTick();xmasTick(dt);eventsTick(dt);bandTick(dt);storyTick(dt);tvTick(dt);lateNightTick(dt);craftTick(dt);woodTick();kiteTick(dt);craftPlayTick(dt);comMealTick(dt);cgTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);ghTick(dt);
  decayT+=dt;if(decayT>20){decayT=0;applyDecay();stormRoll();}
  hudT+=dt;if(hudT>2){hudT=0;updateHUD();checkMatureCrops();}
  xrTick(dt);arGuestsTick(dt); // tracked AR + guests (desires/play/fetch)
