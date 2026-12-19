@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.75";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.76";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -181,7 +181,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.75";
+const W=420,H=760,VERSION="1.36.76";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -4879,7 +4879,7 @@ const SPRITES=["gba-bandstand", // legacy dir/face/walk/npc/chu sprite sets remo
  "santa-walk-0","santa-walk-1","santa-walk-2","santa-walk-3","santa-walk-front","santa-walk-back","santa-stand","santa-place","santa-wave","santa-back","santa-sleigh","santa-reindeer",
  "reindeer-gallop-0","reindeer-gallop-1","reindeer-gallop-2","reindeer-gallop-3","reindeer-landing","reindeer-takeoff","reindeer-paw","reindeer-breath",
  ...ALL_IDS.flatMap(id=>["front","back","left","right","se","sw","ne","nw"].flatMap(d=>["gba-"+id+"-"+d,"gba-"+id+"-"+d+"-w1","gba-"+id+"-"+d+"-w2"])),
- ...["market-hall","inn","depot-truck-stop","shop-general","tree-pine","tree-round-large","signpost-directional","bridge-wooden","crates-barrels","market-stall-green","route-gate-arch"].map(k=>"gh-"+k),
+ ...["market-hall","inn","depot-truck-stop","shop-general","tree-pine","tree-round-large","bridge-wooden","crates-barrels","market-stall-green","route-gate-arch"].map(k=>"gh-"+k),
  ...["north","south","west","east"].map(d=>"truck-"+d), // Greenhaven truck: exactly 4 sprites (nick Dec 19)
  ...GH_CREW_SPRITES, // Greenhaven crew: all 324 extracted sprites, background-loaded
  ...["house-red","house-teal","house-purple","house-bakery","house-yellow","bank","library","house-penny","house-juniper","comkitchen","greenhouse","bandstand","tree-big","tree","bush","flowerbush","flowerbush-r","flowerbush-b","flowerbush-l","stall","lamp","sign","bench","fence","pond","pond-frozen","grass","dirt","beehive","beehive-stopped"].map(k=>"gba-"+k),
@@ -9995,6 +9995,31 @@ function gbaGround(paths=[],treelineGap=null){const sea=season();
   if(viewRoom==="greenhaven"&&gx>164&&gx<256)continue; // nor on Greenhaven's north road
   if(viewRoom==="park"&&gx>172&&gx<248)continue; // nor on the gazebo north path
   ctx.font="11px serif";ctx.fillText(["🌼","🌸","🌷","🌻"][i%4],gx+gbaSway(gx+i,0.7),gy);}}
+/* Worn tire tracks along the Greenhaven truck route (nick Dec 19):
+   Route 2 north into Library Row, west through Library/Bank Row to
+   the sell-stall pickup box, turnaround, back east and south.
+   Subtle packed ruts matching Route 2 — dirt, never highway. */
+function truckTracks(room){
+ const rut=(x1,y1,x2,y2)=>{ // one worn wheel line
+  ctx.strokeStyle="rgba(146,104,58,0.17)";ctx.lineWidth=9;ctx.lineCap="round";
+  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+  ctx.strokeStyle="rgba(110,76,40,0.15)";ctx.lineWidth=4;
+  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+  ctx.fillStyle="rgba(90,62,32,0.10)";
+  const len=Math.hypot(x2-x1,y2-y1),n=Math.floor(len/26);
+  for(let i=0;i<=n;i++){const t=n?i/n:0,j=srand(i*7+x1+y1)*6-3;
+   ctx.beginPath();ctx.ellipse(x1+(x2-x1)*t+j,y1+(y2-y1)*t+j*.4,7,4,Math.atan2(y2-y1,x2-x1),0,7);ctx.fill();}};
+ const lane=(x1,x2,y)=>{rut(x1,y-24,x2,y-24);rut(x1,y+24,x2,y+24);};
+ if(room==="libraryrow"){
+  lane(-6,W+6,424);            // westbound to Bank Row / stall
+  lane(-6,W+6,460);            // eastbound back
+  rut(186,424,186,H+6);rut(234,424,234,H+6); // turn south down central road to Route 2
+ }else if(room==="easttown"){
+  const stopX=Math.max(190,Math.min(330,sellStall().x));
+  lane(stopX,W+6,424);         // in from Library Row to the stall
+  lane(stopX,W+6,460);         // back east
+  // rounded rut ends at the stall mark the turnaround
+ }}
 function gbaLamp(x,y){const lit=lampsOn();
  if(lit){drawGlow(x,y-62,70,"255,214,120",.55);drawLightPool(x,y+4,38,"255,220,140",.4);}
  gbaAsset("gba-lamp",x,y+4,26);}
@@ -10045,7 +10070,7 @@ function drawGBATown(){drawSky("town");
  // sandy dirt cross paths exactly like mockup composition
  const dirt=(x,y,w,h)=>{if(!gbaPattern("gba-dirt",x,y,w,h,1.05)){
    ctx.fillStyle="#e8c88a";ctx.fillRect(x,y,w,h);}};
- dirt(178,150,64,H-150);            // central vertical path
+ dirt(178,386,64,H-386);            // central vertical path (no stub behind top houses into treeline, nick Dec 19)
  dirt(0,386,W,104);                 // horizontal street as dirt path
  dirt(0,668,250,58);                // bottom lane
  // soft grass edges on paths
@@ -10094,7 +10119,7 @@ function drawRoute1(){drawSky("route1");
  flowerBedPiece("route1","flower bed 1",70,578,90);flowerBedPiece("route1","flower bed 2",260,578,90);
  if(!furnGone("route1","bench-1")){const[a,b]=fp("route1","bench-1",96,626);depthObj(b+18,()=>gbaBench(a,b));}
  if(!furnGone("route1","bench-2")){const[a,b]=fp("route1","bench-2",324,626);depthObj(b+18,()=>gbaBench(a,b));}
- depthObj(520,()=>gbaAsset("gh-signpost-directional",210,520,86));
+ /* signpost deleted (nick Dec 19) — centre path clear greenhouse door to bridge */
  /* Bridge runs WITH the road (nick Dec 17): a stream crosses
     Route 1 east-west and the plank deck carries the north-south
     path over it — rails on the sides, never across the road, so
@@ -10611,7 +10636,8 @@ function drawRoom(){
  else if(r==="lakeside"){drawLakeside();}
  else if(r==="northwood"){drawNorthwood();}
  else if(r==="greenhaven"){drawGreenhaven();}
- else if(r==="easttown"){drawSky(r);gbaGround([[178,340,64,420],[0,386,W,104],[240,490,84,210]]);
+ else if(r==="easttown"){drawSky(r);gbaGround([[178,340,64,420],[0,386,W,104],[240,490,84,270]]) /* east dirt full to bottom edge, no grass notch (nick Dec 19) */;
+   truckTracks("easttown");
    const sea=season();
    depthObj(690,()=>gbaBuilding("gba-house-penny",99,690,184,null,1));
    depthObj(356,()=>gbaBuilding("gba-bank",210,360,254,null,1)); // 20% smaller (nick, Dec 18)
@@ -10685,7 +10711,8 @@ function drawRoom(){
    ctx.moveTo(356,192);ctx.lineTo(356+Math.sin(ma)*15,192-Math.cos(ma)*15);
    ctx.strokeStyle="#17365e";ctx.lineWidth=2.4;ctx.stroke();
    }
- else if(r==="libraryrow"){drawSky(r);gbaGround([[178,340,64,420],[0,386,W,104],[240,490,84,210]]);
+ else if(r==="libraryrow"){drawSky(r);gbaGround([[178,340,64,420],[0,386,W,104],[240,490,84,270]]) /* east dirt full to bottom edge, no grass notch (nick Dec 19) */;
+   truckTracks("libraryrow");
    const sea=season();
    depthObj(690,()=>gbaBuilding("gba-house-juniper",99,690,184,null,1));
    depthObj(356,()=>gbaBuilding("gba-library",210,360,254,null,1)); // 20% smaller (nick, Dec 18)
