@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.67";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.68";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.67";
+const W=420,H=760,VERSION="1.36.68";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -6288,7 +6288,7 @@ const DOOR_POINTS={
  kitchen:{living:[64,716],garden:[356,716]},
  bedroom:{living:[210,716]},bathroom:{living:[210,716]},
  garden:{living:[210,216],kitchen:[140,716],town:[250,716],park:[392,620]}, // living exit at north end of central path (Chu house is north of Gardens, nick Dec 19)
- park:{town:[64,716],garden:[28,640],southpark:[210,716],route1:[210,364]},
+ park:{town:[64,716],garden:[28,687],southpark:[210,716],route1:[210,364]},
  southpark:{park:[28,620],comkitchen:[210,476]},
  comkitchen:{southpark:[210,716]},
  town:{living:[210,716],garden:[64,716],park:[356,716],
@@ -6298,7 +6298,7 @@ const DOOR_POINTS={
    "friend-bramble":TOWN_BUILDINGS["friend-bramble"].door,easttown:[368,492],route1:[210,716]},
  easttown:{town:[56,492],bank:[210,370],"friend-penny":[99,528],libraryrow:[364,492]},
  bank:{easttown:[210,716]},
- libraryrow:{easttown:[56,492],library:[210,370],"friend-juniper":[99,528],route2:[356,716]},route1:{town:[28,438],greenhouse:[210,396],park:[210,732]},route2:{libraryrow:[210,300],greenhaven:[210,716]},greenhaven:{route2:[210,320],"gh-market":[86,392],"gh-inn":[334,392],"gh-depot":[150,700],"gh-shop":[344,706]},"gh-inn":{greenhaven:[210,716]},"gh-shop":{greenhaven:[210,716]},"gh-market":{greenhaven:[210,716]},"gh-depot":{greenhaven:[210,716]},greenhouse:{route1:[210,716]},
+ libraryrow:{easttown:[56,492],library:[210,370],"friend-juniper":[99,528],route2:[210,732]},route1:{town:[28,438],greenhouse:[210,396],park:[210,732]},route2:{libraryrow:[210,300],greenhaven:[210,716]},greenhaven:{route2:[210,320],"gh-market":[86,392],"gh-inn":[334,392],"gh-depot":[150,700],"gh-shop":[344,706]},"gh-inn":{greenhaven:[210,716]},"gh-shop":{greenhaven:[210,716]},"gh-market":{greenhaven:[210,716]},"gh-depot":{greenhaven:[210,716]},greenhouse:{route1:[210,716]},
  library:{libraryrow:[210,716]},
  shop:{town:[210,716]}};
 for(const n of NPCS){
@@ -6334,12 +6334,14 @@ function doorLabel(next){const sub=friendSubOf(next);
 const EXIT_ARROWS={
  "town:living":[[4,424,56,40],"left"],"town:easttown":[[360,424,56,40],"right"],
  "town:route1":[[182,712,56,40],"down"], // ONE south arrow, centred on the central dirt path (nick Dec 19: left+centre X'd, right moved to centre; keeps Route 1 destination)
- "garden:park":[[360,600,56,40],"right"],"garden:town":[[182,196,56,40],"up"],
- "park:garden":[[4,620,56,40],"left"],"park:town":[[36,196,56,40],"up"],
+ "garden:park":[[352,607,56,40],"right"], // centred on east path band
+ "garden:town":[[182,196,56,40],"up"],
+ "park:garden":[[4,667,56,40],"left"], // centred on south path band, was on grass/picnic blanket
+ "park:town":[[36,196,56,40],"up"],
  "park:southpark":[[182,712,56,40],"down"],
- "southpark:park":[[4,600,56,40],"left"],
+ "southpark:park":[[4,609,56,40],"left"], // centred on horizontal path
  "easttown:town":[[4,424,56,40],"left"],"easttown:libraryrow":[[360,424,56,40],"right"],
- "libraryrow:easttown":[[4,424,56,40],"left"],"libraryrow:route2":[[340,712,56,40],"down"],
+ "libraryrow:easttown":[[4,424,56,40],"left"],"libraryrow:route2":[[182,712,56,40],"down"], // centred on central dirt road south end (nick Dec 19)
  "route1:town":[[4,418,56,40],"left"], // west end of horizontal road, off greenhouse roof (nick Dec 19)
  "route1:park":[[182,712,56,40],"down"], // south over bridge to Park+Pond, map road (nick Dec 19)
  "park:route1":[[182,344,56,40],"up"], // north end of park path back to Route 1
@@ -6389,7 +6391,7 @@ function doorDefaultRect(room,next){
   if(next==="easttown")return[28,480,84,24];
   if(next==="library")return[180,258,60,94];
   if(next==="friend-juniper")return[73,608,52,78];
-  if(next==="route2")return[325,716,62,32]; // south to Route 2/Greenhaven
+  if(next==="route2")return[182,712,56,40]; // south to Route 2, centred on road
   return null;}
  if(room==="southpark"&&next==="comkitchen")return[187,362,46,78];
  if(room==="route1"&&next==="greenhouse")return[187,300,46,86]; // baked door, centered on path
