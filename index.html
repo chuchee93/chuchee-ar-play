@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.58";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.59";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.58";
+const W=420,H=760,VERSION="1.36.59";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -3175,13 +3175,74 @@ function ghStockAdd(who,coins,items,label){
  ledgerAdd(who,"stall",coins,(label||"Left goods at Town Sell Stall")
    +" — Greenhaven truck pays by 6 AM");
  return coins;}
-let ghTruck=null; // runtime only: {t0,items,depart} — t0/depart are ET-second offsets
-/* The truck comes EVERY midnight, goods or not (nick, Dec 16).
-   Nothing at the stall: it stops, checks the stand, and is gone
-   within 10 seconds. Something there: it stays loading until
-   12:01 AM, then drives away. Old bug: ghPickup returned early
-   when no lots were ready, so an empty stall meant no truck at
-   all — nick watched midnight in Town and saw nothing. */
+/* Physical midnight truck (nick, Dec 19): villagers NEVER walk
+   Route 2 or Greenhaven — that road is the truck's alone. Every
+   night the truck physically leaves the Greenhaven depot, drives
+   north up Route 2, west through Library Row and Bank Row to the
+   pickup box (Town Sell Stall), loads at midnight, and drives
+   back south to Greenhaven and into the depot. Real time, one
+   constant speed on every leg, position a pure function of the
+   Eastern clock — watch any leg area and it drives through;
+   close/reopen mid-run and it is wherever the elapsed real time
+   puts it. No spawning, no teleporting, no vanishing except into
+   the depot garage at the end (and out of it at the start). */
+const GH_TRUCK_SPEED=20; // px per real second, every leg
+const GH_NO_WALK=new Set(["route2","greenhaven"]); // truck-only road
+function ghTruckSegs(){const stopX=sellStall().x,y=STREET.y+38;
+ const out=[["greenhaven",38,650,140,674],["greenhaven",140,674,228,666],
+  ["greenhaven",228,666,228,296],
+  ["route2",240,782,240,128],
+  ["libraryrow",218,782,218,y+18],["libraryrow",218,y+18,196,y],
+  ["libraryrow",196,y,-84,y],
+  ["easttown",504,y,stopX,y]];
+ const back=[["easttown",stopX,y,504,y],
+  ["libraryrow",-84,y,196,y],["libraryrow",196,y,192,y+18],
+  ["libraryrow",192,y+18,192,782],
+  ["route2",180,128,180,782],
+  ["greenhaven",192,296,192,666],["greenhaven",192,666,140,674],
+  ["greenhaven",140,674,38,650]];
+ return{out,back,stopX,y};}
+const ghSegLen=sg=>Math.hypot(sg[3]-sg[1],sg[4]-sg[2]);
+const ghPathLen=segs=>segs.reduce((t,sg)=>t+ghSegLen(sg),0);
+function ghTruckSchedule(){const{out,back}=ghTruckSegs();
+ return{outDur:ghPathLen(out)/GH_TRUCK_SPEED,
+        backDur:ghPathLen(back)/GH_TRUCK_SPEED};}
+function ghTruckItems(){const g=greenhouseState(),today=etDay();
+ return g.transit.filter(l=>l.payDay===today).reduce((t,l)=>t+l.items,0)
+  +g.stock.filter(l=>l.day<today).reduce((t,l)=>t+l.items,0);}
+function ghPathPos(segs,dist,phase,items){
+ let d=dist;
+ for(let i=0;i<segs.length;i++){const sg=segs[i],len=ghSegLen(sg);
+  if(d<=len||i===segs.length-1){const t=len?Math.max(0,Math.min(1,d/len)):0;
+   return{room:sg[0],x:sg[1]+(sg[3]-sg[1])*t,y:sg[2]+(sg[4]-sg[2])*t,
+    dx:len?(sg[3]-sg[1])/len:1,dy:len?(sg[4]-sg[2])/len:0,
+    dist,phase,items:items||0,
+    clip:(phase==="out"&&i===0)||(phase==="back"&&i===segs.length-1)};}
+  d-=len;}
+ return null;}
+/* sec = real seconds relative to midnight ET (negative = before).
+   Departure is timed so arrival at the pickup box is 12:00 AM. */
+function ghTruckPosAt(sec,items){
+ const{out,back,stopX,y}=ghTruckSegs();
+ const outDur=ghPathLen(out)/GH_TRUCK_SPEED,
+       backDur=ghPathLen(back)/GH_TRUCK_SPEED;
+ if(items==null)items=sec>=0?ghTruckItems():0;
+ const depart=items?60:6.5; // loaded: leaves 12:01; empty: checked, gone in seconds
+ if(sec<-outDur||sec>=depart+backDur)
+  return{room:"greenhaven",x:38,y:650,dx:1,dy:0,dist:0,
+   phase:"parked",items,depart,outDur,backDur};
+ if(sec<0)return{...ghPathPos(out,(sec+outDur)*GH_TRUCK_SPEED,"out",0),
+   depart,outDur,backDur};
+ if(sec<depart)return{room:"easttown",x:stopX,y,dx:-1,dy:0,
+   dist:ghPathLen(out),phase:"loading",items,depart,outDur,backDur,sec};
+ return{...ghPathPos(back,(sec-depart)*GH_TRUCK_SPEED,"back",items),
+  depart,outDur,backDur};}
+function ghTruckSec(){const p=etParts();
+ let sec=(p.hour%24)*3600+p.minute*60+(p.second||0)
+  +(Date.now()%1000)/1000;
+ if(sec>12*3600)sec-=86400; // evening: seconds before midnight
+ return sec;}
+function ghTruckPos(){return ghTruckPosAt(ghTruckSec());}
 function ghPickup(){ // midnight: stockpile -> in-transit, exactly once
  const g=greenhouseState(),today=etDay();
  const ready=g.stock.filter(l=>l.day<today);
@@ -3190,25 +3251,9 @@ function ghPickup(){ // midnight: stockpile -> in-transit, exactly once
  for(const l of ready)g.transit.push({who:l.who,coins:l.coins,items:l.items,
    day:l.day,payDay:today});
  g.lastPickup=today;
- log("🚚 The Greenhaven truck stopped at the market stall at midnight and loaded "
-   +ready.reduce((t,l)=>t+l.items,0)+" item(s) for Greenhaven — payment by 6 AM");
+ log("🚚 The Greenhaven truck stopped at the pickup box at midnight and loaded "
+  +ready.reduce((t,l)=>t+l.items,0)+" item(s) for Greenhaven — payment by 6 AM");
  save();return ready.reduce((t,l)=>t+l.items,0);}
-function ghTruckRun(){ // start tonight's run if it hasn't run yet
- const g=greenhouseState(),today=etDay(),p=etParts();
- if(g.lastTruckDay===today||ghTruck)return false;
- if(p.hour%24!==0||p.minute!==0)return false; // the midnight minute only
- const sec=p.second||0;
- let items=ghPickup(); // 0 = empty stall, truck still checks it
- if(!items)items=g.transit.filter(l=>l.payDay===today)
-   .reduce((t,l)=>t+l.items,0); // heartbeat already loaded it server-side
- g.lastTruckDay=today;save();
- // depart: empty = gone by :10; loaded = stays until 12:01
- ghTruck={t0:sec,items,depart:items?60:6.5,seen:viewRoom===sellStall().room};
- if(!items)log("🚚 The Greenhaven truck checked the market stall at midnight — nothing waiting tonight");
- if(viewRoom!==sellStall().room)try{toast(items
-   ?"🚚 The Greenhaven truck is loading at the stall — it leaves at 12:01!"
-   :"🚚 The Greenhaven truck just checked the stall — nothing waiting tonight");}catch(e){}
- return true;}
 function ghPayDue(){ // 6 AM: bank account -> wallet, instantly, once
  const g=greenhouseState(),today=etDay(),hour=etParts().hour%24;
  const due=g.transit.filter(l=>l.payDay<today||(l.payDay===today&&hour>=6));
@@ -3224,44 +3269,68 @@ function ghPayDue(){ // 6 AM: bank account -> wallet, instantly, once
  return due.length;}
 let ghTickT=0;
 function ghTick(dt){ghTickT-=dt;if(ghTickT>0)return;ghTickT=0.5;
- const p=etParts(),hour=p.hour%24;
- if(hour===0&&p.minute===0)ghTruckRun(); // every midnight, goods or not
- else if(hour===0||hour>0)ghPickup(); // silent catch-up if midnight was missed
- // truck still on its run when nick comes back to Town: show it
- if(ghTruck&&viewRoom===sellStall().room)ghTruck.seen=true;
+ const g=greenhouseState(),sec=ghTruckSec(),today=etDay();
+ const{outDur}=ghTruckSchedule();
+ if(sec>=-outDur&&sec<400){ // tonight's physical run window
+  const runDay=sec<0?etDayOffset(1):today;
+  if(!g.truckRun||g.truckRun.day!==runDay)
+   g.truckRun={day:runDay,items:null,departed:false,loaded:false,parked:false};
+  const run=g.truckRun;
+  if(!run.departed){run.departed=true;
+   log("🚚 The Greenhaven truck left the depot — north up Route 2 to the pickup box");
+   save();}
+  if(sec>=0&&!run.loaded){let items=ghPickup();
+   if(!items)items=g.transit.filter(l=>l.payDay===today)
+     .reduce((t,l)=>t+l.items,0); // heartbeat already loaded it server-side
+   run.items=items;run.loaded=true;g.lastTruckDay=today;
+   if(!items)log("🚚 The Greenhaven truck checked the pickup box at midnight — nothing waiting tonight");
+   if(viewRoom!==sellStall().room)try{toast(items
+     ?"🚚 The Greenhaven truck is loading at the pickup box — it leaves at 12:01!"
+     :"🚚 The Greenhaven truck just checked the pickup box — nothing waiting tonight");}catch(e){}
+   save();}
+  const pos=ghTruckPosAt(sec,run.items);
+  if(pos.phase==="parked"&&sec>0&&!run.parked){run.parked=true;
+   log("🚚 The Greenhaven truck is back in Greenhaven, parked at the depot");
+   save();}
+  // persisted run state: reopening mid-run resumes from the clock
+  if(run.room!==pos.room||run.phase!==pos.phase){
+   run.room=pos.room;run.phase=pos.phase;
+   run.x=Math.round(pos.x);run.y=Math.round(pos.y);run.at=Date.now();save();}
+ }else ghPickup(); // silent catch-up if midnight was missed entirely
  ghPayDue();}
-function drawGreenhavenTruck(){ // on the main road, headlights on
- if(!ghTruck)return;
- const p=etParts();
- const t=(p.hour%24)*3600+p.minute*60+(p.second||0); // seconds since midnight ET
- const arrive=3.5,depart=ghTruck.depart,exit=depart+3.5;
- if(t>exit||t<0){ghTruck=null;return;}
- let x;const stopX=sellStall().x; // stops on Bank Row road in front of the stall
- if(t<arrive)x=-90+(stopX+90)*(t/arrive);
- else if(t<depart)x=stopX;
- else x=stopX+(510-stopX)*((t-depart)/3.5);
- const parked=t>=arrive&&t<depart;
- const y=STREET.y+38,bob=parked?0:Math.sin(t*22)*0.8;
- ctx.save();ctx.translate(x,y+bob);
- const beam=ctx.createLinearGradient(58,0,150,0);
- beam.addColorStop(0,"rgba(255,240,180,0.5)");beam.addColorStop(1,"rgba(255,240,180,0)");
- ctx.fillStyle=beam;ctx.beginPath();
- ctx.moveTo(56,-16);ctx.lineTo(150,-30);ctx.lineTo(150,6);ctx.lineTo(56,-4);
- ctx.closePath();ctx.fill();
- ctx.fillStyle="#00000030";ctx.beginPath();ctx.ellipse(0,16,66,8,0,0,7);ctx.fill();
- rr(-64,-52,84,52,6,"#3f7d5a");rr(-64,-52,84,10,5,"#356b4d");
- ctx.textAlign="center";
- rr(20,-40,38,40,7,"#2f6db3");rr(30,-36,22,18,4,"#cfe8ff");
- ctx.fillStyle="#ffe9a3";ctx.beginPath();ctx.arc(57,-12,4,0,7);ctx.fill();
- for(const wx of[-44,34]){ctx.fillStyle="#22262e";ctx.beginPath();
-   ctx.arc(wx,8,11,0,7);ctx.fill();ctx.fillStyle="#9aa7b5";ctx.beginPath();
-   ctx.arc(wx,8,4.5,0,7);ctx.fill();}
- if(parked&&ghTruck.items){ctx.font="17px serif"; // crates hop in while loading
-   for(let i=0;i<3;i++){const p=((t-arrive)/5+i/3)%1;
-     ctx.fillText("🧺",-6-p*34,-58-Math.sin(p*Math.PI)*22);}}
- if(parked&&!ghTruck.items){ctx.font="15px serif"; // checking the empty stand
-   ctx.fillText("🔦",64,-26);}
+const GH_DIRS=["east","se","south","sw","west","nw","north","ne"];
+function drawGreenhavenTruck(pos){
+ pos=pos||ghTruckPos();
+ if(!pos||pos.phase==="parked"||pos.room!==viewRoom)return;
+ const moving=pos.phase==="out"||pos.phase==="back";
+ const dir=GH_DIRS[((Math.round(Math.atan2(pos.dy,pos.dx)/(Math.PI/4))%8)+8)%8];
+ const loaded=pos.phase==="back"&&pos.items>0;
+ const frame=moving?Math.floor(pos.dist/14)%2:0;
+ const img=IMG["truck-"+dir+(loaded?"-loaded":"")+"-w"+(frame+1)];
+ const bob=moving?Math.sin(pos.dist/9)*0.8:0;
+ const x=pos.x,y=pos.y+bob;
+ ctx.save();
+ if(pos.clip){ctx.beginPath();ctx.rect(52,-80,W,H+160);ctx.clip();} // garage mouth
+ // headlight beam at night, along travel direction
+ if(moving&&typeof lightState==="function"&&lightState().alt<2){
+  const fx=x+pos.dx*46,fy=y-26+pos.dy*10;
+  const bx=fx+pos.dx*96,by=fy+pos.dy*96,px=-pos.dy,py=pos.dx;
+  const beam=ctx.createLinearGradient(fx,fy,bx,by);
+  beam.addColorStop(0,"rgba(255,240,180,0.55)");
+  beam.addColorStop(1,"rgba(255,240,180,0)");
+  ctx.fillStyle=beam;ctx.beginPath();
+  ctx.moveTo(fx,fy);ctx.lineTo(bx+px*26,by+py*26);
+  ctx.lineTo(bx-px*26,by-py*26);ctx.closePath();ctx.fill();}
+ if(img)ctx.drawImage(img,x-62,y-103,124,124);
+ else{rr(x-52,y-58,84,52,6,"#3f7d5a");rr(x+32,y-44,30,38,7,"#2f6db3");}
+ if(pos.phase==="loading"&&pos.items){ctx.font="17px serif";ctx.textAlign="center";
+  for(let i=0;i<3;i++){const p=((pos.sec||0)/5+i/3)%1;
+   ctx.fillText("🧺",x+34-p*40,y+58-p*96-Math.sin(p*Math.PI)*18);}}
+ if(pos.phase==="loading"&&!pos.items){ctx.font="15px serif";
+  ctx.fillText("🔦",x-58,y-30);} // checking the empty pickup box
  ctx.restore();}
+window.__ghTruck={posAt:ghTruckPosAt,pos:ghTruckPos,schedule:ghTruckSchedule,
+ segs:ghTruckSegs,items:ghTruckItems};
 /* ---------- Paw Bank: loans + savings (nick, Dec 13) ----------
    Town expansion east: Bank Row + the Paw Bank. When Chu or a
    villager runs low on coin they physically walk town -> Bank Row
@@ -4062,6 +4131,7 @@ const SPRITES=["gba-bandstand", // legacy dir/face/walk/npc/chu sprite sets remo
  "reindeer-gallop-0","reindeer-gallop-1","reindeer-gallop-2","reindeer-gallop-3","reindeer-landing","reindeer-takeoff","reindeer-paw","reindeer-breath",
  ...ALL_IDS.flatMap(id=>["front","back","left","right","se","sw","ne","nw"].flatMap(d=>["gba-"+id+"-"+d,"gba-"+id+"-"+d+"-w1","gba-"+id+"-"+d+"-w2"])),
  ...["market-hall","inn","depot-truck-stop","shop-general","tree-pine","tree-round-large","signpost-directional","bridge-wooden","crates-barrels","market-stall-green","route-gate-arch"].map(k=>"gh-"+k),
+ ...["north","ne","east","se","south","sw","west","nw"].flatMap(d=>["","-loaded"].flatMap(suf=>[1,2].map(w=>"truck-"+d+suf+"-w"+w))), // Greenhaven truck directional set (nick Dec 19)
  ...["house-red","house-teal","house-purple","house-bakery","house-yellow","bank","library","house-penny","house-juniper","comkitchen","greenhouse","bandstand","tree-big","tree","bush","flowerbush","flowerbush-r","flowerbush-b","flowerbush-l","stall","lamp","sign","bench","fence","pond","pond-frozen","grass","dirt","beehive","beehive-stopped"].map(k=>"gba-"+k),
  ...["spring","fall","winter"].flatMap(sea=>["gba-tree-"+sea,"gba-berrybush-"+sea,"gba-flowerbush-"+sea,
    ...["-r","-b","-l"].flatMap(suf=>["gba-berrybush-"+sea+suf,"gba-flowerbush-"+sea+suf])]),
@@ -5113,7 +5183,7 @@ function stepActorPath(actor,dt,speed){
     else return;}} // boxed in this frame: watchdog will repath/unstick
  actor.face=dir8(dx,dy);}
 /* ---------- actor ---------- */
-const chu={x:S.x||210,y:S.y||520,room:S.room in ROOMS?S.room:"living",path:[],speed:120,
+const chu={x:S.x||210,y:S.y||520,room:(S.room in ROOMS&&S.room!=="route2"&&S.room!=="greenhaven")?S.room:"living",path:[],speed:120,
  anim:"idle",animT:0,face:"front",busyUntil:0,pose:null,poseUntil:0,sayUntil:0,
  emotion:"happy",blinkT:rnd(2,5),blink:0,talkUntil:0,lazyTarget:null,lazyTries:0,carryBall:false,
  airY:0,vy:0,hopping:false,squashUntil:0,bakingUntil:0,wagUntil:0};
@@ -5683,10 +5753,11 @@ const TOWN_SHORTCUTS=[
  {room:"living",label:"🏠 Chu's house ↓",r:[102,724,118,32]},
  {room:"park",label:"🌳 Park ↓",r:[224,724,68,32]}];
 function routeRooms(from,to){
+ if(GH_NO_WALK.has(to))return null; // truck-only road (nick Dec 19)
  if(from===to)return[from];
  const prev={[from]:null},q=[from];
  while(q.length){const r=q.shift();
-   for(const n of WORLD_GRAPH[r]||[]){if(n in prev)continue;
+   for(const n of WORLD_GRAPH[r]||[]){if(n in prev||GH_NO_WALK.has(n))continue;
      prev[n]=r;if(n===to){const route=[to];let c=to;
        while(prev[c]){c=prev[c];route.unshift(c);}return route;}
      q.push(n);}}
@@ -5723,6 +5794,7 @@ function startTravel(actor,dest,target,onArrive,opts={}){
  if(actor===chu&&chu.room==="ar"){exitAR();chu.room="living";S.room="living";chu.x=210;chu.y=560;
    if(viewRoom==="ar")viewRoom="living";}
  const from=actor.room,route=routeRooms(from,dest);
+ if(!route){actor.travel=null;actor.path=[];return null;} // never Route 2/Greenhaven on foot
  actor.bathUntil=0; // leaving the tub ends the bath — tub sprite never follows to the couch (nick Dec 18)
  actor.pose=null;if(actor.anim!==undefined)actor.anim=null;
  actor.doorFade=1;
@@ -8663,8 +8735,10 @@ function foregroundDecor(room){
     if(furnGone(room,l))return;const[lx,ly]=fp(room,l,x,y);
     add(ly,()=>gbaLamp(lx,ly));});}
  if(room==="easttown"){
-   add(638+furnOff("easttown","sell stall",true)[1],()=>drawSellStall()); // movable sell stall
-   if(ghTruck)add(478,()=>drawGreenhavenTruck());} // midnight run stops on Bank Row road
+   add(638+furnOff("easttown","sell stall",true)[1],()=>drawSellStall());} // movable sell stall
+ {const tp=ghTruckPos(); // physical truck, depth by its shadow line
+  if(tp&&tp.phase!=="parked"&&tp.room===room)
+   add(room==="greenhaven"?760:tp.y+18,()=>drawGreenhavenTruck(tp));} // depot yard: truck in front of depot/shop bases
  /* Christmas tree depth-sorted by its base (nick, Dec 12): anyone
     behind it (feet above the base) is hidden behind the tree,
     anyone in front renders over it — never flat over everyone. */
@@ -9154,9 +9228,9 @@ function drawGreenhaven(){drawSky("greenhaven");
  depthObj(374,()=>{gbaAsset("gh-inn",309,374,196);});
  depthObj(694,()=>{gbaAsset("gh-depot-truck-stop",111,694,196);});
  depthObj(694,()=>{gbaAsset("gh-shop-general",309,694,196);});
- depthObj(540,()=>{gbaAsset("gh-market-stall-green",210,540,120);
-  gbaAsset("gh-crates-barrels",330,540,84);
-});
+ depthObj(540,()=>{gbaAsset("gh-market-stall-green",118,540,120);
+  gbaAsset("gh-crates-barrels",348,540,84);
+}); // stall off the truck road (nick Dec 19)
  flowerBedPiece("greenhaven","flower bed 1",60,724,80);flowerBedPiece("greenhaven","flower bed 2",280,724,80);
  lampPost(31,520);lampPost(389,520);}
 function pondDraw(room,cx,baseY,w,asset="gba-pond"){
@@ -11580,7 +11654,7 @@ function renderPanel(){
        <button id="townRestoreBtn" style="min-height:44px;width:100%;margin-top:6px;border-radius:12px;border:1.5px solid #ffffff3d;background:#ffffff1c;color:#fff;font-weight:700;cursor:pointer">Restore town from code</button>
       </div>`+
      `<h3 style="color:#ffe9a8">🧺 Town Sell Stall & Ledger</h3>
-      <div class="card" style="margin-bottom:6px">🐾 <b>Paw Shop</b> is open <b>8 AM–3 PM</b> (${bizStatus("shop")}) with Bramble at the counter; outside hours nobody goes inside — customers leave before close, Bramble leaves at close, and even your camera is turned away. The stall on Bank Row beside Penny's house <b>always buys</b> — Chu and every villager sell there, so nobody depends on a neighbour having coins. Goods wait in the stall stockpile until the <b>🚚 Greenhaven truck</b> drives the main road at about midnight, loads everything, and drives back to distant Greenhaven; by <b>6 AM</b> the money lands in each seller's bank account and instantly into their wallet. Mochi & Clover still pay premium bonuses instantly at their counters for their favourites.<br>
+      <div class="card" style="margin-bottom:6px">🐾 <b>Paw Shop</b> is open <b>8 AM–3 PM</b> (${bizStatus("shop")}) with Bramble at the counter; outside hours nobody goes inside — customers leave before close, Bramble leaves at close, and even your camera is turned away. The stall on Bank Row beside Penny's house <b>always buys</b> — Chu and every villager sell there, so nobody depends on a neighbour having coins. Goods wait in the stall stockpile until the <b>🚚 Greenhaven truck</b> physically leaves Greenhaven before midnight, drives north up Route 2 (villagers never walk that road — it is the truck's alone), west through Library Row and Bank Row to the pickup box, loads everything at midnight, and drives back south to Greenhaven; by <b>6 AM</b> the money lands in each seller's bank account and instantly into their wallet. Mochi & Clover still pay premium bonuses instantly at their counters for their favourites.<br>
       <b>Today's prices:</b> ${Object.entries(SELL_CATS).map(([c,n])=>n+" "+Math.round(stallWobble(c)*100)+"%").join(" · ")}</div>
       <div class="grid2">
        <div class="card">💙 <b>Chuchee</b><br>🪙 ${S.coins} coins${ghPending("chu")?`<br>🚚 Awaiting Greenhaven truck: 🪙${ghPending("chu")} (paid by 6 AM)`:""}<br>Earned 🪙${ledgerOf("chu").earned} · Spent 🪙${ledgerOf("chu").spent}</div>
