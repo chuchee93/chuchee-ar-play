@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.63";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.64";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.63";
+const W=420,H=760,VERSION="1.36.64";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -5340,7 +5340,9 @@ function furnPieces(room){
  for(const l of [...Object.keys(bushPieces(room)),...Object.keys(wallPieces(room))])
   if(!labels.includes(l))labels.push(l);
  for(const next of Object.keys(DOOR_POINTS[room]||{})){
-  if(doorDefaultRect(room,next))labels.push("door:"+next);} // building doors + exit arrows move; no nav pills, no slabs
+  if(HIDDEN_EXIT_ARROWS.has(room+":"+next))continue;
+  if(typeof isFixedExit==="function"&&isFixedExit(room,next))continue; // fixed interior arrows
+  if(doorDefaultRect(room,next))labels.push("door:"+next);} // building doors + outdoor exit arrows move; no nav pills, no slabs
  for(const next of SIGN_PIECES[room]||[])labels.push("sign:"+next);
  labels.push("paw button");
  const treeUp=(()=>{try{return xmasTreeUp()&&!!XMAS_TREE_SPOT[room];}
@@ -6269,11 +6271,11 @@ const STREET={y:404,h:76}; // road band between the sidewalks
 const WORLD_GRAPH={
  living:["kitchen","bedroom","bathroom","garden","town"],
  kitchen:["living","garden"],bedroom:["living"],bathroom:["living"],
- garden:["living","kitchen","town","park"],
- town:["living","garden","park","shop","friend-mochi","friend-clover","friend-pip","friend-bramble","easttown","route1"],
+ garden:["living","kitchen","park"],
+ town:["living","shop","friend-mochi","friend-clover","friend-pip","friend-bramble","easttown","route1"],
  easttown:["town","bank","friend-penny","libraryrow"],bank:["easttown"],
  libraryrow:["easttown","library","friend-juniper","route2"],library:["libraryrow"],route1:["town","greenhouse"],route2:["libraryrow","greenhaven"],greenhaven:["route2","gh-inn","gh-shop","gh-market","gh-depot"],"gh-inn":["greenhaven"],"gh-shop":["greenhaven"],"gh-market":["greenhaven"],"gh-depot":["greenhaven"],greenhouse:["route1"],
- park:["town","garden","southpark"],southpark:["park","comkitchen"],comkitchen:["southpark"],shop:["town"],
+ park:["garden","southpark"],southpark:["park","comkitchen"],comkitchen:["southpark"],shop:["town"],
  "friend-mochi":["town"],"friend-clover":["town"],
  "friend-pip":["town"],"friend-bramble":["town"],"friend-penny":["easttown"],
  "friend-juniper":["libraryrow"]};
@@ -6331,8 +6333,7 @@ function doorLabel(next){const sub=friendSubOf(next);
    arrow drawn centred on it. */
 const EXIT_ARROWS={
  "town:living":[[4,424,56,40],"left"],"town:easttown":[[360,424,56,40],"right"],
- "town:garden":[[24,712,56,40],"down"],"town:park":[[182,712,56,40],"down"],
- "town:route1":[[340,712,56,40],"down"],
+ "town:route1":[[182,712,56,40],"down"], // ONE south arrow, centred on the central dirt path (nick Dec 19: left+centre X'd, right moved to centre; keeps Route 1 destination)
  "garden:park":[[360,540,56,40],"right"],"garden:town":[[182,196,56,40],"up"],
  "park:garden":[[4,540,56,40],"left"],"park:town":[[36,196,56,40],"up"],
  "park:southpark":[[182,712,56,40],"down"],
@@ -6342,7 +6343,31 @@ const EXIT_ARROWS={
  "route1:town":[[182,196,56,40],"up"],
  "route2:libraryrow":[[182,196,56,40],"up"],"route2:greenhaven":[[182,712,56,40],"down"],
  "greenhaven:route2":[[182,196,56,40],"up"],
- "living:town":[[360,424,56,40],"right"],"living:garden":[[182,712,56,40],"down"]};
+ "living:bathroom":[[4,450,56,40],"left"],"living:bedroom":[[360,450,56,40],"right"],
+ "living:garden":[[36,712,56,40],"down"],"living:town":[[182,712,56,40],"down"],
+ "living:kitchen":[[328,712,56,40],"down"],
+ "kitchen:living":[[36,712,56,40],"down"],"kitchen:garden":[[328,712,56,40],"down"],
+ "garden:living":[[36,712,56,40],"down"],"garden:kitchen":[[112,712,56,40],"down"]};
+/* Friend houses share Chu's pattern: bed left, backyard right,
+   kitchen / town / bath along the bottom. */
+for(const n of NPCS){
+ EXIT_ARROWS[n.home+":"+friendSub(n.id,"bed")]=[[4,450,56,40],"left"];
+ EXIT_ARROWS[n.home+":"+friendSub(n.id,"grow")]=[[360,450,56,40],"right"];
+ EXIT_ARROWS[n.home+":"+friendSub(n.id,"kitchen")]=[[36,712,56,40],"down"];
+ EXIT_ARROWS[n.home+":"+friendSub(n.id,"bath")]=[[328,712,56,40],"down"];
+ EXIT_ARROWS[n.home+":"+homeOutside(n.id)]=[[182,712,56,40],"down"];}
+/* Town south arrows to Garden/Park deleted (nick Dec 19): camera
+   reaches them via Chu's house/Garden/Park chain; WORLD_GRAPH and
+   villager routing are unchanged, only these two arrows go. */
+const HIDDEN_EXIT_ARROWS=new Set(["town:garden","town:park",
+ "garden:town","park:town"]); // chain: Town->living->garden->park, no shortcuts
+/* Interior/backyard exit arrows are fixed (nick Dec 19: Chu's
+   living room showed only one arrow): a stale saved Move-mode
+   position or deletion can never hide or shift them. Outdoor
+   area arrows stay movable. */
+function isFixedExit(room,next){
+ return !isBuildingDoor(room,next)&&
+  !!(ROOMS[room]?.indoor||room==="garden"||/-grow$/.test(room));}
 function doorDefaultRect(room,next){
  const ea=EXIT_ARROWS[room+":"+next];if(ea)return[...ea[0]];
  if(room==="town"){const sc=TOWN_SHORTCUTS.find(x=>x.room===next);
@@ -6377,7 +6402,9 @@ function doorDefaultRect(room,next){
  if(dy>=700)return[clamp(dx-w/2,4,W-w-4),716,w,32];
  return dx<100?[28,dy-12,w,24]:[W-28-w,dy-12,w,24];}
 function doorRect(room,next){
+ if(HIDDEN_EXIT_ARROWS.has(room+":"+next))return null;
  const d=doorDefaultRect(room,next);if(!d)return null;
+ if(isFixedExit(room,next))return d;
  const raw=doorRectRaw(room,next,d);return clampExitRect(room,next,raw);}
 function doorRectRaw(room,next,d){
  if(furnGone(room,"door:"+next))return null;
