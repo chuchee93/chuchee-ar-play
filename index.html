@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.80";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.81";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -185,7 +185,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.80";
+const W=420,H=760,VERSION="1.36.81";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -323,7 +323,7 @@ const ACH=[
 const SAVEKEY="chuchee-ar-play-v1";
 function freshState(){return{
  born:now(),last:now(),coins:60,stars:0,
- needs:{hunger:75,happiness:75,energy:80,cleanliness:80,bathroom:20,health:90},
+ needs:{hunger:75,happiness:75,energy:80,cleanliness:80,bathroom:20,health:90,bodyTemp:72},
  room:"living",x:210,y:520,
  inv:{seeds:{strawberry:2,daisy:2,kale:2},produce:{},products:{},food:{muffin:1},toys:{},ball:1,soap:1,book:1},
  plots:Array.from({length:12},()=>null),
@@ -505,7 +505,7 @@ function freshVillager(id){
    return{id:pl.id,plantedAt:now()-Math.floor(rnd(0,pl.days*0.8))*864e5,
      moisture:80,waterDay:etDay(),waterCount:1,dryPenalty:0,notified:true};});
  return{coins:120,plots,produce:{},products:{},hunger:75,happiness:75,
-  energy:80,cleanliness:80,bathroom:20,health:90,lastTend:now()};}
+  energy:80,cleanliness:80,bathroom:20,health:90,bodyTemp:72,lastTend:now()};}
 /* Full care stats for every villager (nick, Dec 14): the same six
    stats Chu has, same defaults. Existing saves migrate in place —
    hunger/energy they already had are kept, the four new stats start
@@ -513,6 +513,8 @@ function freshVillager(id){
 const CARE_STATS=["hunger","happiness","energy","cleanliness","bathroom","health"];
 const CARE_DEFAULTS={hunger:75,happiness:75,energy:80,cleanliness:80,bathroom:20,health:90};
 function ensureVillagerNeeds(v){
+ if(typeof v.bodyTemp!=="number"||!isFinite(v.bodyTemp))v.bodyTemp=72;
+ v.bodyTemp=clamp(v.bodyTemp,50,94);
  for(const k of CARE_STATS){
    if(typeof v[k]!=="number"||!isFinite(v[k]))v[k]=CARE_DEFAULTS[k];
    v[k]=clamp(v[k],k==="bathroom"?0:5,100);}
@@ -987,6 +989,74 @@ function drawSwimRipples(x,y,splash){
  if(splash){ctx.fillStyle="#dff3ff";
   for(let i=0;i<14;i++){const ph=((t*1.4)+i*.13)%1;
    ctx.beginPath();ctx.arc(x+(i-6.5)*5,y-6-Math.sin(ph*Math.PI)*26,2.4,0,7);ctx.fill();}}}
+
+/* Villager temperature comfort (nick Dec 19): bodyTemp is how
+   cold/hot each villager FEELS (target 72F cozy), driven by real
+   weather, indoors/outdoors, scarf/mittens, activity, swimming
+   (cools), fireplace/cocoa (warms). Balanced: extremes nudge
+   happiness a touch and trigger seek-warmth / seek-shade actions,
+   never a punishment spiral or health damage. */
+const bodyTempOf=id=>{const n=id==="chu"?S.needs:ensureVillagerNeeds(S.villagers[id]);
+ if(typeof n.bodyTemp!=="number")n.bodyTemp=72;return n.bodyTemp;};
+const tempLabel=t=>t<60?"freezing 🥶":t<66?"cold":t<70?"chilly":
+ t<=76?"cozy":t<82?"warm":t<87?"hot 🥵":"overheated 🥵";
+function tempTarget(id){
+ const a=actorOf(id);if(!a)return 72;
+ if(a.swim&&(a.swim.phase==="in"||a.swim.phase==="out"))return 67; // swimming cools
+ if(!isConscious(id))return 74; // blanket in bed
+ if(a.bathUntil>now())return 82; // warm bath
+ const amb=WX.temp!=null?WX.temp:{winter:38,spring:62,summer:84,fall:60}[season()];
+ let feels;
+ if(isOutdoorRoom(a.room)){
+  feels=amb;
+  if(amb<60)feels-=Math.min(6,Math.max(0,((WX.wind||0)-5)*0.3)); // wind chill
+  if(isRaining()||isStorm())feels-=umbrellaOn(id,"front")?2:5;
+  if(isSnowing())feels-=4;
+  if(WX.code<=1&&amb>=65&&etParts().hour>=9&&etParts().hour<17)feels+=4; // sun
+  const c=craftState(id);
+  if(c.worn.scarf&&(c.items.scarf||0)>0)feels+=6;
+  if(c.worn.mittens&&(c.items.mittens||0)>0)feels+=4;
+  if(a.path&&a.path.length)feels+=3;
+  if(a.chopping||a.digging)feels+=6;
+ }else{
+  feels=71;
+  if((a.room==="living"||friendSubOf(a.room)==="living")&&fireplaceLit())feels+=6;
+  if(a.room==="greenhouse")feels+=5;
+  if(a.cookUntil>now())feels+=3;
+  if(a.coffeeUntil>now())feels+=4; // hot drink in paws
+ }
+ return clamp(72+(feels-72)*0.38,52,92);}
+let tempActAt=now()+rnd(2,4)*60e3;
+function bodyTempTick(dt){
+ for(const id of ALL_IDS){
+  const n=id==="chu"?S.needs:ensureVillagerNeeds(S.villagers[id]);
+  if(typeof n.bodyTemp!=="number")n.bodyTemp=72;
+  const tgt=tempTarget(id);
+  n.bodyTemp=clamp(n.bodyTemp+(tgt-n.bodyTemp)*Math.min(1,dt*0.02),50,94);
+  if(isConscious(id)&&(n.bodyTemp<58||n.bodyTemp>88))
+   n.happiness=clamp(n.happiness-dt*0.002,20,100); // gentle nudge only
+  const a=actorOf(id);
+  if(a&&a.room===viewRoom&&isConscious(id)&&Math.random()<dt*0.25){
+   if(n.bodyTemp>=86)particles.push({x:a.x+rnd(-14,14),y:a.y-78,vy:-14,vx:rnd(-6,6),life:1.1,emoji:"💦",room:a.room});
+   else if(n.bodyTemp<=61)particles.push({x:a.x+rnd(-14,14),y:a.y-78,vy:-10,vx:rnd(-4,4),life:1.1,emoji:"🥶",room:a.room});}}
+ if(now()<tempActAt||isBedtime()||isWindDown())return;
+ tempActAt=now()+rnd(3,6)*60e3;
+ const cand=ALL_IDS.filter(id=>craftFree(id)&&!actorOf(id).swim
+  &&(bodyTempOf(id)<=63||bodyTempOf(id)>=84));
+ if(!cand.length)return;
+ const id=pick(cand),a=actorOf(id),t=bodyTempOf(id);
+ if(t<=63){ // seek warmth: home fireplace + hot drink
+  craftReserve(id,12);
+  craftGo(id,homeRoomOf(id),[210,470],"warming up by the fireplace");
+  a.coffeeUntil=now()+10*60e3;
+  charSay(id,pick(["Brr… fireplace and cocoa time 🥶☕","So cold — warming up inside! 🔥","Cold paws! Hot drink, please ☕"]),3.4);
+  logAct(id,"warm-up",MEM_NAMES[id]+" felt cold ("+Math.round(t)+"°F) and went in to warm up 🔥☕",720);
+ }else{ // seek shade + cold drink (swim stays occasional, own scheduler)
+  craftReserve(id,10);
+  craftGo(id,"park",[210,620],"cooling off in the shade");
+  const n=id==="chu"?S.needs:S.villagers[id];n.bodyTemp=clamp(n.bodyTemp-2,50,94);
+  charSay(id,pick(["Phew… shade and a cold drink 🥵🧊","Too hot — cooling off under the trees 🌳","Hot hot hot! Cold drink time 🧊"]),3.4);
+  logAct(id,"cool-off",MEM_NAMES[id]+" felt hot ("+Math.round(t)+"°F) and cooled off in the shade 🌳🧊",720);}}
 function startCraftJob(force,opts={}){
  if(craftJob||tvGame||storyNight||bandPerf||birthdayParty)return false;
  if(isBedtime()||isWindDown())return false;
@@ -11707,7 +11777,7 @@ function drawChu(){
  else if(!S.sleeping)drawActorShadow(chu.x,chu.y,shW,lift*AS); // in bed: no floor shadow
  if(chu.tvSit)drawTvSeated("chu",chu.x,chu.y-lift*AS,
    !!(tvGame&&(tvGame.turn===0?tvGame.host:tvGame.partner)==="chu"),AS);
- else if(!drawSprite(name,chu.x,chu.y-lift*AS,FIGH*AS,flip,sx,sy))
+ else if(!drawSprite(name,chu.x+(bodyTempOf("chu")<=61&&isConscious("chu")?Math.sin(performance.now()/45)*0.8:0),chu.y-lift*AS,FIGH*AS,flip,sx,sy))
   drawSprite("gba-chu-front",chu.x,chu.y-lift*AS,FIGH*AS,false,sx,sy); // never invisible
  if((S.sleeping||chu.pose==="sleep")&&chu.room==="bedroom")drawBedCover(chu.room);
  if((chu.pose==="bath"||chu.bathUntil>now())&&(chu.room==="bathroom"||friendSubOf(chu.room)==="bath")){drawTubFront(chu.room,chu.x,chu.y);
@@ -11771,7 +11841,7 @@ function drawNPCs(){
    const sel=npcSprite(npc,st),spr=sel.name;
    if(st.tvSit)drawTvSeated(npc.id,st.x,st.y-lift,
      !!(tvGame&&(tvGame.turn===0?tvGame.host:tvGame.partner)===npc.id),ns);
-   else if(IMG[spr])drawSprite(spr,st.x,st.y-lift,FIGH*ns,!!sel.flip,sx,sy,rot);
+   else if(IMG[spr])drawSprite(spr,st.x+(bodyTempOf(npc.id)<=61&&isConscious(npc.id)?Math.sin(performance.now()/45)*0.8:0),st.y-lift,FIGH*ns,!!sel.flip,sx,sy,rot);
    else if(IMG["gba-"+npc.id+"-front"])drawSprite("gba-"+npc.id+"-front",st.x,st.y-lift,FIGH*ns,false,sx,sy,rot);
    else{ctx.font=Math.round(44*ns)+"px serif";ctx.fillText(npc.emoji,st.x,st.y-46*ns);}
    if(npcAsleep(npc.id)&&st.room===friendSub(npc.id,"bed"))drawBedCover(st.room);
@@ -12699,7 +12769,7 @@ function buildDrawer(){
  const ready=maturePlots().length,wanting=arWantingGuests();
  const arWant=arDesire().active&&chu.room!=="ar";
  const needSrc=fv?(ensureVillagerNeeds(S.villagers[fv]),S.villagers[fv]):S.needs;
- const lowNeed=["hunger","happiness","energy","cleanliness","health"].some(k=>needSrc[k]<28)||needSrc.bathroom>75;
+ const lowNeed=["hunger","happiness","energy","cleanliness","health"].some(k=>needSrc[k]<28)||needSrc.bathroom>75||bodyTempOf(fv||"chu")<63||bodyTempOf(fv||"chu")>84;
  /* Gold dots land properly (nick Dec 18): a tab dot only for something
     dotted/visible inside that tab. Chu tab: Your Room card (arWant),
     Invite card (wanting), low stat bars (lowNeed). Garden-ready lands
@@ -12744,6 +12814,9 @@ function buildDrawer(){
    const bad=inv?val>75:val<28,crit=inv?val>90:val<15;
    st.innerHTML+=`<div class="pmStat ${crit?"crit":bad?"low":""}">${icon} ${label}`+
     `<span class="bar"><span class="fill" style="width:${clamp(val,0,100)}%"></span></span></div>`;}
+  {const bt=bodyTempOf(fv||"chu"),bad=bt<63||bt>84,crit=bt<58||bt>88;
+   st.innerHTML+=`<div class="pmStat ${crit?"crit":bad?"low":""}">🌡️ ${Math.round(bt)}°F ${tempLabel(bt)}`+
+    `<span class="bar"><span class="fill" style="width:${clamp((bt-50)/44*100,0,100)}%"></span></span></div>`;}
   const info=document.createElement("p");info.className="small";
   info.textContent=fvCrew?`🏙️ ${ghCrewById(fvCrew).name} the ${ghCrewById(fvCrew).kind} · ${ghCrewActivity(fvCrew)} · Greenhaven crew`
    :`⭐ ${S.stars} stars · Day ${ageDays()} · ${S.streak}-day streak · ${season()} in Pawhaven`+
@@ -14763,6 +14836,7 @@ function townBriefing(aId,bId){
   if(cur.length)text+="Right now "+cur.map(st=>CHARNAME[st.id]
    +" is struggling ("+struggleReasonText(st)+")").join("; ")
    +". Their plan is real and already happening: fish for coin at the pond, craft goods for the Town Sell Stall, sell surplus, then buy seeds and grow again. Talk about pulling through that way. ";}catch(e){}
+ text+="Villager temperature comfort: "+ALL_IDS.map(id=>MEM_NAMES[id]+" "+Math.round(bodyTempOf(id))+"F "+tempLabel(bodyTempOf(id))).join(", ")+". ";
  text+="On hot days (80F+) villagers swim and splash-play at Lakeside; outdoors in real rain everyone carries their own coloured umbrella. ";
  text+="Route 3 east of Library Row leads north to Lakeside (big fishing lake) and west to Northwood (dense woods where villagers chop wood for crafting); Pawhaven villagers walk Route 3. ";
  text+="Greenhaven is a real town south down Route 2 where Bramwell the badger driver, Marigold the goat innkeeper, Rocco the raccoon shopkeeper, Hettie the hedgehog market keeper and Otis the otter mechanic live and work; Pawhaven villagers never walk Route 2. Goods left at the Town Sell Stall are picked up by Bramwell in the Greenhaven truck at 1:00 AM and paid into bank accounts, then wallets, by 6 AM. Never invent other place names, orders, letters or suppliers. ";
@@ -18728,7 +18802,7 @@ function frameBody(t){
  if(chu.path.length&&!S.sleeping)sfx("step",chu.room);
  stepPhysics(dt);stepBall(dt);
  travelTick(chu,dt,true);ghCrewTick(dt);
- bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);villagerCareTick(dt);shoppingTick(dt);struggleEarnTick(dt);readingTick(dt);moonTick(dt);skyChatterTick(dt);meteorGatherTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);stormBehaviorTick();fishingTick();xmasTick(dt);eventsTick(dt);bandTick(dt);storyTick(dt);tvTick(dt);lateNightTick(dt);craftTick(dt);woodTick();swimTick(dt);kiteTick(dt);craftPlayTick(dt);comMealTick(dt);cgTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);ghTick(dt);
+ bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);villagerCareTick(dt);shoppingTick(dt);struggleEarnTick(dt);readingTick(dt);moonTick(dt);skyChatterTick(dt);meteorGatherTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);stormBehaviorTick();fishingTick();xmasTick(dt);eventsTick(dt);bandTick(dt);storyTick(dt);tvTick(dt);lateNightTick(dt);craftTick(dt);woodTick();swimTick(dt);bodyTempTick(dt);kiteTick(dt);craftPlayTick(dt);comMealTick(dt);cgTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);ghTick(dt);
  decayT+=dt;if(decayT>20){decayT=0;applyDecay();stormRoll();}
  hudT+=dt;if(hudT>2){hudT=0;updateHUD();checkMatureCrops();}
  xrTick(dt);arGuestsTick(dt); // tracked AR + guests (desires/play/fetch)
