@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.50";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.51";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.50";
+const W=420,H=760,VERSION="1.36.51";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -7481,6 +7481,80 @@ function audioApplyVol(){
 function audioSetVol(v){AU.vol=clamp(v,0,1);AU.muted=AU.vol===0;audioSave();audioApplyVol();}
 function audioToggleMute(){AU.muted=!AU.muted;audioSave();audioApplyVol();return AU.muted;}
 addEventListener("pointerdown",()=>audioInit(),{passive:true});
+/* ---------- daytime soundtrack randomizer (nick, Dec 18) ----------
+   Nick's own Suno tracks, category "daytime" (morning/day/dusk by
+   the real-sun phase). The randomizer picks one of the three while
+   the loading screen is up; it starts as soon as the player is in
+   the game (first tap if iOS blocks autoplay). When a song finishes
+   it randomly picks another DIFFERENT one, over and over, until it
+   is officially nighttime (phase "night") -- then it fades out and
+   stops. Nighttime tracks come later; no synthesizer soundtrack.
+   Dawn while the game is open picks a fresh different track. */
+const DAY_TRACKS=["assets/music/day-1.mp3","assets/music/day-2.mp3","assets/music/day-3.mp3"];
+const dayMusic={el:null,idx:Math.floor(Math.random()*DAY_TRACKS.length),
+ category:"daytime",started:false,unlocked:false,fading:false,fails:0};
+function dayMusicCategory(){return phase()==="night"?"nighttime":"daytime";}
+function dayMusicPickDifferent(){
+ let n;do{n=Math.floor(Math.random()*DAY_TRACKS.length);}while(n===dayMusic.idx);
+ dayMusic.idx=n;return n;}
+function dayMusicVolume(){
+ if(AU.muted)return 0;
+ let v=AU.vol*(isBedtime()?0.35:1)*0.85;
+ try{if(bandPerf&&bandPerf.stage==="play"&&viewRoom==="park")v*=0.15;}catch(e){}
+ return clamp(v,0,1);}
+function dayMusicPlay(){
+ const el=dayMusic.el;if(!el)return;
+ el.volume=dayMusicVolume();
+ const p=el.play();if(p&&p.catch)p.catch(()=>{}); // iOS: waits for first tap
+}
+function dayMusicLoad(idx){
+ const el=dayMusic.el;if(!el)return;
+ el.src=DAY_TRACKS[idx];el.load();}
+function dayMusicEnsure(){
+ if(!dayMusic.el)return;
+ if(dayMusicCategory()!=="daytime"){dayMusicStopForNight();return;}
+ dayMusic.category="daytime";
+ if(dayMusic.el.paused&&!document.hidden)dayMusicPlay();}
+function dayMusicStopForNight(){
+ const el=dayMusic.el;dayMusic.category="nighttime";
+ if(!el||el.paused||dayMusic.fading)return;
+ dayMusic.fading=true;
+ const step=()=>{if(dayMusicCategory()==="daytime"){dayMusic.fading=false;return;}
+  el.volume=Math.max(0,el.volume-0.08);
+  if(el.volume<=0.01){el.pause();dayMusic.fading=false;}
+  else setTimeout(step,120);};
+ step();}
+function dayMusicStart(){ // called at loading-screen reveal
+ if(dayMusic.started){dayMusicEnsure();return;}
+ dayMusic.started=true;
+ if(dayMusic.el)dayMusic.el.preload="auto";
+ dayMusicEnsure();}
+function dayMusicTick(){
+ if(!dayMusic.el||!dayMusic.started)return;
+ const cat=dayMusicCategory();
+ if(cat!==dayMusic.category){
+  if(cat==="nighttime"){dayMusicStopForNight();return;}
+  // dawn: fresh random pick, different from the last one played
+  dayMusic.category="daytime";dayMusic.fails=0;
+  dayMusicLoad(dayMusicPickDifferent());dayMusicPlay();return;}
+ if(cat==="daytime"){
+  if(!dayMusic.fading)dayMusic.el.volume=dayMusicVolume();
+  if(dayMusic.el.paused&&dayMusic.unlocked&&!document.hidden)dayMusicPlay();}}
+(function dayMusicInit(){ // pick made during loading, before reveal
+ try{
+  const el=new Audio();el.preload="metadata";el.src=DAY_TRACKS[dayMusic.idx];
+  dayMusic.el=el;
+  el.addEventListener("ended",()=>{
+   if(dayMusicCategory()!=="daytime"){dayMusicStopForNight();return;}
+   dayMusic.fails=0;dayMusicLoad(dayMusicPickDifferent());dayMusicPlay();});
+  el.addEventListener("error",()=>{
+   if(++dayMusic.fails>=DAY_TRACKS.length)return; // all failed: stay silent
+   dayMusicLoad(dayMusicPickDifferent());
+   if(dayMusic.started&&dayMusicCategory()==="daytime")dayMusicPlay();});
+  setInterval(dayMusicTick,1000);
+ }catch(e){}})();
+addEventListener("pointerdown",()=>{dayMusic.unlocked=true;dayMusicEnsure();},{passive:true});
+window.__dayMusic=dayMusic; // test/debug handle
 /* ---------- keep screen on while in game (Screen Wake Lock) ----------
    Feature-detected: Safari 16.4+ in a tab; Home Screen web app needs
    iOS 18.4+ (older iOS grants the lock but it has no effect there).
@@ -7548,18 +7622,10 @@ function audioScheduler(){
    const chord=(night?PROG_NIGHT:PROG_DAY)[bar];
    const root=chord[0]-12;
    if(bandPlaying)bandPlayStep(t,step,bar,chord); // band bus gated to park camera
-   if(!(bandPlaying&&viewRoom==="park")){ // soundtrack steps aside only at the park
-     if(step===0){ // soft pad chord each bar
-       for(const n of chord)tone(mf(n),t,stepDur*15,"triangle",night?0.028:0.04,AU.music);
-       tone(mf(root),t,stepDur*8,"sine",0.07,AU.music);}
-     if(step===8)tone(mf(root+7),t,stepDur*7,"sine",0.05,AU.music);
-     // melody plucks on a pentatonic walk, sparser at night/storm
-     const density=night?0.30:storm?0.34:isRaining()?0.45:0.62;
-     if(step%2===0&&Math.random()<density){
-       const note=chord[0]+12+PENTA[Math.floor(Math.random()*PENTA.length)];
-       const type=sea==="winter"?"sine":sea==="summer"?"triangle":"triangle";
-       tone(mf(note),t,sea==="winter"?1.4:0.7,type,night?0.05:0.075,AU.music);
-       if(sea==="winter")tone(mf(note+12),t,1.1,"sine",0.02,AU.music);} // bell shimmer
+   /* No synthesizer soundtrack (nick, Dec 18): daytime music is his
+      own tracks via the dayMusic randomizer; nighttime tracks come
+      later. Only weather ambience remains procedural. */
+   if(!(bandPlaying&&viewRoom==="park")){
      if(sea==="spring"&&ph==="day"&&Math.random()<0.05){ // bird chirp
        const f0=rnd(2400,3400);
        tone(f0,t,0.09,"sine",0.03,AU.weather);
@@ -17372,6 +17438,7 @@ function sendCareSnapshot(force){
  ensureLoop();
  // fade the artwork loading screen only once the game has painted
  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   try{dayMusicStart();}catch(e){} // daytime randomizer starts in-game
    const L=$("loading");if(L){L.classList.add("done");
      setTimeout(()=>L.remove(),650);}
    if(!(isNapTime()||isBedtime()||S.sleeping))
