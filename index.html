@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.81";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.82";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -185,7 +185,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.81";
+const W=420,H=760,VERSION="1.36.82";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -1000,6 +1000,31 @@ const bodyTempOf=id=>{const n=id==="chu"?S.needs:ensureVillagerNeeds(S.villagers
  if(typeof n.bodyTemp!=="number")n.bodyTemp=72;return n.bodyTemp;};
 const tempLabel=t=>t<60?"freezing 🥶":t<66?"cold":t<70?"chilly":
  t<=76?"cozy":t<82?"warm":t<87?"hot 🥵":"overheated 🥵";
+/* Cold exposure (nick Dec 19, approved): below 50F is cold.
+   Tolerance outdoors ~45min at 45-50F, ~30min at 32-44F,
+   15-20min below freezing, ~10min under 20F; scarf +15min,
+   mittens +10min. 10-15min indoors (10 by a fireplace) resets. */
+function coldTolerance(id){
+ const amb=WX.temp!=null?WX.temp:72;
+ let tol=amb>=50?Infinity:amb>=45?45:amb>=32?30:amb>=20?17.5:10;
+ const c=craftState(id);
+ if(c.worn.scarf&&(c.items.scarf||0)>0)tol+=15;
+ if(c.worn.mittens&&(c.items.mittens||0)>0)tol+=10;
+ return tol;}
+const coldExposureOf=id=>{const n=id==="chu"?S.needs:S.villagers[id];
+ return (n&&n.coldExposure)||0;};
+/* Heat exposure (nick Dec 19): 80F+ is hot. Tolerance outdoors
+   ~60min at 80-84F, 45min 85-89, 30min 90-94, 15-20min 95-99,
+   under 10min at 100F+. Shade slows it, hard work heats faster;
+   cool off via shade, cold drink, indoors, occasional swim. */
+function heatTolerance(id){
+ const amb=WX.temp!=null?WX.temp:72;
+ return amb<80?Infinity:amb<85?60:amb<90?45:amb<95?30:amb<100?17.5:8;}
+const heatExposureOf=id=>{const n=id==="chu"?S.needs:S.villagers[id];
+ return (n&&n.heatExposure)||0;};
+const inShade=a=>a&&(a.shadeUntil>now()
+ ||(a.room==="park"&&(a.couchUntil>now()||a.readUntil>now()
+   ||(a.anim==="sit"&&now()<a.animUntil))));
 function tempTarget(id){
  const a=actorOf(id);if(!a)return 72;
  if(a.swim&&(a.swim.phase==="in"||a.swim.phase==="out"))return 67; // swimming cools
@@ -1018,6 +1043,7 @@ function tempTarget(id){
   if(c.worn.mittens&&(c.items.mittens||0)>0)feels+=4;
   if(a.path&&a.path.length)feels+=3;
   if(a.chopping||a.digging)feels+=6;
+  if(inShade(a))feels-=6; // tree shade
  }else{
   feels=71;
   if((a.room==="living"||friendSubOf(a.room)==="living")&&fireplaceLit())feels+=6;
@@ -1025,12 +1051,35 @@ function tempTarget(id){
   if(a.cookUntil>now())feels+=3;
   if(a.coffeeUntil>now())feels+=4; // hot drink in paws
  }
- return clamp(72+(feels-72)*0.38,52,92);}
+ let tgt=clamp(72+(feels-72)*0.38,52,92);
+ if(isOutdoorRoom(a.room)&&coldExposureOf(id)>=coldTolerance(id))tgt-=4; // chilled through
+ if(isOutdoorRoom(a.room)&&heatExposureOf(id)>=heatTolerance(id))tgt+=4; // overheated
+ return tgt;}
 let tempActAt=now()+rnd(2,4)*60e3;
 function bodyTempTick(dt){
  for(const id of ALL_IDS){
   const n=id==="chu"?S.needs:ensureVillagerNeeds(S.villagers[id]);
   if(typeof n.bodyTemp!=="number")n.bodyTemp=72;
+  {const a0=actorOf(id),amb=WX.temp!=null?WX.temp:72;
+   if(typeof n.coldExposure!=="number")n.coldExposure=0;
+   if(a0&&isConscious(id)&&isOutdoorRoom(a0.room)&&amb<50)
+    n.coldExposure+=dt/60;
+   else if(a0&&!isOutdoorRoom(a0.room)&&n.coldExposure>0){
+    const byFire=(a0.room==="living"||friendSubOf(a0.room)==="living")&&fireplaceLit();
+    const tol=coldTolerance(id);
+    n.coldExposure=Math.max(0,n.coldExposure-(dt/60)*((isFinite(tol)?tol:30)/(byFire?10:15)));}}
+  {const a0=actorOf(id),amb=WX.temp!=null?WX.temp:72;
+   if(typeof n.heatExposure!=="number")n.heatExposure=0;
+   if(a0&&a0.swim&&(a0.swim.phase==="in"||a0.swim.phase==="out"))
+    n.heatExposure=Math.max(0,n.heatExposure-dt/60*4); // swim cools fast
+   else if(a0&&isConscious(id)&&isOutdoorRoom(a0.room)&&amb>=80){
+    let rate=inShade(a0)?0.35:1; // shade slows heating
+    if(a0.chopping||a0.digging)rate*=2; // hard work heats faster
+    else if(a0.path&&a0.path.length)rate*=1.3;
+    n.heatExposure+=dt/60*rate;}
+   else if(a0&&!isOutdoorRoom(a0.room)&&n.heatExposure>0){
+    const tol=heatTolerance(id);
+    n.heatExposure=Math.max(0,n.heatExposure-(dt/60)*((isFinite(tol)?tol:30)/15));}}
   const tgt=tempTarget(id);
   n.bodyTemp=clamp(n.bodyTemp+(tgt-n.bodyTemp)*Math.min(1,dt*0.02),50,94);
   if(isConscious(id)&&(n.bodyTemp<58||n.bodyTemp>88))
@@ -1039,6 +1088,30 @@ function bodyTempTick(dt){
   if(a&&a.room===viewRoom&&isConscious(id)&&Math.random()<dt*0.25){
    if(n.bodyTemp>=86)particles.push({x:a.x+rnd(-14,14),y:a.y-78,vy:-14,vx:rnd(-6,6),life:1.1,emoji:"💦",room:a.room});
    else if(n.bodyTemp<=61)particles.push({x:a.x+rnd(-14,14),y:a.y-78,vy:-10,vx:rnd(-4,4),life:1.1,emoji:"🥶",room:a.room});}}
+ const chilled=ALL_IDS.filter(id=>isConscious(id)&&craftFree(id)
+  &&!actorOf(id).swim&&isOutdoorRoom(actorOf(id).room)
+  &&coldExposureOf(id)>=coldTolerance(id));
+ if(chilled.length&&!isBedtime()&&!isWindDown()){
+  const id=chilled[0],a=actorOf(id);
+  craftReserve(id,12);
+  craftGo(id,homeRoomOf(id),[210,470],"warming up by the fireplace");
+  a.coffeeUntil=now()+10*60e3;
+  charSay(id,"I've been out in the cold too long — fireplace time! 🥶🔥",3.6);
+  logAct(id,"cold-exposure",MEM_NAMES[id]+" was out in the cold too long and went in to warm up 🥶🔥",720);
+  return;}
+ const overheated=ALL_IDS.filter(id=>isConscious(id)&&craftFree(id)
+  &&!actorOf(id).swim&&isOutdoorRoom(actorOf(id).room)
+  &&heatExposureOf(id)>=heatTolerance(id));
+ if(overheated.length&&!isBedtime()&&!isWindDown()){
+  const id=overheated[0],a=actorOf(id);
+  craftReserve(id,12);a.shadeUntil=now()+12*60e3;
+  craftGo(id,"park",[210,620],"cooling off in the shade");
+  const n=id==="chu"?S.needs:S.villagers[id];
+  n.heatExposure=Math.max(0,n.heatExposure*0.4); // cold drink
+  n.bodyTemp=clamp(n.bodyTemp-3,50,94);
+  charSay(id,"Too hot out here — shade and a cold drink! 🥵🧊",3.6);
+  logAct(id,"heat-exposure",MEM_NAMES[id]+" was out in the heat too long and cooled off in the shade 🥵🌳",720);
+  return;}
  if(now()<tempActAt||isBedtime()||isWindDown())return;
  tempActAt=now()+rnd(3,6)*60e3;
  const cand=ALL_IDS.filter(id=>craftFree(id)&&!actorOf(id).swim
@@ -1053,8 +1126,8 @@ function bodyTempTick(dt){
   logAct(id,"warm-up",MEM_NAMES[id]+" felt cold ("+Math.round(t)+"°F) and went in to warm up 🔥☕",720);
  }else{ // seek shade + cold drink (swim stays occasional, own scheduler)
   craftReserve(id,10);
-  craftGo(id,"park",[210,620],"cooling off in the shade");
-  const n=id==="chu"?S.needs:S.villagers[id];n.bodyTemp=clamp(n.bodyTemp-2,50,94);
+  a.shadeUntil=now()+10*60e3;craftGo(id,"park",[210,620],"cooling off in the shade");
+  const n=id==="chu"?S.needs:S.villagers[id];n.bodyTemp=clamp(n.bodyTemp-2,50,94);n.heatExposure=Math.max(0,(n.heatExposure||0)*0.5);
   charSay(id,pick(["Phew… shade and a cold drink 🥵🧊","Too hot — cooling off under the trees 🌳","Hot hot hot! Cold drink time 🧊"]),3.4);
   logAct(id,"cool-off",MEM_NAMES[id]+" felt hot ("+Math.round(t)+"°F) and cooled off in the shade 🌳🧊",720);}}
 function startCraftJob(force,opts={}){
@@ -12815,7 +12888,7 @@ function buildDrawer(){
    st.innerHTML+=`<div class="pmStat ${crit?"crit":bad?"low":""}">${icon} ${label}`+
     `<span class="bar"><span class="fill" style="width:${clamp(val,0,100)}%"></span></span></div>`;}
   {const bt=bodyTempOf(fv||"chu"),bad=bt<63||bt>84,crit=bt<58||bt>88;
-   st.innerHTML+=`<div class="pmStat ${crit?"crit":bad?"low":""}">🌡️ ${Math.round(bt)}°F ${tempLabel(bt)}`+
+   st.innerHTML+=`<div class="pmStat ${crit?"crit":bad?"low":""}">🌡️ ${Math.round(bt)}°F ${tempLabel(bt)}${coldExposureOf(fv||"chu")>5?" ❄️"+Math.round(coldExposureOf(fv||"chu"))+"m":heatExposureOf(fv||"chu")>5?" 🔥"+Math.round(heatExposureOf(fv||"chu"))+"m":""}`+
     `<span class="bar"><span class="fill" style="width:${clamp((bt-50)/44*100,0,100)}%"></span></span></div>`;}
   const info=document.createElement("p");info.className="small";
   info.textContent=fvCrew?`🏙️ ${ghCrewById(fvCrew).name} the ${ghCrewById(fvCrew).kind} · ${ghCrewActivity(fvCrew)} · Greenhaven crew`
@@ -14836,7 +14909,7 @@ function townBriefing(aId,bId){
   if(cur.length)text+="Right now "+cur.map(st=>CHARNAME[st.id]
    +" is struggling ("+struggleReasonText(st)+")").join("; ")
    +". Their plan is real and already happening: fish for coin at the pond, craft goods for the Town Sell Stall, sell surplus, then buy seeds and grow again. Talk about pulling through that way. ";}catch(e){}
- text+="Villager temperature comfort: "+ALL_IDS.map(id=>MEM_NAMES[id]+" "+Math.round(bodyTempOf(id))+"F "+tempLabel(bodyTempOf(id))).join(", ")+". ";
+ text+="Villager temperature comfort: "+ALL_IDS.map(id=>MEM_NAMES[id]+" "+Math.round(bodyTempOf(id))+"F "+tempLabel(bodyTempOf(id))+(coldExposureOf(id)>5?" cold-exposed "+Math.round(coldExposureOf(id))+"min":heatExposureOf(id)>5?" heat-exposed "+Math.round(heatExposureOf(id))+"min":"")).join(", ")+". ";
  text+="On hot days (80F+) villagers swim and splash-play at Lakeside; outdoors in real rain everyone carries their own coloured umbrella. ";
  text+="Route 3 east of Library Row leads north to Lakeside (big fishing lake) and west to Northwood (dense woods where villagers chop wood for crafting); Pawhaven villagers walk Route 3. ";
  text+="Greenhaven is a real town south down Route 2 where Bramwell the badger driver, Marigold the goat innkeeper, Rocco the raccoon shopkeeper, Hettie the hedgehog market keeper and Otis the otter mechanic live and work; Pawhaven villagers never walk Route 2. Goods left at the Town Sell Stall are picked up by Bramwell in the Greenhaven truck at 1:00 AM and paid into bank accounts, then wallets, by 6 AM. Never invent other place names, orders, letters or suppliers. ";
