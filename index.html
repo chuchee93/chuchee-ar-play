@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.95";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.96";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -197,7 +197,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.95";
+const W=420,H=760,VERSION="1.36.96";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -11042,8 +11042,8 @@ function updateCamera(){
    Anti-rubber (nick): the tree bends AS A WHOLE — one
    smooth displacement gradient, 0 at ground to max at
    top, no canopy/trunk seam or sliding (Dec 19 fix).
-   Lean capped at 10 deg. Amplitude
-   capped at 16px, speed at 3.4x. Bare winter trees have
+   80+ lean aggressive (nick): 11 deg at 80,
+   capped at 15 deg. Amplitude capped at 18px, speed at 3.4x. Bare winter trees have
    no canopy sway but their trunk still leans at 50+.
    Phase integrated over time: wind changes never jump.
    WX.wind is real mph from Open-Meteo. */
@@ -11051,17 +11051,17 @@ let swayPhase=0,swayLast=performance.now();
 const SWAY_PTS=[[10,0.6,0.55],[13,1.2,0.75],[18,2.2,1.0],
  [24,3.6,1.3],[31,5.4,1.65],[38,7.0,1.9],[49,9.0,2.2],
  [50,10.0,2.4],[65,11.5,2.65],[79,13.0,2.85],
- [80,14.0,3.0],[100,16.0,3.4]];
-const LEAN_PTS=[[50,2],[65,3.5],[79,5],[80,6],[100,9],[110,10]];
+ [80,16.0,3.1],[100,18.0,3.4]];
+const LEAN_PTS=[[50,2],[65,4.5],[75,7],[80,11],[90,13],[100,14.5],[110,15]];
 function swayAmpSpeed(w){if(w<10)return[0,0];
  for(let i=1;i<SWAY_PTS.length;i++){const[a,aa,as]=SWAY_PTS[i-1],
   [b,ba,bs]=SWAY_PTS[i];if(w<=b){const f=(w-a)/(b-a);
   return[aa+(ba-aa)*f,as+(bs-as)*f];}}
- return[16.0,3.4];}
+ return[18.0,3.4];}
 function leanMaxDeg(w){if(w<50)return 0;
  for(let i=1;i<LEAN_PTS.length;i++){const[a,aa]=LEAN_PTS[i-1],
   [b,ba]=LEAN_PTS[i];if(w<=b)return aa+(ba-aa)*(w-a)/(b-a);}
- return 10;}
+ return 15;}
 function gbaSway(x,amp=1){const w=WX.wind||0,t=performance.now();
  if(w<10){swayLast=t;return[0,0];}
  const[base,speed]=swayAmpSpeed(w),
