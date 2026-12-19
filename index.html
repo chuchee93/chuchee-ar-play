@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.94";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.95";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -197,7 +197,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.94";
+const W=420,H=760,VERSION="1.36.95";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -10390,50 +10390,71 @@ function drawTornadoScene(x0,y0,w,h,t){
    for(let k=0;k<3;k++){ctx.beginPath();
      ctx.arc(cx,cy,(10+k*9)*u,t*1.6+i+k*.7,t*1.6+i+k*.7+3.6);ctx.stroke();}}
  if(tor!=="warning")return;
- const fx=x0+(210+Math.sin(t*.07)*150)*u, top=y0+66*u, base=y0+h-6*u;
- const sway=Math.sin(t*2.2)*7*u;
- // funnel body
- for(let i=0;i<16;i++){const yy=top+i*(base-top)/16,ww=(64-i*3.4+Math.sin(t*6+i)*4)*u;
-   ctx.fillStyle=`rgba(${118-i*2},${130-i*2},${148-i*2},${.88-i*.028})`;
-   ctx.beginPath();ctx.ellipse(fx+sway*(i/16)+Math.sin(t*4+i*.8)*5*u,yy,Math.max(4,ww),10*u,0,0,7);ctx.fill();}
- // debris packed in the funnel: orbiting particles at every height
+ /* REALISTIC TORNADO (nick Dec 19): dark wall cloud with
+    lowering, layered rotating condensation funnel (bands
+    with rotating light/shadow, curved centerline), rain-
+    wrapped edges, billowing debris cloud + dust at base.
+    Background only, NO damage. GBA-detailed shading. */
+ const fx=x0+(210+Math.sin(t*.07)*130)*u, top=y0+58*u, base=y0+h-4*u;
+ const bend=Math.sin(t*.9)*16*u;
+ const cxAt=fr=>fx+bend*Math.sin(fr*Math.PI)*.7+Math.sin(t*2.2)*6*u*fr*fr;
+ const halfW=fr=>(68*Math.pow(1-fr,1.25)+9)*u;
+ // rain-wrapped curtain behind funnel
+ ctx.strokeStyle="rgba(190,205,225,.35)";ctx.lineCap="round";
+ for(let i=0;i<46;i++){const fr=(i*.618)%1,side=i%2?1:-1,
+   rx=cxAt(fr)+side*(halfW(fr)+8*u+((i*37)%26)*u),ry=top+fr*(base-top);
+   ctx.lineWidth=1.6*u;ctx.beginPath();ctx.moveTo(rx,ry);
+   ctx.lineTo(rx-7*u,ry+20*u);ctx.stroke();}
+ // dark wall cloud + lowering
+ for(let i=0;i<26;i++){const fr=i/25,
+   cx=x0+(20+fr*380)*u,cy=y0+(34+Math.sin(i*2.3)*7+Math.exp(-Math.pow((fr-.5)*3.2,2))*22)*u,
+   r=(34+((i*29)%22))*u;
+   ctx.fillStyle=i%3?"rgba(52,60,76,.92)":"rgba(66,76,94,.92)";
+   ctx.beginPath();ctx.ellipse(cx,cy,r,r*.52,0,0,7);ctx.fill();}
+ for(let i=0;i<14;i++){const fr=i/13,cx=fx+(fr-.5)*150*u,
+   cy=top-16*u+Math.exp(-Math.pow((fr-.5)*2.6,2))*20*u;
+   ctx.fillStyle="rgba(44,52,68,.95)";
+   ctx.beginPath();ctx.ellipse(cx,cy,30*u,15*u,0,0,7);ctx.fill();}
+ // layered rotating condensation funnel
+ for(let i=0;i<38;i++){const fr=i/37,yy=top+fr*(base-top),
+   hw=halfW(fr)*(1+Math.sin(t*5-i*.9)*.045),cx=cxAt(fr),
+   dk=Math.round(96+fr*26);
+   ctx.fillStyle=`rgba(${dk},${dk+10},${dk+24},${.94-fr*.12})`;
+   ctx.beginPath();ctx.ellipse(cx,yy,hw,8.5*u,0,0,7);ctx.fill();
+   const rot=t*6.5-fr*7; // rotation: light/shadow sweep around
+   ctx.fillStyle="rgba(190,202,218,.30)";
+   ctx.beginPath();ctx.ellipse(cx+Math.cos(rot)*hw*.52,yy,
+     hw*.42,6*u,0,0,7);ctx.fill();
+   ctx.fillStyle="rgba(48,56,72,.45)";
+   ctx.beginPath();ctx.ellipse(cx-Math.cos(rot)*hw*.55,yy+1*u,
+     hw*.4,6*u,0,0,7);ctx.fill();
+   // condensation speckles streaming around
+   for(let k=0;k<3;k++){const a=rot+k*2.1+i;
+     ctx.fillStyle="rgba(215,224,236,.4)";
+     ctx.beginPath();ctx.ellipse(cx+Math.cos(a)*hw*.8,
+       yy+Math.sin(a)*3*u,3.2*u,1.8*u,0,0,7);ctx.fill();}}
+ // debris in the funnel, orbiting
  const debrisCols=["#8a6a4a","#6d5d4a","#a85a3a","#5d7a4a","#c9b896","#7d8a99"];
- for(let i=0;i<70;i++){
-   const fr=(i*0.618)%1, yy=top+fr*(base-top);
-   const rad=(58-fr*44)*u, a=t*(3.2+fr*2.4)+i*2.399;
-   const dx=fx+sway*fr+Math.cos(a)*rad, dy=yy+Math.sin(a)*5*u;
+ for(let i=0;i<60;i++){
+   const fr=(i*0.618)%1,yy=top+fr*(base-top),
+    rad=halfW(fr)*1.15,a=t*(3.4+fr*2.6)+i*2.399,
+    dx=cxAt(fr)+Math.cos(a)*rad,dy=yy+Math.sin(a)*5*u;
    ctx.save();ctx.translate(dx,dy);ctx.rotate(a*1.7);
    ctx.fillStyle=debrisCols[i%debrisCols.length];
-   ctx.globalAlpha=.55+.45*Math.abs(Math.sin(a));
+   ctx.globalAlpha=.5+.5*Math.abs(Math.sin(a));
    ctx.fillRect(-4*u,-1.6*u,8*u,3.2*u);ctx.restore();}
  ctx.globalAlpha=1;
- // fake background trees + props flying around it (silhouettes only)
- for(let i=0;i<7;i++){
-   const fr=0.16+((i*0.37)%0.72), a=t*(1.5+fr)+i*0.9;
-   const rad=(86-fr*38)*u;
-   const dx=fx+sway*fr+Math.cos(a)*rad, dy=top+fr*(base-top)+Math.sin(a*1.3)*10*u;
-   const sc=(0.55+0.45*Math.abs(Math.sin(a)))*u;
-   ctx.save();ctx.translate(dx,dy);ctx.rotate(t*2.6+i*1.3);
-   ctx.globalAlpha=.5+.5*Math.abs(Math.sin(a));
-   if(i%3===2){ // flying roof plank / sign board prop
-     ctx.fillStyle="#a85a3a";ctx.fillRect(-13*sc,-4*sc,26*sc,8*sc);
-     ctx.fillStyle="#8a4638";ctx.fillRect(-13*sc,-4*sc,26*sc,2.4*sc);
-   }else if(i%2){ // fake pine
-     ctx.fillStyle="#2f5d3a";
-     for(let k=0;k<3;k++){const ww=(15-k*3.6)*sc,yy=(-16+k*11)*sc;
-       ctx.beginPath();ctx.moveTo(-ww,yy+13*sc);ctx.lineTo(0,yy);ctx.lineTo(ww,yy+13*sc);ctx.fill();}
-     ctx.fillStyle="#6e4525";ctx.fillRect(-2.4*sc,14*sc,4.8*sc,9*sc);
-   }else{ // fake round tree
-     ctx.fillStyle="#3a6d42";ctx.beginPath();ctx.arc(0,-8*sc,14*sc,0,7);ctx.fill();
-     ctx.beginPath();ctx.arc(-10*sc,1*sc,9*sc,0,7);ctx.fill();
-     ctx.beginPath();ctx.arc(10*sc,1*sc,9*sc,0,7);ctx.fill();
-     ctx.fillStyle="#6e4525";ctx.fillRect(-2.6*sc,4*sc,5.2*sc,15*sc);}
-   ctx.restore();}
- ctx.globalAlpha=1;
- // dust swirl at the base
- ctx.fillStyle="rgba(90,100,118,.5)";
- for(let i=0;i<8;i++){const a=t*7+i*.8;
-   ctx.beginPath();ctx.ellipse(fx+Math.cos(a)*30*u,base-4*u+Math.sin(a)*5*u,13*u,5*u,0,0,7);ctx.fill();}}
+ // billowing debris cloud + dust at the base
+ for(let i=0;i<30;i++){const a=t*3.8+i*2.4,
+   rr=(16+((i*41)%52)+Math.sin(t*2+i)*6)*u,
+   px=cxAt(1)+Math.cos(a)*rr,py=base-6*u-Math.abs(Math.sin(a+i))*(10+((i*31)%20))*u,
+   r=(11+((i*23)%15))*u;
+   ctx.fillStyle=i%3?"rgba(122,102,78,.55)":"rgba(96,102,112,.55)";
+   ctx.beginPath();ctx.ellipse(px,py,r,r*.62,0,0,7);ctx.fill();}
+ for(let i=0;i<10;i++){const a=t*7+i*.8;
+   ctx.fillStyle="rgba(140,124,96,.5)";
+   ctx.beginPath();ctx.ellipse(cxAt(1)+Math.cos(a)*34*u,
+     base-3*u+Math.sin(a)*4*u,15*u,5*u,0,0,7);ctx.fill();}}
 function drawSky(room){
  const[a,b]=skyColors(),w=weatherSkyState(),p=phase();
  const g=ctx.createLinearGradient(0,0,0,H);
