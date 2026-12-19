@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.76";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.77";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -181,7 +181,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.76";
+const W=420,H=760,VERSION="1.36.77";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -9995,30 +9995,35 @@ function gbaGround(paths=[],treelineGap=null){const sea=season();
   if(viewRoom==="greenhaven"&&gx>164&&gx<256)continue; // nor on Greenhaven's north road
   if(viewRoom==="park"&&gx>172&&gx<248)continue; // nor on the gazebo north path
   ctx.font="11px serif";ctx.fillText(["🌼","🌸","🌷","🌻"][i%4],gx+gbaSway(gx+i,0.7),gy);}}
-/* Worn tire tracks along the Greenhaven truck route (nick Dec 19):
-   Route 2 north into Library Row, west through Library/Bank Row to
-   the sell-stall pickup box, turnaround, back east and south.
-   Subtle packed ruts matching Route 2 — dirt, never highway. */
+/* Worn tire tracks along the Greenhaven truck route (nick Dec 19,
+   red-line vision): ONE continuous pair of ruts, truck-width apart,
+   coming north up Library Row's central road, curving west at the
+   top of the horizontal street (outer rut near the north edge,
+   inner rut just north of the bench), west through Library/Bank
+   Row to the sell stall and back east in the same pair — no
+   separate lanes, no grid. Dirt, never highway. */
 function truckTracks(room){
- const rut=(x1,y1,x2,y2)=>{ // one worn wheel line
-  ctx.strokeStyle="rgba(146,104,58,0.17)";ctx.lineWidth=9;ctx.lineCap="round";
-  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
-  ctx.strokeStyle="rgba(110,76,40,0.15)";ctx.lineWidth=4;
-  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
-  ctx.fillStyle="rgba(90,62,32,0.10)";
-  const len=Math.hypot(x2-x1,y2-y1),n=Math.floor(len/26);
-  for(let i=0;i<=n;i++){const t=n?i/n:0,j=srand(i*7+x1+y1)*6-3;
-   ctx.beginPath();ctx.ellipse(x1+(x2-x1)*t+j,y1+(y2-y1)*t+j*.4,7,4,Math.atan2(y2-y1,x2-x1),0,7);ctx.fill();}};
- const lane=(x1,x2,y)=>{rut(x1,y-24,x2,y-24);rut(x1,y+24,x2,y+24);};
+ const rutPath=build=>{ // one worn wheel line, smooth curve
+  ctx.lineCap="round";ctx.lineJoin="round";
+  ctx.strokeStyle="rgba(146,104,58,0.24)";ctx.lineWidth=11;
+  ctx.beginPath();build();ctx.stroke();
+  ctx.strokeStyle="rgba(110,76,40,0.26)";ctx.lineWidth=5;
+  ctx.beginPath();build();ctx.stroke();
+  ctx.strokeStyle="rgba(90,62,32,0.16)";ctx.lineWidth=7;
+  ctx.setLineDash([3,10]);ctx.beginPath();build();ctx.stroke();
+  ctx.setLineDash([]);};
  if(room==="libraryrow"){
-  lane(-6,W+6,424);            // westbound to Bank Row / stall
-  lane(-6,W+6,460);            // eastbound back
-  rut(186,424,186,H+6);rut(234,424,234,H+6); // turn south down central road to Route 2
+  // outer rut: west along y=400, curve south down x=276
+  rutPath(()=>{ctx.moveTo(-6,400);ctx.lineTo(228,400);
+   ctx.quadraticCurveTo(276,400,276,448);ctx.lineTo(276,H+6);});
+  // inner rut: west along y=448, curve south down x=228
+  rutPath(()=>{ctx.moveTo(-6,448);ctx.lineTo(180,448);
+   ctx.quadraticCurveTo(228,448,228,496);ctx.lineTo(228,H+6);});
  }else if(room==="easttown"){
   const stopX=Math.max(190,Math.min(330,sellStall().x));
-  lane(stopX,W+6,424);         // in from Library Row to the stall
-  lane(stopX,W+6,460);         // back east
-  // rounded rut ends at the stall mark the turnaround
+  // same pair continues west to the stall, rounded ends = turnaround
+  rutPath(()=>{ctx.moveTo(stopX,400);ctx.lineTo(W+6,400);});
+  rutPath(()=>{ctx.moveTo(stopX,448);ctx.lineTo(W+6,448);});
  }}
 function gbaLamp(x,y){const lit=lampsOn();
  if(lit){drawGlow(x,y-62,70,"255,214,120",.55);drawLightPool(x,y+4,38,"255,220,140",.4);}
@@ -10077,8 +10082,9 @@ function drawGBATown(){drawSky("town");
  ctx.fillStyle="rgba(70,160,60,.35)";
  for(let i=0;i<60;i++){const gx=srand(i*3+1)*W,gy=160+srand(i*7+2)*590;
    ctx.beginPath();ctx.ellipse(gx,gy,10,4,0,0,7);ctx.fill();}
- // door paths
- for(const b of Object.values(TOWN_BUILDINGS))dirt(b.door[0]-24,b.row==="top"?340:490,48,64);
+ // door paths — top row only; bottom-row stubs under the bench and
+ // beside the stall deleted, back to grass (nick Dec 19)
+ for(const b of Object.values(TOWN_BUILDINGS))if(b.row==="top")dirt(b.door[0]-24,340,48,64);
  // dense treeline horizon + side trees (mockup)
  for(let x=-16;x<W+30;x+=46)gbaTree(x,198,0.92);
  for(const[x,y,s]of[[18,330,1],[402,330,1],[14,560,1.05],[406,560,1.05],[20,730,1],[400,736,1]])
