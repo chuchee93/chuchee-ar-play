@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.04";
+const W=420,H=760,VERSION="1.37.05";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -1805,12 +1805,16 @@ const clothOwns=(id,cid)=>(craftState(id).items[cid]||0)>0
 function clothWantOf(id){S.clothWant=S.clothWant||{};
  const w=S.clothWant[id];if(!w)return null;
  if(!clothOwns(id,w.item))return w.item;
- // worn nearly out: replacement crafting may start before it breaks
- if(DURABLE_ITEMS.includes(w.item)&&durabilityOf(id,w.item)<15)return w.item;
+ // plan ahead (nick): from 40% durability, grow cotton / stock
+ // materials so the replacement is ready — prepared, not scrambling.
+ // Once materials are stocked, wait until nearly worn out to craft.
+ if(DURABLE_ITEMS.includes(w.item)&&durabilityOf(id,w.item)<40){
+  if(w.prepDone&&durabilityOf(id,w.item)>15)return null;
+  return w.item;}
  return null;}
 function clothWant(id,item,why){
  if(clothOwns(id,item)&&!(DURABLE_ITEMS.includes(item)
-   &&durabilityOf(id,item)<25))return false;
+   &&durabilityOf(id,item)<40))return false; // plan ahead (nick)
  const cr=craftById(item);if(cr.only&&cr.only!==id)return false;
  S.clothWant=S.clothWant||{};
  if(S.clothWant[id]&&S.clothWant[id].item===item)return false;
@@ -1924,7 +1928,17 @@ function clothAssess(job){
    charSay(who,"Shop bits for my "+cr.name+" 🎀",3.4);return true;}
   charSay(who,"Need shop bits for the "+cr.name+"… later 🎀",3.4);
   clothEndJob();return true;}
- // 5) everything gathered: craft at Pip's stall
+ // 5) plan-ahead pause: replacement materials stocked, but the old
+ // one still has life — craft it when nearly worn out, not early
+ if(DURABLE_ITEMS.includes(item)&&clothOwns(who,item)
+   &&durabilityOf(who,item)>15){
+  S.clothWant=S.clothWant||{};
+  if(S.clothWant[who])S.clothWant[who].prepDone=true;
+  charSay(who,"Materials ready for my next "+cr.name+" — prepared! "+cr.icon+"🧵",3.8);
+  logAct(who,"cloth-prep",MEM_NAMES[who]+" stocked materials ahead for a replacement "
+   +cr.name+" "+cr.icon+" before the old one wears out 🧵☁️",720);
+  save();clothEndJob();return true;}
+ // 6) everything gathered: craft at Pip's stall
  clothGoStall(job,"craft stall");
  charSay(who,"All gathered — crafting my "+cr.name+"! "+cr.icon,3.6);
  return true;}
@@ -1967,8 +1981,8 @@ function clothTick(dt){
   if(amb<52||ALL_IDS.some(id=>coldScore(id)>=3)){
    for(const id of ALL_IDS){
     if(!isConscious(id))continue;
-    const need=(!clothOwns(id,"scarf")||durabilityOf(id,"scarf")<25)?"scarf"
-     :(!clothOwns(id,"mittens")||durabilityOf(id,"mittens")<25)?"mittens":null;
+    const need=(!clothOwns(id,"scarf")||durabilityOf(id,"scarf")<40)?"scarf"
+     :(!clothOwns(id,"mittens")||durabilityOf(id,"mittens")<40)?"mittens":null;
     if(!need)continue;
     if(bodyTempOf(id)>68&&coldScore(id)<3&&amb>=45)continue;
     const cur=clothWantOf(id);
