@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.93";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.94";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -197,7 +197,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.93";
+const W=420,H=760,VERSION="1.36.94";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -10668,7 +10668,7 @@ function foregroundDecor(room){
    for(const nd of FORAGE_NODES.filter(n=>n.room==="town")){
      const label=berryBushLabel(nd);if(furnGone("town",label))continue;
      const[ox,oy]=furnOff("town",label),asset=bushAsset("town",label,season()==="summer"?"gba-berrybush-summer":"gba-berrybush-"+season());
-     add(nd.y+16+oy,()=>{const sw=gbaSway(nd.x+ox,0.7);
+     add(nd.y+16+oy,()=>{const sw=gbaSwayPx(nd.x+ox,0.7);
        ctx.fillStyle="#00000026";ctx.beginPath();ctx.ellipse(nd.x+ox,nd.y+14+oy,28,7,0,0,7);ctx.fill();
        gbaAsset(asset,nd.x+ox,nd.y+16+oy,66,0.5);
        if(forageRipe(nd)){ctx.font="12px serif";ctx.fillText("🫐",nd.x+ox+sw,nd.y-16+oy);}});}
@@ -11018,10 +11018,10 @@ function updateCamera(){
    50+: trunk/bark starts LEANING and returning
    (lean -> default -> lean), canopy aggressive.
    80+: trunk bends over more, canopy very aggressive.
-   Anti-rubber (nick): canopy is a RIGID piece — plain
-   translation plus a tiny rotation (<=1.5 deg), never
-   stretched, skewed or sheared; trunk lean is a rigid
-   rotation about the base, capped at 10 deg. Amplitude
+   Anti-rubber (nick): the tree bends AS A WHOLE — one
+   smooth displacement gradient, 0 at ground to max at
+   top, no canopy/trunk seam or sliding (Dec 19 fix).
+   Lean capped at 10 deg. Amplitude
    capped at 16px, speed at 3.4x. Bare winter trees have
    no canopy sway but their trunk still leans at 50+.
    Phase integrated over time: wind changes never jump.
@@ -11042,11 +11042,12 @@ function leanMaxDeg(w){if(w<50)return 0;
   [b,ba]=LEAN_PTS[i];if(w<=b)return aa+(ba-aa)*(w-a)/(b-a);}
  return 10;}
 function gbaSway(x,amp=1){const w=WX.wind||0,t=performance.now();
- if(w<10){swayLast=t;return 0;}
+ if(w<10){swayLast=t;return[0,0];}
  const[base,speed]=swayAmpSpeed(w),
   dt=Math.min(100,t-swayLast);swayLast=t;
  swayPhase+=dt/620*speed;
- return Math.sin(swayPhase+x*0.045)*base*amp;}
+ return[base*amp,swayPhase+x*0.045];}
+function gbaSwayPx(x,amp=1){const[a,p]=gbaSway(x,amp);return Math.sin(p)*a;}
 /* trunk lean angle (rad): oscillates default(0) -> lean ->
    default, slower than the canopy; 0 below 50 mph */
 function gbaLean(x){const w=WX.wind||0;if(w<50)return 0;
@@ -11058,27 +11059,37 @@ function gbaAsset(name,cx,baseY,w,sway=0){const im=IMG[name];if(!im)return false
  const bare=/tree-winter/.test(name),
   foliaged=/tree|pine|bush/.test(name);
  if(!sway||!foliaged){ctx.drawImage(im,cx-w/2,baseY-h,w,h);return true;}
- let sw=bare?0:gbaSway(cx,sway);const lean=gbaLean(cx);
- /* 50+: canopy rides downwind of the lean, oscillating
-    around it instead of crossing the trunk (anti-wacky) */
- if(lean)sw=sw*0.65+lean*57.3*1.2;
- if(!sw&&!lean){ctx.drawImage(im,cx-w/2,baseY-h,w,h);return true;}
- /* two rigid pieces with a foliage overlap: trunk/base
-    piece (rotates only for 50+ lean, about the base) and
-    canopy/foliage piece (rigid translation + <=1.5deg
-    rotation). No stretch, skew or shear anywhere. */
- const bush=/bush/.test(name),pine=/pine/.test(name),
-  canFrac=bare?0:bush?0.88:pine?0.82:0.68,
-  trkTop=bare?0:bush?0.75:pine?0.70:0.55,
-  iw=im.naturalWidth,ih=im.naturalHeight;
- ctx.save();ctx.translate(cx,baseY);ctx.rotate(lean);
- ctx.drawImage(im,0,ih*trkTop,iw,ih*(1-trkTop),
-  -w/2,-h*(1-trkTop),w,h*(1-trkTop));ctx.restore();
- if(canFrac){const py=baseY-h*(1-canFrac);
-  ctx.save();ctx.translate(cx+sw,py);
-  ctx.rotate(Math.max(-0.026,Math.min(0.026,sw*0.0022)));
-  ctx.drawImage(im,0,0,iw,ih*canFrac,-w/2,-h*canFrac,
-   w,h*canFrac);ctx.restore();}
+ const[amp,ph]=bare?[0,0]:gbaSway(cx,sway),lean=gbaLean(cx);
+ if(!amp&&!lean){ctx.drawImage(im,cx-w/2,baseY-h,w,h);return true;}
+ /* WHOLE-TREE WHIP (nick Dec 19): moves all together as
+    one piece, foliage BLOWING not sliding. Thin strips,
+    each offset by a smooth profile: wood (lower trunk)
+    does not move at all below the 50 mph lean threshold
+    (profile is exactly 0 under f=0.25), then displacement
+    grows continuously through the join to the top — no
+    seam. A traveling wave runs up through the canopy
+    (phase lag grows with height, leaf layers lag behind
+    each other) plus a faster small ripple inside the
+    foliage, so it whips/ripples like real leaves. Bushes
+    same, lower profile. 50+ lean adds a whole-tree
+    f^1.35 component (lean -> default -> lean), 80+ bends
+    further. Rigid strips, capped amps: never rubber. */
+ const bush=/bush/.test(name),
+  iw=im.naturalWidth,ih=im.naturalHeight,
+  leanPx=Math.tan(lean)*h,
+  lo=bush?0.08:0.25, /* wood starts here */
+  strip=3,n=Math.ceil(h/strip);
+ for(let i=0;i<n;i++){
+  const y0=i*strip,y1=Math.min(h,y0+strip+1),
+   f=1-((y0+y1)/2)/h, /* 0 base, 1 top */
+   u=Math.max(0,Math.min(1,(f-lo)/(1-lo))),
+   prof=u*u*(3-2*u), /* smoothstep, 0 in the wood */
+   mask=Math.max(0,Math.min(1,(f-(bush?0.15:0.38))/0.4)),
+   dx=amp*Math.pow(prof,1.35)*Math.sin(ph-f*1.9)
+     +amp*0.38*mask*prof*Math.sin(ph*2.7-f*7.5)
+     +leanPx*Math.pow(f,1.35),
+   sy=ih*(y0/h),sh=ih*((y1-y0)/h);
+  ctx.drawImage(im,0,sy,iw,sh,cx-w/2+dx,baseY-h+y0,w,y1-y0);}
  return true;}
 function gbaPattern(name,x,y,w,h,scale=0.5){const im=IMG[name];if(!im)return false;
  ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
@@ -11140,7 +11151,7 @@ function gbaGround(paths=[],treelineGap=null){const sea=season();
   if(viewRoom==="northwood"&&((gy>382&&gy<494)||(gx>172&&gx<248)))continue;
   if(viewRoom==="greenhaven"&&gx>164&&gx<256)continue; // nor on Greenhaven's north road
   if(viewRoom==="park"&&gx>172&&gx<248)continue; // nor on the gazebo north path
-  ctx.font="11px serif";ctx.fillText(["🌼","🌸","🌷","🌻"][i%4],gx+gbaSway(gx+i,0.7),gy);}}
+  ctx.font="11px serif";ctx.fillText(["🌼","🌸","🌷","🌻"][i%4],gx+gbaSwayPx(gx+i,0.7),gy);}}
 /* Worn tire tracks along the Greenhaven truck route (nick Dec 19,
    red-line vision): ONE continuous pair of ruts, truck-width apart,
    coming north up Library Row's central road, curving west at the
@@ -11252,7 +11263,7 @@ function drawGBATown(){drawSky("town");
    ctx.fillText("✉️",36+mx,680+my);});}
  // flowers sway dense
  if(sea!=="winter")for(let i=0;i<70;i++){const gx=8+srand(i*5+3)*404,gy=210+srand(i*7+9)*530;
-   if(gy>386&&gy<490)continue;const sw=gbaSway(gx+i,0.7);
+   if(gy>386&&gy<490)continue;const sw=gbaSwayPx(gx+i,0.7);
    ctx.font="11px serif";ctx.fillText(["🌼","🌸","🌷","🌻"][i%4],gx+sw,gy);}
 }
 function drawRoute1(){drawSky("route1");
