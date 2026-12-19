@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.27";
+const W=420,H=760,VERSION="1.37.28";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -865,6 +865,7 @@ function craftFree(id){
  if(typeof isSick==="function"&&isSick(id))return false; // sick: rest
  if(!isConscious(id)||onDuty(id)||urgentNeed(id))return false;
  const a=actorOf(id);if(!a||a.travel||a.path.length||a.tvReserved)return false;
+ if(a.warmTrip)return false; // warming up: nothing reassigns them (nick Dec 19)
  if(a.room==="ar"||a.couchUntil>now()||a.activityUntil>now())return false;
  if(id==="chu")return !chu.pose&&!chu.fishing&&now()>=chu.busyUntil;
  return !(a.cookUntil>now())&&!(a.eatUntil>now())&&!(a.bathUntil>now())
@@ -1045,16 +1046,61 @@ function noteFreeze(id,room){const m=coldMem(id);
 const coldScore=id=>{const m=coldMem(id);
  return (m.today||0)*2+Math.min(3,m.freezes)
   +(bodyTempOf(id)<=63?2:bodyTempOf(id)<=66?1:0);};
+/* Campfire NEVER over any water source, period (nick Dec 19):
+   lake, park pond (movable/rotatable), town pond, garden pond,
+   birdbaths, Route 1 stream — placement rejects every one with
+   margin, and a lit fire found over water is put out. */
+function waterRects(room){
+ const rects=[];
+ try{for(const c of (ROOMS[room]&&ROOMS[room].colliders)||[])
+  if(/pond|lake|stream/.test(c[4]||""))rects.push([c[0],c[1],c[2],c[3]]);}catch(e){}
+ const off=label=>{try{return typeof furnOff==="function"
+  ?furnOff(room,label):[0,0];}catch(e){return[0,0];}};
+ const gone=label=>{try{return typeof furnGone==="function"
+  &&furnGone(room,label);}catch(e){return false;}};
+ if(room==="town"&&!gone("pond")){const[ox,oy]=off("pond");
+  rects.push([235+ox,669+oy,154,87]);}
+ if(room==="park"&&!gone("pond")){const[ox,oy]=off("pond");
+  let dir=0;try{dir=typeof furnDir==="function"?furnDir(room,"pond"):0;}catch(e){}
+  const w=dir%2?68:112,h=dir%2?112:68;
+  rects.push([335-w/2+ox,635-h/2+oy,w,h]);}
+ if(room==="garden"){rects.push([14,664,104,62]); // garden pond
+  rects.push([322,640,64,84]);} // birdbath
+ if(/-grow$/.test(room))rects.push([318,646,62,78]); // backyard birdbath
+ if(room==="lakeside")rects.push([168,380,84,240]); // pier deck = over the lake
+ return rects;}
+function campfireOverWater(room,x,y,pad=36){
+ for(const r of waterRects(room)){
+  const dx=Math.max(r[0]-x,0,x-(r[0]+r[2])),
+   dy=Math.max(r[1]-y,0,y-(r[1]+r[3]));
+  if(Math.hypot(dx,dy)<pad)return true;}
+ return false;}
 function campfireSpotClear(room,x,y){
  const cols=(ROOMS[room]&&ROOMS[room].colliders)||[];
  if(x<62||x>358||y<320||y>712)return false;
+ if(campfireOverWater(room,x,y,40))return false; // never over water
  for(const c of cols){const dx=Math.max(c[0]-x,0,x-(c[0]+c[2])),
    dy=Math.max(c[1]-y,0,y-(c[1]+c[3]));
   if(Math.hypot(dx,dy)<48)return false;} // not too close to anything
  for(let i=0;i<6;i++){const a=i/6*Math.PI*2,rx=x+Math.cos(a)*62,ry=y+Math.sin(a)*38+16;
+  if(campfireOverWater(room,rx,ry,10))return false; // ring not in water
   for(const c of cols)if(rx>c[0]-8&&rx<c[0]+c[2]+8&&ry>c[1]-8&&ry<c[1]+c[3]+8)
    return false;} // gather ring clear too
  return true;}
+/* Campfire heat: 3 circular layers, heat decreasing outward
+   (nick Dec 19). Inner <=55px feels >=88F, middle <=105px
+   feels >=80F, outer <=165px feels >=72F (neutral: bodyTemp
+   holds/recovers to normal, e.g. a fisher by their spot). */
+const CAMPFIRE_HEAT=[[55,88],[105,80],[165,72]];
+function campfireHeatLayer(a){
+ if(!a||!campfireLit()||a.room!==S.campfire.room)return 0;
+ const d=Math.hypot(a.x-S.campfire.x,a.y-S.campfire.y);
+ for(let i=0;i<CAMPFIRE_HEAT.length;i++)
+  if(d<=CAMPFIRE_HEAT[i][0])return CAMPFIRE_HEAT.length-i;
+ return 0;}
+function campfireHeatFeels(a){
+ const layer=campfireHeatLayer(a);
+ return layer?CAMPFIRE_HEAT[CAMPFIRE_HEAT.length-layer][1]:null;}
 const CAMP_ROOM_POS={garden:[0,1],park:[1,1],southpark:[1,2],town:[0,0],
  easttown:[1,0],libraryrow:[2,0],route1:[0,2],route3:[2,-1],
  lakeside:[2,-2],northwood:[1,-1],greenhouse:[0,2]};
@@ -1065,7 +1111,7 @@ function truckRouteBlocked(room,x,y){
  if(room==="libraryrow"&&(x>140&&x<280||(y>370&&y<480)))return true;
  if(room==="easttown"&&(y>370&&y<480||(x>200&&x<365&&y>540)))return true;
  return false;}
-function pickCampfireSpot(){
+function pickCampfireSpot(preferRoom){
  // strategic (nick): near where cold villagers actually work/froze,
  // so warming up doesn't mean leaving the workflow. Anywhere on
  // grass or paths, not overlapping objects, off the truck route.
@@ -1088,35 +1134,43 @@ function pickCampfireSpot(){
  const onPath=(r,x,y)=>(x>165&&x<255&&y>330)
   ||(["town","easttown","libraryrow"].includes(r)&&y>390&&y<510);
  for(const[r,x,y]of ok){let score=Math.random()*0.3;
+  if(preferRoom&&r!==preferRoom)score+=40; // freezing villager: own area first (nick Dec 19)
   if(onPath(r,x,y))score+=r==="town"?0.15:1.2; // grass first; town path ok
   for(const an of anchors){score+=dist(r,an.room)*an.w*2;
    if(an.room===r&&an.x!=null)score+=Math.hypot(x-an.x,y-an.y)/220;}
   if(score<bestScore){bestScore=score;best={room:r,x,y};}}
  return best;}
 const campfireLit=()=>!!(S.campfire&&now()<S.campfire.until);
-function nearCampfire(a){return !!(a&&campfireLit()&&a.room===S.campfire.room
- &&Math.hypot(a.x-S.campfire.x,a.y-S.campfire.y)<105);}
-function campfireRingSpot(id){
- const cf=S.campfire,i=Math.max(0,ALL_IDS.indexOf(id));
- const a=(i/ALL_IDS.length)*Math.PI*2+0.5;
- return[clamp(cf.x+Math.cos(a)*62,36,384),clamp(cf.y+Math.sin(a)*38+20,300,726)];}
+function nearCampfire(a){return campfireHeatLayer(a)>=1;} // any heat layer
+function campfireRingSpot(id,cf=S.campfire){
+ const i=Math.max(0,ALL_IDS.indexOf(id));
+ for(let k=0;k<8;k++){ // ring spot never in water either
+  const a=((i+k)/ALL_IDS.length)*Math.PI*2+0.5;
+  const pt=[clamp(cf.x+Math.cos(a)*62,36,384),
+   clamp(cf.y+Math.sin(a)*38+20,300,726)];
+  if(!campfireOverWater(cf.room,pt[0],pt[1],10))return pt;}
+ return[clamp(cf.x,36,384),clamp(cf.y+58,300,726)];}
 const CAMPFIRE_LINES=["So cozy… 🔥","Marshmallow time! 🍡","Cocoa by the fire ☕🔥",
  "The crackle is my favorite sound ✨","Warm toes, happy heart 💙",
  "Best seat in Pawhaven 🔥","Who wants a toasted marshmallow? 🍡"];
 let campfireNextAt=now()+rnd(1,3)*60e3,campfireChatAt=0;
-function startCampfireBuild(id){
- const spot=pickCampfireSpot();if(!spot)return false;
+function startCampfireBuild(id,forcedSpot){
+ const spot=forcedSpot||pickCampfireSpot();if(!spot)return false;
  const a=actorOf(id);if(!a)return false;
  const go=()=>{craftReserve(id,20);
   craftGo(id,spot.room,[spot.x,spot.y+38],"building a campfire");
   a.campfireBuild={room:spot.room,x:spot.x,y:spot.y,startedAt:now()};
   charSay(id,"I keep freezing out here — campfire, right by where we work! 🔥🪵",3.8);};
- if((craftState(id).mat.wood||0)>=3){go();return true;}
+ if((craftState(id).mat.wood||0)>=3){go();return spot;}
  // real wood first: chop in Northwood, then build with it
  return startWoodTrip(id,3,got=>{
   if((craftState(id).mat.wood||0)>=3&&!campfireLit())go();
   else charSay(id,"Not quite enough wood for a fire… 🪵",3.4);});}
 function campfireTick(dt){
+ if(campfireLit()&&campfireOverWater(S.campfire.room,
+   S.campfire.x,S.campfire.y,36)){
+  // never over water, period (nick): an old/moved-pond fire goes out
+  S.campfire=null;save();}
  // builder arrived -> consume wood, light it, invite everyone
  for(const id of ALL_IDS){const a=actorOf(id);if(!a||!a.campfireBuild)continue;
   const b=a.campfireBuild;
@@ -1389,7 +1443,8 @@ function tempTarget(id){
   if(a.chopping||a.digging)feels+=6;
   if(inShade(a))feels-=6; // tree shade
   if(a.coffeeUntil>now())feels+=4; // hot drink in paws
-  if(nearCampfire(a))feels=Math.max(feels,84); // campfire warmth
+  {const hf=campfireHeatFeels(a); // 3 heat layers, decreasing outward
+   if(hf!=null)feels=Math.max(feels,hf);}
  }else{
   return 72; // interiors are temperature-controlled perfect (nick
              // Dec 19): comfort always recovers to comfy indoors
@@ -1398,6 +1453,228 @@ function tempTarget(id){
  if(isOutdoorRoom(a.room)&&coldExposureOf(id)>=coldTolerance(id))tgt-=4; // chilled through
  if(isOutdoorRoom(a.room)&&heatExposureOf(id)>=heatTolerance(id))tgt+=4; // overheated
  return tgt;}
+/* Cold interrupt (nick Dec 19): at bodyTemp <=65 a villager does
+   NOT sit there freezing — whatever they are doing outdoors
+   (bench reading, fishing, crafting, band, kite, digging, duty
+   travel…) stops. Check the immediate area for a lit campfire
+   and go warm at it; else build one right there if they have
+   the wood; else go home. Stay warming until back to normal
+   (>=70F) so they don't cycle freeze->sick. The old check
+   required craftFree(), which bench-reading (pose+busy+
+   activityUntil) always fails — Chu at 60F never even qualified,
+   and only one villager was picked every 3-6 minutes. */
+const WARM_NORMAL=70;
+function roomAdjacent(a,b){
+ if(a===b)return true;
+ try{return !!(typeof WORLD_GRAPH!=="undefined"
+  &&WORLD_GRAPH[a]&&WORLD_GRAPH[a].includes(b));}catch(e){return false;}}
+function interruptForWarmth(id){
+ const a=actorOf(id);if(!a)return;
+ try{if(a.fishing&&typeof endFishing==="function")endFishing(id);}catch(e){}
+ try{if(typeof clearCouch==="function")clearCouch(id);}catch(e){}
+ a.readUntil=0;a.couchUntil=0;a.couchKind=null;a.couchPartner=null;
+ a.eatUntil=0;a.cookUntil=0;a.brushUntil=0;a.activityUntil=0;
+ a.seatRoom=null;a.seatLabel=null;a.seatBase=null;a.seatFurn=null;
+ a.craftPose=null;a.kiteFly=false;a.digging=null;a.swim=null;
+ a.eventSprite=null;a.cakeFrame=null;a.partyUntil=0;a.snowUntil=0;
+ a.heldFood=null;a.fridgeBusy=false;a.tvReserved=false;
+ if(!a.campfireBuild){a.chopping=null;a.woodTrip=null;}
+ if(kiteFly&&kiteFly.who===id)kiteFly=null;
+ if(craftJob&&craftJob.who===id){
+  if(craftJob.pipHelps&&id!=="pip")craftRelease("pip");craftJob=null;}
+ if(comMeal&&comMeal.ids.includes(id)){
+  comMeal.ids=comMeal.ids.filter(x=>x!==id);
+  if(!comMeal.ids.length)comMeal=null;}
+ try{if(typeof clothJob!=="undefined"&&clothJob&&clothJob.who===id)
+  clothEndJob();}catch(e){}
+ try{if(typeof bandPerf!=="undefined"&&bandPerf
+   &&(bandPerf.performers.includes(id)||bandPerf.audience.includes(id))){
+  if(bandPerf.audience.includes(id)&&!bandPerf.performers.includes(id))
+   bandPerf.audience=bandPerf.audience.filter(x=>x!==id);
+  else{for(const pid of bandPerf.performers){const pa=actorOf(pid);
+    if(pid==="chu"){if(chu.pose==="band"||chu.pose==="bandfinale")chu.pose=null;
+     chu.busyUntil=0;}
+    else if(pa)pa.bandFrame=null;}
+   bandPerf=null;}}}catch(e){}
+ try{if(typeof storyNight!=="undefined"&&storyNight){
+  if(storyNight.teller===id&&typeof storyCancel==="function")
+   storyCancel("the teller was freezing");
+  else if(storyNight&&storyNight.listeners.includes(id))
+   storyNight.listeners=storyNight.listeners.filter(x=>x!==id);}}catch(e){}
+ try{if(typeof snowFight!=="undefined"&&snowFight
+   &&(snowFight.a===id||snowFight.b===id))snowFight=null;}catch(e){}
+ if(id==="chu"){chu.pose=null;chu.busyUntil=0;}
+ else{a.anim=null;a.animUntil=0;a.bandFrame=null;}}
+/* Fisher intelligence (nick Dec 19): a cold fisher builds the
+   campfire close by their fishing spot — on land, never over
+   water — then goes right back to fishing inside its heat
+   layers and can fish on without freezing or stopping. Same
+   idea near any workflow: fire by the work, not away from it. */
+function pickFisherFireSpot(room,sx,sy){
+ const cols=(ROOMS[room]&&ROOMS[room].colliders)||[];
+ let best=null,bestScore=1e9;
+ for(let x=45;x<=375;x+=10)for(let y=240;y<=725;y+=10){
+  const d=Math.hypot(x-sx,y-sy);
+  if(d<45||d>160)continue; // inside heat range of the spot
+  if(campfireOverWater(room,x,y,36))continue; // never over water
+  if(truckRouteBlocked(room,x,y))continue;
+  let clear=true;
+  for(const c of cols){const dx=Math.max(c[0]-x,0,x-(c[0]+c[2])),
+    dy=Math.max(c[1]-y,0,y-(c[1]+c[3]));
+   if(Math.hypot(dx,dy)<16){clear=false;break;}}
+  if(!clear)continue;
+  // prefer middle layer (55-105) at a cozy 70-95px from the spot
+  let score=Math.abs(d-82)+(d>105?60:0)+(d<=55?25:0);
+  if(score<bestScore){bestScore=score;best={room,x,y};}}
+ return best;}
+function buildFireForFishing(id,spot,partner,earn){
+ const a=actorOf(id);if(!a)return false;
+ const room=spot[4]||"park";
+ const amb=WX.temp!=null?WX.temp:72,h=etParts().hour;
+ if(campfireLit()||amb>=52||h<8||h>=21||isRaining()||isStorm()
+   ||isBedtime()||isWindDown())return false;
+ if((craftState(id).mat.wood||0)<3)return false; // no wood: home instead
+ if(ALL_IDS.some(g=>actorOf(g)&&actorOf(g).campfireBuild))return false;
+ const fireSpot=pickFisherFireSpot(room,spot[0],spot[1]);
+ if(!fireSpot)return false;
+ interruptForWarmth(id); // rod down briefly, bait refunded, session saved
+ a.fishResume={spot,partner:partner||null,earn:!!earn};
+ craftReserve(id,20);
+ if(!startCampfireBuild(id,fireSpot)){a.fishResume=null;return false;}
+ a.warmTrip={kind:"fish-build",until:now()+25*60e3};
+ charSay(id,"Cold out here — campfire by my fishing spot, then back to it! 🥶🔥🎣",3.8);
+ logAct(id,"warm-up",MEM_NAMES[id]+" built a campfire close by their fishing spot so they could keep fishing warm 🔥🎣",720);
+ return true;}
+function goWarm(id,forceNote){
+ const a=actorOf(id);if(!a||!isConscious(id))return false;
+ a.warmRetryAt=now()+20e3; // no dialogue spam if a path is blocked
+ const t=bodyTempOf(id);
+ if(t<=63||forceNote)noteFreeze(id,a.room); // remembered freeze episode
+ if(a.campfireBuild){ // already building the fire: that IS warming
+  a.warmTrip={kind:a.fishResume?"fish-build":"build",
+   until:now()+25*60e3};return true;}
+ if(a.fishing){ // fisher: fire by the spot / spot by the fire, keep fishing
+  const f=a.fishing,spot=f.spot;
+  if(campfireLit()&&roomAdjacent(a.room,S.campfire.room)
+    &&typeof freeFishSpots==="function"
+    &&typeof startFishing==="function"){
+   const warmSpot=freeFishSpots().find(sp=>(sp[4]||"park")===S.campfire.room
+    &&Math.hypot(sp[0]-S.campfire.x,sp[1]-S.campfire.y)<=150);
+   if(warmSpot){const partner=f.partner,earn=f.mode==="earn";
+    interruptForWarmth(id);
+    charSay(id,"Brr — moving to a spot by the campfire to fish warm! 🥶🔥🎣",3.6);
+    startFishing(id,warmSpot,partner,{earn,resume:true});
+    return true;}}
+  if(buildFireForFishing(id,spot,f.partner,f.mode==="earn"))return true;}
+ interruptForWarmth(id);
+ const amb=WX.temp!=null?WX.temp:72,h=etParts().hour;
+ const nightOrStorm=isBedtime()||isWindDown()||isStorm()||isHurricane();
+ const fireNear=campfireLit()&&roomAdjacent(a.room,S.campfire.room);
+ const builderId=ALL_IDS.find(g=>g!==id&&actorOf(g)&&actorOf(g).campfireBuild
+  &&roomAdjacent(a.room,actorOf(g).campfireBuild.room)
+  &&(craftState(g).mat.wood||0)>=3);
+ craftReserve(id,20); // hold them: nothing else reassigns while warming
+ if(fireNear&&!nightOrStorm){
+  a.warmTrip={kind:"campfire",until:now()+25*60e3};
+  a.coffeeUntil=now()+10*60e3;
+  const d=a.room===S.campfire.room
+   ?Math.hypot(a.x-S.campfire.x,a.y-S.campfire.y):1e9;
+  if(d<78){a.travel=null;a.path=[];a.face="back";}
+  else craftGo(id,S.campfire.room,campfireRingSpot(id),
+   "warming up at the campfire");
+  charSay(id,pick(["Brr… to the campfire! 🔥","Cold paws — campfire time! 🥶🔥",
+   "Too cold to sit here — warming up! 🥶🔥"]),3.4);
+  logAct(id,"warm-up",MEM_NAMES[id]+" felt cold ("+Math.round(t)
+   +"°F), stopped what they were doing and warmed up at the campfire 🔥",720);
+  return true;}
+ if(builderId&&!nightOrStorm){
+  const b=actorOf(builderId).campfireBuild;
+  a.warmTrip={kind:"pending",until:now()+25*60e3};
+  craftGo(id,b.room,campfireRingSpot(id,b),"gathering at the campfire");
+  charSay(id,"Brr… "+MEM_NAMES[builderId]+"'s fire can't come soon enough! 🥶🔥",3.4);
+  logAct(id,"warm-up",MEM_NAMES[id]+" felt cold ("+Math.round(t)
+   +"°F) and gathered where "+MEM_NAMES[builderId]+" was building a campfire 🔥",720);
+  return true;}
+ if(!campfireLit()&&!nightOrStorm&&amb<52&&h>=8&&h<21
+   &&!isRaining()&&(craftState(id).mat.wood||0)>=3
+   &&!ALL_IDS.some(g=>actorOf(g)&&actorOf(g).campfireBuild)){
+  const spot=pickCampfireSpot(a.room);
+  if(spot&&roomAdjacent(a.room,spot.room)
+    &&startCampfireBuild(id,spot)){
+   a.warmTrip={kind:"build",until:now()+25*60e3};
+   logAct(id,"warm-up",MEM_NAMES[id]+" felt cold ("+Math.round(t)
+    +"°F) and built a campfire right there to warm up 🔥🪵",720);
+   return true;}}
+ a.warmTrip={kind:"home",until:now()+25*60e3};
+ a.coffeeUntil=now()+10*60e3;
+ craftGo(id,homeRoomOf(id),[210,470],"warming up by the fireplace");
+ charSay(id,pick(["Brr… fireplace and cocoa time 🥶☕",
+  "So cold — warming up inside! 🔥","Cold paws! Hot drink, please ☕",
+  "Too cold out here — heading in to warm up! 🥶🏠"]),3.4);
+ logAct(id,"warm-up",MEM_NAMES[id]+" felt cold ("+Math.round(t)
+  +"°F), stopped what they were doing and went home to warm up 🔥☕",720);
+ return true;}
+let coldWarmT=99;
+function coldWarmTick(dt){
+ coldWarmT+=dt;if(coldWarmT<1.2)return;coldWarmT=0;
+ for(const id of ALL_IDS){
+  const a=actorOf(id);if(!a||!isConscious(id))continue;
+  const t=bodyTempOf(id);
+  if(a.warmTrip){
+   const w=a.warmTrip;
+   const warmSpot=nearCampfire(a)||!isOutdoorRoom(a.room);
+   if(t>=WARM_NORMAL&&warmSpot){ // back to normal: release
+    a.warmTrip=null;craftRelease(id);continue;}
+   if(now()>w.until){a.warmTrip=null; // stale: re-decide below
+    if(t<=65&&isOutdoorRoom(a.room))goWarm(id);continue;}
+   // stay held while warming: reserve never lapses mid-warm
+   a.activityUntil=Math.max(a.activityUntil||0,now()+3*60e3);
+   if(id==="chu")chu.busyUntil=Math.max(chu.busyUntil||0,now()+3*60e3);
+   else a.visitUntil=Math.max(a.visitUntil||0,now()+3*60e3);
+   if(w.kind==="swim-exit"){
+    if(!a.swim){a.warmTrip=null;if(t<=65)goWarm(id);}
+    continue;}
+   if(w.kind==="pending"&&campfireLit()){
+    w.kind="campfire";a.coffeeUntil=now()+10*60e3;
+    if(!nearCampfire(a)&&!a.travel)
+     craftGo(id,S.campfire.room,campfireRingSpot(id),
+      "warming up at the campfire");
+    continue;}
+   if((w.kind==="campfire"||w.kind==="pending")&&!campfireLit()
+     &&!ALL_IDS.some(g=>actorOf(g)&&actorOf(g).campfireBuild)
+     &&t<=65&&isOutdoorRoom(a.room)){
+    a.warmTrip=null;goWarm(id);continue;} // fire died: build/home
+   if(w.kind==="fish-build"&&campfireLit()){
+    const r=a.fishResume;a.warmTrip=null;a.fishResume=null;
+    if(r&&typeof startFishing==="function"){
+     charSay(id,"Fire's lit — back to fishing, warm this time! 🔥🎣",3.6);
+     startFishing(id,r.spot,r.partner,{earn:r.earn,resume:true});}
+    continue;}
+   if((w.kind==="build"||w.kind==="fish-build")&&a.campfireBuild
+     &&now()-a.campfireBuild.startedAt>3*60e3&&!campfireLit()){
+    a.campfireBuild=null;a.fishResume=null;a.warmTrip=null;
+    if(t<=65&&isOutdoorRoom(a.room))goWarm(id);continue;}
+   if(w.kind==="build"&&campfireLit())w.kind="campfire";
+   if(w.kind==="build"&&!a.campfireBuild&&!campfireLit()
+     &&t<=65&&isOutdoorRoom(a.room)&&now()>(a.warmRetryAt||0)){
+    a.warmTrip=null;goWarm(id);continue;} // build fell through: home
+   if(t<=65&&isOutdoorRoom(a.room)&&!a.travel
+     &&w.kind!=="build"&&!nearCampfire(a)
+     &&now()>(a.warmRetryAt||0)){
+    // something pulled them off the warming trip: re-decide
+    a.warmTrip=null;goWarm(id);}
+   continue;}
+  if(t>65||!isOutdoorRoom(a.room))continue;
+  // already inside the fire's heat and warming in place: middle/
+  // inner layer anyone, outer layer a fisher by their spot
+  if(campfireHeatLayer(a)>=2)continue;
+  if(campfireHeatLayer(a)>=1&&a.fishing)continue;
+  if(a.swim&&(a.swim.phase==="in"||a.swim.phase==="out")){
+   a.swim.phase="out";a.swim.target=[210,628]; // get out, then warm
+   a.warmTrip={kind:"swim-exit",until:now()+5*60e3};
+   charSay(id,"Brr — out of the water, warming up! 🥶🌊",3.4);
+   continue;}
+  goWarm(id);}} // every cold villager, every check — not one per few minutes
 let tempActAt=now()+rnd(2,4)*60e3;
 function bodyTempTick(dt){
  for(const id of ALL_IDS){
@@ -1434,19 +1711,16 @@ function bodyTempTick(dt){
   if(a&&a.room===viewRoom&&isConscious(id)&&Math.random()<dt*0.25){
    if(n.bodyTemp>=86)particles.push({x:a.x+rnd(-14,14),y:a.y-78,vy:-14,vx:rnd(-6,6),life:1.1,emoji:"💦",room:a.room});
    else if(n.bodyTemp<=61)particles.push({x:a.x+rnd(-14,14),y:a.y-78,vy:-10,vx:rnd(-4,4),life:1.1,emoji:"🥶",room:a.room});}}
- const chilled=ALL_IDS.filter(id=>isConscious(id)&&craftFree(id)
-  &&!actorOf(id).swim&&isOutdoorRoom(actorOf(id).room)
+ coldWarmTick(dt); // <=65F: interrupt anything, fire/build/home (nick)
+ const chilled=ALL_IDS.filter(id=>isConscious(id)
+  &&!actorOf(id).warmTrip&&!actorOf(id).swim
+  &&isOutdoorRoom(actorOf(id).room)
   &&coldExposureOf(id)>=coldTolerance(id));
- if(chilled.length&&!isBedtime()&&!isWindDown()){
-  const id=chilled[0],a=actorOf(id);
-  noteFreeze(id,a.room); // remembered: had to stop work, go warm up
-  craftReserve(id,12);
-  craftGo(id,homeRoomOf(id),[210,470],"warming up by the fireplace");
-  a.coffeeUntil=now()+10*60e3;
-  charSay(id,"I've been out in the cold too long — fireplace time! 🥶🔥",3.6);
-  logAct(id,"cold-exposure",MEM_NAMES[id]+" was out in the cold too long and went in to warm up 🥶🔥",720);
-  return;}
+ // exposure tolerance spent even if bodyTemp held above 65:
+ // same interrupt, same fire/build/home choice, all of them
+ for(const id of chilled)goWarm(id,true);
  const overheated=ALL_IDS.filter(id=>isConscious(id)&&craftFree(id)
+  &&!actorOf(id).warmTrip
   &&!actorOf(id).swim&&isOutdoorRoom(actorOf(id).room)
   &&heatExposureOf(id)>=heatTolerance(id));
  if(overheated.length&&!isBedtime()&&!isWindDown()){
@@ -1462,33 +1736,17 @@ function bodyTempTick(dt){
  if(now()<tempActAt||isBedtime()||isWindDown())return;
  tempActAt=now()+rnd(3,6)*60e3;
  const cand=ALL_IDS.filter(id=>craftFree(id)&&!actorOf(id).swim
-  &&(bodyTempOf(id)<=65||bodyTempOf(id)>=84));
+  &&!actorOf(id).warmTrip&&bodyTempOf(id)>=84);
  if(!cand.length)return;
- const id=cand.sort((x,y)=>bodyTempOf(x)-bodyTempOf(y))[0],
+ const id=cand.sort((x,y)=>bodyTempOf(y)-bodyTempOf(x))[0],
   a=actorOf(id),t=bodyTempOf(id);
- if(t<=65){ // at ~65 head for warmth BEFORE freezing at 63 (nick)
-  const amb=WX.temp!=null?WX.temp:72,h=etParts().hour;
-  if(!campfireLit()&&amb<52&&h>=8&&h<21&&!isRaining()&&!isStorm()
-    &&isOutdoorRoom(a.room)&&!a.campfireBuild){
-   // no campfire nearby: build one instead of freeze-warm cycling
-   if(startCampfireBuild(id))return;}
-  craftReserve(id,14);
-  if(campfireLit()){craftGo(id,S.campfire.room,campfireRingSpot(id),"warming up at the campfire");
-   a.coffeeUntil=now()+10*60e3;
-   charSay(id,pick(["Brr… to the campfire! 🔥","Cold paws — campfire time! 🥶🔥"]),3.4);
-   logAct(id,"warm-up",MEM_NAMES[id]+" felt cold ("+Math.round(t)+"°F) and warmed up at the campfire 🔥",720);
-  }else{
-  if(t<=63)noteFreeze(id,a.room); // remembered freeze episode
-  craftGo(id,homeRoomOf(id),[210,470],"warming up by the fireplace");
-  a.coffeeUntil=now()+10*60e3;
-  charSay(id,pick(["Brr… fireplace and cocoa time 🥶☕","So cold — warming up inside! 🔥","Cold paws! Hot drink, please ☕"]),3.4);
-  logAct(id,"warm-up",MEM_NAMES[id]+" felt cold ("+Math.round(t)+"°F) and went in to warm up 🔥☕",720);}
- }else{ // seek shade + cold drink (swim stays occasional, own scheduler)
-  craftReserve(id,10);
-  a.shadeUntil=now()+10*60e3;craftGo(id,"park",[210,620],"cooling off in the shade");
-  const n=id==="chu"?S.needs:S.villagers[id];n.bodyTemp=clamp(n.bodyTemp-2,50,94);n.heatExposure=Math.max(0,(n.heatExposure||0)*0.5);
-  charSay(id,pick(["Phew… shade and a cold drink 🥵🧊","Too hot — cooling off under the trees 🌳","Hot hot hot! Cold drink time 🧊"]),3.4);
-  logAct(id,"cool-off",MEM_NAMES[id]+" felt hot ("+Math.round(t)+"°F) and cooled off in the shade 🌳🧊",720);}}
+ // cold (<=65) is handled every check by coldWarmTick above;
+ // this slower tick is heat only: shade + cold drink
+ craftReserve(id,10);
+ a.shadeUntil=now()+10*60e3;craftGo(id,"park",[210,620],"cooling off in the shade");
+ const n=id==="chu"?S.needs:S.villagers[id];n.bodyTemp=clamp(n.bodyTemp-2,50,94);n.heatExposure=Math.max(0,(n.heatExposure||0)*0.5);
+ charSay(id,pick(["Phew… shade and a cold drink 🥵🧊","Too hot — cooling off under the trees 🌳","Hot hot hot! Cold drink time 🧊"]),3.4);
+ logAct(id,"cool-off",MEM_NAMES[id]+" felt hot ("+Math.round(t)+"°F) and cooled off in the shade 🌳🧊",720);}
 function startCraftJob(force,opts={}){
  if(craftJob||tvGame||storyNight||bandPerf||birthdayParty)return false;
  if(isBedtime()||isWindDown())return false;
@@ -4046,6 +4304,10 @@ let fishNextAt=now()+rnd(8,20)*60e3;
 function startFishing(id,spot,partner,opts={}){
  const a=actorOf(id),st=struggleState(id);
  const earn=!!opts.earn||st.score>=45;
+ // cold day: build the campfire by the spot FIRST, then fish
+ // warm inside its heat layers without stopping (nick Dec 19)
+ if(!opts.resume&&typeof buildFireForFishing==="function"
+   &&buildFireForFishing(id,spot,partner,earn))return true;
  const mins=earn?(st.score>=70?rnd(38,50):rnd(30,42)):rnd(14,26);
  a.fishing={until:now()+mins*60e3,nextBite:now()+biteWaitMs(id),
   spot,partner:partner||null,castAt:0,mode:earn?"earn":"casual",
@@ -5653,7 +5915,7 @@ function chuBankTrip(kind){
      {purpose:"home from bank"}),900);},1400);
  },{purpose:"Paw Bank "+kind});
  return true;}
-function npcBankTrip(npc,kind){
+function npcBankTrip(npc,kind,force){
  const st=npcState[npc.id];
  if(npc.id!=="penny"&&!(npc.id==="juniper"&&juniperOnDuty())&&!bizCustomerEntry("bank"))return false; // closed / closing: no entry (staff bank own account)
  if(npc.id==="penny"){ // teller banks her own account at her counter, on duty
@@ -15114,8 +15376,8 @@ function villagerMealTick(dt){
  if(Math.random()<0.45&&!isStorm()){
    const others=NPCS.filter(n=>n.id!==cook.id&&!onDuty(n.id)&&isConscious(n.id)&&!committed(n.id))
      .sort((x,y)=>bondOf(cook.id,y.id)-bondOf(cook.id,x.id));
-   const friend=others[0],fs=npcState[friend.id];
-   if(!fs.travel&&fs.cookUntil<=now()&&fs.eatUntil<=now()){
+   const friend=others[0],fs=friend&&npcState[friend.id];
+   if(fs&&!fs.travel&&fs.cookUntil<=now()&&fs.eatUntil<=now()){
      cookTogether(cook.id,friend.id,friendSub(cook.id,"kitchen"));return;}}
  // walk home through town + their own front door, then cook
  npcGo(cook,friendSub(cook.id,"kitchen"),[220,430],()=>{
@@ -18659,7 +18921,7 @@ function startReading(id){
  const bk=borrowedBook(id);if(!bk||(bk.progress||0)>=100)return false;
  const book=bookById(bk.bookId);if(!book)return false;
  const a=actorOf(id),h=etParts().hour;
- const park=h>=9&&h<19&&!isStorm()&&!isRaining()&&Math.random()<0.35;
+ const park=h>=9&&h<19&&!isStorm()&&!isRaining()&&(WX.temp==null||WX.temp>=50)&&bodyTempOf(id)>65&&Math.random()<0.35; // no bench reading in the cold (nick Dec 19)
  const room=park?"park":id==="chu"?"living":NPCS.find(n=>n.id===id).home;
  const seatLabel=park?"bench seat":"couch seat 1";
  const seatBase=park?[210,588]:COUCH_CENTER;
