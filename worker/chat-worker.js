@@ -304,7 +304,7 @@ async function handleCareGet(req, env, origin) {
 // The town save lives in R2 under chuchee-town/<sha256(key)>.json as an
 // envelope {rev, updatedAt, lastAppSyncAt, checksum, deviceId, saveText}.
 // The key itself is never stored. A heartbeat (cron + opportunistic)
-// advances only safe clockwork — Greenhaven midnight pickup + 6 AM
+// advances only safe clockwork — Greenhaven 1 AM pickup + 6 AM
 // deposit, exactly-once by ledger state — while the app is away.
 // Open app always wins: heartbeat skips towns synced <10 min ago, and
 // a conflicting app push rebases onto the server rev.
@@ -402,11 +402,23 @@ async function handleTown(req, env, origin) {
 function etNowParts(t = Date.now()) {
   const p = {};
   for (const x of new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/New_York", hour: "numeric", month: "numeric",
+    timeZone: "America/New_York", hour: "numeric", minute: "numeric",
+    second: "numeric", month: "numeric",
     day: "numeric", year: "numeric", hour12: false,
   }).formatToParts(new Date(t))) p[x.type] = +x.value;
   p.dayStr = p.year + "-" + p.month + "-" + p.day;
   return p;
+}
+// Most recent 1:00 AM ET instant <= t (the pickup cutoff).
+function etCutoffMs(t = Date.now()) {
+  const p = etNowParts(t);
+  let guess = Date.UTC(p.year, p.month - 1, p.day, 6, 0, 0);
+  for (let i = 0; i < 2; i++) {
+    const q = etNowParts(guess);
+    guess -= (((q.hour % 24) - 1) * 3600 + q.minute * 60 + q.second) * 1000;
+  }
+  if (guess > t) guess -= 864e5;
+  return guess;
 }
 const GH_NAMES = { chu: "Chu", mochi: "Mochi", clover: "Clover", pip: "Pip",
   bramble: "Bramble", penny: "Penny", juniper: "Juniper" };
@@ -431,23 +443,34 @@ function serverEarn(S, who, amount, label, dayStr) {
   }
 }
 // Greenhaven clockwork on a stored save. Same rules as the game:
-// pickup lots with day < today (midnight), pay transit lots due by
-// 6 AM. Lots move stock -> transit -> paid exactly once.
+// Bramwell's 1:00 AM pickup takes lots deposited before the most
+// recent 1 AM ET cutoff (goods left after midnight but before
+// 1 AM ride that night; goods left after 1 AM wait), exactly once
+// per cutoff via lastPickupCutoff — a night already picked up at
+// midnight under the old rules still runs at 1 AM for anything
+// left since, with no double-pay. Pay transit lots due by 6 AM.
 function serverGreenhavenTick(S, t = Date.now()) {
   const p = etNowParts(t), today = p.dayStr, hour = p.hour % 24;
   const g = S.greenhaven;
   if (!g || (!Array.isArray(g.stock) && !Array.isArray(g.transit))) return false;
   g.stock = g.stock || []; g.transit = g.transit || [];
   let changed = false;
-  const ready = g.stock.filter(l => l.day < today);
-  if (ready.length) {
-    g.stock = g.stock.filter(l => l.day >= today);
-    for (const l of ready)
-      g.transit.push({ who: l.who, coins: l.coins, items: l.items, day: l.day, payDay: today });
-    g.lastPickup = today; changed = true;
-    S.log = Array.isArray(S.log) ? S.log : [];
-    S.log.unshift({ t, who: [], msg: "🚚 The Greenhaven truck stopped at the market stall at midnight and loaded " +
-      ready.reduce((s, l) => s + (l.items || 0), 0) + " item(s) for Greenhaven — payment by 6 AM" });
+  const cutoff = etCutoffMs(t);
+  const cutoffDay = etNowParts(cutoff).dayStr;
+  const lotReady = (l) => l.at ? l.at < cutoff
+    : l.day < cutoffDay || (l.day === cutoffDay && t - cutoff < 2 * 3600e3);
+  if (!g.lastPickupCutoff || g.lastPickupCutoff < cutoff) {
+    const ready = g.stock.filter(lotReady);
+    g.lastPickupCutoff = cutoff; changed = true;
+    if (ready.length) {
+      g.stock = g.stock.filter(l => !ready.includes(l));
+      for (const l of ready)
+        g.transit.push({ who: l.who, coins: l.coins, items: l.items, day: l.day, payDay: cutoffDay });
+      g.lastPickup = cutoffDay;
+      S.log = Array.isArray(S.log) ? S.log : [];
+      S.log.unshift({ t, who: [], msg: "🚚 Bramwell stopped at the pickup box at 1 AM and loaded " +
+        ready.reduce((s, l) => s + (l.items || 0), 0) + " item(s) for Greenhaven — payment by 6 AM" });
+    }
   }
   const due = g.transit.filter(l => l.payDay < today || (l.payDay === today && hour >= 6));
   if (due.length) {
@@ -584,7 +607,7 @@ export default {
           "NEVER repeat earlier conversations. Avoid these recent topics: " + (avoidTopics || "none") +
           ". Do not reuse or paraphrase these recent lines: " + (avoidLines || "none") +
           (body.retry ? ". Your last try repeated a line — say something completely different." : "") +
-          " Greenhaven is a real distant town they trade with but can never visit: goods left at the Town Sell Stall are picked up by the Greenhaven truck at about midnight and paid into bank accounts, then wallets, by 6 AM. Mention Greenhaven only in that true way. Never invent other place names, orders, letters, suppliers or deliveries." +
+          " Greenhaven is a real town south down Route 2 where Bramwell the badger driver, Marigold the goat innkeeper, Rocco the raccoon shopkeeper, Hettie the hedgehog market keeper and Otis the otter mechanic live and work; Pawhaven villagers never walk Route 2. Goods left at the Town Sell Stall are picked up by Bramwell in the Greenhaven truck at 1:00 AM and paid into bank accounts, then wallets, by 6 AM. Mention Greenhaven only in that true way. Never invent other place names, orders, letters, suppliers or deliveries." +
           (briefing ? ". Town briefing (real facts from the town needs diary — ground everything you say in these, cite the reason plainly, and never wish for something the town already has): " + briefing : "") +
           (body.wish ? ". IMPORTANT: exactly one of the 4 lines MUST be a wish, and that line MUST literally begin with the words 'I wish our town had' followed by <one specific thing>, in exactly this shape: <name>: I wish our town had <one specific thing>. Do NOT phrase the wish as 'I think our town needs', 'we need', 'our town needs' or 'would love' — only the literal 'I wish our town had' wording counts — naming something specific the town is missing — pick the ONE thing that would help most with the struggles in the briefing (or a joyful idea if there are none), specific and in character; the other may warmly agree or gently disagree about priority or cost, like real neighbours." : "") +
           (avoidWishes ? ". Do not wish about these again, they were wished recently: " + avoidWishes : "") +

@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.60";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.61";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.60";
+const W=420,H=760,VERSION="1.36.61";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -303,7 +303,7 @@ const NPCS=[
 {id:"penny",name:"Penny",kind:"banker",emoji:"🦉",color:"#b08968",home:"friend-penny",lines:["Welcome to the Paw Bank! 🦉","Every coin accounted for.","Save a little, smile a lot."]},
 {id:"juniper",name:"Juniper",kind:"librarian",emoji:"🦌",color:"#a9744f",home:"friend-juniper",lines:["Welcome to the Paw Library! 🦌📚","Shh… just kidding, tell me everything.","Every book has a home on the shelf."]}];
 const ALL_IDS=["chu",...NPCS.map(n=>n.id)];
-const ROOMNAMES={living:"Living Room",kitchen:"Kitchen",bathroom:"Bathroom",bedroom:"Bedroom",garden:"Garden",town:"Town",shop:"Paw Shop",park:"Park","friend-mochi":"Mochi's House","friend-clover":"Clover's House","friend-pip":"Pip's House","friend-bramble":"Bramble's House","friend-penny":"Penny's House","friend-juniper":"Juniper's House",easttown:"Bank Row",bank:"Paw Bank",libraryrow:"Library Row",library:"Paw Library",southpark:"South Park Path",comkitchen:"Community Kitchen",greenhouse:"Community Greenhouse",route1:"Route 1",route2:"Route 2",greenhaven:"Greenhaven",ar:"Your Room"};
+const ROOMNAMES={living:"Living Room",kitchen:"Kitchen",bathroom:"Bathroom",bedroom:"Bedroom",garden:"Garden",town:"Town",shop:"Paw Shop",park:"Park","friend-mochi":"Mochi's House","friend-clover":"Clover's House","friend-pip":"Pip's House","friend-bramble":"Bramble's House","friend-penny":"Penny's House","friend-juniper":"Juniper's House",easttown:"Bank Row",bank:"Paw Bank",libraryrow:"Library Row",library:"Paw Library",southpark:"South Park Path",comkitchen:"Community Kitchen",greenhouse:"Community Greenhouse",route1:"Route 1",route2:"Route 2",greenhaven:"Greenhaven","gh-inn":"Greenhaven Inn","gh-shop":"Greenhaven City Shop","gh-market":"Greenhaven Market","gh-depot":"Greenhaven Depot",ar:"Your Room"};
 const ACH=[
 {id:"first-feed",name:"First Meal",desc:"Chuchee eats a meal"},
 {id:"first-bath",name:"Squeaky Clean",desc:"Chuchee takes a bath"},
@@ -1969,7 +1969,10 @@ const MEM_CAP=2000,MEM_MAX_AGE=3*365*864e5;
    otherwise participants are inferred from the names in the message. */
 const MEM_WHO=[["chu","💙","Chuchee"],["mochi","🐱","Mochi"],
  ["clover","🐰","Clover"],["pip","🐦","Pip"],["bramble","🦊","Bramble"],
- ["penny","🦉","Penny"],["juniper","🦌","Juniper"],["town","🏘️","Town"]];
+ ["penny","🦉","Penny"],["juniper","🦌","Juniper"],
+ ["bramwell","🦡","Bramwell"],["marigold","🐐","Marigold"],
+ ["rocco","🦝","Rocco"],["hettie","🦔","Hettie"],["otis","🦦","Otis"],
+ ["town","🏘️","Town"]];
 const MEM_IDS=new Set(MEM_WHO.map(w=>w[0]));
 function memInferWho(msg){
  const m=String(msg),who=[];
@@ -2071,7 +2074,7 @@ function log(msg,who,kind){
    so villagers filled the Care Book while Chu made none. logChu logs
    her day at the same rate, tagged chu, with a per-kind cooldown so
    repeated taps/actions can't spam the book. */
-const MEM_NAMES={chu:"Chu",mochi:"Mochi",clover:"Clover",pip:"Pip",bramble:"Bramble",penny:"Penny",juniper:"Juniper"};
+const MEM_NAMES={chu:"Chu",mochi:"Mochi",clover:"Clover",pip:"Pip",bramble:"Bramble",penny:"Penny",juniper:"Juniper",bramwell:"Bramwell",marigold:"Marigold",rocco:"Rocco",hettie:"Hettie",otis:"Otis"};
 /* ANY meaningful activity carries a memory, everyone (nick, Dec 13):
    logAct dedupes identical activity spam per character+kind inside
    the cooldown window, so a day reads as a life, not a loop. */
@@ -3153,14 +3156,16 @@ function spendCoins(who,amount,label){ // caller checks affordability
   try{bankDayTrack(who).gardenSpentToday+=amount;}catch(e){}
  return amount;}
 /* ---------- Greenhaven trade + nightly market truck (nick, Dec 15) ----------
-   Greenhaven is a real distant town the village trades with — never a
-   place villagers can go. Everything left at the Town Sell Stall waits
-   in the stall stockpile; the Greenhaven truck drives the main road at
-   about midnight, stops at the stall, loads everything, and drives
-   back. By 6 AM Eastern the money lands in each seller's bank account
-   and instantly into their wallet. One true ledger, lots move
-   stockpile -> in-transit -> paid exactly once (idempotent by date,
-   offline catch-up included). Specialist counter sales stay instant. */
+   Greenhaven is a real town south down Route 2, home to Bramwell,
+   Marigold, Rocco, Hettie and Otis; Pawhaven villagers never walk
+   that road. Everything left at the Town Sell Stall waits in the
+   stall stockpile; Bramwell drives the truck in for the 1:00 AM
+   pickup, loads everything left before 1 AM, and drives back. By
+   6 AM Eastern the money lands in each seller's bank account and
+   instantly into their wallet. One true ledger, lots move
+   stockpile -> in-transit -> paid exactly once (idempotent by
+   pickup cutoff, offline catch-up included). Specialist counter
+   sales stay instant. */
 function greenhouseState(){S.greenhaven=S.greenhaven||{stock:[],transit:[],lastPickup:null,lastPaid:null,lastTruckDay:null};
  const g=S.greenhaven;g.stock=g.stock||[];g.transit=g.transit||[];return g;}
 const ghName=who=>who==="chu"?"Chu":(NPCS.find(n=>n.id===who)||{}).name||who;
@@ -3168,90 +3173,661 @@ function ghPending(who){const g=greenhouseState();
  return g.stock.filter(l=>l.who===who).reduce((t,l)=>t+l.coins,0)
   +g.transit.filter(l=>l.who===who).reduce((t,l)=>t+l.coins,0);}
 function ghStockAdd(who,coins,items,label){
- if(coins<=0)return 0;const g=greenhouseState(),day=etDay();
- const lot=g.stock.find(l=>l.who===who&&l.day===day);
- if(lot){lot.coins+=coins;lot.items+=items;}
- else g.stock.push({who,coins,items,day});
+ if(coins<=0)return 0;const g=greenhouseState(),day=etDay(),at=Date.now();
+ /* lots carry their deposit instant and only merge within the same
+    side of the 1 AM cutoff, so goods left after midnight but before
+    1 AM ride that night, and goods left after 1 AM wait a night */
+ const bucket=ghSecOfDay()<3600?"pre1":"post1";
+ const lot=g.stock.find(l=>l.who===who&&l.day===day&&l.bucket===bucket);
+ if(lot){lot.coins+=coins;lot.items+=items;lot.at=Math.max(lot.at||0,at);}
+ else g.stock.push({who,coins,items,day,at,bucket});
  ledgerAdd(who,"stall",coins,(label||"Left goods at Town Sell Stall")
    +" — Greenhaven truck pays by 6 AM");
  return coins;}
-/* Physical midnight truck (nick, Dec 19): villagers NEVER walk
-   Route 2 or Greenhaven — that road is the truck's alone. Every
-   night the truck physically leaves the Greenhaven depot, drives
-   north up Route 2, west through Library Row and Bank Row to the
-   pickup box (Town Sell Stall), loads at midnight, and drives
-   back south to Greenhaven and into the depot. Real time, one
-   constant speed on every leg, position a pure function of the
-   Eastern clock — watch any leg area and it drives through;
-   close/reopen mid-run and it is wherever the elapsed real time
-   puts it. No spawning, no teleporting, no vanishing except into
-   the depot garage at the end (and out of it at the start). */
-const GH_TRUCK_SPEED=20; // px per real second, every leg
-const GH_NO_WALK=new Set(["route2","greenhaven"]); // truck-only road
-function ghTruckSegs(){const stopX=sellStall().x,y=STREET.y+38;
- const out=[["greenhaven",38,650,140,674],["greenhaven",140,674,228,666],
-  ["greenhaven",228,666,228,296],
-  ["route2",240,782,240,128],
-  ["libraryrow",218,782,218,y+18],["libraryrow",218,y+18,196,y],
-  ["libraryrow",196,y,-84,y],
-  ["easttown",504,y,stopX,y]];
- const back=[["easttown",stopX,y,504,y],
-  ["libraryrow",-84,y,196,y],["libraryrow",196,y,192,y+18],
-  ["libraryrow",192,y+18,192,782],
-  ["route2",180,128,180,782],
-  ["greenhaven",192,296,192,666],["greenhaven",192,666,140,674],
-  ["greenhaven",140,674,38,650]];
- return{out,back,stopX,y};}
-const ghSegLen=sg=>Math.hypot(sg[3]-sg[1],sg[4]-sg[2]);
-const ghPathLen=segs=>segs.reduce((t,sg)=>t+ghSegLen(sg),0);
-function ghTruckSchedule(){const{out,back}=ghTruckSegs();
- return{outDur:ghPathLen(out)/GH_TRUCK_SPEED,
-        backDur:ghPathLen(back)/GH_TRUCK_SPEED};}
-function ghTruckItems(){const g=greenhouseState(),today=etDay();
- return g.transit.filter(l=>l.payDay===today).reduce((t,l)=>t+l.items,0)
-  +g.stock.filter(l=>l.day<today).reduce((t,l)=>t+l.items,0);}
-function ghPathPos(segs,dist,phase,items){
- let d=dist;
- for(let i=0;i<segs.length;i++){const sg=segs[i],len=ghSegLen(sg);
-  if(d<=len||i===segs.length-1){const t=len?Math.max(0,Math.min(1,d/len)):0;
-   return{room:sg[0],x:sg[1]+(sg[3]-sg[1])*t,y:sg[2]+(sg[4]-sg[2])*t,
-    dx:len?(sg[3]-sg[1])/len:1,dy:len?(sg[4]-sg[2])/len:0,
-    dist,phase,items:items||0,
-    clip:(phase==="out"&&i===0)||(phase==="back"&&i===segs.length-1)};}
-  d-=len;}
+/* ===== Greenhaven crew + 1 AM truck choreography (nick, Dec 19) =====
+   Bramwell (badger driver), Marigold (goat innkeeper), Rocco
+   (raccoon city shop), Hettie (hedgehog market), Otis (otter
+   mechanic) live and work in Greenhaven. They are a SEPARATE crew,
+   never added to NPCS: Pawhaven systems (autonomy, band, economy,
+   AR guests) never touch them. Their day is a pure function of the
+   Eastern clock — inside their own business most of the day, a
+   small amount outside hanging out in planned pairs, asleep at
+   night (Bramwell's sleep is shifted for the 1 AM run) — so
+   closing/reopening or backgrounding resumes exactly where the
+   clock puts them. Walking legs interpolate through real door
+   points with a door fade; nobody teleports, nobody walks Route 2.
+   Pawhaven villagers still never route to route2/greenhaven. */
+const GH_CREW=[
+ {id:"bramwell",name:"Bramwell",kind:"badger driver",emoji:"🦡",home:"gh-depot",
+  role:["clipboard","flashlight","fuel","load"],
+  lines:["Depot's tidy, truck's ready, road's waiting.","One o'clock run, every night. Rain or shine.","Otis keeps her humming. I keep her rolling.","Crates in, coins home. That's the promise."]},
+ {id:"marigold",name:"Marigold",kind:"goat innkeeper",emoji:"🐐",home:"gh-inn",
+  role:["bell","key","linens","sweep","tray"],
+  lines:["Welcome to the inn, dear. Mind the step.","Fresh linens, warm lamps, quiet rooms.","Travelers always sleep better in Greenhaven.","Tea first. Questions after."]},
+ {id:"rocco",name:"Rocco",kind:"raccoon shopkeeper",emoji:"🦝",home:"gh-shop",
+  role:["crate","stock","sweep","till","weigh"],
+  lines:["City shop's open. Everything's priced fair.","New stock on the shelves, come see.","I weigh it twice so nobody argues once.","Shiny things sell. Useful things sell faster."]},
+ {id:"hettie",name:"Hettie",kind:"hedgehog market keeper",emoji:"🦔",home:"gh-market",
+  role:["arrange","basket","till","water","weigh"],
+  lines:["Market's fresh this morning, come look.","I arrange by colour. It sells itself.","Water the greens, mind the scales.","Pawhaven crates always smell like gardens."]},
+ {id:"otis",name:"Otis",kind:"otter mechanic",emoji:"🦦",home:"gh-depot",
+  role:["creeper","oil","tire","weld","wrench"],
+  lines:["She'll run sweet tonight, Bramwell.","Wrench, oil, patience. In that order.","That tire's got another season in it.","Depot rule: fix it right, fix it once."]}];
+const GH_CREW_IDS=GH_CREW.map(c=>c.id);
+const GH_SIDE=new Set(["greenhaven","gh-inn","gh-shop","gh-market","gh-depot"]);
+const GH_INTERIORS=["gh-inn","gh-shop","gh-market","gh-depot"];
+const GH_DOOR_OUT={"gh-market":[111,392],"gh-inn":[309,392],
+ "gh-depot":[200,700],"gh-shop":[319,706]};
+const GH_DOOR_IN=[210,694];
+/* every extracted crew sprite except the bonus/contact sheets:
+   8 idle + 32 walk + 20 shared poses + each role set = 324 */
+const GH_CREW_SPRITES=GH_CREW.flatMap(c=>{
+ const dirs=["s","se","e","ne","n","nw","w","sw"];
+ const shared=["talk","happy","laugh","surprised","sleepy","sad",
+  "thinking","sit","eat","drink","sleep","wave","carry","read",
+  "winter","spring","summer","fall","party","rain"];
+ return[...dirs.map(d=>"greenhaven/"+c.id+"-idle-"+d),
+  ...dirs.flatMap(d=>[1,2,3,4].map(f=>"greenhaven/"+c.id+"-walk-"+d+"-"+f)),
+  ...shared.map(p=>"greenhaven/"+c.id+"-"+p),
+  ...c.role.map(p=>"greenhaven/"+c.id+"-"+p)];});
+const GH_SPOTS={
+ innWork:{room:"gh-inn",x:170,y:392,face:"s"},
+ innWork2:{room:"gh-inn",x:262,y:392,face:"s"},
+ innBed:{room:"gh-inn",x:100,y:532,face:"s"},
+ innSit:{room:"gh-inn",x:320,y:560,face:"s"},
+ innPorch:{room:"greenhaven",x:309,y:416,face:"s"},
+ marketWork:{room:"gh-market",x:170,y:392,face:"s"},
+ marketWork2:{room:"gh-market",x:285,y:392,face:"s"},
+ marketBed:{room:"gh-market",x:100,y:622,face:"s"},
+ marketSit:{room:"gh-market",x:310,y:648,face:"s"},
+ marketStall:{room:"greenhaven",x:118,y:584,face:"s"},
+ shopWork:{room:"gh-shop",x:210,y:392,face:"s"},
+ shopWork2:{room:"gh-shop",x:120,y:392,face:"s"},
+ shopBed:{room:"gh-shop",x:100,y:622,face:"s"},
+ shopSit:{room:"gh-shop",x:310,y:648,face:"s"},
+ shopFront:{room:"greenhaven",x:356,y:716,face:"w"},
+ depotBram:{room:"gh-depot",x:140,y:392,face:"s"},
+ depotOtis:{room:"gh-depot",x:300,y:392,face:"s"},
+ depotBedB:{room:"gh-depot",x:100,y:622,face:"s"},
+ depotBedO:{room:"gh-depot",x:320,y:622,face:"s"},
+ depotSit:{room:"gh-depot",x:176,y:548,face:"s"},
+ depotSit2:{room:"gh-depot",x:248,y:548,face:"s"},
+ plazaA1:{room:"greenhaven",x:182,y:512,face:"e"},
+ plazaA2:{room:"greenhaven",x:238,y:512,face:"w"},
+ innFront1:{room:"greenhaven",x:272,y:430,face:"e"},
+ innFront2:{room:"greenhaven",x:328,y:430,face:"w"},
+ yardTalk1:{room:"greenhaven",x:210,y:648,face:"s"},
+ yardTalk2:{room:"greenhaven",x:210,y:706,face:"n"},
+ truckEast:{room:"greenhaven",x:216,y:696,face:"w"},
+ truckCreeper:{room:"greenhaven",x:168,y:722,face:"n"},
+ truckTire:{room:"greenhaven",x:220,y:708,face:"w"},
+ truckDoor:{room:"greenhaven",x:206,y:652,face:"w"}};
+/* Planned pair hangouts: thoughtful, specific dialogue, word by
+   word in bubbles, no emoji inside. Lines rotate by day. */
+const GH_PAIRS=[
+ {id:"marigold-hettie",start:620,end:650,a:"marigold",b:"hettie",
+  lines:[["marigold","Your market greens made the inn soup shine yesterday."],
+   ["hettie","Save me a bowl next time and we are even."],
+   ["marigold","A traveler asked where the soup came from. I told him your stall."],
+   ["hettie","Then I owe you a basket of the good carrots."],
+   ["marigold","Bring them by the porch. I will put the kettle on."],
+   ["hettie","Deal. And I will bring the honey for your tea."]]},
+ {id:"rocco-otis",start:760,end:790,a:"rocco",b:"otis",
+  lines:[["rocco","That depot lamp you fixed makes my shop window glow."],
+   ["otis","Good. Folks find your door after dark now."],
+   ["rocco","Sales after supper are up. I owe you a wrench."],
+   ["otis","I have wrenches. I could use those little brass screws."],
+   ["rocco","A whole tin, on the house. Sorted by size."],
+   ["otis","Sorted? Rocco, you spoil a mechanic."]]},
+ {id:"bramwell-marigold",start:910,end:940,a:"bramwell",b:"marigold",
+  lines:[["bramwell","Inn looks warm from the road, Marigold."],
+   ["marigold","That is the point, dear. Travelers follow the light."],
+   ["bramwell","Pawhaven crates were heavy last night. Good gardens there."],
+   ["marigold","Then drive gentle and come home safe."],
+   ["bramwell","Always. Otis checks the tires, I check the road."],
+   ["marigold","There will be soup when you get back."]]},
+ {id:"hettie-rocco",start:1060,end:1090,a:"hettie",b:"rocco",
+  lines:[["hettie","Your shop scales and my market scales agree today."],
+   ["rocco","Honest weights all over Greenhaven. I like it."],
+   ["hettie","A customer tried to haggle with a hedgehog. Imagine."],
+   ["rocco","They never learn. Did the quills help?"],
+   ["hettie","The smile helped more. She bought two baskets."],
+   ["rocco","Send her my way. I will sell her a bigger basket."]]},
+ {id:"bramwell-otis",start:1160,end:1185,a:"bramwell",b:"otis",
+  lines:[["otis","Tires, oil, lights. She is ready for tonight."],
+   ["bramwell","You say that every evening and you are always right."],
+   ["otis","One o'clock, same road, same promise."],
+   ["bramwell","Crates in, coins home before six."],
+   ["otis","Wake me if she so much as coughs."],
+   ["bramwell","Sleep well, Otis. I have the night watch."]]}];
+/* Day blocks: [startMinuteET, spot, poseOrCycle, activity].
+   At the start minute they walk (through doors) to the spot,
+   then stay until the next block. Inside >> outside. */
+const GH_SCHEDULE={
+ bramwell:[
+  [110,"depotBedB","sleep","💤 sleeping at the depot"],
+  [540,"depotBram",["clipboard","fuel","load"],"🚚 checking the route board"],
+  [570,"truckDoor",["clipboard","fuel"],"🚚 checking the truck over"],
+  [595,"depotBram",["load","carry","clipboard"],"📦 loading crates at the depot"],
+  [720,"depotSit","eat","🍽️ lunch at the depot"],
+  [760,"depotBram",["clipboard","carry","load"],"📦 sorting tonight's crates"],
+  [910,"innFront1","idle","💬 chatting with Marigold"],
+  [945,"depotBram",["fuel","clipboard"],"🚚 fuel and paperwork"],
+  [1080,"depotSit","eat","🍽️ supper at the depot"],
+  [1120,"depotBram",["load","carry"],"📦 stacking the evening crates"],
+  [1160,"yardTalk1","idle","💬 talking with Otis by the truck"],
+  [1195,"depotBram",["clipboard","read"],"📋 planning the 1 AM run"],
+  [1320,"depotSit",["read","drink"],"📖 resting before the run"],
+  [1425,"depotBram","clipboard","📋 waiting for the 1 AM run"]],
+ marigold:[
+  [1320,"innBed","sleep","💤 sleeping at the inn"],
+  [360,"innWork",["bell","tray","key"],"🛎️ opening the inn"],
+  [480,"innPorch","sweep","🧹 sweeping the inn porch"],
+  [505,"innWork",["linens","tray","bell"],"🛏️ making up the guest rooms"],
+  [620,"plazaA1","idle","💬 chatting with Hettie"],
+  [655,"innWork2",["key","bell","tray"],"🛎️ welcoming travelers"],
+  [720,"innSit","eat","🍽️ lunch at the inn"],
+  [770,"innWork",["linens","sweep","tray"],"🧺 fresh linens and tea trays"],
+  [910,"innFront2","idle","💬 chatting with Bramwell"],
+  [945,"innWork2",["bell","key"],"🛎️ checking guests in"],
+  [1080,"innSit","eat","🍽️ supper at the inn"],
+  [1140,"innWork",["tray","linens","sweep"],"🌙 turning down the rooms"],
+  [1260,"innSit",["read","drink"],"📖 quiet hour at the inn"]],
+ rocco:[
+  [1290,"shopBed","sleep","💤 sleeping at the shop"],
+  [420,"shopWork",["till","stock","weigh"],"🦝 opening the city shop"],
+  [490,"shopFront","sweep","🧹 sweeping the shop front"],
+  [515,"shopWork2",["stock","crate","till"],"📦 stocking the shelves"],
+  [700,"shopWork",["weigh","till","stock"],"⚖️ weighing and pricing"],
+  [760,"plazaA2","idle","💬 chatting with Otis"],
+  [795,"shopWork",["till","stock"],"🦝 minding the till"],
+  [900,"shopSit","eat","🍽️ a late lunch at the shop"],
+  [950,"shopWork2",["crate","stock","sweep"],"📦 unpacking new stock"],
+  [1060,"plazaA2","idle","💬 chatting with Hettie"],
+  [1095,"shopWork",["till","weigh"],"🦝 evening customers"],
+  [1200,"shopSit",["read","drink"],"📖 counting the day's coins"]],
+ hettie:[
+  [1290,"marketBed","sleep","💤 sleeping at the market"],
+  [390,"marketWork",["arrange","water","weigh"],"🦔 opening the market hall"],
+  [510,"marketStall","arrange","🥕 arranging the outside stall"],
+  [535,"marketWork2",["basket","till","arrange"],"🧺 baskets and scales"],
+  [620,"plazaA2","idle","💬 chatting with Marigold"],
+  [655,"marketWork",["water","arrange","weigh"],"💧 watering the greens"],
+  [730,"marketSit","eat","🍽️ lunch at the market"],
+  [780,"marketWork2",["till","basket"],"🦔 market customers"],
+  [920,"marketWork",["arrange","weigh","water"],"🥕 sorting the afternoon produce"],
+  [1060,"plazaA1","idle","💬 chatting with Rocco"],
+  [1095,"marketWork2",["basket","till"],"🧺 closing baskets"],
+  [1170,"marketSit",["read","drink"],"📖 market ledger and tea"]],
+ otis:[
+  [1350,"depotBedO","sleep","💤 sleeping at the depot"],
+  [360,"depotOtis",["wrench","oil","weld"],"🔧 opening the depot workshop"],
+  [540,"truckEast","wrench","🔧 working on the parked truck"],
+  [590,"depotOtis",["weld","oil","wrench"],"🔧 bench work at the depot"],
+  [720,"depotSit2","eat","🍽️ lunch at the depot"],
+  [760,"plazaA1","idle","💬 chatting with Rocco"],
+  [795,"truckCreeper",["creeper","tire"],"🔧 under the truck on the creeper"],
+  [845,"depotOtis",["oil","wrench"],"🔧 oiling and tuning"],
+  [960,"truckTire","tire","🛞 checking the truck tires"],
+  [995,"depotOtis",["weld","wrench","oil"],"🔧 evening repairs"],
+  [1160,"yardTalk2","idle","💬 talking with Bramwell by the truck"],
+  [1195,"depotOtis",["wrench","oil"],"🔧 final checks for the night run"],
+  [1260,"depotSit",["read","drink"],"📖 winding down at the depot"]]};
+const GH_WALK_SPEED=62;
+const ghDir8=(dx,dy)=>{const a=Math.atan2(dy,dx)*180/Math.PI;
+ if(a>=-22.5&&a<22.5)return"e";if(a>=22.5&&a<67.5)return"se";
+ if(a>=67.5&&a<112.5)return"s";if(a>=112.5&&a<157.5)return"sw";
+ if(a>=157.5||a<-157.5)return"w";if(a>=-157.5&&a<-112.5)return"nw";
+ if(a>=-112.5&&a<-67.5)return"n";return"ne";};
+function ghPathPoints(room,from,to){
+ let pts=[];
+ try{pts=findPath(room,from[0],from[1],to[0],to[1])||[];}catch(e){pts=[];}
+ const out=[[from[0],from[1]]];
+ for(const p of pts)
+  if(Math.hypot(p[0]-out[out.length-1][0],p[1]-out[out.length-1][1])>3)
+   out.push([p[0],p[1]]);
+ if(Math.hypot(to[0]-out[out.length-1][0],to[1]-out[out.length-1][1])>2)
+  out.push([to[0],to[1]]);
+ return out;}
+function ghWalkSegs(fromSpot,toSpot){
+ if(fromSpot.room===toSpot.room&&fromSpot.x===toSpot.x&&fromSpot.y===toSpot.y)
+  return[];
+ const rooms=[fromSpot.room];
+ if(fromSpot.room!=="greenhaven"&&toSpot.room!=="greenhaven"&&
+    fromSpot.room!==toSpot.room)rooms.push("greenhaven");
+ if(toSpot.room!==rooms[rooms.length-1])rooms.push(toSpot.room);
+ const segs=[];
+ for(let i=0;i<rooms.length;i++){
+  const room=rooms[i];
+  const start=i===0?[fromSpot.x,fromSpot.y]
+   :room==="greenhaven"?GH_DOOR_OUT[rooms[i-1]]:GH_DOOR_IN;
+  const end=i===rooms.length-1?[toSpot.x,toSpot.y]
+   :room==="greenhaven"?GH_DOOR_OUT[rooms[i+1]]:GH_DOOR_IN;
+  const pts=ghPathPoints(room,start,end);
+  for(let j=1;j<pts.length;j++){
+   const len=Math.hypot(pts[j][0]-pts[j-1][0],pts[j][1]-pts[j-1][1]);
+   if(len>0.5)segs.push({room,x1:pts[j-1][0],y1:pts[j-1][1],
+    x2:pts[j][0],y2:pts[j][1],len,dur:len/GH_WALK_SPEED});}
+  if(i<rooms.length-1)
+   segs.push({door:true,fromRoom:room,toRoom:rooms[i+1],
+    x:end[0],y:end[1],len:0,dur:0.7});}
+ return segs;}
+let _ghTimelines=null;
+function ghTimelines(){
+ if(_ghTimelines)return _ghTimelines;
+ _ghTimelines={};
+ for(const c of GH_CREW){
+  const blocks=GH_SCHEDULE[c.id].map(([start,spot,pose,activity])=>
+   ({start,spot:GH_SPOTS[spot],spotKey:spot,pose,activity}));
+  blocks.sort((a,b)=>a.start-b.start);
+  for(let i=0;i<blocks.length;i++){
+   const prev=blocks[(i+blocks.length-1)%blocks.length];
+   blocks[i].segs=ghWalkSegs(prev.spot,blocks[i].spot);
+   blocks[i].walkDur=blocks[i].segs.reduce((t,s)=>t+s.dur,0);}
+  _ghTimelines[c.id]=blocks;}
+ return _ghTimelines;}
+function ghSecOfDay(){const p=etParts();
+ return(p.hour%24)*3600+p.minute*60+(p.second||0)+(Date.now()%1000)/1000;}
+/* Pure schedule position for a crew member at an ET second-of-day.
+   Bramwell's 1 AM run overrides his depot wait (see ghRunPosAt). */
+function ghCrewPosAt(id,secOfDay,items){
+ if(id==="bramwell"){
+  const run=ghRunPosAt(secOfDay-3600,items);
+  if(run&&run.bramwell)return{...run.bramwell,id,
+   activity:run.bramwell.activity||"🚚 the 1 AM Greenhaven run",
+   sleeping:false,phase:run.phase};}
+ const blocks=ghTimelines()[id];
+ const tMin=secOfDay/60;
+ let bi=blocks.length-1;
+ for(let i=0;i<blocks.length;i++)if(blocks[i].start<=tMin)bi=i;
+ const b=blocks[bi];
+ let elapsed=secOfDay-b.start*60;
+ if(elapsed<0)elapsed+=86400;
+ if(elapsed<b.walkDur){ // walking leg, interpolated through doors
+  let e=elapsed,dist=0;
+  for(const s of b.segs){
+   if(e<=s.dur){
+    if(s.door){const half=e<s.dur/2;
+     return{id,room:half?s.fromRoom:s.toRoom,x:s.x,y:s.y,
+      face:b.spot.face||"s",pose:"idle",walking:false,doorFade:half?
+       1-e/(s.dur/2):(e-s.dur/2)/(s.dur/2),walkDist:dist,
+      activity:"🚶 heading to "+(ROOMNAMES[b.spot.room]||b.spot.room),
+      sleeping:false};}
+    const f=s.dur?e/s.dur:1;
+    return{id,room:s.room,x:s.x1+(s.x2-s.x1)*f,y:s.y1+(s.y2-s.y1)*f,
+     face:ghDir8(s.x2-s.x1,s.y2-s.y1),pose:"walk",walking:true,
+     doorFade:1,walkDist:dist+s.len*f,
+     activity:"🚶 heading to "+(ROOMNAMES[b.spot.room]||b.spot.room),
+     sleeping:false};}
+   e-=s.dur;dist+=s.len;}}
+ const pose=Array.isArray(b.pose)
+  ?b.pose[Math.floor(secOfDay/420+id.length)%b.pose.length]:b.pose;
+ return{id,room:b.spot.room,x:b.spot.x,y:b.spot.y,face:b.spot.face||"s",
+  pose,walking:false,doorFade:1,walkDist:0,activity:b.activity,
+  sleeping:pose==="sleep",spotKey:b.spotKey};}
+function ghCrewPos(id){return ghCrewPosAt(id,ghSecOfDay());}
+function ghCrewActivity(id){try{return ghCrewPos(id).activity;}catch(e){return"";}}
+const ghCrewById=id=>GH_CREW.find(c=>c.id===id)||null;
+function ghCrewEnsureState(){
+ if(typeof npcState==="undefined")return;
+ for(const c of GH_CREW)if(!npcState[c.id])
+  npcState[c.id]={id:c.id,room:c.home,x:210,y:500,path:[],face:"s",
+   step:0,airY:0,vy:0,hopping:false,squashUntil:0,anim:null,animUntil:0,
+   talkUntil:0,bubble:null,bubbleUntil:0,doorFade:1,sleeping:false,
+   ghPose:"idle",ghActivity:"",ghWaveUntil:0,travel:null,speed:GH_WALK_SPEED};}
+let _ghPairLineKey="";
+function ghCrewTick(dt){
+ ghCrewEnsureState();
+ const sec=ghSecOfDay();
+ for(const c of GH_CREW){
+  const st=npcState[c.id];if(!st)continue;
+  const p=ghCrewPosAt(c.id,sec);
+  st.room=p.room;st.x=p.x;st.y=p.y;st.face=p.face;
+  st.ghPose=p.pose;st.ghActivity=p.activity;st.sleeping=!!p.sleeping;
+  st.doorFade=p.doorFade==null?1:p.doorFade;
+  st.path=p.walking?[1]:[];st.step=(p.walkDist||0)/14;
+  st.ghWalking=!!p.walking;st.ghVisible=p.visible!==false;
+  st.ghAlpha=p.alpha==null?1:p.alpha;
+  if(st.sleeping&&typeof clearBubble==="function")clearBubble(c.id);}
+ /* planned pair dialogue: line index is a pure function of the
+    clock, so reopening mid-hangout resumes the conversation */
+ const dayNum=Math.floor(Date.now()/864e5);
+ for(const pair of GH_PAIRS){
+  const startSec=pair.start*60+40,endSec=pair.end*60;
+  if(sec<startSec||sec>=endSec)continue;
+  const a=npcState[pair.a],b=npcState[pair.b];
+  if(!a||!b||a.room!=="greenhaven"||b.room!=="greenhaven")continue;
+  if(a.ghWalking||b.ghWalking)continue;
+  const idx=Math.floor((sec-startSec)/16);
+  const line=pair.lines[(idx+dayNum)%pair.lines.length];
+  const key=pair.id+":"+Math.floor(sec/16)+":"+dayNum;
+  if(key===_ghPairLineKey)continue;
+  _ghPairLineKey=key;
+  if(typeof setBubble==="function")setBubble(line[0],line[1],5.2);}}
+function ghCrewChat(id){
+ const c=ghCrewById(id);if(!c)return;
+ ghCrewEnsureState();const st=npcState[id];
+ if(!st||st.sleeping){try{toast("💤 "+c.name+" is sleeping — zzz only");}catch(e){}return;}
+ st.ghWaveUntil=Date.now()+1700;st.face="s";
+ if(typeof setBubble==="function")
+  setBubble(id,c.lines[Math.floor(Date.now()/60000)%c.lines.length],4.2);}
+function drawGhCrewOne(id){
+ const c=ghCrewById(id),st=(typeof npcState!=="undefined")?npcState[id]:null;
+ if(!c||!st||st.room!==viewRoom||st.ghVisible===false)return;
+ const ns=ACTOR_SCALE;
+ ctx.globalAlpha=(st.doorFade??1)*(st.ghAlpha==null?1:st.ghAlpha);
+ if(!st.sleeping)drawActorShadow(st.x,st.y,16*ns,0);
+ let pose=st.ghPose||"idle";
+ if(st.sleeping)pose="sleep";
+ else if(Date.now()<(st.ghWaveUntil||0)&&!st.ghWalking)pose="wave";
+ else if(Date.now()<(st.talkUntil||0)&&!st.ghWalking)pose="talk";
+ else if(pose==="idle"&&st.room==="greenhaven"&&
+   typeof weatherKind==="function"&&["rain","storm"].includes(weatherKind()))
+  pose="rain";
+ let name;
+ if(st.ghWalking){
+  const frame=Math.floor(Math.abs(st.step||0))%4+1;
+  name="greenhaven/"+id+"-walk-"+(st.face||"s")+"-"+frame;}
+ else if(pose==="idle")name="greenhaven/"+id+"-idle-"+(st.face||"s");
+ else name="greenhaven/"+id+"-"+pose;
+ if(!drawSprite(name,st.x,st.y,FIGH*ns))
+  drawSprite("greenhaven/"+id+"-idle-s",st.x,st.y,FIGH*ns);
+ if(st.sleeping){ctx.font="bold 16px sans-serif";ctx.fillStyle="#cfe6ff";
+  const zz=Math.floor(performance.now()/900)%3;
+  ctx.fillText("z".repeat(zz+1),st.x+26*ns,st.y-40*ns);}
+ ctx.globalAlpha=1;}
+/* ---------- the 1 AM truck: exact choreography ----------
+   Parked south-facing in the depot yard at (168,688), engine off.
+   Bramwell walks out of the depot, gets in, starts her up (lights
+   + exhaust), south a few px, east onto the road, south out of
+   Greenhaven, in at the south end of Route 2 heading north up the
+   northbound lane, in at the east end of Library Row heading
+   west, through Bank Row to the pickup box arriving 1:00:00 AM.
+   He gets out, checks the stall, carries crates to the back of
+   the truck trip by trip (or flashlights the empty box: "well
+   there's nothing here"), gets back in, turns around, east out
+   of Library Row, south down Route 2, in at the south end of
+   Greenhaven heading north a little, left, stop, backs up
+   turning to face south into the parking spot, engine off, walks
+   back inside the depot. Engine/lights/smoke on for the whole
+   run including loading idle; off only at the final park.
+   Position is a pure function of seconds relative to 1:00 AM ET
+   plus the persisted run item count. */
+const GH_TRUCK_PARK={x:168,y:688};
+const GH_TRUCK_SIZE=92; // one lane: north sprite body ~51px wide
+const GH_DRIVE_SPEED=36,GH_MANEUVER_SPEED=14,GH_REVERSE_SPEED=11;
+const GH_NO_WALK=new Set(["route2","greenhaven"]); // Pawhaven feet: never
+function ghEtCutoffMs(t){ // most recent 1:00 AM ET instant <= t
+ t=t||Date.now();
+ const p={};
+ for(const x of new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",
+   year:"numeric",month:"numeric",day:"numeric",hour:"numeric",
+   minute:"numeric",second:"numeric",hour12:false})
+   .formatToParts(new Date(t)))p[x.type]=+x.value;
+ let guess=Date.UTC(p.year,p.month-1,p.day,6,0,0); // 1 AM ET ~ 05/06 UTC
+ for(let i=0;i<2;i++){
+  const q={};
+  for(const x of new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",
+    hour:"numeric",minute:"numeric",second:"numeric",hour12:false})
+    .formatToParts(new Date(guess)))q[x.type]=+x.value;
+  guess-=(((q.hour%24)-1)*3600+q.minute*60+q.second)*1000;}
+ if(guess>t)guess-=864e5;
+ return guess;}
+function ghCutoffDay(cutoffMs){
+ const p={};
+ for(const x of new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",
+   year:"numeric",month:"numeric",day:"numeric"})
+   .formatToParts(new Date(cutoffMs)))p[x.type]=+x.value;
+ return p.year+"-"+p.month+"-"+p.day;}
+function ghLotReady(lot,cutoffMs){
+ if(lot.at)return lot.at<cutoffMs;
+ const cd=ghCutoffDay(cutoffMs);
+ if(lot.day<cd)return true;
+ /* legacy lot with no timestamp, deposited on cutoff day: only
+    trust it while tonight's run is being processed, when any
+    existing lot that day was left after midnight, before 1 AM */
+ return lot.day===cd&&(Date.now()-cutoffMs<2*3600e3);}
+function ghReadyItems(cutoffMs){
+ const g=greenhouseState();
+ return g.stock.filter(l=>ghLotReady(l,cutoffMs))
+  .reduce((t,l)=>t+(l.items||0),0);}
+function ghTruckItems(){
+ const g=greenhouseState(),cutoff=ghEtCutoffMs(),cd=ghCutoffDay(cutoff);
+ const inTransit=g.transit.filter(l=>l.payDay===cd)
+  .reduce((t,l)=>t+(l.items||0),0);
+ return inTransit+ghReadyItems(cutoff);}
+function ghWalkPhase(room,pts,speed,pose,activity){
+ const segs=[];let len=0;
+ for(let i=1;i<pts.length;i++){
+  const l=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);
+  if(l>0.5){segs.push({x1:pts[i-1][0],y1:pts[i-1][1],
+   x2:pts[i][0],y2:pts[i][1],len:l});len+=l;}}
+ return{kind:"bramwellWalk",room,segs,len,dur:len/speed,speed,
+  pose:pose||"walk",activity};}
+function ghDrivePhase(room,pts,speed,opts={}){
+ const segs=[];let len=0;
+ for(let i=1;i<pts.length;i++){
+  const l=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);
+  if(l>0.5){segs.push({x1:pts[i-1][0],y1:pts[i-1][1],
+   x2:pts[i][0],y2:pts[i][1],len:l});len+=l;}}
+ return{kind:"drive",room,segs,len,dur:len/speed,speed,
+  reverse:!!opts.reverse,phase:opts.phase||"drive"};}
+function ghRunTimeline(items){
+ const stopX=Math.max(190,Math.min(330,sellStall().x));
+ const stallY=652,doorX=stopX-28,rearX=stopX+56;
+ const trips=items>0?Math.max(1,Math.min(4,Math.ceil(items/4))):0;
+ const pre=[
+  ghWalkPhase("gh-depot",[[140,392],[190,520],[210,694]],GH_WALK_SPEED,
+   "walk","🚶 Bramwell heading out to the truck"),
+  {kind:"door",fromRoom:"gh-depot",toRoom:"greenhaven",x:210,y:694,
+   ox:200,oy:700,dur:0.7,activity:"🚶 Bramwell heading out to the truck"},
+  ghWalkPhase("greenhaven",[[200,700],[206,652]],GH_WALK_SPEED,
+   "walk","🚶 Bramwell heading out to the truck"),
+  {kind:"getIn",room:"greenhaven",x:206,y:652,dur:1.2,
+   activity:"🚚 Bramwell climbing into the truck"},
+  {kind:"startup",room:"greenhaven",dur:2.6,phase:"startup"},
+  ghDrivePhase("greenhaven",[[168,688],[168,706],[240,706],[240,782]],
+   GH_MANEUVER_SPEED,{phase:"out"}),
+  ghDrivePhase("route2",[[240,782],[240,108]],GH_DRIVE_SPEED,{phase:"out"}),
+  ghDrivePhase("libraryrow",[[432,424],[-12,424]],GH_DRIVE_SPEED,{phase:"out"}),
+  ghDrivePhase("easttown",[[432,424],[stopX,424]],GH_DRIVE_SPEED,{phase:"out"})];
+ const preDur=pre.reduce((t,p)=>t+p.dur,0);
+ const post=[
+  {kind:"getOut",room:"easttown",x:doorX,y:452,dur:1.5,
+   activity:"🚚 Bramwell checking the pickup box"},
+  ghWalkPhase("easttown",[[doorX,452],[stopX-72,520],[stopX-72,stallY],[stopX,stallY]],
+   GH_WALK_SPEED,"walk","🔦 Bramwell checking the pickup box")];
+ if(items>0){
+  for(let i=0;i<trips;i++){
+   post.push({kind:"bramwellPose",room:"easttown",x:stopX,y:stallY,
+    pose:i===0?"clipboard":"carry",dur:i===0?2.0:1.0,
+    activity:"📦 Bramwell loading the Greenhaven truck"});
+   post.push(ghWalkPhase("easttown",
+    [[stopX,stallY],[stopX+78,stallY],[stopX+78,500],[rearX,452]],58,"carry",
+    "📦 Bramwell carrying crates to the truck"));
+   post.push({kind:"bramwellPose",room:"easttown",x:rearX,y:452,
+    pose:"load",dur:1.6,activity:"📦 Bramwell loading the Greenhaven truck"});
+   if(i<trips-1)post.push(ghWalkPhase("easttown",
+    [[rearX,452],[stopX+78,500],[stopX+78,stallY],[stopX,stallY]],GH_WALK_SPEED,"walk",
+    "📦 Bramwell fetching another crate"));}
+  post.push(ghWalkPhase("easttown",[[rearX,452],[doorX,452]],
+   GH_WALK_SPEED,"walk","🚚 Bramwell heading back to the cab"));
+ }else{
+  post.push({kind:"bramwellPose",room:"easttown",x:stopX,y:stallY,
+   pose:"flashlight",dur:3.4,emptyCheck:true,
+   activity:"🔦 Bramwell checking the pickup box"});
+  post.push(ghWalkPhase("easttown",
+   [[stopX,stallY],[stopX-72,stallY],[stopX-72,520],[doorX,452]],GH_WALK_SPEED,"walk",
+   "🚚 Bramwell heading back to the cab"));}
+ post.push(
+  {kind:"getIn",room:"easttown",x:doorX,y:452,dur:1.2,
+   activity:"🚚 Bramwell climbing into the truck"},
+  ghDrivePhase("easttown",[[stopX,424],[stopX-24,436],[stopX-24,460],
+   [stopX,460],[432,460]],GH_MANEUVER_SPEED,{phase:"back"}),
+  ghDrivePhase("libraryrow",[[-12,460],[432,460]],GH_DRIVE_SPEED,{phase:"back"}),
+  ghDrivePhase("route2",[[180,108],[180,782]],GH_DRIVE_SPEED,{phase:"back"}),
+  ghDrivePhase("greenhaven",[[228,782],[228,724],[138,724]],
+   GH_MANEUVER_SPEED,{phase:"back"}),
+  {kind:"pause",room:"greenhaven",x:138,y:724,dx:-1,dy:0,dur:1.0,phase:"back"},
+  {kind:"reverseArc",room:"greenhaven",dur:5.2,phase:"back"},
+  {kind:"shutdown",room:"greenhaven",dur:1.4,phase:"parked"},
+  {kind:"getOut",room:"greenhaven",x:206,y:652,dur:1.5,
+   activity:"🚶 Bramwell heading back inside"},
+  ghWalkPhase("greenhaven",[[206,652],[200,700]],GH_WALK_SPEED,
+   "walk","🚶 Bramwell heading back inside"),
+  {kind:"door",fromRoom:"greenhaven",toRoom:"gh-depot",x:200,y:700,
+   ox:210,oy:694,dur:0.7,activity:"🚶 Bramwell heading back inside"},
+  ghWalkPhase("gh-depot",[[210,694],[190,520],[140,392]],GH_WALK_SPEED,
+   "walk","🚶 Bramwell heading back inside"));
+ const postDur=post.reduce((t,p)=>t+p.dur,0);
+ return{pre,post,preDur,postDur,trips,stopX,
+  walkOutStart:-preDur,arrival:0,runEnd:postDur};}
+function ghTruckSchedule(items){
+ if(items==null)items=ghTruckItems();
+ const tl=ghRunTimeline(items);
+ const fmt=sec=>{let s=3600+sec;const h=Math.floor(s/3600)%24,
+   m=Math.floor(s%3600/60),ss=Math.floor(s%60);
+   return h+":"+String(m).padStart(2,"0")+":"+String(ss).padStart(2,"0");};
+ return{items,trips:tl.trips,walkOutStart:tl.walkOutStart,
+  walkOutAt:fmt(tl.walkOutStart),arrivalAt:"1:00:00",
+  departDepotAt:fmt(tl.walkOutStart+
+   tl.pre.slice(0,5).reduce((t,p)=>t+p.dur,0)),
+  runEnd:tl.runEnd,backInsideAt:fmt(tl.runEnd),
+  preDur:tl.preDur,postDur:tl.postDur};}
+function ghTruckSegs(){ // drive segments, for harness/audit
+ const tl=ghRunTimeline(ghTruckItems()),out=[];
+ for(const p of[...tl.pre,...tl.post])if(p.kind==="drive")
+  for(const s of p.segs)out.push([p.room,s.x1,s.y1,s.x2,s.y2]);
+ return{out,back:[],stopX:tl.stopX,y:424};}
+const GH_PARKED_POS={room:"greenhaven",x:GH_TRUCK_PARK.x,y:GH_TRUCK_PARK.y,
+ dx:0,dy:1,dist:0,speed:0,phase:"parked",engine:false,lights:false,
+ items:0,bramwell:null};
+/* sec = seconds relative to 1:00 AM ET (negative = before).
+   Returns null outside the run window (truck parked, Bramwell on
+   his normal schedule). */
+function ghRunPosAt(sec,items){
+ if(items==null)items=ghTruckItems();
+ const tl=ghRunTimeline(items);
+ if(sec<tl.walkOutStart||sec>=tl.runEnd)return null;
+ const phases=sec<0?tl.pre:tl.post;
+ let e=sec<0?sec-tl.walkOutStart:sec;
+ let dist=sec<0?0:tl.pre.reduce((t,p)=>t+(p.kind==="drive"?p.len:0),0); // signed wheel distance
+ const truckAt=(room,x,y,dx,dy,speed,phase,engine=true)=>({
+  room,x,y,dx,dy,speed,phase,engine,lights:engine,dist,items,
+  trips:tl.trips,sec});
+ for(const p of phases){
+  if(e>p.dur){
+   e-=p.dur;
+   if(p.kind==="drive")dist+=(p.reverse?-1:1)*p.len;
+   if(p.kind==="reverseArc")dist-=58;
+   continue;}
+  const f=p.dur?Math.max(0,Math.min(1,e/p.dur)):1;
+  if(p.kind==="bramwellWalk"){
+   let d=f*p.len,room=p.room,x=p.segs[0].x1,y=p.segs[0].y1,face="s";
+   for(const s of p.segs){
+    if(d<=s.len){const sf=s.len?d/s.len:1;
+     x=s.x1+(s.x2-s.x1)*sf;y=s.y1+(s.y2-s.y1)*sf;
+     face=ghDir8(s.x2-s.x1,s.y2-s.y1);break;}
+    d-=s.len;x=s.x2;y=s.y2;face=ghDir8(s.x2-s.x1,s.y2-s.y1);}
+   const truck=sec<0?{...GH_PARKED_POS,items}
+    :truckAt("easttown",tl.stopX,424,-1,0,0,"loading");
+   if(sec>=0&&p.room==="greenhaven")
+    Object.assign(truck,{...GH_PARKED_POS,items});
+   return{...truck,bramwell:{room,x,y,face,pose:p.pose,
+    walking:p.pose==="walk"||p.pose==="carry",walkDist:f*p.len,
+    visible:true,alpha:1,activity:p.activity}};}
+  if(p.kind==="door"){
+   const half=f<0.5;
+   const truck=sec<0?{...GH_PARKED_POS,items}
+    :{...GH_PARKED_POS,items};
+   return{...truck,bramwell:{
+    room:half?p.fromRoom:p.toRoom,
+    x:half?p.x:p.ox,y:half?p.y:p.oy,face:half?"s":"n",pose:"idle",
+    walking:false,walkDist:0,visible:true,
+    alpha:half?1-f*2:(f-0.5)*2,doorFade:half?1-f*2:(f-0.5)*2,
+    activity:p.activity}};}
+  if(p.kind==="getIn"||p.kind==="getOut"){
+   const gettingIn=p.kind==="getIn";
+   const truck=p.room==="easttown"
+    ?truckAt("easttown",tl.stopX,424,-1,0,0,"loading")
+    :{...GH_PARKED_POS,items,engine:!gettingIn&&sec>0?false:false,
+      lights:false,phase:"parked"};
+   if(p.room==="greenhaven"&&sec>0&&gettingIn)
+    Object.assign(truck,{engine:true,lights:true,phase:"loading"});
+   return{...truck,bramwell:{room:p.room,x:p.x,y:p.y,
+    face:p.room==="easttown"?"n":"w",pose:"idle",walking:false,
+    walkDist:0,visible:true,alpha:gettingIn?1-f:f,activity:p.activity}};}
+  if(p.kind==="startup")
+   return{...truckAt("greenhaven",GH_TRUCK_PARK.x,GH_TRUCK_PARK.y,0,1,0,
+    "startup"),bramwell:{room:"greenhaven",x:GH_TRUCK_PARK.x,
+    y:GH_TRUCK_PARK.y,face:"s",pose:"idle",walking:false,walkDist:0,
+    visible:false,alpha:0,activity:"🚚 Bramwell starting the truck"}};
+  if(p.kind==="bramwellPose")
+   return{...truckAt("easttown",tl.stopX,424,-1,0,0,"loading"),
+    bramwell:{room:p.room,x:p.x,y:p.y,face:"n",pose:p.pose,
+     walking:false,walkDist:0,visible:true,alpha:1,
+     activity:p.activity,emptyCheck:!!p.emptyCheck,
+     poseElapsed:e,poseDur:p.dur}};
+  if(p.kind==="pause")
+   return{...truckAt(p.room,p.x,p.y,p.dx,p.dy,0,"back"),
+    bramwell:{room:p.room,x:p.x,y:p.y,face:"w",pose:"idle",
+     walking:false,walkDist:0,visible:false,alpha:0,
+     activity:"🚚 Bramwell parking the truck"}};
+  if(p.kind==="reverseArc"){
+   /* quadratic bezier (138,724) ctrl (168,724) -> park (168,688):
+      movement east then north, facing west then south */
+   const u=f,v=1-u;
+   const x=v*v*138+2*v*u*168+u*u*168;
+   const y=v*v*724+2*v*u*724+u*u*688;
+   let mx=2*v*(168-138)+2*u*(168-168),my=2*v*(724-724)+2*u*(688-724);
+   const ml=Math.hypot(mx,my)||1;mx/=ml;my/=ml;
+   dist-=u*58;
+   return{...truckAt("greenhaven",x,y,-mx,-my,GH_REVERSE_SPEED,"back"),
+    reverse:true,
+    bramwell:{room:"greenhaven",x,y,face:ghDir8(-mx,-my),pose:"idle",
+     walking:false,walkDist:0,visible:false,alpha:0,
+     activity:"🚚 Bramwell backing into the depot yard"}};}
+  if(p.kind==="shutdown")
+   return{...GH_PARKED_POS,items,engine:f<0.5,lights:f<0.5,
+    phase:"parked",dist,
+    bramwell:{room:"greenhaven",x:GH_TRUCK_PARK.x,y:GH_TRUCK_PARK.y,
+     face:"s",pose:"idle",walking:false,walkDist:0,visible:false,
+     alpha:0,activity:"🚚 Bramwell parking the truck"}};
+  if(p.kind==="drive"){
+   let d=f*p.len,x=p.segs[0].x1,y=p.segs[0].y1,dx=1,dy=0;
+   for(const s of p.segs){
+    if(d<=s.len){const sf=s.len?d/s.len:1;
+     x=s.x1+(s.x2-s.x1)*sf;y=s.y1+(s.y2-s.y1)*sf;
+     dx=(s.x2-s.x1)/s.len;dy=(s.y2-s.y1)/s.len;break;}
+    d-=s.len;x=s.x2;y=s.y2;dx=(s.x2-s.x1)/s.len;dy=(s.y2-s.y1)/s.len;}
+   dist+=(p.reverse?-1:1)*f*p.len;
+   return{...truckAt(p.room,x,y,dx,dy,p.speed,p.phase),
+    bramwell:{room:p.room,x,y,face:ghDir8(dx,dy),pose:"idle",
+     walking:false,walkDist:0,visible:false,alpha:0,
+     activity:"🚚 Bramwell driving the 1 AM run"}};}}
  return null;}
-/* sec = real seconds relative to midnight ET (negative = before).
-   Departure is timed so arrival at the pickup box is 12:00 AM. */
 function ghTruckPosAt(sec,items){
- const{out,back,stopX,y}=ghTruckSegs();
- const outDur=ghPathLen(out)/GH_TRUCK_SPEED,
-       backDur=ghPathLen(back)/GH_TRUCK_SPEED;
- if(items==null)items=sec>=0?ghTruckItems():0;
- const depart=items?60:6.5; // loaded: leaves 12:01; empty: checked, gone in seconds
- if(sec<-outDur||sec>=depart+backDur)
-  return{room:"greenhaven",x:38,y:650,dx:1,dy:0,dist:0,
-   phase:"parked",items,depart,outDur,backDur};
- if(sec<0)return{...ghPathPos(out,(sec+outDur)*GH_TRUCK_SPEED,"out",0),
-   depart,outDur,backDur};
- if(sec<depart)return{room:"easttown",x:stopX,y,dx:-1,dy:0,
-   dist:ghPathLen(out),phase:"loading",items,depart,outDur,backDur,sec};
- return{...ghPathPos(back,(sec-depart)*GH_TRUCK_SPEED,"back",items),
-  depart,outDur,backDur};}
-function ghTruckSec(){const p=etParts();
- let sec=(p.hour%24)*3600+p.minute*60+(p.second||0)
-  +(Date.now()%1000)/1000;
- if(sec>12*3600)sec-=86400; // evening: seconds before midnight
+ const run=ghRunPosAt(sec,items);
+ if(run)return run;
+ return{...GH_PARKED_POS,items:items==null?ghTruckItems():items};}
+function ghTruckSec(){ // seconds relative to 1:00 AM ET
+ let sec=ghSecOfDay()-3600;
+ if(sec>12*3600)sec-=86400; // evening: seconds before 1 AM
  return sec;}
 function ghTruckPos(){return ghTruckPosAt(ghTruckSec());}
-function ghPickup(){ // midnight: stockpile -> in-transit, exactly once
- const g=greenhouseState(),today=etDay();
- const ready=g.stock.filter(l=>l.day<today);
- if(!ready.length)return 0;
- g.stock=g.stock.filter(l=>l.day>=today);
- for(const l of ready)g.transit.push({who:l.who,coins:l.coins,items:l.items,
-   day:l.day,payDay:today});
- g.lastPickup=today;
- log("🚚 The Greenhaven truck stopped at the pickup box at midnight and loaded "
+function ghPickup(cutoffMs){ // 1 AM: stockpile -> in-transit, exactly once
+ const g=greenhouseState();
+ cutoffMs=cutoffMs||ghEtCutoffMs();
+ if(g.lastPickupCutoff&&g.lastPickupCutoff>=cutoffMs)return 0;
+ const ready=g.stock.filter(l=>ghLotReady(l,cutoffMs));
+ g.lastPickupCutoff=cutoffMs;
+ if(!ready.length){save();return 0;}
+ g.stock=g.stock.filter(l=>!ready.includes(l));
+ const payDay=ghCutoffDay(cutoffMs);
+ for(const l of ready)g.transit.push({who:l.who,coins:l.coins,
+  items:l.items,day:l.day,payDay});
+ g.lastPickup=payDay;
+ log("🚚 Bramwell stopped at the pickup box at 1 AM and loaded "
   +ready.reduce((t,l)=>t+l.items,0)+" item(s) for Greenhaven — payment by 6 AM");
  save();return ready.reduce((t,l)=>t+l.items,0);}
 function ghPayDue(){ // 6 AM: bank account -> wallet, instantly, once
@@ -3269,66 +3845,131 @@ function ghPayDue(){ // 6 AM: bank account -> wallet, instantly, once
  return due.length;}
 let ghTickT=0;
 function ghTick(dt){ghTickT-=dt;if(ghTickT>0)return;ghTickT=0.5;
- const g=greenhouseState(),sec=ghTruckSec(),today=etDay();
- const{outDur}=ghTruckSchedule();
- if(sec>=-outDur&&sec<400){ // tonight's physical run window
-  const runDay=sec<0?etDayOffset(1):today;
+ const g=greenhouseState(),sec=ghTruckSec();
+ const cutoff=ghEtCutoffMs(),cutoffDay=ghCutoffDay(cutoff);
+ const sched=ghTruckSchedule();
+ if(sec>=sched.walkOutStart&&sec<sched.runEnd+30){ // tonight's run
+  const runDay=sec<0?etDayOffset(1):cutoffDay;
   if(!g.truckRun||g.truckRun.day!==runDay)
-   g.truckRun={day:runDay,items:null,departed:false,loaded:false,parked:false};
+   g.truckRun={day:runDay,items:null,departed:false,loaded:false,
+    parked:false,emptySaid:false,loadedSaid:false};
   const run=g.truckRun;
-  if(!run.departed){run.departed=true;
-   log("🚚 The Greenhaven truck left the depot — north up Route 2 to the pickup box");
+  if(!run.departed&&sec>=sched.walkOutStart){run.departed=true;
+   log("🚚 Bramwell left the Greenhaven depot for the 1 AM pickup run");
    save();}
-  if(sec>=0&&!run.loaded){let items=ghPickup();
-   if(!items)items=g.transit.filter(l=>l.payDay===today)
-     .reduce((t,l)=>t+l.items,0); // heartbeat already loaded it server-side
-   run.items=items;run.loaded=true;g.lastTruckDay=today;
-   if(!items)log("🚚 The Greenhaven truck checked the pickup box at midnight — nothing waiting tonight");
-   if(viewRoom!==sellStall().room)try{toast(items
-     ?"🚚 The Greenhaven truck is loading at the pickup box — it leaves at 12:01!"
-     :"🚚 The Greenhaven truck just checked the pickup box — nothing waiting tonight");}catch(e){}
+  if(sec>=0&&!run.loaded){
+   let items=ghPickup(cutoff);
+   if(!items)items=g.transit.filter(l=>l.payDay===cutoffDay)
+    .reduce((t,l)=>t+l.items,0); // heartbeat already loaded it
+   run.items=items;run.loaded=true;g.lastTruckDay=cutoffDay;
+   if(!items)log("🚚 Bramwell checked the pickup box at 1 AM — nothing waiting tonight");
+   if(typeof viewRoom!=="undefined"&&viewRoom!=="easttown")
+    try{toast(items
+     ?"🚚 Bramwell is loading at the pickup box — Greenhaven pays by 6 AM!"
+     :"🚚 Bramwell checked the pickup box at 1 AM — nothing waiting tonight");}catch(e){}
    save();}
   const pos=ghTruckPosAt(sec,run.items);
-  if(pos.phase==="parked"&&sec>0&&!run.parked){run.parked=true;
-   log("🚚 The Greenhaven truck is back in Greenhaven, parked at the depot");
+  /* empty-box line, once, while he is flashlighting the stall */
+  if(run.loaded&&!run.items&&!run.emptySaid&&pos.bramwell&&
+     pos.bramwell.emptyCheck){
+   run.emptySaid=true;save();
+   ghCrewEnsureState();
+   if(typeof setBubble==="function")
+    setBubble("bramwell","well there's nothing here",4.6);}
+  if(run.loaded&&run.items&&!run.loadedSaid&&sec>20){
+   run.loadedSaid=true;save();
+   if(typeof setBubble==="function"&&pos.bramwell&&pos.bramwell.visible)
+    setBubble("bramwell","All loaded. Greenhaven by morning.",4.2);}
+  if(pos.phase==="parked"&&sec>60&&!run.parked){run.parked=true;
+   log("🚚 Bramwell is back in Greenhaven, truck parked at the depot");
    save();}
-  // persisted run state: reopening mid-run resumes from the clock
   if(run.room!==pos.room||run.phase!==pos.phase){
    run.room=pos.room;run.phase=pos.phase;
    run.x=Math.round(pos.x);run.y=Math.round(pos.y);run.at=Date.now();save();}
- }else ghPickup(); // silent catch-up if midnight was missed entirely
+ }else if(sec>=0)ghPickup(cutoff); // silent catch-up, 1 AM missed
  ghPayDue();}
-const GH_DIRS=["east","south","west","north"]; // exactly 4 truck sprites (nick Dec 19)
+const GH_DIRS=["east","south","west","north"]; // exactly 4 truck sprites
 function drawGreenhavenTruck(pos){
  pos=pos||ghTruckPos();
- if(!pos||pos.phase==="parked"||pos.room!==viewRoom)return;
- const moving=pos.phase==="out"||pos.phase==="back";
+ if(!pos||pos.room!==viewRoom)return;
  const dir=GH_DIRS[((Math.round(Math.atan2(pos.dy,pos.dx)/(Math.PI/2))%4)+4)%4];
  const img=IMG["truck-"+dir];
- const bob=moving?Math.sin(pos.dist/9)*0.8:0;
- const x=pos.x,y=pos.y+bob;
+ const S=GH_TRUCK_SIZE;
+ const shake=pos.phase==="startup"?Math.sin(performance.now()/28)*0.7:0;
+ const x=pos.x+shake,y=pos.y;
  ctx.save();
- if(pos.clip){ctx.beginPath();ctx.rect(52,-80,W,H+160);ctx.clip();} // garage mouth
- // headlight beam at night, along travel direction
- if(moving&&typeof lightState==="function"&&lightState().alt<2){
-  const fx=x+pos.dx*46,fy=y-26+pos.dy*10;
-  const bx=fx+pos.dx*96,by=fy+pos.dy*96,px=-pos.dy,py=pos.dx;
+ /* contact shadow under the wheels */
+ ctx.fillStyle="#00000030";ctx.beginPath();
+ ctx.ellipse(x,y+14,dir==="east"||dir==="west"?44:30,7,0,0,7);ctx.fill();
+ const front={east:[38,-24],west:[-38,-24],north:[0,-72],south:[0,-6]}[dir];
+ const rear={east:[-40,-8],west:[40,-8],north:[0,12],south:[0,-64]}[dir];
+ if(pos.engine&&pos.lights){
+  /* headlight beam along facing, stronger in the dark */
+  const dark=typeof lightState==="function"&&lightState().alt<2;
+  const fx=x+front[0],fy=y+front[1];
+  const bx=fx+pos.dx*104,by=fy+pos.dy*104,px=-pos.dy,py=pos.dx;
   const beam=ctx.createLinearGradient(fx,fy,bx,by);
-  beam.addColorStop(0,"rgba(255,240,180,0.55)");
+  beam.addColorStop(0,dark?"rgba(255,240,180,0.55)":"rgba(255,240,180,0.20)");
   beam.addColorStop(1,"rgba(255,240,180,0)");
   ctx.fillStyle=beam;ctx.beginPath();
-  ctx.moveTo(fx,fy);ctx.lineTo(bx+px*26,by+py*26);
-  ctx.lineTo(bx-px*26,by-py*26);ctx.closePath();ctx.fill();}
- if(img)ctx.drawImage(img,x-62,y-103,124,124);
- else{rr(x-52,y-58,84,52,6,"#3f7d5a");rr(x+32,y-44,30,38,7,"#2f6db3");}
- if(pos.phase==="loading"&&pos.items){ctx.font="17px serif";ctx.textAlign="center";
-  for(let i=0;i<3;i++){const p=((pos.sec||0)/5+i/3)%1;
-   ctx.fillText("🧺",x+34-p*40,y+58-p*96-Math.sin(p*Math.PI)*18);}}
- if(pos.phase==="loading"&&!pos.items){ctx.font="15px serif";
-  ctx.fillText("🔦",x-58,y-30);} // checking the empty pickup box
+  ctx.moveTo(fx,fy);ctx.lineTo(bx+px*27,by+py*27);
+  ctx.lineTo(bx-px*27,by-py*27);ctx.closePath();ctx.fill();
+  /* taillights, only where the rear is visible */
+  ctx.fillStyle="#ff3b30";
+  const tailOffs=dir==="north"?[[-17,12],[17,12]]
+   :dir==="east"?[[-40,-8]]:dir==="west"?[[40,-8]]:[];
+  for(const[ox,oy]of tailOffs){ctx.beginPath();
+   ctx.arc(x+ox,y+oy,3,0,7);ctx.fill();}
+  if(dark){ctx.fillStyle="rgba(255,70,60,0.35)";ctx.beginPath();
+   ctx.ellipse(x+rear[0]-pos.dx*8,y+rear[1]-pos.dy*8,13,6,0,0,7);ctx.fill();}}
+ /* exhaust puffs: emitted at the rear pipe, drifting back and up,
+    fading — rate follows idle vs driving. Deterministic in sec. */
+ if(pos.engine){
+  const ex=x+rear[0]+(dir==="north"?-15:dir==="south"?15:0);
+  const ey=y+rear[1]+6;
+  const moving=(pos.speed||0)>0;
+  const interval=moving?0.16:0.34;
+  const tNow=performance.now()/1000;
+  for(let k=0;k<9;k++){
+   const age=((tNow/interval+k/9)%1)*interval*3.2;
+   const drift=age*(moving?34:12);
+   const px2=ex-pos.dx*drift-age*7,py2=ey-pos.dy*drift-age*15;
+   const r=3+age*13,a=Math.max(0,0.34-age*0.30);
+   if(a<=0)continue;
+   ctx.fillStyle="rgba(210,215,220,"+a.toFixed(3)+")";
+   ctx.beginPath();ctx.arc(px2,py2,r,0,7);ctx.fill();}}
+ if(img)ctx.drawImage(img,x-S/2,y-S+16,S,S);
+ else{rr(x-38,y-44,62,40,6,"#3f7d5a");rr(x+24,y-34,24,30,7,"#2f6db3");}
+ /* animated wheels: rotating hub spokes over the base sprite,
+    speed-matched through signed travel distance, incl. reverse */
+ const wheelPos=(dir==="east"||dir==="west")
+  ?[[-21,5,10],[20,5,10]]:[[-18,10,6.5],[18,10,6.5]];
+ const ang=(pos.dist||0)/10;
+ for(const[wx,wy,wr]of wheelPos){
+  ctx.save();ctx.translate(x+wx,y+wy);
+  ctx.beginPath();ctx.arc(0,0,wr,0,7);
+  ctx.fillStyle="#22262c";ctx.fill();
+  ctx.strokeStyle="#9aa3ad";ctx.lineWidth=2;ctx.stroke();
+  ctx.rotate(ang);
+  ctx.strokeStyle="#d7dde3";ctx.lineWidth=2.2;ctx.lineCap="round";
+  for(let i=0;i<3;i++){const a=i*Math.PI*2/3;
+   ctx.beginPath();ctx.moveTo(0,0);
+   ctx.lineTo(Math.cos(a)*(wr-2),Math.sin(a)*(wr-2));ctx.stroke();}
+  ctx.beginPath();ctx.arc(0,0,2.4,0,7);ctx.fillStyle="#e8edf1";ctx.fill();
+  ctx.restore();}
+ if(pos.engine&&pos.lights){ /* headlight lamps */
+  ctx.fillStyle="#fff3b0";
+  const offs=dir==="east"||dir==="west"?[[front[0],front[1]]]
+   :dir==="south"?[[-17,front[1]],[17,front[1]]]:[];
+  for(const[ox,oy]of offs){ctx.beginPath();
+   ctx.arc(x+ox,y+oy,3.4,0,7);ctx.fill();}}
  ctx.restore();}
 window.__ghTruck={posAt:ghTruckPosAt,pos:ghTruckPos,schedule:ghTruckSchedule,
- segs:ghTruckSegs,items:ghTruckItems};
+ segs:ghTruckSegs,items:ghTruckItems,runPosAt:ghRunPosAt,
+ crewPosAt:ghCrewPosAt,crew:GH_CREW,pairs:GH_PAIRS};
+window.__ghCrew={posAt:ghCrewPosAt,crew:GH_CREW,pairs:GH_PAIRS,
+ sprites:GH_CREW_SPRITES,timelines:ghTimelines};
+
 /* ---------- Paw Bank: loans + savings (nick, Dec 13) ----------
    Town expansion east: Bank Row + the Paw Bank. When Chu or a
    villager runs low on coin they physically walk town -> Bank Row
@@ -4074,9 +4715,9 @@ let _loadedSprites=0;
    name, add/update its entry here with the new version so phones fetch the
    fresh art in place -- no re-adding the web app, no full re-download
    (unchanged sprites keep their cache). */
-const ASSET_BUST={"gba-pond-frozen":"1.36.26","gba-grass":"1.36.25","gba-dirt":"1.36.25","gba-beehive":"1.36.24","gba-beehive-stopped":"1.36.24","gba-tree-spring":"1.36.24","gba-tree-fall":"1.36.24","gba-tree-winter":"1.36.24","gh-tree-pine-spring":"1.36.24","gh-tree-pine-winter":"1.36.24","gba-berrybush-spring":"1.36.24","gba-berrybush-summer":"1.36.24","gba-berrybush-fall":"1.36.24","gba-berrybush-winter":"1.36.24","gba-flowerbush-spring":"1.36.24","gba-flowerbush-fall":"1.36.24","gba-flowerbush-winter":"1.36.24","gba-bench":"1.36.22","int-living-sofa":"1.36.09","int-living-armchair":"1.36.09","gba-house-purple":"1.36.09","gba-bandstand":"1.35.84","int-living-sofa-r":"1.35.74","int-living-sofa-b":"1.35.74","int-living-sofa-l":"1.35.74","int-living-fireplace":"1.35.74","int-living-fireplace-r":"1.35.74","int-living-fireplace-b":"1.35.74","int-living-fireplace-l":"1.35.74","int-living-bookshelf":"1.35.74","int-living-bookshelf-r":"1.35.74","int-living-bookshelf-b":"1.35.74","int-living-bookshelf-l":"1.35.74","int-living-armchair-r":"1.35.74","int-living-armchair-b":"1.35.74","int-living-armchair-l":"1.35.74","int-bath-bathtub":"1.35.74","int-bath-bathtub-r":"1.35.74","int-bath-bathtub-b":"1.35.74","int-bath-bathtub-l":"1.35.74","int-living-coffee-table":"1.35.74","int-living-coffee-table-r":"1.35.74","int-living-coffee-table-b":"1.35.74","int-living-coffee-table-l":"1.35.74","int-kitchen-pantry-hutch":"1.35.74","int-kitchen-pantry-hutch-r":"1.35.74","int-kitchen-pantry-hutch-b":"1.35.74","int-kitchen-pantry-hutch-l":"1.35.74","int-kitchen-chair-front":"1.35.74","int-kitchen-chair-front-r":"1.35.74","int-kitchen-chair-front-b":"1.35.74","int-kitchen-chair-front-l":"1.35.74","int-kitchen-chair-side":"1.35.74","int-kitchen-chair-side-r":"1.35.74","int-kitchen-chair-side-b":"1.35.74","int-kitchen-chair-side-l":"1.35.74","int-bedroom-bed":"1.35.74","int-bedroom-bed-r":"1.35.74","int-bedroom-bed-b":"1.35.74","int-bedroom-bed-l":"1.35.74","int-bedroom-vanity":"1.35.74","int-bedroom-vanity-r":"1.35.74","int-bedroom-vanity-b":"1.35.74","int-bedroom-vanity-l":"1.35.74","int-bedroom-wardrobe":"1.35.74","int-bedroom-wardrobe-r":"1.35.74","int-bedroom-wardrobe-b":"1.35.74","int-bedroom-wardrobe-l":"1.35.74","int-bedroom-bookshelf":"1.35.74","int-bedroom-bookshelf-r":"1.35.74","int-bedroom-bookshelf-b":"1.35.74","int-bedroom-bookshelf-l":"1.35.74","int-living-side-table-teapot":"1.35.74","int-living-side-table-teapot-r":"1.35.74","int-living-side-table-teapot-b":"1.35.74","int-living-side-table-teapot-l":"1.35.74","int-kitchen-sideboard":"1.35.74","int-kitchen-sideboard-r":"1.35.74","int-kitchen-sideboard-b":"1.35.74","int-kitchen-sideboard-l":"1.35.74","int-living-toy-crate":"1.35.74","int-living-toy-crate-r":"1.35.74","int-living-toy-crate-b":"1.35.74","int-living-toy-crate-l":"1.35.74","int-bath-vanity-sink":"1.35.74","int-bath-vanity-sink-r":"1.35.74","int-bath-vanity-sink-b":"1.35.74","int-bath-vanity-sink-l":"1.35.74","int-kitchen-dining-table":"1.35.74","int-kitchen-dining-table-r":"1.35.74","int-kitchen-dining-table-b":"1.35.74","int-kitchen-dining-table-l":"1.35.74","dir-nw":"1.35.14","gh-depot-truck-stop":"1.36.60","truck-north":"1.36.60","truck-south":"1.36.60","truck-west":"1.36.60","truck-east":"1.36.60"}; // restored Dec 18: v1.36.35 deleted this declaration, ReferenceError killed startup ("Taking too long")
+const ASSET_BUST={"gba-pond-frozen":"1.36.26","gba-grass":"1.36.25","gba-dirt":"1.36.25","gba-beehive":"1.36.24","gba-beehive-stopped":"1.36.24","gba-tree-spring":"1.36.24","gba-tree-fall":"1.36.24","gba-tree-winter":"1.36.24","gh-tree-pine-spring":"1.36.24","gh-tree-pine-winter":"1.36.24","gba-berrybush-spring":"1.36.24","gba-berrybush-summer":"1.36.24","gba-berrybush-fall":"1.36.24","gba-berrybush-winter":"1.36.24","gba-flowerbush-spring":"1.36.24","gba-flowerbush-fall":"1.36.24","gba-flowerbush-winter":"1.36.24","gba-bench":"1.36.22","int-living-sofa":"1.36.09","int-living-armchair":"1.36.09","gba-house-purple":"1.36.09","gba-bandstand":"1.35.84","int-living-sofa-r":"1.35.74","int-living-sofa-b":"1.35.74","int-living-sofa-l":"1.35.74","int-living-fireplace":"1.35.74","int-living-fireplace-r":"1.35.74","int-living-fireplace-b":"1.35.74","int-living-fireplace-l":"1.35.74","int-living-bookshelf":"1.35.74","int-living-bookshelf-r":"1.35.74","int-living-bookshelf-b":"1.35.74","int-living-bookshelf-l":"1.35.74","int-living-armchair-r":"1.35.74","int-living-armchair-b":"1.35.74","int-living-armchair-l":"1.35.74","int-bath-bathtub":"1.35.74","int-bath-bathtub-r":"1.35.74","int-bath-bathtub-b":"1.35.74","int-bath-bathtub-l":"1.35.74","int-living-coffee-table":"1.35.74","int-living-coffee-table-r":"1.35.74","int-living-coffee-table-b":"1.35.74","int-living-coffee-table-l":"1.35.74","int-kitchen-pantry-hutch":"1.35.74","int-kitchen-pantry-hutch-r":"1.35.74","int-kitchen-pantry-hutch-b":"1.35.74","int-kitchen-pantry-hutch-l":"1.35.74","int-kitchen-chair-front":"1.35.74","int-kitchen-chair-front-r":"1.35.74","int-kitchen-chair-front-b":"1.35.74","int-kitchen-chair-front-l":"1.35.74","int-kitchen-chair-side":"1.35.74","int-kitchen-chair-side-r":"1.35.74","int-kitchen-chair-side-b":"1.35.74","int-kitchen-chair-side-l":"1.35.74","int-bedroom-bed":"1.35.74","int-bedroom-bed-r":"1.35.74","int-bedroom-bed-b":"1.35.74","int-bedroom-bed-l":"1.35.74","int-bedroom-vanity":"1.35.74","int-bedroom-vanity-r":"1.35.74","int-bedroom-vanity-b":"1.35.74","int-bedroom-vanity-l":"1.35.74","int-bedroom-wardrobe":"1.35.74","int-bedroom-wardrobe-r":"1.35.74","int-bedroom-wardrobe-b":"1.35.74","int-bedroom-wardrobe-l":"1.35.74","int-bedroom-bookshelf":"1.35.74","int-bedroom-bookshelf-r":"1.35.74","int-bedroom-bookshelf-b":"1.35.74","int-bedroom-bookshelf-l":"1.35.74","int-living-side-table-teapot":"1.35.74","int-living-side-table-teapot-r":"1.35.74","int-living-side-table-teapot-b":"1.35.74","int-living-side-table-teapot-l":"1.35.74","int-kitchen-sideboard":"1.35.74","int-kitchen-sideboard-r":"1.35.74","int-kitchen-sideboard-b":"1.35.74","int-kitchen-sideboard-l":"1.35.74","int-living-toy-crate":"1.35.74","int-living-toy-crate-r":"1.35.74","int-living-toy-crate-b":"1.35.74","int-living-toy-crate-l":"1.35.74","int-bath-vanity-sink":"1.35.74","int-bath-vanity-sink-r":"1.35.74","int-bath-vanity-sink-b":"1.35.74","int-bath-vanity-sink-l":"1.35.74","int-kitchen-dining-table":"1.35.74","int-kitchen-dining-table-r":"1.35.74","int-kitchen-dining-table-b":"1.35.74","int-kitchen-dining-table-l":"1.35.74","dir-nw":"1.35.14","gh-depot-truck-stop":"1.36.61","truck-north":"1.36.61","truck-south":"1.36.61","truck-west":"1.36.61","truck-east":"1.36.61"}; // restored Dec 18: v1.36.35 deleted this declaration, ReferenceError killed startup ("Taking too long")
 for(const _id of["chu","mochi","clover","pip","bramble","penny","juniper"])for(const _d of["front","back","left","right","se","sw","ne","nw"])for(const _s of["","-w1","-w2"])ASSET_BUST["gba-"+_id+"-"+_d+_s]="1.36.36"; // high-res directional standard (nick Dec 17)
-const assetURL=name=>"assets/"+name+".png"+(/^gba-chu-(front|back|left|right|se|sw|ne|nw)(-w[12])?$/.test(name)?"?v=1.36.36":/^gba-chu-/.test(name)?"?v=1.36.41":/^gba-(mochi|clover|pip|bramble|penny|juniper)-/.test(name)?"?v=1.36.45":ASSET_BUST[name]?"?v="+ASSET_BUST[name]:""); // other villagers deep-saturated to their action standard incl. front/directional (nick Dec 18, Juniper screenshots); Chu skipped, keeps her busts
+const assetURL=name=>"assets/"+name+".png"+(/^greenhaven\//.test(name)?"?v=1.36.61":/^gba-chu-(front|back|left|right|se|sw|ne|nw)(-w[12])?$/.test(name)?"?v=1.36.36":/^gba-chu-/.test(name)?"?v=1.36.41":/^gba-(mochi|clover|pip|bramble|penny|juniper)-/.test(name)?"?v=1.36.45":ASSET_BUST[name]?"?v="+ASSET_BUST[name]:""); // other villagers deep-saturated to their action standard incl. front/directional (nick Dec 18, Juniper screenshots); Chu skipped, keeps her busts
 /* Gold coin (nick Dec 17): the coin emoji renders silver on iOS — every
    coin shown is this gold paw coin instead, DOM and canvas alike. */
 const coinImgHTML=n=>'<img class="coinIco" src="assets/'+coinIconFor(n)+'-coin.png?v=1.36.00" alt="C">';
@@ -4130,6 +4771,7 @@ const SPRITES=["gba-bandstand", // legacy dir/face/walk/npc/chu sprite sets remo
  ...ALL_IDS.flatMap(id=>["front","back","left","right","se","sw","ne","nw"].flatMap(d=>["gba-"+id+"-"+d,"gba-"+id+"-"+d+"-w1","gba-"+id+"-"+d+"-w2"])),
  ...["market-hall","inn","depot-truck-stop","shop-general","tree-pine","tree-round-large","signpost-directional","bridge-wooden","crates-barrels","market-stall-green","route-gate-arch"].map(k=>"gh-"+k),
  ...["north","south","west","east"].map(d=>"truck-"+d), // Greenhaven truck: exactly 4 sprites (nick Dec 19)
+ ...GH_CREW_SPRITES, // Greenhaven crew: all 324 extracted sprites, background-loaded
  ...["house-red","house-teal","house-purple","house-bakery","house-yellow","bank","library","house-penny","house-juniper","comkitchen","greenhouse","bandstand","tree-big","tree","bush","flowerbush","flowerbush-r","flowerbush-b","flowerbush-l","stall","lamp","sign","bench","fence","pond","pond-frozen","grass","dirt","beehive","beehive-stopped"].map(k=>"gba-"+k),
  ...["spring","fall","winter"].flatMap(sea=>["gba-tree-"+sea,"gba-berrybush-"+sea,"gba-flowerbush-"+sea,
    ...["-r","-b","-l"].flatMap(suf=>["gba-berrybush-"+sea+suf,"gba-flowerbush-"+sea+suf])]),
@@ -4249,6 +4891,16 @@ const ROOMS={
     Open grass + highway north-south for now, design later. */
  route2:{indoor:false,colliders:[[40,300,24,40,"tree-1"],[356,300,24,40,"tree-2"],[40,640,24,40,"tree-3"],[356,640,24,40,"tree-4"]],spots:{street:[210,492],grass:[110,600]}},
  greenhaven:{indoor:false,colliders:[[36,210,150,150,"market hall"],[234,210,150,150,"inn"],[36,540,150,140,"depot"],[234,540,150,140,"city shop"],[26,488,10,20,"lamp-1"],[384,488,10,20,"lamp-2"]],spots:{street:[210,492],plaza:[210,600]}},
+ /* Greenhaven interiors (nick, Dec 19): each crew member's own
+    business, detailed and simple, buildings stay off the road */
+ "gh-inn":{indoor:true,colliders:[[70,300,280,54,"gh counter"],[24,420,70,110,"gh shelf"],[326,420,70,110,"gh shelf 2"],[30,470,140,80,"gh bed"],[250,470,140,80,"gh bed 2"],[150,590,120,54,"gh table"]],
+   spots:{counter:[170,392],bed:[100,532],door:[210,694]}},
+ "gh-shop":{indoor:true,colliders:[[70,300,280,54,"gh counter"],[24,420,70,110,"gh shelf"],[326,420,70,110,"gh shelf 2"],[24,560,80,80,"gh crates"],[30,570,140,74,"gh bed"],[250,570,120,60,"gh table"]],
+   spots:{counter:[210,392],bed:[100,622],door:[210,694]}},
+ "gh-market":{indoor:true,colliders:[[50,300,320,54,"gh counter"],[24,430,90,90,"gh crates"],[306,430,90,90,"gh crates 2"],[30,570,140,74,"gh bed"],[250,570,120,60,"gh table"]],
+   spots:{counter:[170,392],bed:[100,622],door:[210,694]}},
+ "gh-depot":{indoor:true,colliders:[[40,300,150,54,"gh workbench"],[250,300,130,54,"gh tool shelf"],[24,430,80,90,"gh crates"],[316,430,80,90,"gh tires"],[165,470,90,54,"gh table"],[30,570,140,74,"gh bed"],[250,570,140,74,"gh bed 2"]],
+   spots:{counter:[140,392],bed:[100,622],door:[210,694]}},
  ar:{indoor:false,colliders:[],spots:{}}};
 /* Garden grid tightened + shifted south (nick, Dec 15): spacing
    80x88 (was 85x105), top row y=382 so soil top (356) clears the
@@ -5195,7 +5847,7 @@ let viewRoom=chu.room==="ar"?"living":chu.room;
 let followChu=true;
 let followTarget="chu"; // FOLLOW (you Dec 13): camera follows chosen character across rooms/areas
 const followActor=()=>followTarget==="chu"?chu:(npcState[followTarget]||null);
-const followName=()=>followTarget==="chu"?"Chuchee":(NPCS.find(n=>n.id===followTarget)||{}).name||"";
+const followName=()=>followTarget==="chu"?"Chuchee":(NPCS.find(n=>n.id===followTarget)||ghCrewById(followTarget)||{}).name||"";
 let followClosedToasted=null;
 function setFollow(id){followTarget=id;followChu=(id==="chu");followClosedToasted=null;try{refreshPawHeader();}catch(e){}
  const a=followActor();if(!a)return;
@@ -5227,6 +5879,8 @@ function stepPhysics(dt){
  }}
 let ball=null,particles=[],npcState={};
 for(const n of NPCS)npcState[n.id]={id:n.id,room:n.home,x:rnd(90,330),y:rnd(420,600),path:[],t:rnd(20,50),visitUntil:0,face:"front",step:0,airY:0,vy:0,hopping:false,squashUntil:0,anim:null,animUntil:0,talkUntil:0,blinkNext:Date.now()+rnd(1500,4500),blinkUntil:0,speed:70,travel:null,doorFade:1};
+ghCrewEnsureState(); // Greenhaven crew records (separate from NPCS)
+try{ghCrewTick(0);}catch(e){} // placed by the clock before first frame
 /* Startup / offline-catch-up placement validation (nick, Dec 13):
    saved and random positions are NEVER trusted verbatim — nobody
    wakes up standing inside or on top of furniture or the Christmas
@@ -5443,6 +6097,7 @@ function bubblePageAt(b,t){
  return{pg:Math.ceil(b.words.length/BUB_PAGE)-1,
   shown:((b.words.length-1)%BUB_PAGE)+1};}
 function bubbleHeadH(id,a){
+ if(a&&(a.sleeping||a.ghPose==="sleep"))return 38*ACTOR_SCALE;
  if(id==="chu"&&(S.sleeping||chu.pose==="sleep"))return 38*ACTOR_SCALE;
  if(a.bathUntil>now()||a.pose==="bath")return 58*ACTOR_SCALE;
  if(a.tvSit||a.couchUntil>now())return 56*ACTOR_SCALE;
@@ -5453,7 +6108,7 @@ function bubbleHeadH(id,a){
 function updateBubbles(){
  const layer=$("bubbleLayer");if(!layer)return;
  const st=$("stage").getBoundingClientRect(),t=now();
- for(const id of ALL_IDS){
+ for(const id of[...ALL_IDS,...GH_CREW_IDS]){
   const b=BUBBLES[id];if(!b||!b.el)continue;
   const a=id==="chu"?chu:npcState[id];
   const asleep=id==="chu"?chuAsleep():npcAsleep(id);
@@ -5494,7 +6149,9 @@ function hushSleepers(){
  if(!chu.conscious&&now()>=(chu.sleepyUntil||0))hushChu();
  for(const n of NPCS){const st=npcState[n.id];if(!st)continue;
   st.conscious=isConscious(n.id);
-  if(!st.conscious&&now()>=(st.sleepyUntil||0))hushNpc(n.id);}}
+  if(!st.conscious&&now()>=(st.sleepyUntil||0))hushNpc(n.id);}
+ for(const id of GH_CREW_IDS){const st=npcState[id];
+  if(st&&st.sleeping)hushNpc(id);}} // crew asleep: zzz only, no speech
 /* Sleepy exception (nick, Dec 13) — the SOLE exception to the
    conscious rule: only when an awake NPC physically enters a
    sleeping character's space and tries to talk, 1% chance the
@@ -5597,7 +6254,7 @@ const WORLD_GRAPH={
  garden:["living","kitchen","town","park"],
  town:["living","garden","park","shop","friend-mochi","friend-clover","friend-pip","friend-bramble","easttown","route1"],
  easttown:["town","bank","friend-penny","libraryrow"],bank:["easttown"],
- libraryrow:["easttown","library","friend-juniper","route2"],library:["libraryrow"],route1:["town","greenhouse"],route2:["libraryrow","greenhaven"],greenhaven:["route2"],greenhouse:["route1"],
+ libraryrow:["easttown","library","friend-juniper","route2"],library:["libraryrow"],route1:["town","greenhouse"],route2:["libraryrow","greenhaven"],greenhaven:["route2","gh-inn","gh-shop","gh-market","gh-depot"],"gh-inn":["greenhaven"],"gh-shop":["greenhaven"],"gh-market":["greenhaven"],"gh-depot":["greenhaven"],greenhouse:["route1"],
  park:["town","garden","southpark"],southpark:["park","comkitchen"],comkitchen:["southpark"],shop:["town"],
  "friend-mochi":["town"],"friend-clover":["town"],
  "friend-pip":["town"],"friend-bramble":["town"],"friend-penny":["easttown"],
@@ -5621,7 +6278,7 @@ const DOOR_POINTS={
    "friend-bramble":TOWN_BUILDINGS["friend-bramble"].door,easttown:[368,492],route1:[356,716]},
  easttown:{town:[56,492],bank:[210,370],"friend-penny":[99,528],libraryrow:[364,492]},
  bank:{easttown:[210,716]},
- libraryrow:{easttown:[56,492],library:[210,370],"friend-juniper":[99,528],route2:[356,716]},route1:{town:[56,320],greenhouse:[210,396]},route2:{libraryrow:[210,300],greenhaven:[210,716]},greenhaven:{route2:[210,320]},greenhouse:{route1:[210,716]},
+ libraryrow:{easttown:[56,492],library:[210,370],"friend-juniper":[99,528],route2:[356,716]},route1:{town:[56,320],greenhouse:[210,396]},route2:{libraryrow:[210,300],greenhaven:[210,716]},greenhaven:{route2:[210,320],"gh-market":[111,392],"gh-inn":[309,392],"gh-depot":[200,700],"gh-shop":[319,706]},"gh-inn":{greenhaven:[210,716]},"gh-shop":{greenhaven:[210,716]},"gh-market":{greenhaven:[210,716]},"gh-depot":{greenhaven:[210,716]},greenhouse:{route1:[210,716]},
  library:{libraryrow:[210,716]},
  shop:{town:[210,716]}};
 for(const n of NPCS){
@@ -5630,7 +6287,7 @@ for(const n of NPCS){
    [friendSub(n.id,"bed")]:[28,470],[friendSub(n.id,"grow")]:[392,470]};
  for(const k of FRIEND_SUBS)DOOR_POINTS[friendSub(n.id,k)]={[n.home]:[210,716]};}
 const DOOR_LABELS={living:"🏠 Home",kitchen:"🍳 Kitchen",bedroom:"🛏️ Bedroom",
- bathroom:"🛁 Bathroom",garden:"🌻 Garden",town:"🏘️ Town",park:"🌳 Park",shop:"🐾 Paw Shop",easttown:"🏦 Bank Row",bank:"🏦 Paw Bank",libraryrow:"📚 Library Row",library:"📚 Paw Library",southpark:"🌳 South Park ↓",comkitchen:"🍲 Community Kitchen",greenhouse:"🌱 Community Greenhouse",route1:"🌲 Route 1",route2:"🛣️ Route 2",greenhaven:"🏙️ Greenhaven"};
+ bathroom:"🛁 Bathroom",garden:"🌻 Garden",town:"🏘️ Town",park:"🌳 Park",shop:"🐾 Paw Shop",easttown:"🏦 Bank Row",bank:"🏦 Paw Bank",libraryrow:"📚 Library Row",library:"📚 Paw Library",southpark:"🌳 South Park ↓",comkitchen:"🍲 Community Kitchen",greenhouse:"🌱 Community Greenhouse",route1:"🌲 Route 1",route2:"🛣️ Route 2",greenhaven:"🏙️ Greenhaven","gh-inn":"🛎️ Greenhaven Inn","gh-shop":"🦝 City Shop","gh-market":"🦔 Market Hall","gh-depot":"🚚 Depot"};
 /* Slim labelled door pills (nick, Dec 13): the old generic overlay drew
    huge 46x92 brown door slabs along every room's bottom (four across
    the garden) and 34x104 side doors, burying the labels. Now every
@@ -5672,6 +6329,10 @@ function doorDefaultRect(room,next){
  if(room==="route1"&&next==="town")return[28,296,64,32]; // north back to Town
  if(room==="route2"&&next==="libraryrow")return[160,276,100,32]; // north end of highway
  if(room==="greenhaven"&&next==="route2")return[160,296,100,32]; // north back via Route 2
+ if(room==="greenhaven"&&next==="gh-market")return[88,298,46,76]; // baked market door
+ if(room==="greenhaven"&&next==="gh-inn")return[286,298,46,76]; // baked inn door
+ if(room==="greenhaven"&&next==="gh-depot")return[174,618,50,82]; // depot side door by the yard
+ if(room==="greenhaven"&&next==="gh-shop")return[296,618,46,76]; // baked shop door
  const pt=DOOR_POINTS[room]?.[next];if(!pt)return null;
  const[dx,dy]=pt,w=clamp([...doorLabel(next)].length*6+22,62,124);
  if(dy>=700)return[clamp(dx-w/2,4,W-w-4),716,w,32];
@@ -5705,7 +6366,8 @@ const BUILDING_DOORS=new Set(["town:shop","town:friend-mochi",
  "town:friend-clover","town:friend-pip","town:friend-bramble",
  "easttown:bank","easttown:friend-penny","libraryrow:library",
  "libraryrow:friend-juniper","southpark:comkitchen",
- "route1:greenhouse"]);
+ "route1:greenhouse","greenhaven:gh-inn","greenhaven:gh-shop",
+ "greenhaven:gh-market","greenhaven:gh-depot"]); // baked doors, no arrows outside
 const isBuildingDoor=(room,next)=>BUILDING_DOORS.has(room+":"+next);
 function exitDir(room,next){
  const key=room+":"+next;
@@ -5751,11 +6413,18 @@ const TOWN_SHORTCUTS=[
  {room:"living",label:"🏠 Chu's house ↓",r:[102,724,118,32]},
  {room:"park",label:"🌳 Park ↓",r:[224,724,68,32]}];
 function routeRooms(from,to){
- if(GH_NO_WALK.has(to))return null; // truck-only road (nick Dec 19)
+ /* Greenhaven-side <-> Greenhaven-side (incl. interiors) walks
+    freely; crossing Route 2 on foot never happens, either way:
+    Pawhaven villagers never route to route2/greenhaven and the
+    Greenhaven crew never walk Route 2 (nick, Dec 19) */
+ const bothGH=GH_SIDE.has(from)&&GH_SIDE.has(to);
+ if(GH_SIDE.has(from)!==GH_SIDE.has(to))return null;
+ if(to==="route2")return null;
  if(from===to)return[from];
  const prev={[from]:null},q=[from];
  while(q.length){const r=q.shift();
-   for(const n of WORLD_GRAPH[r]||[]){if(n in prev||GH_NO_WALK.has(n))continue;
+   for(const n of WORLD_GRAPH[r]||[]){
+     if(n in prev||n==="route2"||(GH_NO_WALK.has(n)&&!bothGH))continue;
      prev[n]=r;if(n===to){const route=[to];let c=to;
        while(prev[c]){c=prev[c];route.unshift(c);}return route;}
      q.push(n);}}
@@ -5763,6 +6432,7 @@ function routeRooms(from,to){
 function roomHomeSpot(room){
  return{garden:[210,680],park:[210,610],town:[210,492],shop:[210,410],southpark:[210,600],comkitchen:[210,620],
   easttown:[210,560],bank:[210,470],libraryrow:[210,560],library:[210,470],route1:[210,560],route2:[210,560],greenhaven:[210,600],greenhouse:[210,640],
+  "gh-inn":[210,560],"gh-shop":[210,560],"gh-market":[210,560],"gh-depot":[210,560],
   "friend-mochi":[205,470],"friend-clover":[205,470],
   "friend-pip":[205,470],"friend-bramble":[205,470],"friend-penny":[205,470],
   "friend-juniper":[205,470]}[room]||
@@ -6596,15 +7266,15 @@ const STORIES=[
   "The door opened onto a garden that only grew at night.",
   "Now the library has two reading rooms, and one is moonlit."],
  ["A moonlit reading room! 📚🌙","Knock politely, like librarians do.","I would dust that door too.","Moonlit chapters are best.","Ten years of dusting, rewarded."]],
-["greenhaven-truck","The Midnight Truck","bramble","greenhaven",
- ["They say a truck comes down the big road at midnight. 🚚",
-  "Its headlights sweep the stalls while the town sleeps.",
-  "It loads the crates — carrots, fish, jam, and flowers.",
-  "Then it rumbles off toward far Greenhaven, over the hills.",
-  "Nobody has seen Greenhaven. Nobody needs to.",
+["greenhaven-truck","The One O'Clock Truck","bramble","greenhaven",
+ ["They say a truck comes down the big road at one in the morning. 🚚",
+  "Bramwell the badger drives it, headlights sweeping the stalls.",
+  "He loads the crates — carrots, fish, jam, and flowers.",
+  "Then he rumbles off toward Greenhaven, over the hills.",
+  "Otis keeps the truck humming. Marigold keeps soup warm.",
   "Because by six in the morning, the coins are home again.",
   "That is the road's promise, and the road keeps it."],
- ["The road keeps its promise. 🚚","I have heard those headlights!","Greenhaven, over the hills…","Crates in, coins home.","Over the hills by morning."]],
+ ["The road keeps its promise. 🚚","I have heard those headlights!","One o'clock, every night.","Crates in, coins home.","Over the hills by morning."]],
 ["firefly-lantern","The Firefly Lantern","pip","fireflies",
  ["A pup once caught fireflies in a jar for a lantern. ✨",
   "It glowed so pretty on her porch that night.",
@@ -7627,7 +8297,31 @@ const MUSIC_TRACKS={daytime:["assets/music/day-1.mp3","assets/music/day-2.mp3","
 const DAY_TRACKS=MUSIC_TRACKS.daytime;
 function musicCategory(){return phase()==="night"?"nighttime":"daytime";}
 const dayMusic={el:null,idx:0,idxByCat:{daytime:Math.floor(Math.random()*3),nighttime:Math.floor(Math.random()*3)},
- category:musicCategory(),started:false,unlocked:false,fading:false,fails:0};
+ category:musicCategory(),started:false,unlocked:false,fading:false,fails:0,
+ userPaused:false};
+/* Background music player (nick, Dec 19): every song carries the
+   Chu AR logo as its artwork. Media Session metadata updates on
+   every track/category change; play/pause handlers are wired so
+   the lock-screen / background player controls the soundtrack
+   without breaking background playback or the randomizer. */
+function dayMusicMediaSession(cat,idx){
+ try{
+  if(!("mediaSession" in navigator)||typeof MediaMetadata==="undefined")return;
+  cat=cat||dayMusic.category;idx=idx==null?dayMusic.idx:idx;
+  const art=src=>new URL(src,location.href).href;
+  navigator.mediaSession.metadata=new MediaMetadata({
+   title:"Pawhaven "+(cat==="nighttime"?"Night":"Day")+" "+(idx+1),
+   artist:"Chuchee AR Play",album:"Pawhaven Soundtrack",
+   artwork:[
+    {src:art("icons/icon-512.png?v=1.35.12"),sizes:"512x512",type:"image/png"},
+    {src:art("icons/icon-192.png?v=1.35.12"),sizes:"192x192",type:"image/png"},
+    {src:art("icons/apple-touch-icon.png?v=1.35.17"),sizes:"180x180",type:"image/png"}]});
+  const setH=(action,fn)=>{try{navigator.mediaSession.setActionHandler(action,fn);}catch(e){}};
+  setH("play",()=>{dayMusic.userPaused=false;dayMusic.unlocked=true;
+   if(!dayMusic.started)dayMusicStart();else dayMusicPlay();});
+  setH("pause",()=>{dayMusic.userPaused=true;
+   if(dayMusic.el)dayMusic.el.pause();});
+ }catch(e){}}
 dayMusic.idx=dayMusic.idxByCat[dayMusic.category];
 function dayMusicCategory(){return musicCategory();}
 function dayMusicPickDifferent(cat){
@@ -7646,13 +8340,14 @@ function dayMusicPlay(){
 function dayMusicLoad(idx,cat){
  const el=dayMusic.el;if(!el)return;
  cat=cat||dayMusic.category;dayMusic.idxByCat[cat]=idx;dayMusic.idx=idx;
- el.src=MUSIC_TRACKS[cat][idx];el.load();}
+ el.src=MUSIC_TRACKS[cat][idx];el.load();
+ dayMusicMediaSession(cat,idx);} // artwork/title follow every track
 function dayMusicSwitchTo(cat){
  dayMusic.category=cat;dayMusic.fails=0;dayMusic.fading=false;
  dayMusicLoad(dayMusicPickDifferent(cat),cat);
  if(dayMusic.started&&!document.hidden)dayMusicPlay();}
 function dayMusicEnsure(){
- if(!dayMusic.el||!dayMusic.started)return;
+ if(!dayMusic.el||!dayMusic.started||dayMusic.userPaused)return;
  const cat=musicCategory();
  if(cat!==dayMusic.category){dayMusicTransition(cat);return;}
  if(dayMusic.el.paused&&!document.hidden&&!dayMusic.fading)dayMusicPlay();}
@@ -7678,11 +8373,16 @@ function dayMusicTick(){
  const cat=musicCategory();
  if(cat!==dayMusic.category){dayMusicTransition(cat);return;}
  if(!dayMusic.fading)dayMusic.el.volume=dayMusicVolume();
- if(dayMusic.el.paused&&dayMusic.unlocked&&!document.hidden&&!dayMusic.fading)dayMusicPlay();}
+ if(dayMusic.el.paused&&dayMusic.unlocked&&!dayMusic.userPaused&&!document.hidden&&!dayMusic.fading)dayMusicPlay();}
 (function dayMusicInit(){
  try{
   const el=new Audio();el.preload="none"; // no src yet: zero music bytes during loading
   dayMusic.el=el;
+  dayMusicMediaSession(dayMusic.category,dayMusic.idx);
+  el.addEventListener("play",()=>{try{
+   navigator.mediaSession.playbackState="playing";}catch(e){}});
+  el.addEventListener("pause",()=>{try{
+   navigator.mediaSession.playbackState="paused";}catch(e){}});
   el.addEventListener("ended",()=>{
    const cat=musicCategory();
    if(cat!==dayMusic.category){dayMusicSwitchTo(cat);return;}
@@ -8734,9 +9434,10 @@ function foregroundDecor(room){
     add(ly,()=>gbaLamp(lx,ly));});}
  if(room==="easttown"){
    add(638+furnOff("easttown","sell stall",true)[1],()=>drawSellStall());} // movable sell stall
- {const tp=ghTruckPos(); // physical truck, depth by its shadow line
-  if(tp&&tp.phase!=="parked"&&tp.room===room)
-   add(room==="greenhaven"?760:tp.y+18,()=>drawGreenhavenTruck(tp));} // depot yard: truck in front of depot/shop bases
+ {const tp=ghTruckPos(); // physical truck, parked or running, depth by its shadow line
+  if(tp&&tp.room===room)
+   add(room==="greenhaven"&&tp.y>560?Math.max(705,tp.y+16):tp.y+16,
+    ()=>drawGreenhavenTruck(tp));} // depot yard: truck in front of depot/shop bases
  /* Christmas tree depth-sorted by its base (nick, Dec 12): anyone
     behind it (feet above the base) is hidden behind the tree,
     anyone in front renders over it — never flat over everyone. */
@@ -8770,13 +9471,16 @@ function wallRoom(wall,floor){
     doors and saved furniture places are untouched. */
  ctx.fillStyle=wall;ctx.fillRect(0,0,W,330);
  const wallTile={kitchen:"int-kitchen-wall-panel",bath:"int-bath-tiled-wall-panel",
-   bed:"int-bedroom-wall-panel"}[kind]||"int-living-wall-panel";
+   bed:"int-bedroom-wall-panel","gh-market":"int-kitchen-wall-panel",
+   "gh-depot":"int-kitchen-wall-panel"}[kind]||"int-living-wall-panel";
  ctx.globalAlpha=kind==="bath"?0.85:0.5;
  intTile(wallTile,0,0,W,330,168);ctx.globalAlpha=1;
  ctx.fillStyle=wall;ctx.globalAlpha=0.35;ctx.fillRect(0,0,W,330);ctx.globalAlpha=1;
  ctx.fillStyle=floor;ctx.fillRect(0,330,W,H-330);
  const floorTile={kitchen:"int-kitchen-checker-floor-tile",
-   bath:"int-bath-mosaic-floor-tile",bed:"int-bedroom-wood-floor-tile"}[kind]
+   bath:"int-bath-mosaic-floor-tile",bed:"int-bedroom-wood-floor-tile",
+   "gh-market":"int-kitchen-checker-floor-tile",
+   "gh-depot":"int-kitchen-checker-floor-tile"}[kind]
    ||"int-living-wood-floor-tile";
  ctx.globalAlpha=kind==="kitchen"||kind==="bath"?0.92:0.8;
  intTile(floorTile,0,330,W,H-330,104);ctx.globalAlpha=1;
@@ -9253,6 +9957,77 @@ function decorPiece(room,label,asset,x,y,w,h,depth){
   if(!dir){intDraw(asset,x+ox,y+oy,w,h);return;}
   ctx.save();ctx.translate(x+w/2+ox,y+h/2+oy);ctx.rotate(dir*Math.PI/2);
   ctx.translate(-(x+w/2+ox),-(y+h/2+oy));intDraw(asset,x+ox,y+oy,w,h);ctx.restore();});}
+
+/* Greenhaven interiors: detailed, simple, depth-sorted furniture.
+   Colliders in ROOMS match these rects; crew work/sleep spots sit
+   clear of them, centre aisle to the down-arrow exit stays open. */
+function ghCounterDraw(x,y,w,top,front,icons){
+ depthObj(y+54,()=>{rr(x,y,w,54,8,front);rr(x-6,y-8,w+12,16,7,top);
+  ctx.fillStyle="#00000018";
+  for(let xx=x+18;xx<x+w-20;xx+=42)ctx.fillRect(xx,y+16,24,30);
+  ctx.font="17px serif";ctx.textAlign="center";
+  icons.forEach((ic,i)=>ctx.fillText(ic,x+34+i*((w-68)/Math.max(1,icons.length-1||1)),y-16));});}
+function ghShelfDraw(x,y,w,h,icons){
+ depthObj(y+h,()=>{rr(x,y,w,h,7,"#7a5a38");
+  for(let r2=0;r2<3;r2++){rr(x+5,y+8+r2*(h/3),w-10,6,3,"#a9744f");
+   ctx.font="15px serif";ctx.textAlign="center";
+   for(let i=0;i<3;i++)ctx.fillText(icons[(r2*3+i)%icons.length],
+    x+16+i*(w-32)/2,y+8+r2*(h/3)-4);}});}
+function ghBedDraw(x,y,w,h,blanket){
+ depthObj(y+h,()=>{rr(x,y,w,h,10,"#8a5a33");rr(x+6,y+6,w-12,26,8,"#fff8ec");
+  rr(x+6,y+30,w-12,h-36,8,blanket);
+  ctx.fillStyle="#00000016";ctx.fillRect(x+6,y+30,w-12,7);
+  rr(x+14,y+12,44,18,7,"#ffffff");});}
+function ghCrateDraw(x,y,w,h,icons){
+ depthObj(y+h,()=>{for(const[cx,cy,cw,ch]of[[x,y+18,w*0.58,h-18],
+   [x+w*0.42,y,w*0.58,h-24],[x+8,y+h-34,w*0.5,34]]){
+   rr(cx,cy,cw,ch,5,"#a9744f");ctx.strokeStyle="#7a4f2a";ctx.lineWidth=2;
+   ctx.strokeRect(cx,cy,cw,ch);ctx.beginPath();
+   ctx.moveTo(cx,cy+ch/2);ctx.lineTo(cx+cw,cy+ch/2);ctx.stroke();}
+  ctx.font="16px serif";ctx.textAlign="center";
+  icons.forEach((ic,i)=>ctx.fillText(ic,x+18+i*26,y+12));});}
+function ghTableDraw(x,y,w,h,icons){
+ depthObj(y+h,()=>{rr(x,y,w,h,8,"#8a5a33");rr(x-4,y-6,w+8,14,6,"#c99a68");
+  ctx.font="16px serif";ctx.textAlign="center";
+  icons.forEach((ic,i)=>ctx.fillText(ic,x+26+i*34,y-14));});}
+function drawGhInterior(r){
+ if(r==="gh-inn"){wallRoom("#f3e2c8","#9a7ab8");
+  intDraw("int-living-paw-rug",56,420,308,112);
+  ghCounterDraw(70,300,280,"#f7efdc","#7a5a38",["🛎️","🔑","🫖","📒"]);
+  ghShelfDraw(24,420,70,110,["🧺","🛏️","🕯️"]);
+  ghShelfDraw(326,420,70,110,["📚","🫖","🌸"]);
+  ghBedDraw(30,470,140,80,"#c94f6d");ghBedDraw(250,470,140,80,"#5a7ac8");
+  ghTableDraw(150,590,120,54,["🍵","🌸","📖"]);
+  ctx.font="20px serif";ctx.textAlign="center";ctx.fillText("🌙",210,262);}
+ else if(r==="gh-shop"){wallRoom("#f7ecd2","#b98a5e");
+  intDraw("int-living-paw-rug",56,420,308,112);
+  ghCounterDraw(70,300,280,"#f4ecd8","#6e4525",["🧾","⚖️","🛍️","🔔"]);
+  ghShelfDraw(24,420,70,110,["🧶","🕯️","🧸"]);
+  ghShelfDraw(326,420,70,110,["📚","🏺","🪀"]);
+  ghCrateDraw(24,560,80,80,["📦","🧺"]);
+  ghBedDraw(30,570,140,74,"#3f9e63");
+  ghTableDraw(250,570,120,60,["📒","☕","🪙"]);}
+ else if(r==="gh-market"){wallRoom("#e8f3d8","#8a9a5c");
+  intDraw("int-living-paw-rug",56,420,308,112);
+  ghCounterDraw(50,300,320,"#fff3d8","#5a7a3a",["🍓","🥕","🌻","🍯","⚖️"]);
+  ghCrateDraw(24,430,90,90,["🍎","🥬","🍓"]);
+  ghCrateDraw(306,430,90,90,["🌽","🍯","🌻"]);
+  ghBedDraw(30,570,140,74,"#e8a13a");
+  ghTableDraw(250,570,120,60,["📒","🍵","🧺"]);}
+ else if(r==="gh-depot"){wallRoom("#d8dee6","#6a7280");
+  intDraw("int-living-paw-rug",86,540,248,92);
+  ghCounterDraw(40,300,150,"#c9d2dc","#4a5568",["🔧","🛢️","🔩"]);
+  ghShelfDraw(250,300,130,54,["🔧","🪛","🔩"]);
+  ghCrateDraw(24,430,80,90,["📦","🧺"]);
+  depthObj(520,()=>{for(let i=0;i<3;i++){ctx.beginPath();
+    ctx.arc(348,458+i*26,21,0,7);ctx.fillStyle="#22262c";ctx.fill();
+    ctx.strokeStyle="#9aa3ad";ctx.lineWidth=3;ctx.stroke();
+    ctx.beginPath();ctx.arc(348,458+i*26,8,0,7);
+    ctx.fillStyle="#7d8896";ctx.fill();}});
+  ghTableDraw(165,470,90,54,["🗺️","☕"]);
+  ghBedDraw(30,570,140,74,"#3a6db3");ghBedDraw(250,570,140,74,"#e07b39");
+  ctx.font="18px serif";ctx.textAlign="center";
+  ctx.fillText("🗺️ 🚚 1 AM",210,262);}}
 function drawRoom(){
  ctx.textAlign="center";ctx.textBaseline="middle";
  const r=viewRoom;
@@ -9657,6 +10432,7 @@ function drawRoom(){
    ctx.beginPath();ctx.moveTo(64,192);ctx.lineTo(64+Math.sin(ha)*10,192-Math.cos(ha)*10);
    ctx.moveTo(64,192);ctx.lineTo(64+Math.sin(ma)*15,192-Math.cos(ma)*15);
    ctx.strokeStyle="#17365e";ctx.lineWidth=2.4;ctx.stroke();}
+ else if(GH_INTERIORS.includes(r)){drawGhInterior(r);}
  else if(r==="shop"){wallRoom("#f7e3c8","#b98a5e");
    intDraw("int-living-paw-rug",56,548,308,112);
    if(!furnGone(r,"shelf")){const[ox,oy]=furnOff(r,"shelf");
@@ -9717,7 +10493,9 @@ function drawRoom(){
      bedroom:["🌙","⭐"],shop:["🐾","🪙"],
      "friend-mochi":["🥐","🐱"],"friend-clover":["🌸","🐰"],
      "friend-pip":["🪁","🎵"],"friend-bramble":["🦊","🌱"],"friend-penny":["📒","🦉"],
-     "friend-juniper":["📚","🦌"],library:["📚","🦌"],bank:["🏦","🪙"]}[r]||
+     "friend-juniper":["📚","🦌"],library:["📚","🦌"],bank:["🏦","🪙"],
+     "gh-inn":["🌙","🛎️"],"gh-shop":["🦝","🛍️"],"gh-market":["🦔","🥕"],
+     "gh-depot":["🦡","🚚"]}[r]||
      ({kitchen:["🧁","🍓"],bath:["🫧","🦆"],bed:["🌙","⭐"],grow:["🌱","🌻"]}[friendSubOf(r)]||["🌼","💙"]);
    [[52,pics[0],"wall picture 1"],[336,pics[1],"wall picture 2"]]
     .forEach(([px,ic,label])=>wallPiece(r,label,()=>{
@@ -10141,7 +10919,10 @@ function wornVariantSprite(name,im){
  wornVariantCache.set(key,cv);return cv;}
 function drawSprite(name,x,y,h=FIGH,flip=false,sx=1,sy=1,rot=0){
  const im=IMG[name];if(!im)return 0;
- if(/^gba-(chu|mochi|clover|pip|bramble|penny|juniper)-/.test(name)){
+ if(/^gba-(chu|mochi|clover|pip|bramble|penny|juniper)-/.test(name)||
+    /^greenhaven\/(bramwell|marigold|rocco|hettie|otis)-/.test(name)){
+   /* Greenhaven crew canvases are 320x320, figure 248, feet 302:
+      the same math as villagers, so they stand exactly villager-size */
    const gs=74*(h/FIGH); // 92.5px chibi figure at standard h (74 x 1.25), feet at y+5
    /* Invisible box increased (nick Dec 18): villager canvas is now
       320px tall (480x320 fishing) with the same 248px standard figure
@@ -10879,7 +11660,9 @@ function checkMatureCrops(){
  say("Harvest time! 🌟🌻",3.4);
  save();updateHUD();}
 /* ---------- HUD & drawer ---------- */
-function villagerActivity(id){const st=npcState[id];if(!st)return"";
+function villagerActivity(id){
+ if(ghCrewById(id))return ghCrewActivity(id);
+ const st=npcState[id];if(!st)return"";
  if(!isConscious(id))return"💤 sleeping";
  if(onDuty(id))return id==="bramble"?"🛒 running the Paw Shop":id==="penny"?"🏦 at the bank counter":"📚 at the library counter";
  if(st.room==="ar")return st.ar&&st.ar.pose==="cuddle"?"💗 cuddling in your room (AR)"
@@ -11244,11 +12027,19 @@ function chuActivity(){
  return"🌿 hanging out";}
 function pawHeaderSubject(){
  const fid=followTarget||friendIdOf(viewRoom)
+  ||({"gh-inn":"marigold","gh-shop":"rocco","gh-market":"hettie",
+     "gh-depot":"bramwell"}[viewRoom])
   ||(["living","kitchen","bedroom","bathroom","garden","ar"].includes(viewRoom)?"chu":null);
  if(!fid)return{id:null,name:ROOMNAMES[viewRoom]||viewRoom,
   room:viewRoom,activity:"👀 viewing · not following anyone",
   coins:null,img:assetURL("gba-tree"),following:false};
  const npc=fid==="chu"?null:NPCS.find(n=>n.id===fid);
+ const crew=ghCrewById(fid);
+ if(crew)return{id:fid,name:crew.name,
+  room:npcState[fid]?npcState[fid].room:crew.home,
+  activity:ghCrewActivity(fid),coins:null,
+  img:assetURL("greenhaven/"+fid+"-idle-s"),
+  following:followTarget===fid};
  return{id:fid,name:fid==="chu"?"Chuchee":npc.name,
   room:fid==="chu"?chu.room:npcState[fid].room,
   activity:fid==="chu"?chuActivity():villagerActivity(fid),
@@ -11277,8 +12068,11 @@ setInterval(refreshPawHeader,1000); // live room/activity/coins/weather while op
 let pawTab="chu";
 function buildDrawer(){
  const d=$("drawer");
- const fv=followTarget&&followTarget!=="chu"?followTarget:null;
- const fvName=fv?NPCS.find(n=>n.id===fv).name:null;
+ const fv=followTarget&&followTarget!=="chu"&&NPCS.some(n=>n.id===followTarget)
+  ?followTarget:null;
+ const fvCrew=followTarget&&ghCrewById(followTarget)?followTarget:null;
+ const fvName=fv?NPCS.find(n=>n.id===fv).name
+  :fvCrew?ghCrewById(fvCrew).name:null;
  const _nw=wishUnseenCount(),_ev=activeEvent()||todaysEvents()[0];
  const ready=maturePlots().length,wanting=arWantingGuests();
  const arWant=arDesire().active&&chu.room!=="ar";
@@ -11329,11 +12123,17 @@ function buildDrawer(){
    st.innerHTML+=`<div class="pmStat ${crit?"crit":bad?"low":""}">${icon} ${label}`+
     `<span class="bar"><span class="fill" style="width:${clamp(val,0,100)}%"></span></span></div>`;}
   const info=document.createElement("p");info.className="small";
-  info.textContent=`⭐ ${S.stars} stars · Day ${ageDays()} · ${S.streak}-day streak · ${season()} in Pawhaven`+
+  info.textContent=fvCrew?`🏙️ ${ghCrewById(fvCrew).name} the ${ghCrewById(fvCrew).kind} · ${ghCrewActivity(fvCrew)} · Greenhaven crew`
+   :`⭐ ${S.stars} stars · Day ${ageDays()} · ${S.streak}-day streak · ${season()} in Pawhaven`+
    (fv?` · ${villagerActivity(fv)} · 💗 bond with Chu ${Math.round((S.friends[fv]||0)*10)/10}`:"")+
    (ready?` · 🌟 ${ready} garden ready`:"")+(arWant?" · 📷 Chu wants to hang out in Your Room!":"");
   body.appendChild(info);
   let g=sec("💙 Love"+(fvName?" · "+fvName:""));
+  if(fvCrew){card(g,{img:assetURL("greenhaven/"+fvCrew+"-wave"),
+    title:"Wave to "+fvName,sub:ghCrewActivity(fvCrew),
+    fn:()=>{ghCrewChat(fvCrew);closeDrawer();}});
+   card(g,{icon:"🏙️",title:"Greenhaven",sub:"Look around town",
+    fn:()=>{browseRoom("greenhaven");closeDrawer();}});}
   card(g,{icon:"🤚",title:"Head pats",sub:"Play together",fn:()=>{if(fv)villagerAffection(fv,"pats");else{viewChu();petHer();}closeDrawer();}});
   card(g,{icon:"💗",title:"Belly rubs",sub:"Play together",fn:()=>{if(fv)villagerAffection(fv,"rubs");else{viewChu();bellyRub();}closeDrawer();}});
   card(g,{icon:"👃",title:"Boop nose",sub:"Play together",fn:()=>{if(fv)villagerAffection(fv,"boop");else{viewChu();boop();}closeDrawer();}});
@@ -11346,8 +12146,8 @@ function buildDrawer(){
   if(awakeOff.length>1)card(g,{icon:"📷",title:"Invite everyone awake",sub:awakeOff.length+" villagers",cls:"pink",fn:()=>{inviteARGuests(awakeOff);closeDrawer();}});
   if(arGuests.length)card(g,{icon:"🏠",title:"Send AR guests home",sub:arGuests.length+" visiting",fn:()=>{sendAllGuestsHome();closeDrawer();}});
   g=sec("🍳 Kitchen & stuff");
-  card(g,{icon:"🧊",title:(fvName||"Chu")+"'s Fridge",sub:"Food inside",fn:()=>openFridgePanel(fv||"chu")});
-  card(g,{icon:"🧑‍🍳",title:"Recipe Book",sub:(fvName||"Chu")+"'s recipes",cls:"gold",fn:()=>openRecipePanel(fv||"chu")});
+  if(!fvCrew){card(g,{icon:"🧊",title:(fvName||"Chu")+"'s Fridge",sub:"Food inside",fn:()=>openFridgePanel(fv||"chu")});
+  card(g,{icon:"🧑‍🍳",title:"Recipe Book",sub:(fvName||"Chu")+"'s recipes",cls:"gold",fn:()=>openRecipePanel(fv||"chu")});}
   card(g,{icon:"🎒",title:"Inventory",sub:"Food, crafts, gifts",fn:()=>openPanel("inv")});
   card(g,{icon:"💬",title:"Chat Log",sub:"What they said",fn:()=>openPanel("chatlog")});
   g=sec("💡 Suggest (she decides)");
@@ -11358,7 +12158,8 @@ function buildDrawer(){
   const roomIcon={living:"🏠",kitchen:"🍳",bedroom:"🛏️",bathroom:"🛁",
    garden:"🌻",town:"🏘️",park:"🌳",southpark:"🌿",comkitchen:"🍲",
    easttown:"🏦",bank:"🏦",libraryrow:"📚",library:"📚",shop:"🐾",greenhouse:"🌱",
-   route1:"🌲",route2:"🛣️",greenhaven:"🏙️",ar:"📷"};
+   route1:"🌲",route2:"🛣️",greenhaven:"🏙️","gh-inn":"🛎️","gh-shop":"🦝",
+   "gh-market":"🦔","gh-depot":"🚚",ar:"📷"};
   const npcIcon={mochi:"🐱",clover:"🐰",pip:"🐦",bramble:"🦊",penny:"🦉",juniper:"🦌"};
   const iconFor=r=>roomIcon[r]||npcIcon[friendIdOf(r)]
    ||({kitchen:"🍳",bath:"🛁",bed:"🛏️",grow:"🌻"}[friendSubOf(r)]||"🏠");
@@ -11389,6 +12190,12 @@ function buildDrawer(){
     sub:villagerActivity(npc.id)+" · 🪙 "+v.coins,
     on:followTarget===npc.id,dot:wanting.includes(npc.id),
     fn:()=>{setFollow(npc.id);closeDrawer();toast("📍 Following "+npc.name);}});}
+  g=sec("🏙️ Greenhaven crew");
+  for(const c of GH_CREW){
+   card(g,{img:assetURL("greenhaven/"+c.id+"-idle-s"),title:c.name,
+    sub:ghCrewActivity(c.id)+" · "+(ROOMNAMES[npcState[c.id]?.room]||"Greenhaven"),
+    on:followTarget===c.id,
+    fn:()=>{setFollow(c.id);closeDrawer();toast("📍 Following "+c.name);}});}
   g=sec("💗 Friends & AR");
   card(g,{icon:"💗",title:"Friends",sub:"Bonds & birthdays",cls:"pink",fn:()=>openPanel("friends")});
   card(g,{icon:"✋",title:"Stop following",sub:"Camera stays here",fn:()=>{followTarget=null;followChu=false;updateHUD();closeDrawer();toast("📍 Follow off — camera stays here");}});
@@ -11576,7 +12383,7 @@ function renderPanel(){
     ${node("comkitchen","Kitchen",60,86,"🍲")}
    </div>
    <div class='small' style="line-height:1.65;margin-top:14px">
-    <div style="padding:7px 2px">🏙️ <b>Greenhaven</b><br><span style="opacity:.85">Real visitable city — walk Route 2 south from Library Row. The truck depot is here.</span></div>
+    <div style="padding:7px 2px">🏙️ <b>Greenhaven</b><br><span style="opacity:.85">Real visitable city — walk Route 2 south from Library Row. Bramwell, Marigold, Rocco, Hettie and Otis live and work here; the truck depot is here.</span></div>
     <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14)">🌱 <b>Community Greenhouse</b><br><span style="opacity:.85">On Route 1, set back off the road — Pip\u2019s wish, built for you. Shared plots grow year-round; harvests restock the community fridge and Chu when her garden runs low.</span></div>
     <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14)">🌲 <b>Northwood</b><br><span style="opacity:.85">Forest village, via Route 3.</span></div>
     <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14)">🌊 <b>Lakeside</b><br><span style="opacity:.85">Water town, beyond the library road.</span></div>
@@ -11652,7 +12459,7 @@ function renderPanel(){
        <button id="townRestoreBtn" style="min-height:44px;width:100%;margin-top:6px;border-radius:12px;border:1.5px solid #ffffff3d;background:#ffffff1c;color:#fff;font-weight:700;cursor:pointer">Restore town from code</button>
       </div>`+
      `<h3 style="color:#ffe9a8">🧺 Town Sell Stall & Ledger</h3>
-      <div class="card" style="margin-bottom:6px">🐾 <b>Paw Shop</b> is open <b>8 AM–3 PM</b> (${bizStatus("shop")}) with Bramble at the counter; outside hours nobody goes inside — customers leave before close, Bramble leaves at close, and even your camera is turned away. The stall on Bank Row beside Penny's house <b>always buys</b> — Chu and every villager sell there, so nobody depends on a neighbour having coins. Goods wait in the stall stockpile until the <b>🚚 Greenhaven truck</b> physically leaves Greenhaven before midnight, drives north up Route 2 (villagers never walk that road — it is the truck's alone), west through Library Row and Bank Row to the pickup box, loads everything at midnight, and drives back south to Greenhaven; by <b>6 AM</b> the money lands in each seller's bank account and instantly into their wallet. Mochi & Clover still pay premium bonuses instantly at their counters for their favourites.<br>
+      <div class="card" style="margin-bottom:6px">🐾 <b>Paw Shop</b> is open <b>8 AM–3 PM</b> (${bizStatus("shop")}) with Bramble at the counter; outside hours nobody goes inside — customers leave before close, Bramble leaves at close, and even your camera is turned away. The stall on Bank Row beside Penny's house <b>always buys</b> — Chu and every villager sell there, so nobody depends on a neighbour having coins. Goods wait in the stall stockpile until <b>🚚 Bramwell</b> drives the Greenhaven truck out of the depot yard, south and around to Route 2, north up the highway (villagers never walk that road — it is the truck's alone), west through Library Row and Bank Row to the pickup box, arriving at <b>1:00 AM</b> to load everything left before 1 AM, then drives back to Greenhaven and backs into the depot yard; by <b>6 AM</b> the money lands in each seller's bank account and instantly into their wallet. Mochi & Clover still pay premium bonuses instantly at their counters for their favourites.<br>
       <b>Today's prices:</b> ${Object.entries(SELL_CATS).map(([c,n])=>n+" "+Math.round(stallWobble(c)*100)+"%").join(" · ")}</div>
       <div class="grid2">
        <div class="card">💙 <b>Chuchee</b><br>🪙 ${S.coins} coins${ghPending("chu")?`<br>🚚 Awaiting Greenhaven truck: 🪙${ghPending("chu")} (paid by 6 AM)`:""}<br>Earned 🪙${ledgerOf("chu").earned} · Spent 🪙${ledgerOf("chu").spent}</div>
@@ -11704,8 +12511,13 @@ function renderPanel(){
      "<h3 style='color:#9fd0ff'>💞 Villager friendships (between them)</h3>"+
      NPCS.flatMap((a,i)=>NPCS.slice(i+1).map(b=>
        `<div class="card" style="margin-bottom:6px">${a.emoji} ${a.name} + ${b.emoji} ${b.name}: ${"💗".repeat(Math.min(5,Math.round(bondOf(a.id,b.id))))}${"🤍".repeat(Math.max(0,5-Math.round(bondOf(a.id,b.id))))}</div>`)).join("")+
+     "<h3 style='color:#9fd0ff'>🏙️ Greenhaven crew</h3>"+
+     GH_CREW.map(c=>`<div class="shopitem"><div class="ic"><img src="${assetURL("greenhaven/"+c.id+"-idle-s")}" alt="${c.name}" style="width:44px;height:58px;object-fit:contain"></div><div class="inf"><div class="nm">${c.name}</div><div class="ds">${c.emoji} ${c.kind} · ${ghCrewActivity(c.id)} · in the ${ROOMNAMES[npcState[c.id]?.room]||"Greenhaven"}</div></div><button class="act" data-ghfollow="${c.id}">Follow</button></div>`).join("")+
      "<p class='small'>Villagers tend their own gardens twice a day, run their shops, visit and help each other, and hang out together. Chu handles her own shopping and gifts. 💙</p>";
-   body.querySelectorAll("[data-visit]").forEach(b=>b.onclick=()=>{closePanel();lookInsideFriend(b.dataset.visit);});}
+   body.querySelectorAll("[data-visit]").forEach(b=>b.onclick=()=>{closePanel();lookInsideFriend(b.dataset.visit);});
+   body.querySelectorAll("[data-ghfollow]").forEach(b=>b.onclick=()=>{
+    closePanel();setFollow(b.dataset.ghfollow);
+    toast("📍 Following "+ghCrewById(b.dataset.ghfollow).name);});}
  else if(panelKind==="events"){$("panelTitle").textContent="🎉 Town Events";tabs([]);
    const es=eventState(),up=upcomingEvents(8);
    body.innerHTML="<p class='small'>Real-life seasonal calendar, Eastern Time. Everyone travels to events themselves — you just watch and enjoy. 🎄 Christmas has its own magic (trees Dec 1, Santa Dec 24, 11 PM).</p>"
@@ -12542,7 +13354,7 @@ const PERSONALITY={
  bramble:"Bramble, a warm orange fox shopkeeper. Friendly merchant of the Paw Shop, fair prices, proud of the town, tail always wagging.",
  penny:"Penny, a wise barn-owl banker with round gold glasses and a burgundy bow tie. Precise, kind, counts everything twice, runs the Paw Bank 9 to 3, plays cello, loves ledgers, tea and tidy savings. Soft 'hoo' sounds.",
  juniper:"Juniper, a gentle deer librarian with soft brown fur, small antlers and a green cardigan. Warm, bookish, runs the Paw Library 8 to 4, remembers everyone's favourite story, loves bookmarks, quiet reading corners and recommending the perfect book. Audience only for the band, happily clapping between chapters."};
-const CHARNAME={chu:"Chuchee",mochi:"Mochi",clover:"Clover",pip:"Pip",bramble:"Bramble",penny:"Penny",juniper:"Juniper"};
+const CHARNAME={chu:"Chuchee",mochi:"Mochi",clover:"Clover",pip:"Pip",bramble:"Bramble",penny:"Penny",juniper:"Juniper",bramwell:"Bramwell",marigold:"Marigold",rocco:"Rocco",hettie:"Hettie",otis:"Otis"};
 const DIALOGUE={
 chu:{
  greeting:["Hi hi! 💙","You're here! *happy tail wag*","Hellooo! 💙","Hey! I was just thinking about snacks.","Hi! Wanna see my garden?"],
@@ -12774,7 +13586,7 @@ function npcSay(id,text,secs=3.4){
  const st=npcState[id];if(!st)return false;
  if(npcAsleep(id)){hushNpc(id);return false;} // zzz only while asleep
  setBubble(id,text,secs);
- if(st.room===chu.room)st.face=dir8(chu.x-st.x,chu.y-st.y);
+ if(st.room===chu.room&&!ghCrewById(id))st.face=dir8(chu.x-st.x,chu.y-st.y);
  return true;}
 function charSay(id,text,secs=3.4){
  return id==="chu"?say(text,secs):npcSay(id,text,secs);}
@@ -13327,7 +14139,7 @@ function townBriefing(aId,bId){
   if(cur.length)text+="Right now "+cur.map(st=>CHARNAME[st.id]
    +" is struggling ("+struggleReasonText(st)+")").join("; ")
    +". Their plan is real and already happening: fish for coin at the pond, craft goods for the Town Sell Stall, sell surplus, then buy seeds and grow again. Talk about pulling through that way. ";}catch(e){}
- text+="Greenhaven is a distant town they trade with but can never visit: goods left at the Town Sell Stall are picked up by the Greenhaven truck at about midnight and paid into bank accounts, then wallets, by 6 AM. Never invent other place names, orders, letters or suppliers. ";
+ text+="Greenhaven is a real town south down Route 2 where Bramwell the badger driver, Marigold the goat innkeeper, Rocco the raccoon shopkeeper, Hettie the hedgehog market keeper and Otis the otter mechanic live and work; Pawhaven villagers never walk Route 2. Goods left at the Town Sell Stall are picked up by Bramwell in the Greenhaven truck at 1:00 AM and paid into bank accounts, then wallets, by 6 AM. Never invent other place names, orders, letters or suppliers. ";
  try{const tl=tvState().last;
   if(tl&&Date.now()-tl.at<3*864e5&&(tl.host===aId||tl.host===bId||tl.partner===aId||tl.partner===bId))
    text+="Recent TV game: "+CHAR_NAMES[tl.host]+" scored "+tl.scores[0]
@@ -14320,7 +15132,7 @@ function npcSellTrip(npc,force){
  return true;}
 /* Required fish deposit (nick, Dec 17): caught fish MUST be
    deposited at the Town Sell Stall before the day is over, so the
-   midnight Greenhaven truck picks them up. Sweep starts at 5 PM
+   1 AM Greenhaven truck picks them up. Sweep starts at 5 PM
    (and right after any fishing session ends): ALL fish go — no
    food-reserve holdback, no 8-item basket cap — solo relaxing is
    interrupted, wind-down/bedtime do not block the trip (it runs
@@ -14343,7 +15155,7 @@ function fishDepositTrip(id){
  a.sellTrip=true;a.carryBasket=items;a.pendingFishSale=false;
  if(id==="chu")busy(6);else a.visitUntil=Math.max(a.visitUntil||0,now()+150000);
  const sayAs=t=>{if(id==="chu")say(t,3.8);else npcSay(id,t,3.8);};
- sayAs("Fish to the Town Sell Stall before the midnight truck! 🎣🧺🚚");
+ sayAs("Fish to the Town Sell Stall before the 1 AM truck! 🎣🧺🚚");
  const origin=id==="chu"
   ?(["town","shop","ar"].includes(chu.room)?"living":chu.room)
   :(NPCS.find(n=>n.id===id).home);
@@ -14368,10 +15180,10 @@ function fishDepositTrip(id){
       +" when the Greenhaven truck pays at 6 AM 🚚");
      hearts(a.x,a.y-126,8,"🧺",stall.room);
      logAct(id,"fish-deposit",CHARNAME[id]+" deposited "+res.sold
-      +" fish at the Town Sell Stall before the midnight truck"
+      +" fish at the Town Sell Stall before the 1 AM truck"
       +" (🪙"+res.total+" pending) 🎣🧺🚚",720);
      try{remember(id,CHARNAME[id]+" deposited the day's fish at the"
-      +" Town Sell Stall before the midnight truck.");}catch(e){}}
+      +" Town Sell Stall before the 1 AM truck.");}catch(e){}}
    if(fishTotalOf(id)>0)a.pendingFishSale=true; // retry until empty
    save();updateHUD();
    go(origin,roomHomeSpot(origin),null);
@@ -14382,7 +15194,7 @@ function fishDepositTick(){
  const h=etParts().hour+etParts().minute/60;
  for(const id of ALL_IDS){const a=actorOf(id);
   if(fishTotalOf(id)<=0){a.pendingFishSale=false;continue;}
-  const due=a.pendingFishSale||h>=17; // evening sweep before midnight
+  const due=a.pendingFishSale||h>=17; // evening sweep before the 1 AM truck
   if(!due||h>=23||h<5)continue;
   if(!isConscious(id)||a.fishing||a.travel||a.sellTrip||a.fridgeBusy
      ||onDuty(id)||isStorm()||a.room==="ar")continue;
@@ -17107,7 +17919,7 @@ const TAPZONES={
 ],
  easttown:[       {r:[56,136,308,232],info:true,fn:()=>browseRoom("bank")},
        {r:[14,516,170,176],info:true,fn:()=>browseRoom("friend-penny")},
-       {r:()=>sellStall().rect,info:true,fn:()=>toast("🧺 Town Sell Stall — always buys! 🚚 Greenhaven truck loads at midnight, pays by 6 AM. Today: "+
+       {r:()=>sellStall().rect,info:true,fn:()=>toast("🧺 Town Sell Stall — always buys! 🚚 Bramwell loads the Greenhaven truck at 1 AM, pays by 6 AM. Today: "+
         Object.entries(SELL_CATS).map(([c,n])=>n+" "+Math.round(stallWobble(c)*100)+"%").join(" · "))}],
  libraryrow:[{r:[56,136,308,232],info:true,fn:()=>browseRoom("library")},
        {r:[14,516,170,176],info:true,fn:()=>browseRoom("friend-juniper")}],
@@ -17129,6 +17941,21 @@ const TAPZONES={
  comkitchen:[{r:()=>furnRect("comkitchen","fridge"),info:true,fn:()=>openFridgePanel("community")},
        {r:()=>furnRect("comkitchen","stove counter"),info:true,fn:()=>toast("🍲 Community stove — whoever cooks, everyone eats")},
        {r:()=>furnRect("comkitchen","table"),info:true,fn:()=>toast("🍽️ The long shared table — room for everyone")}],
+ greenhaven:[
+       {r:()=>{const tp=ghTruckPos();return tp.room==="greenhaven"
+         ?[tp.x-46,tp.y-76,92,92]:[-99,-99,1,1];},info:true,
+        fn:()=>toast(ghTruckPos().engine
+         ?"🚚 Bramwell's truck — engine running, lights on"
+         :"🚚 Bramwell's truck, parked at the depot — he drives the 1 AM pickup run")},
+       {r:[13,180,196,194],info:true,fn:()=>browseRoom("gh-market")},
+       {r:[211,180,196,194],info:true,fn:()=>browseRoom("gh-inn")},
+       {r:[13,487,196,207],info:true,fn:()=>browseRoom("gh-depot")},
+       {r:[211,527,196,167],info:true,fn:()=>browseRoom("gh-shop")}],
+ "gh-inn":[{r:[64,292,292,62],info:true,fn:()=>toast("🛎️ Greenhaven Inn — Marigold the goat keeps the rooms warm and the kettle on")}],
+ "gh-shop":[{r:[64,292,292,62],info:true,fn:()=>toast("🦝 Greenhaven City Shop — Rocco weighs everything twice, fair prices")}],
+ "gh-market":[{r:[44,292,332,62],info:true,fn:()=>toast("🦔 Greenhaven Market Hall — Hettie arranges by colour, it sells itself")}],
+ "gh-depot":[{r:[34,292,162,62],info:true,fn:()=>toast("🔧 Depot workbench — Otis the otter keeps Bramwell's truck humming")},
+       {r:[310,424,92,102],info:true,fn:()=>toast("🛞 Spare tires, checked every evening before the 1 AM run")}],
  park:[{r:[44,222,332,310],info:true,fn:()=>toast(bandState().formed?
         "🎶 Paw Park Bandstand — Chu 🎸 Mochi 🎻 Clover 🪈 Pip 🎺 · skill: "+bandSkillLabel()+" · concert Saturdays 🎵"
         :"🎶 Paw Park Bandstand — Chu wished for this! 💙")},
@@ -17181,6 +18008,11 @@ cv.addEventListener("pointerdown",e=>{
    const stv=furnRect(viewRoom,"stove counter");
     if(stv&&p.x>=stv[0]&&p.x<=stv[0]+stv[2]&&p.y>=stv[1]&&p.y<=stv[1]+stv[3]){
    openRecipePanel(friendIdOf(viewRoom));return;}}
+ // tap Greenhaven crew: chat line + wave (sleeping = zzz only)
+ for(const c of GH_CREW){const st=npcState[c.id],ns=ACTOR_SCALE;
+    if(st&&st.ghVisible!==false&&st.room===viewRoom&&
+       Math.abs(p.x-st.x)<=26*ns+6&&p.y>st.y-(74*ns+12)&&p.y<st.y+30){
+     ghCrewChat(c.id);return;}}
  // tap NPC (drawn sprite rect at NPC_SCALE + name)
  for(const npc of NPCS){const st=npcState[npc.id],ns=ACTOR_SCALE;
     if(st.room===viewRoom&&Math.abs(p.x-st.x)<=26*ns+6&&p.y>st.y-(74*ns+12)&&p.y<st.y+30){
@@ -17261,7 +18093,7 @@ function frameBody(t){
  if(chu.blink>0)chu.blink-=dt;
  if(chu.path.length&&!S.sleeping)sfx("step",chu.room);
  stepPhysics(dt);stepBall(dt);
- travelTick(chu,dt,true);
+ travelTick(chu,dt,true);ghCrewTick(dt);
  bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);villagerCareTick(dt);shoppingTick(dt);struggleEarnTick(dt);readingTick(dt);moonTick(dt);skyChatterTick(dt);meteorGatherTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);stormBehaviorTick();fishingTick();xmasTick(dt);eventsTick(dt);bandTick(dt);storyTick(dt);tvTick(dt);lateNightTick(dt);craftTick(dt);kiteTick(dt);craftPlayTick(dt);comMealTick(dt);cgTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);ghTick(dt);
  decayT+=dt;if(decayT>20){decayT=0;applyDecay();stormRoll();}
  hudT+=dt;if(hudT>2){hudT=0;updateHUD();checkMatureCrops();}
@@ -17315,6 +18147,11 @@ function frameBody(t){
    for(const label of labels){const r=furnRect(room,label);
      if(r)y=Math.max(y,r[1]+r[3]+1);}
    return y;};
+ for(const c of GH_CREW){const st=npcState[c.id];
+   if(!st||st.room!==viewRoom||st.ghVisible===false)continue;
+   const shadow=st.sleeping?st.y+16:st.y+6;
+   drawables.push({actor:true,seated:!!st.sleeping,shadow,y:shadow,
+    fn:()=>drawGhCrewOne(c.id)});}
  for(const n of npcsHere){const st=npcState[n.id];const[ox,oy]=worldOff(st.room);
    const seated=seatedNow(st)||((st.sleeping||npcAsleep(n.id))&&st.room===friendSub(n.id,"bed"));
    const shadow=oy+((st.sleeping||npcAsleep(n.id))&&st.room===friendSub(n.id,"bed")?445
@@ -17392,7 +18229,7 @@ async function checkUpdate(){try{
    over — Greenhaven lots are still unpaid locally, so the game
    pays them exactly once; nothing doubles. Offline play is
    exactly as before; sync failure is silent and retries later.
-   The server heartbeat runs Greenhaven clockwork (midnight
+   The server heartbeat runs Greenhaven clockwork (1 AM
    pickup, 6 AM deposit) while the window is closed; villager
    decisions still catch up on open. */
 const TOWN_KEY_LS="chuchee-town-key",TOWN_META_LS="chuchee-town-sync";
@@ -17557,6 +18394,7 @@ function sendCareSnapshot(force){
    if(/^gba-(chu|mochi|clover|pip|bramble|penny|juniper)-(cake|event|snow|worm)/.test(n))return 5;
    if(/^gba-(chu|mochi|clover|pip|bramble|penny|juniper)-fish-/.test(n))return 3;
    if(/^gba-(chu|mochi|clover|pip|bramble|penny|juniper)-/.test(n))return 1;
+   if(/^greenhaven\//.test(n))return /-(idle|walk)-/.test(n)?1:2;
    if(n.startsWith("int-"))return 2;
    if(/^(santa|reindeer)-/.test(n))return 5;
    return 4;};
