@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.02";
+const W=420,H=760,VERSION="1.37.03";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -953,7 +953,23 @@ const CAMPFIRE_SPOTS=[ // open grass, off paths, clear of objects
  ["northwood",302,530],["northwood",118,430],["northwood",302,430],
  ["route3",110,600],["route3",312,600],["route3",110,470],
  ["lakeside",105,685],["lakeside",318,685],
- ["southpark",210,685]];
+ ["southpark",210,685],["southpark",105,540],["southpark",315,540],
+ ["park",130,712]];
+/* Cold memory (nick Dec 19): freezing is remembered, not cycled.
+   Each freeze episode (had to stop work / go home to warm up) is
+   counted per villager with the room they froze in, and drives
+   action: a strategic shared campfire near that workflow and
+   warm clothes crafted ahead of pots/decorations. */
+function coldMem(id){S.coldMemory=S.coldMemory||{};
+ const m=S.coldMemory[id]=S.coldMemory[id]||{freezes:0,lastAt:0,room:null,day:null};
+ if(m.day!==etDay()){m.day=etDay();m.today=0;}return m;}
+function noteFreeze(id,room){const m=coldMem(id);
+ if(now()-m.lastAt<25*60e3)return; // one episode, not per tick
+ m.lastAt=now();m.freezes++;m.today=(m.today||0)+1;
+ if(room&&isOutdoorRoom(room))m.room=room;save();}
+const coldScore=id=>{const m=coldMem(id);
+ return (m.today||0)*2+Math.min(3,m.freezes)
+  +(bodyTempOf(id)<=63?2:bodyTempOf(id)<=66?1:0);};
 function campfireSpotClear(room,x,y){
  const cols=(ROOMS[room]&&ROOMS[room].colliders)||[];
  if(x<62||x>358||y<320||y>712)return false;
@@ -964,9 +980,27 @@ function campfireSpotClear(room,x,y){
   for(const c of cols)if(rx>c[0]-8&&rx<c[0]+c[2]+8&&ry>c[1]-8&&ry<c[1]+c[3]+8)
    return false;} // gather ring clear too
  return true;}
+const CAMP_ROOM_POS={garden:[0,1],park:[1,1],southpark:[1,2],town:[0,0],
+ easttown:[1,0],libraryrow:[2,0],route1:[0,2],route3:[2,-1],
+ lakeside:[2,-2],northwood:[1,-1],greenhouse:[0,2]};
 function pickCampfireSpot(){
+ // strategic (nick): near where cold villagers actually work/froze,
+ // so warming up doesn't mean leaving the workflow
  const ok=CAMPFIRE_SPOTS.filter(([r,x,y])=>campfireSpotClear(r,x,y));
- if(!ok.length)return null;const[r,x,y]=pick(ok);return{room:r,x,y};}
+ if(!ok.length)return null;
+ const anchors=[];
+ for(const id of ALL_IDS){const m=coldMem(id),a=actorOf(id);
+  if(coldScore(id)>0&&m.room)anchors.push({room:m.room,w:coldScore(id)});
+  if(a&&isConscious(id)&&isOutdoorRoom(a.room)&&bodyTempOf(id)<=66)
+   anchors.push({room:a.room,x:a.x,y:a.y,w:2});}
+ const dist=(r1,r2)=>{const A=CAMP_ROOM_POS[r1]||[0,0],B=CAMP_ROOM_POS[r2]||[0,0];
+  return Math.hypot(A[0]-B[0],A[1]-B[1]);};
+ let best=null,bestScore=1e9;
+ for(const[r,x,y]of ok){let score=Math.random()*0.3;
+  for(const an of anchors){score+=dist(r,an.room)*an.w*2;
+   if(an.room===r&&an.x!=null)score+=Math.hypot(x-an.x,y-an.y)/220;}
+  if(score<bestScore){bestScore=score;best={room:r,x,y};}}
+ return best;}
 const campfireLit=()=>!!(S.campfire&&now()<S.campfire.until);
 function nearCampfire(a){return !!(a&&campfireLit()&&a.room===S.campfire.room
  &&Math.hypot(a.x-S.campfire.x,a.y-S.campfire.y)<105);}
@@ -977,14 +1011,14 @@ function campfireRingSpot(id){
 const CAMPFIRE_LINES=["So cozy… 🔥","Marshmallow time! 🍡","Cocoa by the fire ☕🔥",
  "The crackle is my favorite sound ✨","Warm toes, happy heart 💙",
  "Best seat in Pawhaven 🔥","Who wants a toasted marshmallow? 🍡"];
-let campfireNextAt=now()+rnd(6,14)*60e3,campfireChatAt=0;
+let campfireNextAt=now()+rnd(1,3)*60e3,campfireChatAt=0;
 function startCampfireBuild(id){
  const spot=pickCampfireSpot();if(!spot)return false;
  const a=actorOf(id);if(!a)return false;
  const go=()=>{craftReserve(id,20);
   craftGo(id,spot.room,[spot.x,spot.y+38],"building a campfire");
   a.campfireBuild={room:spot.room,x:spot.x,y:spot.y,startedAt:now()};
-  charSay(id,"Campfire idea! Gathering everyone 🔥🪵",3.6);};
+  charSay(id,"I keep freezing out here — campfire, right by where we work! 🔥🪵",3.8);};
  if((craftState(id).mat.wood||0)>=3){go();return true;}
  // real wood first: chop in Northwood, then build with it
  return startWoodTrip(id,3,got=>{
@@ -1038,13 +1072,19 @@ function campfireTick(dt){
   return;}
  // decide to build: cold day, waking hours, not raining
  if(now()<campfireNextAt||isBedtime()||isWindDown())return;
- campfireNextAt=now()+rnd(12,25)*60e3;
+ campfireNextAt=now()+rnd(4,8)*60e3; // check often; memory decides
  const amb=WX.temp!=null?WX.temp:72,h=etParts().hour;
  if(amb>=52||h<8||h>=21||isRaining()||isStorm())return;
- if(Math.random()>0.55)return; // occasional, one builder only
+ // cold-smart (nick): remembered freezes / villagers cold right now
+ // mean somebody builds it — no lazy dice, no freeze-warm cycles
+ const coldNow=ALL_IDS.filter(id=>isConscious(id)
+  &&isOutdoorRoom(actorOf(id).room)&&bodyTempOf(id)<=66);
+ const remembered=ALL_IDS.some(id=>(coldMem(id).today||0)>=1);
+ if(!remembered&&coldNow.length<2&&amb>=45)return;
  const cand=ALL_IDS.filter(id=>craftFree(id)&&isConscious(id)
-  &&!actorOf(id).campfireBuild);
- if(cand.length)startCampfireBuild(pick(cand));}
+  &&!actorOf(id).campfireBuild)
+  .sort((a,b)=>coldScore(b)-coldScore(a));
+ if(cand.length)startCampfireBuild(cand[0]);}
 function drawCampfire(){
  const cf=S.campfire;if(!cf||viewRoom!==cf.room||!campfireLit())return;
  depthObj(cf.y+14,()=>{
@@ -1305,6 +1345,7 @@ function bodyTempTick(dt){
   &&coldExposureOf(id)>=coldTolerance(id));
  if(chilled.length&&!isBedtime()&&!isWindDown()){
   const id=chilled[0],a=actorOf(id);
+  noteFreeze(id,a.room); // remembered: had to stop work, go warm up
   craftReserve(id,12);
   craftGo(id,homeRoomOf(id),[210,470],"warming up by the fireplace");
   a.coffeeUntil=now()+10*60e3;
@@ -1337,6 +1378,7 @@ function bodyTempTick(dt){
    charSay(id,pick(["Brr… to the campfire! 🔥","Cold paws — campfire time! 🥶🔥"]),3.4);
    logAct(id,"warm-up",MEM_NAMES[id]+" felt cold ("+Math.round(t)+"°F) and warmed up at the campfire 🔥",720);
   }else{
+  noteFreeze(id,a.room); // remembered freeze episode
   craftGo(id,homeRoomOf(id),[210,470],"warming up by the fireplace");
   a.coffeeUntil=now()+10*60e3;
   charSay(id,pick(["Brr… fireplace and cocoa time 🥶☕","So cold — warming up inside! 🔥","Cold paws! Hot drink, please ☕"]),3.4);
@@ -1654,7 +1696,10 @@ function craftTick(dt){
    startCraftJob(false,{who:st.id,earn:true,
      reason:struggleReasonText(st)});
   return;}
- if(Math.random()<0.55)startCraftJob(false);}
+ {const amb=WX.temp!=null?WX.temp:72;
+  const coldNeed=amb<52&&ALL_IDS.some(id=>coldScore(id)>=2
+   &&(!clothOwns(id,"scarf")||!clothOwns(id,"mittens")));
+  if(!coldNeed&&Math.random()<0.55)startCraftJob(false);}}
 /* kite flying in the park on windy days (real Clinton wind) */
 const windyNow=()=>(WX.wind||0)>=8&&!isRaining()&&!isStorm();
 function startKiteFly(who,force){
@@ -1866,6 +1911,20 @@ function clothTick(dt){
  else if(rainForecastSoon()&&Math.random()<dt/600){
   const cand=ALL_IDS.filter(id=>!clothOwns(id,"umbrella")&&!clothWantOf(id));
   if(cand.length)clothWant(pick(cand),"umbrella","rain in the forecast");}
+ // cold-smart (nick): freezing villagers craft scarf/mittens FIRST,
+ // ahead of pots/decorations — cotton->yarn chain starts now
+ {const amb=WX.temp!=null?WX.temp:72;
+  if(amb<52||ALL_IDS.some(id=>coldScore(id)>=3)){
+   for(const id of ALL_IDS){
+    if(!isConscious(id))continue;
+    const need=!clothOwns(id,"scarf")?"scarf"
+     :!clothOwns(id,"mittens")?"mittens":null;
+    if(!need)continue;
+    if(bodyTempOf(id)>68&&coldScore(id)<3&&amb>=45)continue;
+    const cur=clothWantOf(id);
+    if(cur===need)continue;
+    if(cur&&["umbrella","bandage"].includes(cur))continue;
+    clothWant(id,need,"keeps freezing — warm clothes first");}}}
  // ambient motivation, occasional: a useful cloth thing they lack
  if(Math.random()<dt/900&&!isBedtime()&&!isWindDown()){
   const cand=[];
@@ -2006,6 +2065,35 @@ function clothTick(dt){
    const c=craftState(who);
    for(const[m,n]of job.buyMissing)c.mat[m]=n;
    save();job.stage="assess";clothAssess(job);return;}
+  if(job.stage==="spin-go"){
+   if(!arrived("town",craftStall().spot))return;
+   a.travel=null;a.path=[];a.x=craftStall().spot[0];a.y=craftStall().spot[1];
+   a.face="left";a.craftPose="scarf";
+   job.stage="spinning";job.nextAt=now()+7000;return;}
+  if(job.stage==="spinning"){
+   if(now()<job.nextAt)return;
+   a.craftPose=null;
+   if(totalCount(who,"produce","cotton")<1){clothEndJob();return;}
+   consumeItem(who,"produce","cotton",1);
+   const c=craftState(who);c.mat.yarn=(c.mat.yarn||0)+1;
+   charSay(who,"Spun! One yarn 🧶☁️",3.6);
+   hearts(a.x,a.y-110,6,"🧶","town");
+   logAct(who,"spin",MEM_NAMES[who]+" spun cotton ☁️ into yarn 🧶 at Pip's craft stall",360);
+   save();job.stage="assess";clothAssess(job);return;}
+  if(job.stage==="press-go"){
+   if(!arrived("comkitchen",[210,520]))return;
+   a.travel=null;a.path=[];a.face="front";a.craftPose="towel";
+   job.stage="pressing";job.nextAt=now()+9000;return;}
+  if(job.stage==="pressing"){
+   if(now()<job.nextAt)return;
+   a.craftPose=null;
+   if(totalCount(who,"produce","cotton")<2){clothEndJob();return;}
+   consumeItem(who,"produce","cotton",2);
+   addCarried(who,"produce","cottonoil",1);
+   charSay(who,"Cottonseed oil, pressed fresh! 🫒☁️",3.8);
+   hearts(a.x,a.y-110,7,"🫒","comkitchen");
+   logAct(who,"cottonoil",MEM_NAMES[who]+" pressed cottonseed oil 🫒 from cotton seed for cooking",480);
+   save();clothEndJob();return;}
   if(job.stage==="weave-go"){
    if(!arrived("town",craftStall().spot))return;
    a.travel=null;a.path=[];a.x=craftStall().spot[0];a.y=craftStall().spot[1];
@@ -2035,8 +2123,12 @@ function clothTick(dt){
  if(isBedtime()||isWindDown())return;
  const h=etParts().hour+etParts().minute/60;
  if(h<8||h>19.5)return;
- const wanters=ALL_IDS.filter(id=>clothWantOf(id)&&craftFree(id));
- if(wanters.length&&Math.random()<0.8)startClothJob(pick(wanters));}
+ const wanters=ALL_IDS.filter(id=>clothWantOf(id)&&craftFree(id))
+  .sort((a,b)=>{const w=id=>["scarf","mittens"].includes(clothWantOf(id))?0:1;
+   return w(a)-w(b)||coldScore(b)-coldScore(a);});
+ if(wanters.length&&(Math.random()<0.8
+   ||["scarf","mittens"].includes(clothWantOf(wanters[0]))))
+  startClothJob(wanters[0]);}
 /* cloth art: detailed patterns, deep saturation, no clipping —
    checker / stripes / dots / quilt with stitch lines + scallops */
 function drawClothPattern(x,y,w,h,col,pattern){
