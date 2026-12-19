@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.73";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.74";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.73";
+const W=420,H=760,VERSION="1.36.74";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -6387,7 +6387,7 @@ for(const n of NPCS){ // house layout: living hub, doors to every room
  WORLD_GRAPH[n.home]=[homeOutside(n.id),...FRIEND_SUBS.map(k=>friendSub(n.id,k))];
  for(const k of FRIEND_SUBS)WORLD_GRAPH[friendSub(n.id,k)]=[n.home];}
 const DOOR_POINTS={
- living:{town:[210,716],garden:[64,716],kitchen:[356,716],bedroom:[392,470],bathroom:[28,470]},
+ living:{town:[392,470],garden:[210,716],kitchen:[356,716],bedroom:[28,470],bathroom:[64,716]},
  kitchen:{living:[64,716],garden:[356,716]},
  bedroom:{living:[210,716]},bathroom:{living:[210,716]},
  garden:{living:[210,216],kitchen:[140,716],town:[250,716],park:[392,620]}, // living exit at north end of central path (Chu house is north of Gardens, nick Dec 19)
@@ -6454,8 +6454,8 @@ const EXIT_ARROWS={
  "park:route1":[[182,158,56,40],"up"], // north end of path behind gazebo back to Route 1 (nick Dec 19)
  "route2:libraryrow":[[182,196,56,40],"up"],"route2:greenhaven":[[182,712,56,40],"down"],
  "greenhaven:route2":[[182,196,56,40],"up"],
- "living:bathroom":[[4,450,56,40],"left"],"living:bedroom":[[360,450,56,40],"right"],
- "living:garden":[[36,712,56,40],"down"],"living:town":[[182,712,56,40],"down"],
+ "living:bedroom":[[4,450,56,40],"left"],"living:town":[[360,450,56,40],"right"],
+ "living:bathroom":[[36,712,56,40],"down"],"living:garden":[[182,712,56,40],"down"],
  "living:kitchen":[[328,712,56,40],"down"],
  "kitchen:living":[[36,712,56,40],"down"],"kitchen:garden":[[328,712,56,40],"down"],
  "garden:living":[[182,196,56,40],"up"]}; // north arrow at top of central path to Chu house; bottom down arrow deleted (nick Dec 19)
