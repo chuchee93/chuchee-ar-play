@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.71";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.72";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.71";
+const W=420,H=760,VERSION="1.36.72";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -4821,7 +4821,7 @@ let _loadedSprites=0;
    name, add/update its entry here with the new version so phones fetch the
    fresh art in place -- no re-adding the web app, no full re-download
    (unchanged sprites keep their cache). */
-const ASSET_BUST={"gba-pond-frozen":"1.36.26","gba-grass":"1.36.25","gba-dirt":"1.36.25","gba-beehive":"1.36.24","gba-beehive-stopped":"1.36.24","gba-tree-spring":"1.36.24","gba-tree-fall":"1.36.24","gba-tree-winter":"1.36.24","gh-tree-pine-spring":"1.36.24","gh-tree-pine-winter":"1.36.24","gba-berrybush-spring":"1.36.24","gba-berrybush-summer":"1.36.24","gba-berrybush-fall":"1.36.24","gba-berrybush-winter":"1.36.24","gba-flowerbush-spring":"1.36.24","gba-flowerbush-fall":"1.36.24","gba-flowerbush-winter":"1.36.24","gba-bench":"1.36.22","int-living-sofa":"1.36.09","int-living-armchair":"1.36.09","gba-house-purple":"1.36.09","gba-bandstand":"1.35.84","int-living-sofa-r":"1.35.74","int-living-sofa-b":"1.35.74","int-living-sofa-l":"1.35.74","int-living-fireplace":"1.35.74","int-living-fireplace-r":"1.35.74","int-living-fireplace-b":"1.35.74","int-living-fireplace-l":"1.35.74","int-living-bookshelf":"1.35.74","int-living-bookshelf-r":"1.35.74","int-living-bookshelf-b":"1.35.74","int-living-bookshelf-l":"1.35.74","int-living-armchair-r":"1.35.74","int-living-armchair-b":"1.35.74","int-living-armchair-l":"1.35.74","int-bath-bathtub":"1.35.74","int-bath-bathtub-r":"1.35.74","int-bath-bathtub-b":"1.35.74","int-bath-bathtub-l":"1.35.74","int-living-coffee-table":"1.35.74","int-living-coffee-table-r":"1.35.74","int-living-coffee-table-b":"1.35.74","int-living-coffee-table-l":"1.35.74","int-kitchen-pantry-hutch":"1.35.74","int-kitchen-pantry-hutch-r":"1.35.74","int-kitchen-pantry-hutch-b":"1.35.74","int-kitchen-pantry-hutch-l":"1.35.74","int-kitchen-chair-front":"1.35.74","int-kitchen-chair-front-r":"1.35.74","int-kitchen-chair-front-b":"1.35.74","int-kitchen-chair-front-l":"1.35.74","int-kitchen-chair-side":"1.35.74","int-kitchen-chair-side-r":"1.35.74","int-kitchen-chair-side-b":"1.35.74","int-kitchen-chair-side-l":"1.35.74","int-bedroom-bed":"1.35.74","int-bedroom-bed-r":"1.35.74","int-bedroom-bed-b":"1.35.74","int-bedroom-bed-l":"1.35.74","int-bedroom-vanity":"1.35.74","int-bedroom-vanity-r":"1.35.74","int-bedroom-vanity-b":"1.35.74","int-bedroom-vanity-l":"1.35.74","int-bedroom-wardrobe":"1.35.74","int-bedroom-wardrobe-r":"1.35.74","int-bedroom-wardrobe-b":"1.35.74","int-bedroom-wardrobe-l":"1.35.74","int-bedroom-bookshelf":"1.35.74","int-bedroom-bookshelf-r":"1.35.74","int-bedroom-bookshelf-b":"1.35.74","int-bedroom-bookshelf-l":"1.35.74","int-living-side-table-teapot":"1.35.74","int-living-side-table-teapot-r":"1.35.74","int-living-side-table-teapot-b":"1.35.74","int-living-side-table-teapot-l":"1.35.74","int-kitchen-sideboard":"1.35.74","int-kitchen-sideboard-r":"1.35.74","int-kitchen-sideboard-b":"1.35.74","int-kitchen-sideboard-l":"1.35.74","int-living-toy-crate":"1.35.74","int-living-toy-crate-r":"1.35.74","int-living-toy-crate-b":"1.35.74","int-living-toy-crate-l":"1.35.74","int-bath-vanity-sink":"1.35.74","int-bath-vanity-sink-r":"1.35.74","int-bath-vanity-sink-b":"1.35.74","int-bath-vanity-sink-l":"1.35.74","int-kitchen-dining-table":"1.35.74","int-kitchen-dining-table-r":"1.35.74","int-kitchen-dining-table-b":"1.35.74","int-kitchen-dining-table-l":"1.35.74","dir-nw":"1.35.14","gh-depot-truck-stop":"1.36.61","truck-north":"1.36.61","truck-south":"1.36.61","truck-west":"1.36.61","truck-east":"1.36.61"}; // restored Dec 18: v1.36.35 deleted this declaration, ReferenceError killed startup ("Taking too long")
+const ASSET_BUST={"gba-pond-frozen":"1.36.26","gba-grass":"1.36.25","gba-dirt":"1.36.25","gba-beehive":"1.36.24","gba-beehive-stopped":"1.36.24","gba-tree-spring":"1.36.24","gba-tree-fall":"1.36.24","gba-tree-winter":"1.36.24","gh-tree-pine-spring":"1.36.24","gh-tree-pine-winter":"1.36.24","gba-berrybush-spring":"1.36.24","gba-berrybush-summer":"1.36.24","gba-berrybush-fall":"1.36.24","gba-berrybush-winter":"1.36.24","gba-flowerbush-spring":"1.36.24","gba-flowerbush-fall":"1.36.24","gba-flowerbush-winter":"1.36.24","gba-bench":"1.36.22","int-living-sofa":"1.36.09","int-living-armchair":"1.36.09","gba-house-purple":"1.36.09","gba-bandstand":"1.36.72","int-living-sofa-r":"1.35.74","int-living-sofa-b":"1.35.74","int-living-sofa-l":"1.35.74","int-living-fireplace":"1.35.74","int-living-fireplace-r":"1.35.74","int-living-fireplace-b":"1.35.74","int-living-fireplace-l":"1.35.74","int-living-bookshelf":"1.35.74","int-living-bookshelf-r":"1.35.74","int-living-bookshelf-b":"1.35.74","int-living-bookshelf-l":"1.35.74","int-living-armchair-r":"1.35.74","int-living-armchair-b":"1.35.74","int-living-armchair-l":"1.35.74","int-bath-bathtub":"1.35.74","int-bath-bathtub-r":"1.35.74","int-bath-bathtub-b":"1.35.74","int-bath-bathtub-l":"1.35.74","int-living-coffee-table":"1.35.74","int-living-coffee-table-r":"1.35.74","int-living-coffee-table-b":"1.35.74","int-living-coffee-table-l":"1.35.74","int-kitchen-pantry-hutch":"1.35.74","int-kitchen-pantry-hutch-r":"1.35.74","int-kitchen-pantry-hutch-b":"1.35.74","int-kitchen-pantry-hutch-l":"1.35.74","int-kitchen-chair-front":"1.35.74","int-kitchen-chair-front-r":"1.35.74","int-kitchen-chair-front-b":"1.35.74","int-kitchen-chair-front-l":"1.35.74","int-kitchen-chair-side":"1.35.74","int-kitchen-chair-side-r":"1.35.74","int-kitchen-chair-side-b":"1.35.74","int-kitchen-chair-side-l":"1.35.74","int-bedroom-bed":"1.35.74","int-bedroom-bed-r":"1.35.74","int-bedroom-bed-b":"1.35.74","int-bedroom-bed-l":"1.35.74","int-bedroom-vanity":"1.35.74","int-bedroom-vanity-r":"1.35.74","int-bedroom-vanity-b":"1.35.74","int-bedroom-vanity-l":"1.35.74","int-bedroom-wardrobe":"1.35.74","int-bedroom-wardrobe-r":"1.35.74","int-bedroom-wardrobe-b":"1.35.74","int-bedroom-wardrobe-l":"1.35.74","int-bedroom-bookshelf":"1.35.74","int-bedroom-bookshelf-r":"1.35.74","int-bedroom-bookshelf-b":"1.35.74","int-bedroom-bookshelf-l":"1.35.74","int-living-side-table-teapot":"1.35.74","int-living-side-table-teapot-r":"1.35.74","int-living-side-table-teapot-b":"1.35.74","int-living-side-table-teapot-l":"1.35.74","int-kitchen-sideboard":"1.35.74","int-kitchen-sideboard-r":"1.35.74","int-kitchen-sideboard-b":"1.35.74","int-kitchen-sideboard-l":"1.35.74","int-living-toy-crate":"1.35.74","int-living-toy-crate-r":"1.35.74","int-living-toy-crate-b":"1.35.74","int-living-toy-crate-l":"1.35.74","int-bath-vanity-sink":"1.35.74","int-bath-vanity-sink-r":"1.35.74","int-bath-vanity-sink-b":"1.35.74","int-bath-vanity-sink-l":"1.35.74","int-kitchen-dining-table":"1.35.74","int-kitchen-dining-table-r":"1.35.74","int-kitchen-dining-table-b":"1.35.74","int-kitchen-dining-table-l":"1.35.74","dir-nw":"1.35.14","gh-depot-truck-stop":"1.36.61","truck-north":"1.36.61","truck-south":"1.36.61","truck-west":"1.36.61","truck-east":"1.36.61"}; // restored Dec 18: v1.36.35 deleted this declaration, ReferenceError killed startup ("Taking too long")
 for(const _id of["chu","mochi","clover","pip","bramble","penny","juniper"])for(const _d of["front","back","left","right","se","sw","ne","nw"])for(const _s of["","-w1","-w2"])ASSET_BUST["gba-"+_id+"-"+_d+_s]="1.36.36"; // high-res directional standard (nick Dec 17)
 const assetURL=name=>"assets/"+name+".png"+(/^greenhaven\//.test(name)?"?v=1.36.61":/^gba-chu-(front|back|left|right|se|sw|ne|nw)(-w[12])?$/.test(name)?"?v=1.36.36":/^gba-chu-/.test(name)?"?v=1.36.41":/^gba-(mochi|clover|pip|bramble|penny|juniper)-/.test(name)?"?v=1.36.45":ASSET_BUST[name]?"?v="+ASSET_BUST[name]:""); // other villagers deep-saturated to their action standard incl. front/directional (nick Dec 18, Juniper screenshots); Chu skipped, keeps her busts
 /* Gold coin (nick Dec 17): the coin emoji renders silver on iOS — every
@@ -4960,7 +4960,7 @@ const ROOMS={
    [176,540,68,40,"nook bookshelf"],[196,592,28,48,"nook lamp"],
    [116,600,64,56,"nook armchair"],[240,600,64,56,"nook armchair 2"]],
    spots:{counter:[210,425],read:[144,548]}},
- park:{indoor:false,colliders:[[63,330,14,58,"tree-1"],[343,330,14,58,"tree-2"],[205,300,10,42,"tree-3"],[158,558,104,37,"bench"],[279,601,112,68,"pond"],
+ park:{indoor:false,colliders:[[63,330,14,58,"tree-1"],[343,330,14,58,"tree-2"],[158,558,104,37,"bench"],[279,601,112,68,"pond"],
    /* Corner bushes collide at their core only, and the park fences
       stop short at both ends: the lanes around the OUTSIDE of the
       bandstand pillars stay passable, so everyone can walk behind
@@ -4975,7 +4975,7 @@ const ROOMS={
    // aprons and front skirt included — so nobody can stand on the
    // edge or walk up onto it from the ground on either side. The
    // center stairs channel (x189-231) is the only way on or off.
-   [30,386,360,12,"bandstand back rail"],
+   [30,386,152,12,"bandstand back rail"],[238,386,152,12,"bandstand back rail"], // centre opening: walk through north to Route 1 (nick Dec 19)
    [30,390,36,170,"bandstand side rail"],[354,390,36,170,"bandstand side rail"],
    [52,490,130,70,"bandstand front rail"],[238,490,130,70,"bandstand front rail"],
    [148,433,12,6,"music stand"],[186,433,12,6,"music stand"],[222,433,12,6,"music stand"],[260,433,12,6,"music stand"]],
@@ -5282,7 +5282,7 @@ const OUT_PIECES={
   "book sign":[356,606,34,44],"tree-1":[36,268,10,32],"tree-2":[374,268,10,32]},
  park:{bench:[158,558,104,37],"lamp-1":[43,514,10,60],"lamp-2":[367,514,10,60],
   "park sign":[60,540,84,58],"picnic blanket":[52,624,92,58],"picnic basket":[84,638,28,28],
-  "tree-1":[63,330,14,58],"tree-2":[343,330,14,58],"tree-3":[205,300,10,42]},
+  "tree-1":[63,330,14,58],"tree-2":[343,330,14,58]},
  southpark:{"bench-1":[52,596,88,30],"bench-2":[280,596,88,30],
   "lamp-1":[26,488,10,20],"lamp-2":[384,488,10,20],
   "tree-1":[40,300,24,40],"tree-2":[356,300,24,40],
@@ -5773,6 +5773,8 @@ function collidersFor(room){
     :col[4]==="flower bed"?"flower bed "+(++_bedN):col[4];
    if(furnGone(room,label))return[];
    const[ox,oy]=furnOff(room,label,true);
+   if(room==="park"&&label==="flower bed 1"&&!ox&&!oy)
+    return[[120,404,58,16,label],[242,404,58,16,label]]; // centre gap = gazebo through-path north (nick Dec 19)
    return[[col[0]+ox,col[1]+oy,col[2],col[3],label]];}
   if(furnRoomOk(room)&&(FURN_LABELS.has(col[4])||OUT_LABELS.has(col[4]))){
    if(furnGone(room,col[4]))return[]; // deleted: walk right through
@@ -6389,7 +6391,7 @@ const DOOR_POINTS={
  kitchen:{living:[64,716],garden:[356,716]},
  bedroom:{living:[210,716]},bathroom:{living:[210,716]},
  garden:{living:[210,216],kitchen:[140,716],town:[250,716],park:[392,620]}, // living exit at north end of central path (Chu house is north of Gardens, nick Dec 19)
- park:{town:[64,716],garden:[28,687],southpark:[210,716],route1:[210,364]},
+ park:{town:[64,716],garden:[28,687],southpark:[210,716],route1:[210,216]},
  southpark:{park:[28,620],comkitchen:[210,476]},
  comkitchen:{southpark:[210,716]},
  town:{living:[210,716],garden:[64,716],park:[356,716],
@@ -6449,7 +6451,7 @@ const EXIT_ARROWS={
  "lakeside:route3":[[182,712,56,40],"down"],"northwood:route3":[[360,424,56,40],"right"],
  "route1:town":[[4,418,56,40],"left"], // west end of horizontal road, off greenhouse roof (nick Dec 19)
  "route1:park":[[182,712,56,40],"down"], // south over bridge to Park+Pond, map road (nick Dec 19)
- "park:route1":[[182,344,56,40],"up"], // north end of park path back to Route 1
+ "park:route1":[[182,158,56,40],"up"], // north end of path behind gazebo back to Route 1 (nick Dec 19)
  "route2:libraryrow":[[182,196,56,40],"up"],"route2:greenhaven":[[182,712,56,40],"down"],
  "greenhaven:route2":[[182,196,56,40],"up"],
  "living:bathroom":[[4,450,56,40],"left"],"living:bedroom":[[360,450,56,40],"right"],
@@ -9986,6 +9988,7 @@ function gbaGround(paths=[],treelineGap=null){const sea=season();
   if(viewRoom==="lakeside"&&((gx-210)/185)**2+((gy-430)/175)**2<1)continue; // no flowers in lake
   if(viewRoom==="northwood"&&gy>382&&gy<494)continue;
   if(viewRoom==="greenhaven"&&gx>164&&gx<256)continue; // nor on Greenhaven's north road
+  if(viewRoom==="park"&&gx>172&&gx<248)continue; // nor on the gazebo north path
   ctx.font="11px serif";ctx.fillText(["🌼","🌸","🌷","🌻"][i%4],gx+gbaSway(gx+i,0.7),gy);}}
 function gbaLamp(x,y){const lit=lampsOn();
  if(lit){drawGlow(x,y-62,70,"255,214,120",.55);drawLightPool(x,y+4,38,"255,220,140",.4);}
@@ -10734,16 +10737,16 @@ function drawRoom(){
  else if(r==="southpark")drawSouthPark();
  else if(r==="greenhouse")drawGreenhouse();
  else if(r==="comkitchen")drawComKitchen();
- else if(r==="park"){drawSky(r);gbaGround([[178,380,64,380],[0,540,W,64],[40,660,340,54]]); {const[pox,poy]=furnOff("park","pond");/* Pond is ground: depth below every fishing spot (586+) so it
+ else if(r==="park"){drawSky(r);gbaGround([[178,150,64,610],[0,540,W,64],[40,660,340,54]],[150,270]) // dirt path behind gazebo all the way north to Route 1, 3 centre backdrop trees deleted (nick Dec 19)
+   {const[pox,poy]=furnOff("park","pond");/* Pond is ground: depth below every fishing spot (586+) so it
       never swallows a villager standing on its bank; actors and
       the bobber/line (705) always render over it (nick Dec 17). */
    depthObj(580+poy,()=>pondDraw("park",335,706,170),"ground");}
    if(!furnGone(r,"tree-1")){const[a,b]=fp(r,"tree-1",70,330);tree(a,b,1.1);}
    if(!furnGone(r,"tree-2")){const[a,b]=fp(r,"tree-2",350,330);tree(a,b,1.1);}
-   if(!furnGone(r,"tree-3")){const[a,b]=fp(r,"tree-3",210,300);tree(a,b,.8);}
    // park fences + bandstand are depth-sorted layers (foregroundDecor),
    // never painted flat over/under actors regardless of where they stand
-   flowerBedPiece("park","flower bed 1",120,404,180);
+   flowerBedPiece("park","flower bed 1",120,404,58);flowerBedPiece("park","flower bed 1",242,404,58); // split: centre gap is the through-path
    // picnic blanket + basket
    // picnic blanket is FLAT ground decor: drawn under everyone,
    // never depth-sorted over a walker crossing it (nick Dec 15)
