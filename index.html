@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.78";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.79";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -185,7 +185,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.78";
+const W=420,H=760,VERSION="1.36.79";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -900,6 +900,92 @@ function woodTick(){
  const free=ALL_IDS.filter(id=>craftFree(id)
    &&(craftState(id).mat.wood||0)<2&&!(craftJob&&craftJob.who===id));
  if(free.length&&ripeWoodNode())startWoodTrip(pick(free),3);}
+
+/* Lakeside swimming + weather life (nick Dec 19): hot days only
+   (80F+, never frozen/rain/storm), real walked route via Route 3
+   to the pier, in-water swim sprites, splash play with a partner,
+   towel dry-off on the south shore after. Outfits unchanged —
+   the waterline covers the body. */
+const SWIM_POINTS=[[130,380],[290,380],[210,340],[120,470],[300,470],[150,540],[270,540]];
+const SWIM_LINES=["Splash! Got you! 💦","The water feels amazing! 🌊","Race you to the pier! 🏊","Hee hee, splash fight! 💦","So cool and sparkly… ✨","Watch my backstroke! 🌊"];
+function swimWeatherOk(){return WX.temp!=null&&WX.temp>=80&&!pondFrozenNow()
+ &&!isRaining()&&!isStorm()&&!(typeof isHailing==="function"&&isHailing())
+ &&!(typeof tornadoState==="function"&&tornadoState()==="warning");}
+let swimNextAt=now()+rnd(6,14)*60e3,shadeNextAt=now()+rnd(15,30)*60e3;
+function startSwimGroup(ids){
+ ids.forEach((id,i)=>{const a=actorOf(id);if(!a||a.swim)return;
+  craftReserve(id,30);
+  craftGo(id,"lakeside",[186+i*24,645],"swimming at Lakeside");
+  charSay(id,"Hot day — Lakeside swim! 🏊🌊",3.4);
+  a.swim={phase:"go",until:0,target:SWIM_POINTS[i%SWIM_POINTS.length],
+   partner:ids[(i+1)%ids.length]!==id?ids[(i+1)%ids.length]:null,
+   nextAt:0,splashUntil:0,splashAt:now()+rnd(8,20)*1e3,logged:false};});}
+function swimTick(dt){
+ for(const id of ALL_IDS){const a=actorOf(id);if(!a||!a.swim)continue;
+  const sw=a.swim;
+  if(sw.phase==="go"){
+   if(!a.travel&&a.room==="lakeside"&&(!a.path||!a.path.length)){
+    sw.phase="in";sw.until=now()+rnd(4,7)*60e3;a.activityUntil=sw.until+90000;
+    a.x=210;a.y=628;sw.target=pick(SWIM_POINTS);
+    if(isConscious(id))charSay(id,"In I go! 🌊",3);}
+   else if(now()> (sw.startedAt||(sw.startedAt=now()))+20*60e3){a.swim=null;a.activityUntil=0;}
+   continue;}
+  if(sw.phase==="in"||sw.phase==="out"){
+   if(sw.phase==="in"&&(!swimWeatherOk()||now()>=sw.until)){sw.phase="out";sw.target=[210,628];}
+   const dx=sw.target[0]-a.x,dy=sw.target[1]-a.y,d=Math.hypot(dx,dy);
+   if(d>4){const sp=30*dt;a.x+=dx/d*Math.min(sp,d);a.y+=dy/d*Math.min(sp,d);
+    a.face=dir8(dx,dy);}
+   else if(sw.phase==="in"){
+    if(now()>=sw.nextAt){sw.target=pick(SWIM_POINTS);sw.nextAt=now()+rnd(14,30)*1e3;}
+    const pa=sw.partner?actorOf(sw.partner):null;
+    if(pa&&pa.swim&&pa.swim.phase==="in"&&Math.hypot(pa.x-a.x,pa.y-a.y)<120
+       &&now()>=sw.splashAt){
+     sw.splashAt=now()+rnd(16,34)*1e3;sw.splashUntil=now()+2600;
+     pa.swim.splashUntil=now()+2600;a.face=dir8(pa.x-a.x,pa.y-a.y);
+     hearts((a.x+pa.x)/2,Math.min(a.y,pa.y)-46,6,"💦","lakeside");
+     if(isConscious(id))charSay(id,pick(SWIM_LINES),3.2);
+     if(!sw.logged){sw.logged=true;
+      logAct(id,"swim",MEM_NAMES[id]+" swam and splash-played at Lakeside 🏊💦",720);}}}
+   else{ // out: reached pier, towel dry-off on south shore
+    sw.phase="dry";sw.until=now()+25000;a.activityUntil=sw.until;
+    a.x=150+(ALL_IDS.indexOf(id)%3)*60;a.y=668;a.face="front";a.path=[];
+    if(isConscious(id))charSay(id,"Towel time… all dried off ☀️",3.2);}
+   continue;}
+  if(sw.phase==="dry"&&now()>=sw.until){
+   a.swim=null;a.activityUntil=0;
+   if(id==="chu")chu.busyUntil=0;else a.visitUntil=now()+6000;}}
+ if(now()<swimNextAt||isBedtime()||isWindDown())return;
+ swimNextAt=now()+rnd(25,50)*60e3;
+ const h=etParts().hour;
+ if(!swimWeatherOk()||h<10||h>=18)return;
+ if(ALL_IDS.some(id=>actorOf(id)&&actorOf(id).swim))return;
+ const free=ALL_IDS.filter(id=>craftFree(id)&&!(craftJob&&craftJob.who===id));
+ if(free.length<2)return;
+ const group=[...free].sort(()=>Math.random()-0.5).slice(0,Math.min(free.length,rnd(2,3)|0));
+ startSwimGroup(group);
+ /* shade-seeking on very hot days: one free villager rests on the
+    park bench under the trees */
+ if(WX.temp>=88&&now()>=shadeNextAt){shadeNextAt=now()+rnd(25,45)*60e3;
+  const who=pick(ALL_IDS.filter(id=>craftFree(id)&&!actorOf(id).swim));
+  if(who){craftReserve(who,10);craftGo(who,"park",[210,620],"resting in the shade");
+   charSay(who,"Too hot — shade break 🌳☀️",3.2);
+   logAct(who,"shade",MEM_NAMES[who]+" rested in the park shade on a hot day 🌳",720);}}}
+function swimSpriteFor(a,id){
+ const sw=a.swim;if(!sw||(sw.phase!=="in"&&sw.phase!=="out"))return null;
+ if(now()<sw.splashUntil)return{name:"gba-"+id+"-swim-2"};
+ const f=a.face||"front";
+ if(["back","ne","nw"].includes(f))return{name:"gba-"+id+"-swim-back"};
+ if(f==="left")return{name:"gba-"+id+"-swim-left"};
+ if(f==="right")return{name:"gba-"+id+"-swim-left",flip:true};
+ return{name:"gba-"+id+"-swim"};}
+function drawSwimRipples(x,y,splash){
+ const t=performance.now()/1000;
+ for(let i=0;i<3;i++){const ph=((t/1.6)+i/3)%1;
+  ctx.strokeStyle=`rgba(230,248,255,${.55*(1-ph)})`;ctx.lineWidth=2;
+  ctx.beginPath();ctx.ellipse(x,y+3,16+ph*30,(16+ph*30)*.36,0,0,7);ctx.stroke();}
+ if(splash){ctx.fillStyle="#dff3ff";
+  for(let i=0;i<14;i++){const ph=((t*1.4)+i*.13)%1;
+   ctx.beginPath();ctx.arc(x+(i-6.5)*5,y-6-Math.sin(ph*Math.PI)*26,2.4,0,7);ctx.fill();}}}
 function startCraftJob(force,opts={}){
  if(craftJob||tvGame||storyNight||bandPerf||birthdayParty)return false;
  if(isBedtime()||isWindDown())return false;
@@ -4895,6 +4981,7 @@ const SPRITES=["gba-bandstand", // legacy dir/face/walk/npc/chu sprite sets remo
  "gba-berrybush-summer","gh-tree-pine-spring","gh-tree-pine-winter",
  /* GBA chibi action set (nick Dec 17): every action pose for Chu + all
     villagers, wired in currentSprite/npcSprite/actionPose below. */
+ ...ALL_IDS.flatMap(id=>["swim","swim-2","swim-back","swim-left"].map(a=>"gba-"+id+"-"+a)), // Lakeside swimming set (nick Dec 19)
  ...ALL_IDS.flatMap(id=>["fish-bait","fish-cast","fish-bite","fish-struggle","fish-pull","fish-pocket"].map(a=>"gba-"+id+"-"+a)),
  ...ALL_IDS.flatMap(id=>["band","bath","bench-sit","blink","chair-sit","cheer","cook","couch-sit","cozy","craft","cuddle","dig","eat","fishing","garden-water","harvest","hop","kite","read","seated-read","seated-eat","scared","shop","sleep","talk","tv-seated","fetch"].map(a=>"gba-"+id+"-"+a)),
  ...ALL_IDS.flatMap(id=>["band","bath","cheer","cook","craft","dig","eat","fishing","garden-water","hop","kite","scared","sleep","talk","tv-seated"].map(a=>"gba-"+id+"-"+a+"-2")),
@@ -6085,11 +6172,13 @@ function gbaHeadH(name){
  if(!name||!name.startsWith("gba-"))return 74*ACTOR_SCALE;
  if(/-sleep/.test(name))return 36*ACTOR_SCALE;
  if(/-bath/.test(name))return 58*ACTOR_SCALE;
+ if(/-swim/.test(name))return 56*ACTOR_SCALE;
  if(/tv-seated|couch-sit|chair-sit|bench-sit|seated-|cuddle|cozy|-read/.test(name))return 56*ACTOR_SCALE;
  if(/-dig|fishing|garden-water|harvest|-craft|-fetch/.test(name))return 68*ACTOR_SCALE;
  return 74*ACTOR_SCALE;}
 const frontishFace=f=>["front","se","sw"].includes(f||"front");
 function actionPose(a,id){
+ const swp=swimSpriteFor(a,id);if(swp)return swp;
  const f=a.fishing;
  if(f&&fishingAtPond(id)){
   const stage={bait:"fish-bait",cast:"fish-cast",wait:"fish-bite",bite:"fish-bite",tug:"fish-struggle",catch:"fish-pull",pocket:"fish-pocket"}[f.pose]||"fish-bite";
@@ -6118,6 +6207,7 @@ function npcSprite(npc,st){
    if(st.ar.moving)return gbaDir(id,{...st,path:[1]});
    if(now()<st.talkUntil&&frontishFace(st.face))return gbaAct(id,"talk",6);
    return gbaDir(id,st);}
+ if(st.swim&&(st.swim.phase==="in"||st.swim.phase==="out"))return swimSpriteFor(st,id);
  if(st.path.length)return gbaDir(id,st); // 8-dir walk, every room
  if(st.cookUntil>now())return gbaAct(id,"cook",2.2);
  if(st.eatUntil>now())return gbaAct(id,"seated-eat",1.8); // at a table seat: seated, never standing
@@ -11108,6 +11198,7 @@ function currentSprite(){
    return{name:chu.eventSprite}; // high-res event set
  if(chu.pose==="fetchgrab")return{name:"gba-chu-fetch"}; // bend + grab ball with paws (nick Dec 17)
  if(chu.carryBall&&IMG["gba-chu-fetch-2"])return{name:"gba-chu-fetch-2"}; // ball carried in mouth
+ if(chu.swim&&(chu.swim.phase==="in"||chu.swim.phase==="out"))return swimSpriteFor(chu,"chu");
  if(chu.path.length)return gbaDir("chu",chu); // 8-dir walk, every room
  if(chu.pose==="cook")return gbaAct("chu","cook",2.2);
  if(chu.pose==="eatmeal")return gbaAct("chu","seated-eat",1.8); // table seat
@@ -11353,32 +11444,82 @@ function drawVariantPlay(g,A,play,phase,col){
    g.lineTo(px+(48-yy*0.22)*s,py+yy*s);g.stroke();}
   g.fillStyle="#ff9ec6";g.beginPath();g.arc(px,py-14*s,10*s,0,7);g.fill();
   g.fillStyle="#ffcf4d";g.beginPath();g.arc(px,py-14*s,4*s,0,7);g.fill();}}
+
+const UMBRELLA_COLORS={chu:"#ff5f9e",mochi:"#e07b39",clover:"#7ac74f",pip:"#ffd166",
+ bramble:"#3fbf72",penny:"#7a5ac8",juniper:"#2e9e8b",
+ bramwell:"#2e6fd8",marigold:"#c94f6d",rocco:"#14b8a6",hettie:"#84cc16",otis:"#f97316"};
+const UMBRELLA_PAW={chu:"#2b6fd4",mochi:"#f59e42",clover:"#ffffff",pip:"#4aa3e8",
+ bramble:"#e8833a",penny:"#a9743f",juniper:"#c98a5a",
+ bramwell:"#5a5a66",marigold:"#f3e2c8",rocco:"#8a8a96",hettie:"#c98a5a",otis:"#7a4a28"};
+function umbrellaOn(id,action){
+ const a=actorOf(id);
+ return !!(a&&!/sleep|bath|swim/.test(action)&&!a.swim
+  &&typeof isOutdoorRoom==="function"&&isOutdoorRoom(a.room)
+  &&(isRaining()||isStorm()));}
+function drawVariantUmbrella(g,A,id,front){
+ const col=UMBRELLA_COLORS[id]||"#ff5f9e";
+ const cx=A.cx+A.side*A.bh*0.03,rimY=A.top+A.bh*0.115,
+  apexY=Math.max(6,A.top-A.bh*0.19),rx=A.bh*0.54;
+ const gripX=A.cx+A.side*A.bh*0.21,gripY=A.pawY+A.bh*0.01;
+ if(!front){ // shaft behind the body, paw grips it in front pass
+  g.strokeStyle="#5a3a22";g.lineWidth=Math.max(4,A.bh*0.020);g.lineCap="round";
+  g.beginPath();g.moveTo(cx,apexY+4);g.lineTo(gripX,gripY+A.bh*0.05);g.stroke();
+  g.beginPath();g.arc(gripX,gripY+A.bh*0.055,A.bh*0.030,0,Math.PI);g.stroke();
+  return;}
+ // canopy: alternating saturated panels, scalloped rim, ribs
+ const panels=8;
+ for(let i=0;i<panels;i++){
+  const x0=cx-rx+2*rx*i/panels,x1=cx-rx+2*rx*(i+1)/panels;
+  const y0=rimY-Math.sin(i/panels*Math.PI)*A.bh*0.045;
+  const y1=rimY-Math.sin((i+1)/panels*Math.PI)*A.bh*0.045;
+  g.beginPath();g.moveTo(cx,apexY);
+  g.quadraticCurveTo((cx+x0)/2,apexY+(y0-apexY)*0.55,x0,y0);
+  g.quadraticCurveTo((x0+x1)/2,y0+A.bh*0.045,x1,y1);
+  g.quadraticCurveTo((cx+x1)/2,apexY+(y1-apexY)*0.55,cx,apexY);
+  g.closePath();g.fillStyle=i%2?"#fff6ec":col;g.fill();
+  g.strokeStyle="rgba(0,0,0,0.20)";g.lineWidth=Math.max(2,A.bh*0.007);g.stroke();}
+ g.strokeStyle="rgba(255,255,255,0.55)";g.lineWidth=Math.max(2,A.bh*0.010);
+ g.beginPath();g.moveTo(cx-rx*0.62,rimY-A.bh*0.075);
+ g.quadraticCurveTo(cx-rx*0.3,apexY+A.bh*0.03,cx,apexY+3);g.stroke();
+ g.fillStyle=col;g.beginPath();g.arc(cx,apexY-2,A.bh*0.022,0,7);g.fill();
+ g.strokeStyle="#5a3a22";g.lineWidth=Math.max(3,A.bh*0.014);
+ g.beginPath();g.moveTo(cx,apexY-2);g.lineTo(cx,apexY-A.bh*0.045);g.stroke();
+ // paw on the handle
+ g.beginPath();g.ellipse(gripX,gripY,A.bh*0.042,A.bh*0.052,A.side*0.3,0,7);
+ g.fillStyle=UMBRELLA_PAW[id]||"#c98a5a";g.fill();
+ g.strokeStyle="rgba(0,0,0,0.25)";g.lineWidth=Math.max(2,A.bh*0.008);g.stroke();}
 function wornVariantSprite(name,im){
- const m=name.match(/^gba-(chu|mochi|clover|pip|bramble|penny|juniper)-(.+)$/);
+ const m=name.match(/^gba-(chu|mochi|clover|pip|bramble|penny|juniper)-(.+)$/)
+  ||name.match(/^greenhaven\/(bramwell|marigold|rocco|hettie|otis)-(.+)$/);
  if(!m)return im;
- const id=m[1],action=m[2],a=actorOf(id),c=craftState(id);
- const mask=wornMaskFor(id,action);
+ const id=m[1],action=m[2],a=actorOf(id);
+ const crew=/^greenhaven\//.test(name);
+ const c=crew?{items:{}}:craftState(id);
+ const mask=crew?0:wornMaskFor(id,action);
+ const umbrella=umbrellaOn(id,action);
  let play="",phase=0;
- if(a&&isConscious(id)&&!/sleep|bath/.test(action)){
+ if(!crew&&a&&isConscious(id)&&!/sleep|bath/.test(action)){
   if(a.yoyoUntil>now()&&(c.items.yoyo||0)>0&&/cheer|talk|front/.test(action)){
    play="yoyo";phase=Math.floor(performance.now()/180)%4;}
   else if(a.plushUntil>now()&&(c.items.plush||0)>0&&/talk|front|cozy|cuddle/.test(action))
    play="plush";
   else if((c.items.basket||0)>0&&(a.carryBasket||a.carryBag)&&/shop|front|left|right|se|sw|ne|nw/.test(action))
    play="basket";}
- if(!mask&&!play)return im;
- const key=name+"|"+mask+"|"+play+"|"+phase;
+ if(!mask&&!play&&!umbrella)return im;
+ const key=name+"|"+mask+"|"+play+"|"+phase+"|"+(umbrella?"umb":"");
  if(wornVariantCache.has(key))return wornVariantCache.get(key);
  const cv=document.createElement("canvas");
  cv.width=im.naturalWidth;cv.height=im.naturalHeight;
  const g=cv.getContext("2d");
- g.drawImage(im,0,0);
  const A=variantAnchors(id,action,im,spriteBBox(name,im));
+ if(umbrella)drawVariantUmbrella(g,A,id,false); // shaft behind body
+ g.drawImage(im,0,0);
  const col=CRAFT_COLORS[id]||"#c94f6d";
  if(mask&1)drawVariantScarf(g,A,col);
  if(mask&8)drawVariantCrown(g,A);
  if(mask&4)drawVariantBow(g,A,col);
  if(play)drawVariantPlay(g,A,play,phase,col);
+ if(umbrella)drawVariantUmbrella(g,A,id,true); // canopy + paw grip over head
  if(mask&2){ // mittens last: they are on the paws, over held items
   if(A.profile){
    drawVariantMitten(g,A.cx-A.side*A.pawDX,A.pawY+A.bh*0.035,A,col,-A.side);
@@ -11561,7 +11702,8 @@ function drawChu(){
  ctx.globalAlpha=chu.doorFade??1; // stepping through a door
  // shadow anchored under her feet; shrinks when airborne, widens when laying
  const shW=(chu.pose==="lay"||chu.pose==="sleep"?26:16)*AS;
- if(!S.sleeping)drawActorShadow(chu.x,chu.y,shW,lift*AS); // in bed: no floor shadow
+ if(chu.swim&&(chu.swim.phase==="in"||chu.swim.phase==="out"))drawSwimRipples(chu.x,chu.y,now()<chu.swim.splashUntil);
+ else if(!S.sleeping)drawActorShadow(chu.x,chu.y,shW,lift*AS); // in bed: no floor shadow
  if(chu.tvSit)drawTvSeated("chu",chu.x,chu.y-lift*AS,
    !!(tvGame&&(tvGame.turn===0?tvGame.host:tvGame.partner)==="chu"),AS);
  else if(!drawSprite(name,chu.x,chu.y-lift*AS,FIGH*AS,flip,sx,sy))
@@ -11570,6 +11712,7 @@ function drawChu(){
  if((chu.pose==="bath"||chu.bathUntil>now())&&(chu.room==="bathroom"||friendSubOf(chu.room)==="bath")){drawTubFront(chu.room,chu.x,chu.y);
    ctx.font="16px serif";ctx.fillText("🫧",chu.x+38*AS,chu.y-fh-2);}
  if(!chu.tvSit&&chu.tvController)drawController(chu.x+15*AS,chu.y-30*AS,0.68*AS,true);
+ if(chu.swim&&chu.swim.phase==="dry"){ctx.fillStyle="#ff9ec6";ctx.beginPath();ctx.ellipse(chu.x,chu.y+4,34,9,0,0,7);ctx.fill();ctx.fillStyle="#fff";ctx.beginPath();ctx.ellipse(chu.x,chu.y+4,22,5.5,0,0,7);ctx.fill();}
  drawWornCrafts("chu",chu.x,chu.y-lift*AS,chu.face,AS,{spr:name,sx,sy,seated:!!chu.tvSit,gba:name.startsWith("gba-")});
  if(chu.carryBall&&!name.startsWith("gba-chu-fetch")){ctx.font=Math.round(15*AS)+"px serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("🎾",chu.x+11*AS,chu.y-28*AS);}
  if(!(craftState("chu").items.basket>0))drawBasket(chu.x,chu.y-lift*AS,chu.face,chu.carryBasket,AS);
@@ -11615,7 +11758,8 @@ function drawNPCs(){
    const ns=(inAR?st.ar.scale:1)*ACTOR_SCALE; // exact same size as Chu, +25% (nick Dec 17)
    // AR guests likewise always render fully over everything (nick).
    ctx.globalAlpha=st.doorFade??1; // stepping through a door
-   if(!npcAsleep(npc.id))drawActorShadow(st.x,st.y,16*ns,lift);
+   if(st.swim&&(st.swim.phase==="in"||st.swim.phase==="out"))drawSwimRipples(st.x,st.y,now()<st.swim.splashUntil);
+   else if(!npcAsleep(npc.id))drawActorShadow(st.x,st.y,16*ns,lift);
    // villager 8-direction sprite, same canvas/feet anchor/scale as Chuchee.
    // Walking: grounded step cycle - alternating squash + slight tilt around
    // the feet anchor, feet never leave the ground. Idle: planted still.
@@ -11636,6 +11780,7 @@ function drawNPCs(){
       &&now()>(st._cuddleHeartAt||0)){st._cuddleHeartAt=now()+900;
      hearts(st.x,st.y-62*ACTOR_SCALE,1,"💗",st.room);}
    if(!st.tvSit&&st.tvController)drawController(st.x+15*ns,st.y-30*ns,0.68*ns,true);
+   if(st.swim&&st.swim.phase==="dry"){ctx.fillStyle="#7ec8e3";ctx.beginPath();ctx.ellipse(st.x,st.y+4,34,9,0,0,7);ctx.fill();ctx.fillStyle="#fff";ctx.beginPath();ctx.ellipse(st.x,st.y+4,22,5.5,0,0,7);ctx.fill();}
    drawWornCrafts(npc.id,st.x,st.y-lift,st.face,ns,{spr,sx,sy,seated:!!st.tvSit,gba:spr.startsWith("gba-")});
    if(!(craftState(npc.id).items.basket>0))drawBasket(st.x,st.y-lift,st.face,st.carryBasket,ns);
    if(st.carryBag){ctx.font=Math.round(18*ns)+"px serif";
@@ -12138,6 +12283,8 @@ function villagerActivity(id){
  if(onDuty(id))return id==="bramble"?"🛒 running the Paw Shop":id==="penny"?"🏦 at the bank counter":"📚 at the library counter";
  if(st.room==="ar")return st.ar&&st.ar.pose==="cuddle"?"💗 cuddling in your room (AR)"
    :st.ar&&st.ar.act?"🧗 playing on your furniture (AR)":"📷 hanging out in your room (AR)";
+ if(st.swim&&st.swim.phase==="in")return"🏊 swimming at Lakeside";
+ if(st.swim&&st.swim.phase==="dry")return"☀️ drying off at Lakeside";
  if(st.fishing&&!st.travel)return"🎣 fishing";
  if(st.chopping)return"🪓 chopping wood in Northwood";
  if(st.digging&&!st.travel)return"⛏️ digging for worms";
@@ -12482,6 +12629,8 @@ function chuActivity(){
  if(S.sleeping||chu.pose==="sleep")return"💤 sleeping";
  if(chu.room==="ar")return"📷 hanging out in your room (AR)";
  if(chu.travel)return"🚶 "+(chu.travel.purpose||"walking");
+ if(chu.swim&&chu.swim.phase==="in")return"🏊 swimming at Lakeside";
+ if(chu.swim&&chu.swim.phase==="dry")return"☀️ drying off at Lakeside";
  if(chu.fishing)return"🎣 fishing";
  if(chu.couchUntil>now())return chu.couchKind==="cuddle"?"💗 cuddling on the couch"
   :chu.couchKind==="read"?"📖 reading on the couch":"🛋️ relaxing on the couch";
@@ -14613,6 +14762,7 @@ function townBriefing(aId,bId){
   if(cur.length)text+="Right now "+cur.map(st=>CHARNAME[st.id]
    +" is struggling ("+struggleReasonText(st)+")").join("; ")
    +". Their plan is real and already happening: fish for coin at the pond, craft goods for the Town Sell Stall, sell surplus, then buy seeds and grow again. Talk about pulling through that way. ";}catch(e){}
+ text+="On hot days (80F+) villagers swim and splash-play at Lakeside; outdoors in real rain everyone carries their own coloured umbrella. ";
  text+="Route 3 east of Library Row leads north to Lakeside (big fishing lake) and west to Northwood (dense woods where villagers chop wood for crafting); Pawhaven villagers walk Route 3. ";
  text+="Greenhaven is a real town south down Route 2 where Bramwell the badger driver, Marigold the goat innkeeper, Rocco the raccoon shopkeeper, Hettie the hedgehog market keeper and Otis the otter mechanic live and work; Pawhaven villagers never walk Route 2. Goods left at the Town Sell Stall are picked up by Bramwell in the Greenhaven truck at 1:00 AM and paid into bank accounts, then wallets, by 6 AM. Never invent other place names, orders, letters or suppliers. ";
  try{const tl=tvState().last;
@@ -18577,7 +18727,7 @@ function frameBody(t){
  if(chu.path.length&&!S.sleeping)sfx("step",chu.room);
  stepPhysics(dt);stepBall(dt);
  travelTick(chu,dt,true);ghCrewTick(dt);
- bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);villagerCareTick(dt);shoppingTick(dt);struggleEarnTick(dt);readingTick(dt);moonTick(dt);skyChatterTick(dt);meteorGatherTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);stormBehaviorTick();fishingTick();xmasTick(dt);eventsTick(dt);bandTick(dt);storyTick(dt);tvTick(dt);lateNightTick(dt);craftTick(dt);woodTick();kiteTick(dt);craftPlayTick(dt);comMealTick(dt);cgTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);ghTick(dt);
+ bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);villagerCareTick(dt);shoppingTick(dt);struggleEarnTick(dt);readingTick(dt);moonTick(dt);skyChatterTick(dt);meteorGatherTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);stormBehaviorTick();fishingTick();xmasTick(dt);eventsTick(dt);bandTick(dt);storyTick(dt);tvTick(dt);lateNightTick(dt);craftTick(dt);woodTick();swimTick(dt);kiteTick(dt);craftPlayTick(dt);comMealTick(dt);cgTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);ghTick(dt);
  decayT+=dt;if(decayT>20){decayT=0;applyDecay();stormRoll();}
  hudT+=dt;if(hudT>2){hudT=0;updateHUD();checkMatureCrops();}
  xrTick(dt);arGuestsTick(dt); // tracked AR + guests (desires/play/fetch)
