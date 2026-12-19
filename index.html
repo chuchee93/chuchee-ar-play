@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.10";
+const W=420,H=760,VERSION="1.37.11";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -265,7 +265,7 @@ const ALLPLANTS=[...CROPS.map(c=>({...c,kind:"crop"})),...FLOWERS.map(c=>({...c,
    from tree beehives (spring only). Not plantable — picked in the
    world by Chu/villagers, sold like produce, baked into seasonal recipes. */
 const FORAGE=[
-{id:"wildberry",name:"Wild Berries",icon:"🫐",sell:18,seasons:["spring","summer","fall"],kind:"forage"},
+{id:"wildberry",name:"Wild Berries",icon:"🫐",sell:18,seasons:["summer","fall"],kind:"forage"},
 {id:"honey",name:"Honey",icon:"🍯",sell:30,seasons:["spring"],kind:"forage"},
 {id:"coffeebeans",name:"Coffee Beans",icon:"🫘",sell:6,seasons:["spring","summer","fall","winter"],kind:"forage"}];
 const plantById=id=>ALLPLANTS.find(p=>p.id===id)||FORAGE.find(p=>p.id===id)||fishMeta(id);
@@ -2818,8 +2818,8 @@ function drawGreenhouse(){
   // pine evergreen, berry/flower bushes by season)
   const pine=sea==="winter"?"gh-tree-pine-winter"
     :sea==="spring"?"gh-tree-pine-spring":"gh-tree-pine";
-  const fbush=sea==="summer"?"gba-flowerbush":"gba-flowerbush-"+sea;
-  const bbush=sea==="summer"?"gba-berrybush-summer":"gba-berrybush-"+sea;
+  const fbush=bushSeasonAsset("gba-flowerbush");
+  const bbush=bushSeasonAsset("gba-berrybush");
   for(const x of[24,98,208,322,400])gbaTree(x,264,0.34);
   for(const x of[62,154,264,362])gbaAsset(fbush,x,270,42,0.4);
   gbaAsset(pine,50,336,104,0.5);
@@ -3210,7 +3210,7 @@ function drawPlacedCraftGlow(room){
   if(p.craft==="pumpkin")drawGlow(p.x,p.y,52,"255,150,50",.42);}}
 
 /* ---------- foraging: berry bushes + beehives (scripted, zero tokens) ----------
-   Bushes ripen spring-fall; beehives produce in spring, stop in
+   Bushes ripen summer+fall (nick Dec 19); beehives produce in spring, stop in
    summer, disappear fall+winter, reappear next spring (nick Dec 17).
    Chu and villagers walk over and pick/collect autonomously when ripe;
    berries/honey land in produce, sell at shops, bake into seasonal
@@ -6143,7 +6143,7 @@ let _loadedSprites=0;
    name, add/update its entry here with the new version so phones fetch the
    fresh art in place -- no re-adding the web app, no full re-download
    (unchanged sprites keep their cache). */
-const ASSET_BUST={"gba-pond-frozen":"1.36.26","gba-grass":"1.36.25","gba-grass-spring":"1.37.10","gba-grass-summer":"1.37.10","gba-grass-fall":"1.37.10","gba-grass-winter":"1.37.10","gba-grass-snow":"1.37.10","gba-dirt":"1.36.25","gba-beehive":"1.36.24","gba-beehive-stopped":"1.36.24","gba-tree-spring":"1.36.24","gba-tree-fall":"1.36.24","gba-tree-winter":"1.36.24","gh-tree-pine-spring":"1.36.24","gh-tree-pine-winter":"1.36.24","gba-berrybush-spring":"1.36.24","gba-berrybush-summer":"1.36.24","gba-berrybush-fall":"1.36.24","gba-berrybush-winter":"1.36.24","gba-flowerbush-spring":"1.36.24","gba-flowerbush-fall":"1.36.24","gba-flowerbush-winter":"1.36.24","gba-bench":"1.36.22","int-living-sofa":"1.36.09","int-living-armchair":"1.36.09","gba-house-purple":"1.36.09","gba-bandstand":"1.36.72","int-living-sofa-r":"1.35.74","int-living-sofa-b":"1.35.74","int-living-sofa-l":"1.35.74","int-living-fireplace":"1.35.74","int-living-fireplace-r":"1.35.74","int-living-fireplace-b":"1.35.74","int-living-fireplace-l":"1.35.74","int-living-bookshelf":"1.35.74","int-living-bookshelf-r":"1.35.74","int-living-bookshelf-b":"1.35.74","int-living-bookshelf-l":"1.35.74","int-living-armchair-r":"1.35.74","int-living-armchair-b":"1.35.74","int-living-armchair-l":"1.35.74","int-bath-bathtub":"1.35.74","int-bath-bathtub-r":"1.35.74","int-bath-bathtub-b":"1.35.74","int-bath-bathtub-l":"1.35.74","int-living-coffee-table":"1.35.74","int-living-coffee-table-r":"1.35.74","int-living-coffee-table-b":"1.35.74","int-living-coffee-table-l":"1.35.74","int-kitchen-pantry-hutch":"1.35.74","int-kitchen-pantry-hutch-r":"1.35.74","int-kitchen-pantry-hutch-b":"1.35.74","int-kitchen-pantry-hutch-l":"1.35.74","int-kitchen-chair-front":"1.35.74","int-kitchen-chair-front-r":"1.35.74","int-kitchen-chair-front-b":"1.35.74","int-kitchen-chair-front-l":"1.35.74","int-kitchen-chair-side":"1.35.74","int-kitchen-chair-side-r":"1.35.74","int-kitchen-chair-side-b":"1.35.74","int-kitchen-chair-side-l":"1.35.74","int-bedroom-bed":"1.35.74","int-bedroom-bed-r":"1.35.74","int-bedroom-bed-b":"1.35.74","int-bedroom-bed-l":"1.35.74","int-bedroom-vanity":"1.35.74","int-bedroom-vanity-r":"1.35.74","int-bedroom-vanity-b":"1.35.74","int-bedroom-vanity-l":"1.35.74","int-bedroom-wardrobe":"1.35.74","int-bedroom-wardrobe-r":"1.35.74","int-bedroom-wardrobe-b":"1.35.74","int-bedroom-wardrobe-l":"1.35.74","int-bedroom-bookshelf":"1.35.74","int-bedroom-bookshelf-r":"1.35.74","int-bedroom-bookshelf-b":"1.35.74","int-bedroom-bookshelf-l":"1.35.74","int-living-side-table-teapot":"1.35.74","int-living-side-table-teapot-r":"1.35.74","int-living-side-table-teapot-b":"1.35.74","int-living-side-table-teapot-l":"1.35.74","int-kitchen-sideboard":"1.35.74","int-kitchen-sideboard-r":"1.35.74","int-kitchen-sideboard-b":"1.35.74","int-kitchen-sideboard-l":"1.35.74","int-living-toy-crate":"1.35.74","int-living-toy-crate-r":"1.35.74","int-living-toy-crate-b":"1.35.74","int-living-toy-crate-l":"1.35.74","int-bath-vanity-sink":"1.35.74","int-bath-vanity-sink-r":"1.35.74","int-bath-vanity-sink-b":"1.35.74","int-bath-vanity-sink-l":"1.35.74","int-kitchen-dining-table":"1.35.74","int-kitchen-dining-table-r":"1.35.74","int-kitchen-dining-table-b":"1.35.74","int-kitchen-dining-table-l":"1.35.74","dir-nw":"1.35.14","gh-depot-truck-stop":"1.36.61","truck-north":"1.36.61","truck-south":"1.36.61","truck-west":"1.36.61","truck-east":"1.36.61"}; // restored Dec 18: v1.36.35 deleted this declaration, ReferenceError killed startup ("Taking too long")
+const ASSET_BUST={"gba-pond-frozen":"1.36.26","gba-grass":"1.36.25","gba-grass-spring":"1.37.10","gba-grass-summer":"1.37.10","gba-grass-fall":"1.37.10","gba-grass-winter":"1.37.10","gba-grass-snow":"1.37.10","gba-dirt":"1.36.25","gba-beehive":"1.36.24","gba-beehive-stopped":"1.36.24","gba-tree-spring":"1.36.24","gba-tree-fall":"1.36.24","gba-tree-winter":"1.36.24","gh-tree-pine-spring":"1.36.24","gh-tree-pine-winter":"1.36.24","gba-berrybush-spring":"1.37.11","gba-berrybush-summer":"1.37.11","gba-berrybush-fall":"1.37.11","gba-berrybush-winter":"1.37.11","gba-flowerbush-spring":"1.37.11","gba-flowerbush-fall":"1.37.11","gba-flowerbush-winter":"1.37.11","gba-berrybush-snow":"1.37.11","gba-flowerbush-snow":"1.37.11","gba-flowerbush-summer":"1.37.11","gba-bench":"1.36.22","int-living-sofa":"1.36.09","int-living-armchair":"1.36.09","gba-house-purple":"1.36.09","gba-bandstand":"1.36.72","int-living-sofa-r":"1.35.74","int-living-sofa-b":"1.35.74","int-living-sofa-l":"1.35.74","int-living-fireplace":"1.35.74","int-living-fireplace-r":"1.35.74","int-living-fireplace-b":"1.35.74","int-living-fireplace-l":"1.35.74","int-living-bookshelf":"1.35.74","int-living-bookshelf-r":"1.35.74","int-living-bookshelf-b":"1.35.74","int-living-bookshelf-l":"1.35.74","int-living-armchair-r":"1.35.74","int-living-armchair-b":"1.35.74","int-living-armchair-l":"1.35.74","int-bath-bathtub":"1.35.74","int-bath-bathtub-r":"1.35.74","int-bath-bathtub-b":"1.35.74","int-bath-bathtub-l":"1.35.74","int-living-coffee-table":"1.35.74","int-living-coffee-table-r":"1.35.74","int-living-coffee-table-b":"1.35.74","int-living-coffee-table-l":"1.35.74","int-kitchen-pantry-hutch":"1.35.74","int-kitchen-pantry-hutch-r":"1.35.74","int-kitchen-pantry-hutch-b":"1.35.74","int-kitchen-pantry-hutch-l":"1.35.74","int-kitchen-chair-front":"1.35.74","int-kitchen-chair-front-r":"1.35.74","int-kitchen-chair-front-b":"1.35.74","int-kitchen-chair-front-l":"1.35.74","int-kitchen-chair-side":"1.35.74","int-kitchen-chair-side-r":"1.35.74","int-kitchen-chair-side-b":"1.35.74","int-kitchen-chair-side-l":"1.35.74","int-bedroom-bed":"1.35.74","int-bedroom-bed-r":"1.35.74","int-bedroom-bed-b":"1.35.74","int-bedroom-bed-l":"1.35.74","int-bedroom-vanity":"1.35.74","int-bedroom-vanity-r":"1.35.74","int-bedroom-vanity-b":"1.35.74","int-bedroom-vanity-l":"1.35.74","int-bedroom-wardrobe":"1.35.74","int-bedroom-wardrobe-r":"1.35.74","int-bedroom-wardrobe-b":"1.35.74","int-bedroom-wardrobe-l":"1.35.74","int-bedroom-bookshelf":"1.35.74","int-bedroom-bookshelf-r":"1.35.74","int-bedroom-bookshelf-b":"1.35.74","int-bedroom-bookshelf-l":"1.35.74","int-living-side-table-teapot":"1.35.74","int-living-side-table-teapot-r":"1.35.74","int-living-side-table-teapot-b":"1.35.74","int-living-side-table-teapot-l":"1.35.74","int-kitchen-sideboard":"1.35.74","int-kitchen-sideboard-r":"1.35.74","int-kitchen-sideboard-b":"1.35.74","int-kitchen-sideboard-l":"1.35.74","int-living-toy-crate":"1.35.74","int-living-toy-crate-r":"1.35.74","int-living-toy-crate-b":"1.35.74","int-living-toy-crate-l":"1.35.74","int-bath-vanity-sink":"1.35.74","int-bath-vanity-sink-r":"1.35.74","int-bath-vanity-sink-b":"1.35.74","int-bath-vanity-sink-l":"1.35.74","int-kitchen-dining-table":"1.35.74","int-kitchen-dining-table-r":"1.35.74","int-kitchen-dining-table-b":"1.35.74","int-kitchen-dining-table-l":"1.35.74","dir-nw":"1.35.14","gh-depot-truck-stop":"1.36.61","truck-north":"1.36.61","truck-south":"1.36.61","truck-west":"1.36.61","truck-east":"1.36.61"}; // restored Dec 18: v1.36.35 deleted this declaration, ReferenceError killed startup ("Taking too long")
 for(const _id of["chu","mochi","clover","pip","bramble","penny","juniper"])for(const _d of["front","back","left","right","se","sw","ne","nw"])for(const _s of["","-w1","-w2"])ASSET_BUST["gba-"+_id+"-"+_d+_s]="1.36.36"; // high-res directional standard (nick Dec 17)
 const assetURL=name=>"assets/"+name+".png"+(/-swim/.test(name)?"?v=1.36.85":/^gba-campfire-/.test(name)?"?v=1.36.87":/-sleep(-2)?$/.test(name)?"?v=1.36.78":/^greenhaven\//.test(name)?"?v=1.36.61":/^gba-chu-(front|back|left|right|se|sw|ne|nw)(-w[12])?$/.test(name)?"?v=1.36.36":/^gba-chu-/.test(name)?"?v=1.36.41":/^gba-(mochi|clover|pip|bramble|penny|juniper)-/.test(name)?"?v=1.36.45":ASSET_BUST[name]?"?v="+ASSET_BUST[name]:""); // other villagers deep-saturated to their action standard incl. front/directional (nick Dec 18, Juniper screenshots); Chu skipped, keeps her busts
 /* Gold coin (nick Dec 17): the coin emoji renders silver on iOS — every
@@ -6204,9 +6204,9 @@ const SPRITES=["gba-campfire-0","gba-campfire-1","gba-campfire-2","gba-campfire-
  ...["north","south","west","east"].map(d=>"truck-"+d), // Greenhaven truck: exactly 4 sprites (nick Dec 19)
  ...GH_CREW_SPRITES, // Greenhaven crew: all 324 extracted sprites, background-loaded
  ...["house-red","house-teal","house-purple","house-bakery","house-yellow","bank","library","house-penny","house-juniper","comkitchen","greenhouse","bandstand","tree-big","tree","bush","flowerbush","flowerbush-r","flowerbush-b","flowerbush-l","stall","lamp","sign","bench","fence","pond","pond-frozen","grass","grass-spring","grass-summer","grass-fall","grass-winter","grass-snow","dirt","beehive","beehive-stopped"].map(k=>"gba-"+k),
- ...["spring","fall","winter"].flatMap(sea=>["gba-tree-"+sea,"gba-berrybush-"+sea,"gba-flowerbush-"+sea,
-   ...["-r","-b","-l"].flatMap(suf=>["gba-berrybush-"+sea+suf,"gba-flowerbush-"+sea+suf])]),
- "gba-berrybush-summer","gh-tree-pine-spring","gh-tree-pine-winter",
+ ...["spring","fall","winter"].map(sea=>"gba-tree-"+sea),
+ ...["spring","summer","fall","winter","snow"].flatMap(sea=>["gba-berrybush-"+sea,"gba-flowerbush-"+sea,
+   ...["-r","-b","-l"].flatMap(suf=>["gba-berrybush-"+sea+suf,"gba-flowerbush-"+sea+suf])]),"gh-tree-pine-spring","gh-tree-pine-winter",
  /* GBA chibi action set (nick Dec 17): every action pose for Chu + all
     villagers, wired in currentSprite/npcSprite/actionPose below. */
  ...ALL_IDS.flatMap(id=>["swim","swim-2","swim-back","swim-left"].map(a=>"gba-"+id+"-"+a)), // Lakeside swimming set (nick Dec 19)
@@ -6570,6 +6570,12 @@ function wallPiece(room,label,draw){
 function bushAsset(room,label,base){
  const d=furnDir(room,label);
  return base+["","-r","-b","-l"][d];}
+/* Approved seasonal bushes (nick Dec 19): spring vibrant+flowers,
+   summer faded+berries, fall faded/brown+berries (harvestable
+   summer+fall), winter bare sticks, snow sticks with snow caps
+   whenever snow is actually on the ground. */
+function bushSeasonAsset(prefix){
+ return prefix+"-"+(snowOnGround()?"snow":season());}
 function furnDir(room,label){
  const p=label==="paw button"?furnPos()._ui?.["paw button"]:furnPos()[room]?.[label];
  return Array.isArray(p)&&p[2]?((p[2]%4)+4)%4:0;}
@@ -10866,7 +10872,7 @@ function berryBush(x,y,node){const sea=season();
  ctx.fillStyle="#00000022";ctx.beginPath();ctx.ellipse(x,y+14,30,8,0,0,7);ctx.fill();
  const cols=sea==="winter"?["#6d5d4a","#7d6d55","#5d5040"]:
    sea==="fall"?["#b86a35","#cf8438","#9c5527"]:sea==="spring"?["#1f8f3e","#2fae4a","#177a30"]:["#4a8f4e","#5da35a","#3d7a40"];
- const bushBase=sea==="summer"?"gba-berrybush-summer":"gba-berrybush-"+sea;
+ const bushBase=bushSeasonAsset("gba-berrybush");
  const bushImg=IMG[node?bushAsset(node.room,berryBushLabel(node),bushBase):bushBase]
    ||IMG[bushBase]||IMG["gba-flowerbush"];
  if(bushImg&&bushImg.complete&&bushImg.naturalWidth){ctx.drawImage(bushImg,x-34,y-38,68,56);}
@@ -10998,7 +11004,7 @@ function foregroundDecor(room){
      const[lx,ly]=fp("town",l,x,y);add(ly,()=>gbaLamp(lx,ly));});
    for(const nd of FORAGE_NODES.filter(n=>n.room==="town")){
      const label=berryBushLabel(nd);if(furnGone("town",label))continue;
-     const[ox,oy]=furnOff("town",label),asset=bushAsset("town",label,season()==="summer"?"gba-berrybush-summer":"gba-berrybush-"+season());
+     const[ox,oy]=furnOff("town",label),asset=bushAsset("town",label,bushSeasonAsset("gba-berrybush"));
      add(nd.y+16+oy,()=>{const sw=gbaSwayPx(nd.x+ox,0.7);
        ctx.fillStyle="#00000026";ctx.beginPath();ctx.ellipse(nd.x+ox,nd.y+14+oy,28,7,0,0,7);ctx.fill();
        gbaAsset(asset,nd.x+ox,nd.y+16+oy,66,0.5);
@@ -11469,7 +11475,7 @@ function gbaGround(paths=[],treelineGap=null){const sea=season();
   GBA_GROUND_BUSH.forEach(([x,y],i)=>{const label="flower bush "+(i+1);
    if(furnGone(room,label))return;
    const[ox,oy]=furnOff(room,label),
-     asset=bushAsset(room,label,sea==="summer"?"gba-flowerbush":"gba-flowerbush-"+sea);
+     asset=bushAsset(room,label,bushSeasonAsset("gba-flowerbush"));
    depthObj(y+oy,()=>gbaAsset(asset,x+ox,y+oy,58,0.5));});}
  if(sea==="spring"&&!snowOnGround())for(let i=0;i<56;i++){const gx=8+srand(i*5+11)*404,gy=215+srand(i*7+13)*520;
   if(viewRoom==="route2"&&gx>146&&gx<274)continue; // never flowers on the dirt road
@@ -12007,7 +12013,7 @@ function drawRoom(){
      /* fence run with a gate gap at the path */
      [2,66,286,350].forEach((fx,i)=>{const label="fence bush "+(i+1);
        if(furnGone(r,label))return;
-       const[ox,oy]=furnOff(r,label),asset=bushAsset(r,label,"int-garden-fence-bush");
+       const[ox,oy]=furnOff(r,label),asset=bushAsset(r,label,bushSeasonAsset("gba-berrybush"));
        depthObj(318+oy,()=>intDraw(asset,fx+ox,262+oy,68,58));});
      decorPiece(r,"garden tree 1",(season()==="summer"?"gba-tree":"gba-tree-"+season()),0,252,94,106) /* base-line depth; plots are ground rank so canopy stays over them */;
      decorPiece(r,"garden tree 2",(season()==="summer"?"gba-tree":"gba-tree-"+season()),326,252,94,106);
