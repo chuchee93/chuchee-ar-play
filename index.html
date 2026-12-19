@@ -130,12 +130,12 @@ canvas#xrcanvas{position:absolute;inset:0;width:100%;height:100%;display:none;ba
 .pmStats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;margin:4px 0 2px}
 .pmStat{background:#17365e;border:1.5px solid #3f8cff44;border-radius:12px;padding:6px 9px;font-size:12.5px;font-weight:800;display:flex;align-items:center;gap:7px;min-width:0;overflow:hidden}
 .pmStat .bar{flex:1;min-width:24px;height:8px;background:#ffffff2b;border-radius:99px;overflow:hidden}
-.pmStat .fill{display:block;height:100%;background:#7ee08a;border-radius:99px}
+.pmStat .fill{display:block;height:100%;background:#7ee08a;border-radius:99px;transition:width .6s linear}
 .pmStat.low .fill{background:#ffb347}.pmStat.crit .fill{background:#ff6b6b}
 .pmTemp{grid-column:1/-1}
 .pmTemp .pmTempTxt{flex:none;white-space:nowrap}
 .pmTemp .thermo{flex:1;min-width:60px;height:10px;border-radius:99px;position:relative;overflow:visible;background:linear-gradient(90deg,#3f8cff 0%,#57c8ff 22%,#7ee08a 45%,#b8e986 58%,#ffd166 74%,#ff9f43 87%,#ff6b6b 100%);box-shadow:inset 0 0 0 1.5px #ffffff44}
-.pmTemp .thermo .needle{position:absolute;top:-3px;width:5px;height:16px;margin-left:-2.5px;border-radius:3px;background:#fff;box-shadow:0 0 0 1.5px #0d1f3d,0 1px 4px #0009}
+.pmTemp .thermo .needle{transition:left .6s linear;position:absolute;top:-3px;width:5px;height:16px;margin-left:-2.5px;border-radius:3px;background:#fff;box-shadow:0 0 0 1.5px #0d1f3d,0 1px 4px #0009}
 .pmPin{display:flex;gap:7px;padding-top:8px;border-top:2px solid #3f8cff44}
 .pmPin button{flex:1;border:2.5px solid #fff;border-radius:999px;padding:11px 4px;font:inherit;font-weight:900;font-size:15px;color:#fff;cursor:pointer}
 .pmPin button:active{transform:scale(.96)}
@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.01";
+const W=420,H=760,VERSION="1.37.02";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -13925,6 +13925,30 @@ function refreshPawHeader(){
  if(nb)nb.onclick=()=>openPanel("notifs");
  setupWxMarquee();}
 setInterval(refreshPawHeader,1000); // live room/activity/coins/weather while open
+/* Live care bars + thermometer (nick Dec 19): while the paw menu is
+   open, bars, needle, °F value and exposure minutes tick in place
+   twice a second — no reopening to see them move. Only the stat
+   rows update; nothing else in the drawer is rebuilt or moves. */
+function refreshCareStats(){
+ const d=$("drawer");if(!d||!d.classList.contains("open"))return;
+ const st=d.querySelector("#pmStats");if(!st)return;
+ const id=st.dataset.subject||"chu";
+ const n=id==="chu"?S.needs:(ensureVillagerNeeds(S.villagers[id]),S.villagers[id]);
+ if(!n)return;
+ for(const el of st.querySelectorAll("[data-stat]")){
+  const key=el.dataset.stat,val=n[key];if(typeof val!=="number")continue;
+  const inv=key==="bathroom",bad=inv?val>75:val<28,crit=inv?val>90:val<15;
+  el.classList.toggle("low",bad&&!crit);el.classList.toggle("crit",crit);
+  const fill=el.querySelector(".fill");
+  if(fill)fill.style.width=clamp(val,0,100)+"%";}
+ const temp=st.querySelector(".pmTemp");if(!temp)return;
+ const bt=bodyTempOf(id),bad=bt<63||bt>84,crit=bt<58||bt>88;
+ temp.classList.toggle("low",bad&&!crit);temp.classList.toggle("crit",crit);
+ const txt=temp.querySelector(".pmTempTxt");
+ if(txt)txt.textContent=`🌡️ ${Math.round(bt)}°F ${tempCareLabel(bt)}${coldExposureOf(id)>5?" ❄️"+Math.round(coldExposureOf(id))+"m":heatExposureOf(id)>5?" 🔥"+Math.round(heatExposureOf(id))+"m":""}`;
+ const needle=temp.querySelector(".needle");
+ if(needle)needle.style.left=clamp((bt-50)/44*100,0,100)+"%";}
+setInterval(refreshCareStats,500);
 let pawTab="chu";
 function buildDrawer(){
  const d=$("drawer");
@@ -13979,12 +14003,13 @@ function buildDrawer(){
  const stripEmoji=t=>t.replace(/^[^A-Za-z0-9]+/,"").trim()||t;
  if(pawTab==="chu"){
   const n=fv?(ensureVillagerNeeds(S.villagers[fv]),S.villagers[fv]):S.needs;
-  const st=document.createElement("div");st.className="pmStats";body.appendChild(st);
-  for(const[label,icon,val,inv]of[["Food","🍽️",n.hunger],["Happy","💙",n.happiness],
-   ["Energy","⚡",n.energy],["Clean","🫧",n.cleanliness],
-   ["Bathroom","🚽",n.bathroom,true],["Health","❤️",n.health]]){
+  const st=document.createElement("div");st.className="pmStats";st.id="pmStats";
+  st.dataset.subject=fv||"chu";body.appendChild(st);
+  for(const[label,icon,val,inv,key]of[["Food","🍽️",n.hunger,false,"hunger"],["Happy","💙",n.happiness,false,"happiness"],
+   ["Energy","⚡",n.energy,false,"energy"],["Clean","🫧",n.cleanliness,false,"cleanliness"],
+   ["Bathroom","🚽",n.bathroom,true,"bathroom"],["Health","❤️",n.health,false,"health"]]){
    const bad=inv?val>75:val<28,crit=inv?val>90:val<15;
-   st.innerHTML+=`<div class="pmStat ${crit?"crit":bad?"low":""}">${icon} ${label}`+
+   st.innerHTML+=`<div class="pmStat ${crit?"crit":bad?"low":""}" data-stat="${key}">${icon} ${label}`+
     `<span class="bar"><span class="fill" style="width:${clamp(val,0,100)}%"></span></span></div>`;}
   {const bt=bodyTempOf(fv||"chu"),bad=bt<63||bt>84,crit=bt<58||bt>88;
    /* Thermometer row (nick Dec 19): blue -> comfy green -> red
