@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.28";
+const W=420,H=760,VERSION="1.37.29";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -1088,10 +1088,13 @@ function campfireSpotClear(room,x,y){
    return false;} // gather ring clear too
  return true;}
 /* Campfire heat: 3 circular layers, heat decreasing outward
-   (nick Dec 19). Inner <=55px feels >=88F, middle <=105px
-   feels >=80F, outer <=165px feels >=72F (neutral: bodyTemp
-   holds/recovers to normal, e.g. a fisher by their spot). */
-const CAMPFIRE_HEAT=[[55,88],[105,80],[165,72]];
+   (nick Dec 19). Layer 1 (inner <=55px): fast warm, feels
+   >=88F and bodyTemp climbs 2.5x. Layer 2 (middle <=105px,
+   gather ring): stabilize + slow warm, feels >=76F, climbs
+   0.7x toward ~73F. Layer 3 (outer <=165px): NO stabilize —
+   feels >=60F only, so bodyTemp still drops, just slower
+   (0.45x rate toward ~67F, above the 65F interrupt). */
+const CAMPFIRE_HEAT=[[55,88,2.5],[105,76,0.7],[165,60,0.45]];
 function campfireHeatLayer(a){
  if(!a||!campfireLit()||a.room!==S.campfire.room)return 0;
  const d=Math.hypot(a.x-S.campfire.x,a.y-S.campfire.y);
@@ -1101,6 +1104,9 @@ function campfireHeatLayer(a){
 function campfireHeatFeels(a){
  const layer=campfireHeatLayer(a);
  return layer?CAMPFIRE_HEAT[CAMPFIRE_HEAT.length-layer][1]:null;}
+function campfireHeatRate(a){
+ const layer=campfireHeatLayer(a);
+ return layer?CAMPFIRE_HEAT[CAMPFIRE_HEAT.length-layer][2]:1;}
 const CAMP_ROOM_POS={garden:[0,1],park:[1,1],southpark:[1,2],town:[0,0],
  easttown:[1,0],libraryrow:[2,0],route1:[0,2],route3:[2,-1],
  lakeside:[2,-2],northwood:[1,-1],greenhouse:[0,2]};
@@ -1704,6 +1710,7 @@ function bodyTempTick(dt){
     n.heatExposure=Math.max(0,n.heatExposure-(dt/60)*((isFinite(tol)?tol:30)/10));}}
   const tgt=tempTarget(id);
   n.bodyTemp=clamp(n.bodyTemp+(tgt-n.bodyTemp)*Math.min(1,dt*0.02
+   *campfireHeatRate(actorOf(id))
    *((!isOutdoorRoom(actorOf(id)?.room)&&(craftState(id).items.bedblanket||clothPlaced(id,"bedblanket")))?1.6:1)),50,94);
   if(isConscious(id)&&(n.bodyTemp<58||n.bodyTemp>88))
    n.happiness=clamp(n.happiness-dt*0.002,20,100); // gentle nudge only
