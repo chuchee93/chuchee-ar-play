@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.25";
+const W=420,H=760,VERSION="1.37.26";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -4317,9 +4317,18 @@ function drawFishingGear(){
    penny:{bait:[50.6,-86.4],cast:[13.7,-86.8],wait:[44.1,-79.6],bite:[44.1,-79.6],tug:[44.8,-86.1]},
    juniper:{bait:[25.3,-34],cast:[-33.2,-82.4],wait:[32.5,-86.1],bite:[32.5,-86.1],tug:[34.7,-83.9]}};
   const _fs=({chu:{bait:.92,pocket:.92,cast:1.08,wait:1.25,bite:1.25,tug:1.25},mochi:{bait:.91,pocket:.91,cast:1.12,wait:1.10,bite:1.10,tug:1.05},clover:{bait:1.19,pocket:1.23,cast:1.19,wait:1.12,bite:1.12,tug:1.29},pip:{bait:1.04,pocket:1.15,cast:1.26,wait:1.12,bite:1.12,tug:1.27},bramble:{bait:1.10,pocket:1.10,cast:1.10,wait:1.10,bite:1.10,tug:1.10},penny:{bait:1.14,pocket:1.14,cast:1.14,wait:1.14,bite:1.14,tug:1.14},juniper:{bait:1.22,pocket:1.22,cast:1.22,wait:1.22,bite:1.22,tug:1.22}}[id]||{})[pose]||1; // one-size fishing normalization per pose (nick Dec 18)
-  const _tp0=(TIP[id]||TIP.chu)[pose]||[40,-84];const tp=[_tp0[0]*_fs,_tp0[1]*_fs];
+  /* Front/back redrawn rod tips (measured on 480x430 canvas): line
+     leaves the real tip; back tip rises behind the head. */
+  const TIPFB={chu:{front:[31,-127],back:[41,-126]},mochi:{front:[31,-119],back:[38,-119]},
+   clover:{front:[29,-119],back:[37,-122]},pip:{front:[33,-124],back:[41,-125]},
+   bramble:{front:[41,5],back:[51,-114]},penny:{front:[45,5],back:[51,-112]},
+   juniper:{front:[45,4],back:[53,-115]}};
+  const _away=["back","ne","nw"].includes(a.face),_toward=["front","se","sw"].includes(a.face);
+  const _tp0=(_away||_toward)?(TIPFB[id]||TIPFB.chu)[_away?"back":"front"]
+   :(TIP[id]||TIP.chu)[pose]||[40,-84];
+  const tp=(_away||_toward)?_tp0:[_tp0[0]*_fs,_tp0[1]*_fs];
   const BAIT_HOOK={chu:[10.6,-45.4],mochi:[16.6,-23.2],clover:[20.2,-47],pip:[44.2,-51.7],bramble:[14.5,-29.7],penny:[28.2,-40.2],juniper:[16.6,-36.2]};
-  const tipx=a.x+tp[0]*flip,tipy=a.y+tp[1];
+  const tipx=a.x+tp[0]*((_away||_toward)?1:flip),tipy=a.y+tp[1];
   const si=a.fishing.spot[3]??0;
   const bobQ=a.fishing.spot[5]!=null?[a.fishing.spot[5],a.fishing.spot[6]]
    :(pondXform(BOB_SPOT[si])||BOB_SPOT[si]);
@@ -4328,7 +4337,10 @@ function drawFishingGear(){
   if(pose==="wait"||pose==="bite"||pose==="tug"){hx=bobQ[0];hy=bobQ[1];}
   const t=now()/1000,age=now()-(a.fishing.poseAt||0);
   let sink=0,splash=0;
-  if(pose==="bait"){const _bh=BAIT_HOOK[id]||[16,-32];const bh=[_bh[0]*_fs,_bh[1]*_fs];hx=a.x+bh[0]*flip+Math.sin(t*2.4+a.x)*.6;hy=a.y+bh[1];}
+  if(pose==="bait"){const _bh=BAIT_HOOK[id]||[16,-32];const bh=[_bh[0]*_fs,_bh[1]*_fs];
+   if(_toward){hx=a.x+14+Math.sin(t*5.2)*2;hy=a.y-38+Math.sin(t*5.2)*3;} // bait at front hands
+   else if(_away){hx=a.x+34;hy=a.y-34+Math.sin(t*5.2)*3;} // beside body, never over the back
+   else{hx=a.x+bh[0]*flip+Math.sin(t*2.4+a.x)*.6;hy=a.y+bh[1];}}
   else if(pose==="cast"){const q=Math.min(1,age/1600),e=1-Math.pow(1-q,2);
    hx=tipx+(bobQ[0]-tipx)*e;hy=tipy+(bobQ[1]-tipy)*e-Math.sin(q*Math.PI)*58;}
   else if(pose==="bite"){sink=7*Math.min(1,age/450);splash=Math.min(1,age/450);}
@@ -4353,7 +4365,7 @@ function drawFishingGear(){
    if(i<12){q.x-=dx*diff;q.y-=dy*diff;}}
   const inWater=pose==="wait"||pose==="bite"||pose==="tug";
   const pondOy=a.room==="park"&&(typeof furnOff==="function")?furnOff("park","pond")[1]:0;
-  depthObj(Math.max(a.y,hy,a.room==="park"?705+pondOy:0)+3,()=>{
+  depthObj(_away?a.y+5:Math.max(a.y,hy,a.room==="park"?705+pondOy:0)+3,()=>{ // facing away: line/bait/hook render BEHIND the actor, never over the back (nick Dec 19)
    /* ONE rod only (nick Dec 18): the sprite's original built-in rod.
       No code-drawn second rod — the physics string above is pinned
       at tipx/tipy, the measured tip of that original rod. */
@@ -6154,7 +6166,7 @@ let _loadedSprites=0;
    (unchanged sprites keep their cache). */
 const ASSET_BUST={"gba-pond-frozen":"1.36.26","gba-grass":"1.36.25","gba-grass-spring":"1.37.16","gba-grass-summer":"1.37.16","gba-grass-fall":"1.37.16","gba-grass-winter":"1.37.16","gba-grass-snow":"1.37.10","gba-dirt":"1.36.25","gba-beehive":"1.36.24","gba-beehive-stopped":"1.36.24","gba-tree-spring":"1.37.12","gba-tree-summer":"1.37.12","gba-tree-fall":"1.37.12","gba-tree-winter":"1.37.12","gba-tree-snow":"1.37.12","gba-tree-big":"1.37.12","gba-tree":"1.37.12","gba-appletree-spring":"1.37.12","gba-appletree-summer":"1.37.12","gba-appletree-fall":"1.37.12","gba-appletree-winter":"1.37.12","gba-appletree-snow":"1.37.12","gh-tree-pine-spring":"1.36.24","gh-tree-pine-winter":"1.36.24","gba-berrybush-spring":"1.37.11","gba-berrybush-summer":"1.37.11","gba-berrybush-fall":"1.37.11","gba-berrybush-winter":"1.37.11","gba-flowerbush-spring":"1.37.11","gba-flowerbush-fall":"1.37.11","gba-flowerbush-winter":"1.37.11","gba-berrybush-snow":"1.37.11","gba-flowerbush-snow":"1.37.11","gba-flowerbush-summer":"1.37.11","gba-bench":"1.36.22","int-living-sofa":"1.36.09","int-living-armchair":"1.36.09","gba-house-purple":"1.36.09","gba-bandstand":"1.36.72","int-living-sofa-r":"1.35.74","int-living-sofa-b":"1.35.74","int-living-sofa-l":"1.35.74","int-living-fireplace":"1.35.74","int-living-fireplace-r":"1.35.74","int-living-fireplace-b":"1.35.74","int-living-fireplace-l":"1.35.74","int-living-bookshelf":"1.35.74","int-living-bookshelf-r":"1.35.74","int-living-bookshelf-b":"1.35.74","int-living-bookshelf-l":"1.35.74","int-living-armchair-r":"1.35.74","int-living-armchair-b":"1.35.74","int-living-armchair-l":"1.35.74","int-bath-bathtub":"1.35.74","int-bath-bathtub-r":"1.35.74","int-bath-bathtub-b":"1.35.74","int-bath-bathtub-l":"1.35.74","int-living-coffee-table":"1.35.74","int-living-coffee-table-r":"1.35.74","int-living-coffee-table-b":"1.35.74","int-living-coffee-table-l":"1.35.74","int-kitchen-pantry-hutch":"1.35.74","int-kitchen-pantry-hutch-r":"1.35.74","int-kitchen-pantry-hutch-b":"1.35.74","int-kitchen-pantry-hutch-l":"1.35.74","int-kitchen-chair-front":"1.35.74","int-kitchen-chair-front-r":"1.35.74","int-kitchen-chair-front-b":"1.35.74","int-kitchen-chair-front-l":"1.35.74","int-kitchen-chair-side":"1.35.74","int-kitchen-chair-side-r":"1.35.74","int-kitchen-chair-side-b":"1.35.74","int-kitchen-chair-side-l":"1.35.74","int-bedroom-bed":"1.35.74","int-bedroom-bed-r":"1.35.74","int-bedroom-bed-b":"1.35.74","int-bedroom-bed-l":"1.35.74","int-bedroom-vanity":"1.35.74","int-bedroom-vanity-r":"1.35.74","int-bedroom-vanity-b":"1.35.74","int-bedroom-vanity-l":"1.35.74","int-bedroom-wardrobe":"1.35.74","int-bedroom-wardrobe-r":"1.35.74","int-bedroom-wardrobe-b":"1.35.74","int-bedroom-wardrobe-l":"1.35.74","int-bedroom-bookshelf":"1.35.74","int-bedroom-bookshelf-r":"1.35.74","int-bedroom-bookshelf-b":"1.35.74","int-bedroom-bookshelf-l":"1.35.74","int-living-side-table-teapot":"1.35.74","int-living-side-table-teapot-r":"1.35.74","int-living-side-table-teapot-b":"1.35.74","int-living-side-table-teapot-l":"1.35.74","int-kitchen-sideboard":"1.35.74","int-kitchen-sideboard-r":"1.35.74","int-kitchen-sideboard-b":"1.35.74","int-kitchen-sideboard-l":"1.35.74","int-living-toy-crate":"1.35.74","int-living-toy-crate-r":"1.35.74","int-living-toy-crate-b":"1.35.74","int-living-toy-crate-l":"1.35.74","int-bath-vanity-sink":"1.35.74","int-bath-vanity-sink-r":"1.35.74","int-bath-vanity-sink-b":"1.35.74","int-bath-vanity-sink-l":"1.35.74","int-kitchen-dining-table":"1.35.74","int-kitchen-dining-table-r":"1.35.74","int-kitchen-dining-table-b":"1.35.74","int-kitchen-dining-table-l":"1.35.74","dir-nw":"1.35.14","gh-depot-truck-stop":"1.36.61","truck-north":"1.36.61","truck-south":"1.36.61","truck-west":"1.36.61","truck-east":"1.36.61"}; // restored Dec 18: v1.36.35 deleted this declaration, ReferenceError killed startup ("Taking too long")
 for(const _id of["chu","mochi","clover","pip","bramble","penny","juniper"])for(const _d of["front","back","left","right","se","sw","ne","nw"])for(const _s of["","-w1","-w2"])ASSET_BUST["gba-"+_id+"-"+_d+_s]="1.36.36"; // high-res directional standard (nick Dec 17)
-const assetURL=name=>"assets/"+name+".png"+(/^(gba-(tree|appletree|berrybush|flowerbush|bush|grass)|int-garden-(fence-bush|tree)|gh-tree-pine)/.test(name)?"?v=1.37.13":/-swim/.test(name)?"?v=1.36.85":/^gba-campfire-/.test(name)?"?v=1.37.24":/-sleep(-2)?$/.test(name)?"?v=1.36.78":/^greenhaven\//.test(name)?"?v=1.36.61":/^gba-chu-(front|back|left|right|se|sw|ne|nw)(-w[12])?$/.test(name)?"?v=1.36.36":/^gba-chu-/.test(name)?"?v=1.36.41":/^gba-(mochi|clover|pip|bramble|penny|juniper)-/.test(name)?"?v=1.36.45":ASSET_BUST[name]?"?v="+ASSET_BUST[name]:""); // other villagers deep-saturated to their action standard incl. front/directional (nick Dec 18, Juniper screenshots); Chu skipped, keeps her busts
+const assetURL=name=>"assets/"+name+".png"+(/-fish-(front|back)$/.test(name)||/^gba-juniper-back(-w1)?$/.test(name)?"?v=1.37.26":/^(gba-(tree|appletree|berrybush|flowerbush|bush|grass)|int-garden-(fence-bush|tree)|gh-tree-pine)/.test(name)?"?v=1.37.13":/-swim/.test(name)?"?v=1.36.85":/^gba-campfire-/.test(name)?"?v=1.37.24":/-sleep(-2)?$/.test(name)?"?v=1.36.78":/^greenhaven\//.test(name)?"?v=1.36.61":/^gba-chu-(front|back|left|right|se|sw|ne|nw)(-w[12])?$/.test(name)?"?v=1.36.36":/^gba-chu-/.test(name)?"?v=1.36.41":/^gba-(mochi|clover|pip|bramble|penny|juniper)-/.test(name)?"?v=1.36.45":ASSET_BUST[name]?"?v="+ASSET_BUST[name]:""); // other villagers deep-saturated to their action standard incl. front/directional (nick Dec 18, Juniper screenshots); Chu skipped, keeps her busts
 /* Gold coin (nick Dec 17): the coin emoji renders silver on iOS — every
    coin shown is this gold paw coin instead, DOM and canvas alike. */
 const coinImgHTML=n=>'<img class="coinIco" src="assets/'+coinIconFor(n)+'-coin.png?v=1.36.00" alt="C">';
@@ -6219,7 +6231,7 @@ const SPRITES=["gba-campfire-0","gba-campfire-1","gba-campfire-2","gba-campfire-
  /* GBA chibi action set (nick Dec 17): every action pose for Chu + all
     villagers, wired in currentSprite/npcSprite/actionPose below. */
  ...ALL_IDS.flatMap(id=>["swim","swim-2","swim-back","swim-left"].map(a=>"gba-"+id+"-"+a)), // Lakeside swimming set (nick Dec 19)
- ...ALL_IDS.flatMap(id=>["fish-bait","fish-cast","fish-bite","fish-struggle","fish-pull","fish-pocket"].map(a=>"gba-"+id+"-"+a)),
+ ...ALL_IDS.flatMap(id=>["fish-bait","fish-cast","fish-bite","fish-struggle","fish-pull","fish-pocket","fish-front","fish-back"].map(a=>"gba-"+id+"-"+a)), // 4-direction fishing (nick Dec 19): front/back redrawn in-sprite, original rods
  ...ALL_IDS.flatMap(id=>["band","bath","bench-sit","blink","chair-sit","cheer","cook","couch-sit","cozy","craft","cuddle","dig","eat","fishing","garden-water","harvest","hop","kite","read","seated-read","seated-eat","scared","shop","sleep","talk","tv-seated","fetch"].map(a=>"gba-"+id+"-"+a)),
  ...ALL_IDS.flatMap(id=>["band","bath","cheer","cook","craft","dig","eat","fishing","garden-water","hop","kite","scared","sleep","talk","tv-seated"].map(a=>"gba-"+id+"-"+a+"-2")),
  ...["couch-sit","cozy","cuddle","harvest","shop"].map(a=>"gba-mochi-"+a+"-2"),
@@ -7425,8 +7437,35 @@ function actionPose(a,id){
  const swp=swimSpriteFor(a,id);if(swp)return swp;
  const f=a.fishing;
  if(f&&fishingAtPond(id)){
+  /* 4-direction fishing (nick Dec 19): front/back redrawn sprites with
+     natural in-sprite grip + original rod; left/right original side
+     set. Every stage animated in every direction (baiting bob, cast
+     swing, bite reaction, reel/pull lean). Facing away at catch: turn
+     side so the fish shows, then into the pocket (side pull/pocket).
+     No fake hands anywhere; back view hands/rod stay behind the body. */
+  const face=a.face||"right",age=now()-(f.poseAt||0),t=now()/1000;
+  const away=["back","ne","nw"].includes(face),toward=["front","se","sw"].includes(face);
   const stage={bait:"fish-bait",cast:"fish-cast",wait:"fish-bite",bite:"fish-bite",tug:"fish-struggle",catch:"fish-pull",pocket:"fish-pocket"}[f.pose]||"fish-bite";
-  return{name:"gba-"+id+"-"+stage,flip:a.face==="left"};}
+  let name="gba-"+id+"-"+stage,flip=face==="left";
+  if((away||toward)&&!(f.pose==="catch"||f.pose==="pocket")){
+   name="gba-"+id+"-fish-"+(away?"back":"front");flip=false;}
+  else if(away&&(f.pose==="catch"||f.pose==="pocket"))flip=face==="nw";
+  else if(toward&&(f.pose==="catch"||f.pose==="pocket"))flip=face==="sw";
+  const dirSign=face==="left"||face==="sw"||face==="nw"?-1:1;
+  let rot=0,sx=1,sy=1,lift=0,dx=0;
+  if(f.pose==="bait"){const b=Math.sin(t*5.2);rot=dirSign*0.045*b;sy=1+0.03*b;lift=Math.max(0,b)*1.6;} // hooking bait: bob + lean
+  else if(f.pose==="cast"){const q=Math.min(1,age/1600),e=Math.sin(q*Math.PI);
+   rot=dirSign*(0.16-0.30*e);lift=e*5;sy=1+0.05*e;sx=1-0.03*e;} // cast swing forward
+  else if(f.pose==="bite"){const q=Math.min(1,age/900),e=Math.sin(q*Math.PI);
+   rot=dirSign*-0.10*e+Math.sin(t*40)*0.02*e;lift=e*7;sy=1+0.07*e;} // react: startled hop back
+  else if(f.pose==="tug"){const b=Math.sin(t*7.5);
+   rot=dirSign*(-0.09+0.035*b);dx=-dirSign*(2.5+1.8*b);sy=1+0.035*b;sx=1-0.02*b;lift=Math.max(0,b)*1.5;} // reel/pull in, leaning away from water
+  else if(f.pose==="catch"){const q=Math.min(1,age/1200),e=Math.sin(q*Math.PI);
+   lift=e*6;rot=dirSign*0.06*e;sy=1+0.05*e;} // fish up, turned side
+  else if(f.pose==="pocket"){const b=Math.sin(Math.min(1,age/1600)*Math.PI);
+   rot=dirSign*0.05*b;sy=1-0.04*b;} // tuck fish into pocket
+  else{rot=Math.sin(t*1.8+a.x)*0.012;sy=1+Math.sin(t*2.2+a.x)*0.008;} // wait: gentle sway/breath
+  return{name,flip,rot,sx,sy,lift,dx};}
  if((a.digging||a.chopping)&&!a.travel)return gbaAct(id,"dig",2.6);
  if(a.wormUntil>now())return{name:"gba-"+id+"-worm"};
  if(a.bunkerUntil>now()&&(isHailing()||tornadoState()==="warning")
@@ -11778,7 +11817,7 @@ function drawRoute3(){drawSky("route3");
  depthObj(356,()=>{gbaTree(368,356,0.95);});
  depthObj(700,()=>{gbaTree(52,700,0.95);gbaTree(368,700,0.95);});}
 
-function drawLakeside(){drawSky("lakeside");
+function drawLakeside(){drawSky("lakeside");drawFishingGear(); // line/bait at Lakeside too (was park-only)
  /* Lakeside (nick Dec 19): very detailed lake — irregular natural
     shoreline, depth shading, sparkle/ripples, lily pads, reeds,
     rocks, sandy shore, reflections, frozen variant. Wide wooden
@@ -12727,6 +12766,7 @@ function refreshWornCrafts(id){
  return c;}
 function wornMaskFor(id,action){
  if(/sleep|bath/.test(action))return 0; // taken off to sleep / bathe
+ if(/^fish-(front|back)$/.test(action))return 0; // redrawn grip: no baked mittens/scarf = no fake hands, nothing over the back (nick Dec 19)
  const c=refreshWornCrafts(id);
  let mask=0;WEAR_ITEMS.forEach((item,i)=>{
   if(c.worn[item]&&(c.items[item]||0)>0)mask|=1<<i;});
@@ -12899,7 +12939,7 @@ function umbrellaOn(id,action){
     crew keep theirs — mostly indoors at their businesses. */
  const crew=["bramwell","marigold","rocco","hettie","otis"].includes(id);
  if(!crew&&(craftState(id).items.umbrella||0)<1)return false;
- return !!(a&&!/sleep|bath|swim/.test(action)&&!a.swim
+ return !!(a&&!/sleep|bath|swim|fish-(front|back)/.test(action)&&!a.swim
   &&typeof isOutdoorRoom==="function"&&isOutdoorRoom(a.room)
   &&(isRaining()||isStorm()));}
 function drawVariantUmbrella(g,A,id,front){
@@ -12997,11 +13037,12 @@ function drawSprite(name,x,y,h=FIGH,flip=false,sx=1,sy=1,rot=0){
       320px tall (480x320 fishing) with the same 248px standard figure
       inside, feet at canvas y=301 — nothing chopped at the edges,
       figure screen size/feet anchor unchanged. */
-   const ch=gs*320/256,gw=ch*(im.naturalWidth/im.naturalHeight);
+   const tall=/-fish-(front|back)$/.test(name); // 480x430 canvas, feet 410, rod tip unclipped
+   const ch=gs*(tall?430:320)/256,gw=ch*(im.naturalWidth/im.naturalHeight);
    const vim=wornVariantSprite(name,im); // exact worn-combo variant, baked in
    ctx.save();ctx.translate(x,y);if(rot)ctx.rotate(rot);
    ctx.scale((flip?-1:1)*sx,sy);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high"; // high-res source downscaled smooth
-   ctx.drawImage(vim,-gw/2,5-301/256*gs,gw,ch);ctx.restore();return gs;}
+   ctx.drawImage(vim,-gw/2,5-(tall?410:301)/256*gs,gw,ch);ctx.restore();return gs;}
  /* legacy 480px canvas sprites (figure 420px, feet 465): scale figure
     to the same standard height as GBA sprites (nick Dec 17 audit).
     All villager sets incl. cake/event/snow/worm are GBA high-res now. */
@@ -13145,10 +13186,11 @@ function drawChu(){
  const spr=currentSprite();
  const name=typeof spr==="string"?spr:spr.name,flip=typeof spr==="object"&&spr.flip;
  const lift=(typeof spr==="object"&&spr.lift)||0;
+ const sprRot=(typeof spr==="object"&&spr.rot)||0,sprDx=(typeof spr==="object"&&spr.dx)||0;
  // NO floaty idle: feet stay locked to the ground anchor. Standing still
  // means still — only blinking/ear/tail life. Sleep gets a barely-there
  // scale breath with feet planted, nothing drifts up and down.
- let sx=1,sy=1;
+ let sx=(typeof spr==="object"&&spr.sx)||1,sy=(typeof spr==="object"&&spr.sy)||1;
  if(now()<chu.squashUntil){sx=1.07;sy=0.90;}
  else if(chu.hopping&&chu.vy>120){sx=0.97;sy=1.04;} // stretch on launch
  else if(chu.pose==="sleep")sy=1+Math.sin(t*1.6)*0.006; // sleep frames breathe
@@ -13163,7 +13205,7 @@ function drawChu(){
  else if(!S.sleeping)drawActorShadow(chu.x,chu.y,shW,lift*AS); // in bed: no floor shadow
  if(chu.tvSit)drawTvSeated("chu",chu.x,chu.y-lift*AS,
    !!(tvGame&&(tvGame.turn===0?tvGame.host:tvGame.partner)==="chu"),AS);
- else if(!drawSprite(name,chu.x+(bodyTempOf("chu")<=61&&isConscious("chu")?Math.sin(performance.now()/45)*0.8:0),chu.y-lift*AS,FIGH*AS,flip,sx,sy))
+ else if(!drawSprite(name,chu.x+sprDx+(bodyTempOf("chu")<=61&&isConscious("chu")?Math.sin(performance.now()/45)*0.8:0),chu.y-lift*AS,FIGH*AS,flip,sx,sy,sprRot))
   drawSprite("gba-chu-front",chu.x,chu.y-lift*AS,FIGH*AS,false,sx,sy); // never invisible
  if((S.sleeping||chu.pose==="sleep")&&chu.room==="bedroom")drawBedCover(chu.room);
  if((chu.pose==="bath"||chu.bathUntil>now())&&(chu.room==="bathroom"||friendSubOf(chu.room)==="bath")){drawTubFront(chu.room,chu.x,chu.y);
@@ -13226,9 +13268,10 @@ function drawNPCs(){
    if(now()<st.squashUntil){sx=1.07;sy=0.90;}
    else if(st.hopping&&st.vy>120){sx=0.97;sy=1.04;}
    const sel=npcSprite(npc,st),spr=sel.name;
+   if(sel.rot)rot=sel.rot;if(sel.sx)sx=sel.sx;if(sel.sy)sy=sel.sy;
    if(st.tvSit)drawTvSeated(npc.id,st.x,st.y-lift,
      !!(tvGame&&(tvGame.turn===0?tvGame.host:tvGame.partner)===npc.id),ns);
-   else if(IMG[spr])drawSprite(spr,st.x+(bodyTempOf(npc.id)<=61&&isConscious(npc.id)?Math.sin(performance.now()/45)*0.8:0),st.y-lift,FIGH*ns,!!sel.flip,sx,sy,rot);
+   else if(IMG[spr])drawSprite(spr,st.x+(sel.dx||0)+(bodyTempOf(npc.id)<=61&&isConscious(npc.id)?Math.sin(performance.now()/45)*0.8:0),st.y-lift-(sel.lift||0),FIGH*ns,!!sel.flip,sx,sy,rot);
    else if(IMG["gba-"+npc.id+"-front"])drawSprite("gba-"+npc.id+"-front",st.x,st.y-lift,FIGH*ns,false,sx,sy,rot);
    else{ctx.font=Math.round(44*ns)+"px serif";ctx.fillText(npc.emoji,st.x,st.y-46*ns);}
    if(npcAsleep(npc.id)&&st.room===friendSub(npc.id,"bed"))drawBedCover(st.room);
