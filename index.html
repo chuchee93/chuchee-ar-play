@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.00";
+const W=420,H=760,VERSION="1.37.01";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -9400,9 +9400,9 @@ function drawBandstandDetailed(front){
     in the back layer, so performers render in front of them and all
     four stay fully visible. Side rails narrowed to the outer edges
     so they cannot clip the corner sprites either. */
- strip(0.02,0.66,0.16,0.92); // left side rail, outer edge only
- strip(0.84,0.66,0.98,0.92); // right side rail, outer edge only
- strip(0.04,0.84,0.96,1.0);  // front skirt, steps, flower pots
+ if(front==="rails"){strip(0.02,0.66,0.16,0.92); // left side rail, outer edge only
+  strip(0.84,0.66,0.98,0.92);return;} // right side rail, outer edge only
+ strip(0.04,0.84,0.96,1.0);  // front skirt, steps, flower pots: walkable surface
 }
 function drawBandstandBack(){drawBandstandDetailed(false);}
 function drawBandstandBackFlat(){
@@ -9498,11 +9498,11 @@ function drawBandstandPillarStrips(){
    cx0,374,cx1-cx0,62);
   ctx.restore();}}
 function drawBandstandFront(){
- drawBandstandDetailed(true); // detailed front rails/steps
- // music stands are NOT in this front layer: all four sort at their
- // crossing line (414, below) against the NPC shadow (nick Dec 17)
+ drawBandstandDetailed("rails"); // side rails only: depth-sorted, occlude stage edge
  if(bandPerf&&bandPerf.kind==="concert"&&bandPerf.stage!=="gather")
    drawBandAudience();}
+function drawBandstandSteps(){
+ drawBandstandDetailed(true);} // front skirt/steps/pots: ground rank, never swallows a walker on/beside the steps (nick Dec 19)
 function drawBandAudience(){
  const t=performance.now()/1000;
  const folk=[[70,618,"#c9a8ff","🐰"],[122,640,"#8fd0ff","🐱"],[176,626,"#ffd94d","🐦"],
@@ -10776,7 +10776,7 @@ function drawSellStall(){
  // the stall tap toast and Care Book
 function foregroundDecor(room){
  const items=[];
- const add=(y,fn)=>items.push({y,fn});
+ const add=(y,fn,ground)=>items.push({y,fn,ground:!!ground});
  if(room==="town"){
    [[31,404,"lamp-1"],[389,404,"lamp-2"],[31,508,"lamp-3"],[389,508,"lamp-4"]]
     .forEach(([x,y,l])=>{if(furnGone("town",l))return;
@@ -10804,7 +10804,8 @@ function foregroundDecor(room){
    add(408,()=>drawBandstandBack()); // detailed GBA gazebo back layer, behind performers (spots y421 after Dec 17 stand raise)
    add(414,()=>drawBandstandOuterStands()); // ALL stands at crossing line 414: shadow north of it = stand over NPC, shadow south (performers 427) = NPC over stand; outer stands still behind pillars (416)
    add(416,()=>drawBandstandPillarStrips()); // pillar shafts occlude outer stands; performers (421) stay uncut in front
-   add(520,()=>drawBandstandFront()); // front+side rails/steps/inner stands
+   add(520,()=>drawBandstandFront()); // side rails: crossing-line depth vs shadow
+   add(560,()=>drawBandstandSteps(),true); // skirt/steps = ground she stands on, always behind actors
    add(598,()=>drawParkSign()); // lower-left open spot, clear of the bandstand (nick)
    [[48,574,"lamp-1"],[372,574,"lamp-2"]].forEach(([x,y,l])=>{
     if(furnGone("park",l))return;const[lx,ly]=fp("park",l,x,y);
@@ -11411,14 +11412,15 @@ function drawRoute1(){drawSky("route1");
    ctx.strokeStyle="rgba(255,255,255,.55)";ctx.lineWidth=2;
    for(let i=0;i<14;i++){const sx=(i*67+((Date.now()/40+i*13)%37))%W,sy=666+(i%4)*9;
      ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(sx+22,sy);ctx.stroke();}},"ground");
- depthObj(716,()=>{ // deck aligned with the path, walkable end to end
+ depthObj(716,()=>{ // deck = walkable surface, ground rank like the pier (nick Dec 19: bridge swallowed her going north — deck sorted at 716 painted planks/rails over anyone crossing)
+   // actor always renders over the deck she stands on
    ctx.fillStyle="#00000030";ctx.beginPath();ctx.ellipse(210,714,52,9,0,0,7);ctx.fill();
    for(let i=0;i<6;i++)rr(180,640+i*13,60,11,3,i%2?"#a9744f":"#b9835a"); // planks across the path width
    ctx.strokeStyle="#6e4525";ctx.lineWidth=1.6;
    for(let i=0;i<6;i++)ctx.strokeRect(180,640+i*13,60,11);
    rr(172,636,7,84,3,"#8a5a33");rr(241,636,7,84,3,"#8a5a33"); // side rails only
    for(const py of[640,664,688,708]){ctx.fillStyle="#6e4525";
-     ctx.fillRect(171,py,9,9);ctx.fillRect(240,py,9,9);}});
+     ctx.fillRect(171,py,9,9);ctx.fillRect(240,py,9,9);}},"ground");
  lampPost(31,520);lampPost(389,520);}
 function drawRoute2(){drawSky("route2");
  /* Open grass + DIRT road straight north-south (nick Dec 19:
@@ -20041,6 +20043,13 @@ function frameBody(t){
     (Bramble at the pond, Chu reading on the bench behind him)
     draws over her. The old rank-2 "seated after everything" put
     bench-reading Chu over the fishing fox in front of her. */
+ /* Gazebo through-path (nick Dec 19 audit): a walker in the back
+    opening (stairs channel x189-231, feet y380-435) is IN the
+    opening, not behind the gazebo — clear the back layer's 408
+    line so the back rail/roof never swallows her mid-passage.
+    North of y380 she really is behind it and stays occluded. */
+ const walkDepthY=(a,room,shadow)=>(room==="park"&&a.x>182&&a.x<238&&a.y>=380&&a.y<=435)
+   ?Math.max(shadow,409):shadow;
  const seatedDepthY=(a,room,shadow)=>{
    const labels=[];
    if(a.seatRoom===room&&a.seatFurn)labels.push(a.seatFurn);
@@ -20074,7 +20083,7 @@ function frameBody(t){
    const shadow=oy+((st.sleeping||npcAsleep(n.id))&&st.room===friendSub(n.id,"bed")?445
      :st.couchUntil>now()?Math.max(st.y,374):st.y+6); // shadow center
    drawables.push({actor:true,seated,shadow,
-     y:seated?seatedDepthY(st,st.room,shadow):shadow,
+     y:seated?seatedDepthY(st,st.room,shadow):walkDepthY(st,st.room,shadow),
      fn:()=>{ctx.save();ctx.translate(ox,oy);drawNPCsOne(n);ctx.restore();}});}
  if(chuHere){const[ox,oy]=worldOff(chu.room);
   const seated=seatedNow(chu)||((S.sleeping||chu.pose==="sleep")&&chu.room==="bedroom");
@@ -20084,10 +20093,10 @@ function frameBody(t){
    &&(chu.room==="living"||isFriendLiving(chu.room))
    ?Math.max(chu.y,374):chu.y+6); // shadow center
   drawables.push({actor:true,seated,shadow,
-   y:seated?seatedDepthY(chu,chu.room,shadow):shadow,
+   y:seated?seatedDepthY(chu,chu.room,shadow):walkDepthY(chu,chu.room,shadow),
    fn:()=>{ctx.save();ctx.translate(ox,oy);drawChu();ctx.restore();}});}
  for(const d of foregroundDecor(viewRoom)){const[ox,oy]=worldOff(viewRoom);
-   drawables.push({y:d.y+oy,fn:()=>{ctx.save();ctx.translate(ox,oy);d.fn();ctx.restore();}});}
+   drawables.push({y:d.y+oy,ground:d.ground,fn:()=>{ctx.save();ctx.translate(ox,oy);d.fn();ctx.restore();}});}
  drawables.sort((a,b)=>((a.ground?0:1)-(b.ground?0:1))||a.y-b.y);
  /* Shadow crossing wins actor-vs-actor even when clearing the seat
     furniture pushed a seated actor's sort Y past a southern actor's
