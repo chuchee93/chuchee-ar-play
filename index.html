@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.68";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.69";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.68";
+const W=420,H=760,VERSION="1.36.69";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -15989,8 +15989,11 @@ function villagerCareTick(dt){
   }else if(need==="dirty"){sayCare("dirty");startVillagerBath(npc,90);
   }else if(need==="tired"){sayCare("tired");
     st.visitUntil=Math.max(st.visitUntil||0,now()+40*60e3);
-    {const sp=furnGone(friendSub(npc.id,"bed"),"bed")?[210,610]
-      :ROOMS[friendSub(npc.id,"bed")].spots.sleep;
+    {const broom=friendSub(npc.id,"bed");
+     const sp=furnGone(broom,"bed")?[210,610]
+      :(()=>{const[box,boy]=furnOff(broom,"bed",true),
+        [sox,soy]=furnOff(broom,"sleeping spot",true);
+        return[157+box+sox,366+boy+soy];})(); // nap anchor = night anchor, follows a Move-dragged bed
     npcGo(npc,friendSub(npc.id,"bed"),sp,()=>{
       st.x=sp[0];st.y=sp[1];st.path=[];st.face="front";
       st.sleeping=true;st.powerNapUntil=now()+45*60e3;
@@ -18252,10 +18255,23 @@ function frameBody(t){
    for(const label of labels){const r=furnRect(room,label);
      if(r)y=Math.max(y,r[1]+r[3]+1);}
    return y;};
+ /* Sleeping crew clear their own bed's base line (nick Dec 19):
+    gh beds depth-sort at y+h (inn 550, shop/market/depot 644),
+    south of the sleeper's shadow — the bed painted OVER them and
+    swallowed them whole. Same rule as seated actors clearing
+    their seat: sort Y = bed base+1, shadow unchanged so an actor
+    south of the sleeper still draws over them. */
+ const GH_BED_RECTS={"gh-inn":[[30,470,140,80],[250,470,140,80]],
+  "gh-shop":[[30,570,140,74]],"gh-market":[[30,570,140,74]],
+  "gh-depot":[[30,570,140,74],[250,570,140,74]]};
  for(const c of GH_CREW){const st=npcState[c.id];
    if(!st||st.room!==viewRoom||st.ghVisible===false)continue;
    const shadow=st.sleeping?st.y+16:st.y+6;
-   drawables.push({actor:true,seated:!!st.sleeping,shadow,y:shadow,
+   let y=shadow;
+   if(st.sleeping)for(const r of GH_BED_RECTS[st.room]||[])
+     if(st.x>=r[0]-20&&st.x<=r[0]+r[2]+20&&st.y>=r[1]-40&&st.y<=r[1]+r[3]+20)
+       y=Math.max(y,r[1]+r[3]+1);
+   drawables.push({actor:true,seated:!!st.sleeping,shadow,y,
     fn:()=>drawGhCrewOne(c.id)});}
  for(const n of npcsHere){const st=npcState[n.id];const[ox,oy]=worldOff(st.room);
    const seated=seatedNow(st)||((st.sleeping||npcAsleep(n.id))&&st.room===friendSub(n.id,"bed"));
