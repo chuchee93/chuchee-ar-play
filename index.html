@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.13";
+const W=420,H=760,VERSION="1.37.14";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -6668,6 +6668,7 @@ function doorSlabDefaultRect(room,next){
 function furnPos(){if(!S.furniturePos||typeof S.furniturePos!=="object")
   S.furniturePos={};return S.furniturePos;}
 function furnDefault(room,label){
+ if(typeof label!=="string")return null; // null label (non-bush forage node) must never crash a frame
  // seasonal/party pieces live outside ROOMS colliders but are real
  // furniture too (nick, Dec 16: the tree must move like everything else)
  if(label==="christmas tree"){const t=XMAS_TREE_SPOT[room];
@@ -11010,7 +11011,7 @@ function foregroundDecor(room){
    [[31,404,"lamp-1"],[389,404,"lamp-2"],[31,508,"lamp-3"],[389,508,"lamp-4"]]
     .forEach(([x,y,l])=>{if(furnGone("town",l))return;
      const[lx,ly]=fp("town",l,x,y);add(ly,()=>gbaLamp(lx,ly));});
-   for(const nd of FORAGE_NODES.filter(n=>n.room==="town")){
+   for(const nd of FORAGE_NODES.filter(n=>n.room==="town"&&n.kind==="wildberry")){ // apple node is a tree, not a berry bush: berryBushLabel null crashed every town frame (nick Dec 19 blue-sky)
      const label=berryBushLabel(nd);if(furnGone("town",label))continue;
      const[ox,oy]=furnOff("town",label),asset=bushAsset("town",label,bushSeasonAsset("gba-berrybush"));
      add(nd.y+16+oy,()=>{const sw=gbaSwayPx(nd.x+ox,0.7);
@@ -14984,7 +14985,7 @@ function villagerMealTick(dt){
  if(h>=22||h<6||S.sleeping&&chu.room==="ar")return;
  // a villager cooks at home from their garden (visible if you visit),
  // sometimes inviting their best friend to cook + share the meal
- const cook=pick(NPCS.filter(n=>!onDuty(n.id)&&isConscious(n.id)&&!committed(n.id))),st=npcState[cook.id];
+ const cook=pick(NPCS.filter(n=>!onDuty(n.id)&&isConscious(n.id)&&!committed(n.id)));if(!cook)return;const st=npcState[cook.id];
  if(st.travel||st.cookUntil>now()||st.eatUntil>now())return;
  if(Math.random()<0.45&&!isStorm()){
    const others=NPCS.filter(n=>n.id!==cook.id&&!onDuty(n.id)&&isConscious(n.id)&&!committed(n.id))
@@ -17255,7 +17256,7 @@ function chuSellTrip(force){
  },{purpose:"sell at "+dest.label});
  return true;}
 function npcSellTrip(npc,force){
- if(sellStall().gone)return false;
+ if(!npc||sellStall().gone)return false;
  const st=npcState[npc.id],v=S.villagers[npc.id];
  if(onDuty(npc.id))return false; // running the Paw Shop / Paw Bank
  if(st.sellTrip||st.travel||isBedtime()||isWindDown()||isStorm())return false;
@@ -19237,8 +19238,8 @@ function npcLife(dt){
  forageT-=dt;
  if(forageT<=0){forageT=rnd(180,300);
    if(!isStorm()&&!isBedtime()&&!isWindDown()){
-     const npc=pick(NPCS.filter(n=>!onDuty(n.id)&&isConscious(n.id)&&!committed(n.id))),
-       st=npcState[npc.id],node=pick(ripeNodes());
+     const npc=pick(NPCS.filter(n=>!onDuty(n.id)&&isConscious(n.id)&&!committed(n.id)));
+     if(npc){const st=npcState[npc.id],node=pick(ripeNodes());
      if(node&&!st.travel&&st.cookUntil<=now()&&st.eatUntil<=now()
         &&now()>st.visitUntil){
        const ing=plantById(node.kind);
@@ -19254,7 +19255,7 @@ function npcLife(dt){
                hearts(st.x,st.y-110,6,ing.icon,st.room);}
              log(npc.name+" foraged "+ing.name+" "+ing.icon);save();}
          },2600);
-       },{purpose:"forage "+node.kind});}}}
+       },{purpose:"forage "+node.kind});}}}}
  sellT-=dt;
  if(sellT<=0){sellT=rnd(150,260);
    if(!isStorm()&&!isBedtime()&&!isWindDown()&&phase()!=="night")
@@ -20249,6 +20250,7 @@ setInterval(()=>{if(!document.hidden&&lastFrameAt&&
 function loop(t){lastFrameAt=performance.now();ensureLoop();
  try{frameBody(t);}catch(e){if(++frameErrs<=3)console.error("frame",e);}}
 function frameBody(t){
+ try{ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;}catch(e){} // a draw error must never leak the camera transform into the next frame (compounding blue-sky stretch, nick Dec 19)
  const dt=Math.min(0.05,Math.max(0,(t-lastT)/1000));lastT=t;
  hushSleepers(); // nobody talks while napping/sleeping — zzz only
  followTick();
