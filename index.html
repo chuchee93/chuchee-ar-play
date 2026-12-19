@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.79";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.80";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -185,7 +185,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.79";
+const W=420,H=760,VERSION="1.36.80";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -911,7 +911,7 @@ const SWIM_LINES=["Splash! Got you! 💦","The water feels amazing! 🌊","Race 
 function swimWeatherOk(){return WX.temp!=null&&WX.temp>=80&&!pondFrozenNow()
  &&!isRaining()&&!isStorm()&&!(typeof isHailing==="function"&&isHailing())
  &&!(typeof tornadoState==="function"&&tornadoState()==="warning");}
-let swimNextAt=now()+rnd(6,14)*60e3,shadeNextAt=now()+rnd(15,30)*60e3;
+let swimNextAt=now()+rnd(20,45)*60e3,shadeNextAt=now()+rnd(15,30)*60e3;
 function startSwimGroup(ids){
  ids.forEach((id,i)=>{const a=actorOf(id);if(!a||a.swim)return;
   craftReserve(id,30);
@@ -955,9 +955,10 @@ function swimTick(dt){
    a.swim=null;a.activityUntil=0;
    if(id==="chu")chu.busyUntil=0;else a.visitUntil=now()+6000;}}
  if(now()<swimNextAt||isBedtime()||isWindDown())return;
- swimNextAt=now()+rnd(25,50)*60e3;
+ swimNextAt=now()+rnd(45,90)*60e3; // occasional leisure, not prioritized just because hot (nick Dec 19)
  const h=etParts().hour;
  if(!swimWeatherOk()||h<10||h>=18)return;
+ if(Math.random()>0.35)return; // low-frequency choice among other leisure
  if(ALL_IDS.some(id=>actorOf(id)&&actorOf(id).swim))return;
  const free=ALL_IDS.filter(id=>craftFree(id)&&!(craftJob&&craftJob.who===id));
  if(free.length<2)return;
