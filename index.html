@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.20";
+const W=420,H=760,VERSION="1.37.21";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -2773,7 +2773,9 @@ function drawGreenhouse(){
   sky.addColorStop(0,sa);sky.addColorStop(1,sb);
   ctx.fillStyle=sky;ctx.fillRect(0,0,W,330);
   if(L.alt<-1&&w!=="storm"&&w!=="rain"&&w!=="hurricane"){
-    drawRealStars(0,0,W,230,{clear:.06,partly:.38,cloudy:.92,snow:.85}[w]??.3);
+    const cover={clear:.06,partly:.38,cloudy:.92,snow:.85}[w]??.3;
+    drawRealStars(0,0,W,230,cover);
+    drawMeteors(W,230,cover);drawComet(W,230,cover);
     const mx=clamp(210-(L.az-180)*1.35,44,W-44);
     drawGlow(mx,56,58,"220,228,255",.30);
     ctx.beginPath();ctx.arc(mx,56,20,0,7);ctx.fillStyle="#f6efce";ctx.fill();
@@ -2784,32 +2786,20 @@ function drawGreenhouse(){
     ctx.beginPath();ctx.arc(L.sunX,L.sunY,20,0,7);ctx.fillStyle=core;ctx.fill();
     ctx.beginPath();ctx.arc(L.sunX,L.sunY,15,0,7);
     ctx.fillStyle=L.warm>.55?"#ffd9a0":"#fff3b0";ctx.fill();ctx.globalAlpha=1;}
+  /* depth layering (nick Dec 19): stars/meteors/comets/sun/moon
+     always BEHIND the mountains; clouds half behind, half front */
   {const pal=cloudPalette(w),drift=(performance.now()/1000*(w==="storm"?14:w==="rain"?9:5))%560;
-   [[84,44,.5],[286,32,.42],[196,86,.6]].forEach(([cx,cy,cs],i)=>{
-     if(w==="clear"&&i===2)return;
-     drawCloud(((cx+drift*(0.5+i*0.16))%560)-70,cy,cs,pal,i*13+3);});}
-  // far mountains with shaded facets + snow caps
-  const peaks=[[-40,238],[26,128],[82,188],[138,104],[196,178],[254,118],[314,184],[372,140],[460,238]];
-  ctx.beginPath();ctx.moveTo(-40,244);
-  for(const[px,py]of peaks)ctx.lineTo(px,py);
-  ctx.lineTo(460,244);ctx.closePath();
-  ctx.fillStyle=shade(sea==="winter"?"#8fa9c4":"#7d9bbd",dim);ctx.fill();
-  for(let i=1;i<peaks.length-1;i++){const[px,py]=peaks[i];
-    if(py>170)continue;
-    ctx.beginPath();ctx.moveTo(px,py);
-    ctx.lineTo(px+32,py+54);ctx.lineTo(px,py+54);ctx.closePath();
-    ctx.fillStyle=shade("#5f7fa3",dim);ctx.fill();
-    ctx.beginPath();ctx.moveTo(px-16,py+23);ctx.lineTo(px,py);
-    ctx.lineTo(px+16,py+23);ctx.lineTo(px+7,py+16);ctx.lineTo(px,py+25);
-    ctx.lineTo(px-8,py+15);ctx.closePath();
-    ctx.fillStyle=shade(sea==="summer"?"#eaf4fb":"#ffffff",Math.min(1,dim+.25));ctx.fill();}
-  // mid rolling hills
-  ctx.beginPath();ctx.moveTo(-20,258);
-  for(let x=-20;x<=440;x+=20)
-    ctx.lineTo(x,224+Math.sin(x*.021)*14+Math.sin(x*.008)*8);
-  ctx.lineTo(440,258);ctx.closePath();
-  ctx.fillStyle=shade(sea==="winter"?(snowCoverAmt()>0.3?"#c9dcee":"#8a6238")
-    :sea==="fall"?"#7a8f52":sea==="spring"?"#34c43a":"#549e4e",dim);ctx.fill();
+   const clouds=[[84,44,.5],[286,32,.42],[196,86,.6]]
+     .filter((_,i)=>!(w==="clear"&&i===2));
+   const half=Math.ceil(clouds.length/2);
+   const layer=front=>clouds.forEach(([cx,cy,cs],i)=>{
+     if((i>=half)!==front)return;
+     drawCloud(((cx+drift*(0.5+i*0.16))%560)-70,cy,cs,pal,i*13+3);});
+   layer(false);
+   /* the same three parallax mountain ranges as outdoors through
+      the back glass, bases tucked behind the land */
+   drawBackdrop("route1",-11,14,1.05,1.38);
+   layer(true);}
   // the land itself: seasonal grass up to the glass
   if(!grassPattern(0,240,W,90,0.85)){
     ctx.fillStyle=grassBaseColor();ctx.fillRect(0,240,W,90);}
@@ -10644,10 +10634,13 @@ function cloudPalette(w){
    foreground rolling hill + treeline. Layers shift at different rates by
    room + camera so the depth actually moves. Seasonal palettes + snow caps
    from the sheet; day/night/dusk from the real sun (lightState). */
-function drawBackdrop(room){
+function drawBackdrop(room,tx=0,ty=0,sx=1,sy=1){
+ ctx.save();ctx.translate(tx,ty);ctx.scale(sx,sy);
  const sea=season(),snow=snowOnGround(),cov=snowCoverAmt(),L=lightState();
  const off={garden:-52,town:0,easttown:44,libraryrow:82,park:30,southpark:58,
-   route1:16,route2:96,route3:118,lakeside:140,northwood:158,greenhaven:110}[room]||0;
+   route1:16,route2:96,route3:118,lakeside:140,northwood:158,greenhaven:110,
+   bank:44,library:82,comkitchen:58,"gh-inn":110,"gh-shop":118,"gh-market":102,
+   "gh-depot":126,"friend-penny":44,"friend-juniper":82}[room]||0;
  const cam=(typeof camPan!=="undefined")?-camPan.x:0;
  const dim=(0.30+0.70*L.daylight)*L.weatherDim+(L.warm*.06);
  const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
@@ -10764,7 +10757,8 @@ function drawBackdrop(room){
    else{ctx.fillRect(tx-2.4,base-13,4.8,13);
      ctx.beginPath();ctx.arc(tx,base-th*.62,th*.4,0,7);ctx.fill();
      ctx.beginPath();ctx.arc(tx-th*.3,base-th*.42,th*.28,0,7);ctx.fill();
-     ctx.beginPath();ctx.arc(tx+th*.3,base-th*.42,th*.28,0,7);ctx.fill();}}}
+     ctx.beginPath();ctx.arc(tx+th*.3,base-th*.42,th*.28,0,7);ctx.fill();}}
+ ctx.restore();}
 
 function drawTornadoScene(x0,y0,w,h,t){
  const tor=tornadoState();if(!tor)return;
@@ -10847,7 +10841,8 @@ function drawSky(room){
  g.addColorStop(0,a);g.addColorStop(1,b);ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
  const t=performance.now()/1000;
  const L=lightState();
- drawBackdrop(room||viewRoom);
+ /* depth layering (nick Dec 19): stars/meteors/comets/sun/moon
+    always BEHIND the mountains; clouds half behind, half front */
  if(L.alt<-1&&w!=="storm"&&w!=="rain"){
    const cover={clear:.06,partly:.38,cloudy:.92,rain:.95,storm:1,hurricane:1,snow:.85}[w]??.3;
    drawRealStars(0,0,W,300,cover);
@@ -10886,9 +10881,7 @@ function drawSky(room){
      // moon disc crosses the sun: crescent + daytime darkening
      ctx.beginPath();
      ctx.arc(sx-21*(1-sev.bite*1.6),sy-5,19,0,7);
-     ctx.fillStyle="rgba(24,20,38,.96)";ctx.fill();
-     ctx.fillStyle="rgba(10,12,34,"+(sev.bite*.55)+")";
-     ctx.fillRect(0,0,W,H);}}
+     ctx.fillStyle="rgba(24,20,38,.96)";ctx.fill();}}
  // clouds by weather, drifting slowly (parallax speed by layer)
  const pal=cloudPalette(w);
  const drift=(t*(w==="hurricane"?38:w==="storm"?14:w==="rain"?9:5))%560;
@@ -10900,10 +10893,19 @@ function drawSky(room){
   storm:[[20,58,1.3],[160,42,1.45],[315,62,1.3],[90,122,1.1],[290,128,1.05]],
   hurricane:[[0,44,1.6],[130,30,1.75],[265,40,1.65],[395,32,1.55],[60,104,1.4],[200,92,1.5],[340,108,1.4],[120,158,1.2],[300,166,1.15]],
   snow:[[40,68,1.05],[185,50,1.2],[335,76,1.05],[125,130,.9],[305,138,.88]]};
- for(let i=0;i<(cloudSets[w]||cloudSets.clear).length;i++){
-   const[cx,cy,cs]=cloudSets[w][i];
-   const x=((cx+drift*(0.5+i*0.16))%560)-70;
-   drawCloud(x,cy,cs,pal,i*13+3);}
+ {const set=cloudSets[w]||cloudSets.clear,half=Math.ceil(set.length/2);
+  const layer=front=>{for(let i=0;i<set.length;i++){
+    if((i>=half)!==front)continue;
+    const[cx,cy,cs]=set[i];
+    const x=((cx+drift*(0.5+i*0.16))%560)-70;
+    drawCloud(x,cy,cs,pal,i*13+3);}};
+  layer(false); /* back half of the clouds, behind the ranges */
+  drawBackdrop(room||viewRoom);
+  layer(true);} /* front half, drifting across the peaks */
+ {const sev=moonEventInfo(); /* eclipse darkening over everything */
+  if(sev.kind&&sev.kind.startsWith("solar")&&sev.active){
+    ctx.fillStyle="rgba(10,12,34,"+(sev.bite*.55)+")";
+    ctx.fillRect(0,0,W,H);}}
  if(w==="hurricane"){ /* fast low scud + sweeping rain bands:
     thick clouds racing, distinct from storm lightning/tornado */
    ctx.fillStyle="rgba(46,56,70,.55)";
@@ -11222,10 +11224,14 @@ function drawInteriorWindow(x,y,w,h){
  g.addColorStop(0,a);g.addColorStop(1,b);rr(x,y,w,h,10,g);
  ctx.save();ctx.beginPath();ctx.roundRect(x,y,w,h,10);ctx.clip();
  const horizon=y+h*.82;
+ /* depth layering (nick Dec 19): stars/meteors/comets/sun/moon
+    always BEHIND the mountains; clouds half behind, half front */
  // stars: only where cloud cover lets them through
  if(L.alt<-1&&cover<.95){
    drawRealStars(x,y,w,h*.82,cover);
-   drawMeteors(w,h*.82,cover);}
+   ctx.save();ctx.translate(x,y); /* meteors/comets in window space */
+   drawMeteors(w,h*.82,cover);drawComet(w,h*.82,cover);
+   ctx.restore();}
  // sun / moon at their real places, dimmed behind cloud cover
  if(L.alt>-3){
    const wx=clamp(x+w/2+(L.az-180)*.62,x+18,x+w-18),
@@ -11247,44 +11253,34 @@ function drawInteriorWindow(x,y,w,h){
    ctx.globalAlpha=1;}
  // clouds drifting past, count/darkness by real cover
  const pal=cloudPalette(wth);
- const nCloud=wth==="clear"?1:wth==="partly"?3:wth==="cloudy"?6:7;
- for(let i=0;i<nCloud;i++){
+ const nCloud=wth==="clear"?2:wth==="partly"?3:wth==="cloudy"?6:7;
+ const halfC=Math.ceil(nCloud/2);
+ const cloudLayer=front=>{for(let i=0;i<nCloud;i++){
+   if((i>=halfC)!==front)continue;
    const speed=wth==="hurricane"?38:wth==="storm"?14:wth==="rain"?9:5;
    const cx=x-40+((i*(w+80)/Math.max(1,nCloud)+t*speed*(0.7+srand(i*3)*.6))%(w+90));
    const cy=y+16+srand(i*11+5)*(h*.42);
    ctx.globalAlpha=wth==="clear"?.55:.92;
    drawCloud(cx,cy,.34+srand(i*5)*.22,pal,i*13+2);}
- ctx.globalAlpha=1;
+  ctx.globalAlpha=1;};
+ cloudLayer(false); /* back half of the clouds, behind the ranges */
+ /* the same three parallax mountain ranges as outdoors, seen
+    through the glass: far hazy / mid / front detailed + hill +
+    treeline, seasonal, day/night from the real sun */
+ drawBackdrop(viewRoom,x+w/2-210*.55,y-9,.55,(horizon+15-y)/172);
+ cloudLayer(true); /* front half, drifting across the peaks */
  if(fog){ // fog banks sliding across the glass view
    for(let i=0;i<4;i++){
      const fy=y+24+i*(h*.2)+Math.sin(t*.4+i*2)*4;
      ctx.fillStyle=`rgba(220,228,236,${.34-i*.05})`;
      ctx.beginPath();ctx.ellipse(x+w/2+Math.sin(t*.25+i)*16,fy,w*.62,13,0,0,7);ctx.fill();}}
- // distant hills + seasonal ground + tree line through the glass
+ // seasonal ground strip at the foot of the ranges
  const dim=.35+.65*L.daylight;
- const hill={winter:(snowCoverAmt()>0.3?"#a9c4dc":"#8a6238"),spring:"#34c43a",summer:"#549e4e",fall:"#7a8f52"}[sea];
- const groundC={winter:(snowCoverAmt()>0.3?"#eef6fd":"#92663a"),spring:"#34c43a",summer:"#549e4e",fall:"#7a924e"}[sea];
- ctx.globalAlpha=.55+.45*dim;ctx.fillStyle=hill;
- ctx.beginPath();ctx.moveTo(x,horizon);
- ctx.quadraticCurveTo(x+w*.3,horizon-30,x+w*.55,horizon-14);
- ctx.quadraticCurveTo(x+w*.8,horizon-26,x+w,horizon-8);
- ctx.lineTo(x+w,y+h);ctx.lineTo(x,y+h);ctx.fill();
- ctx.fillStyle=groundC;
+ const groundC={winter:(snowCoverAmt()>0.3?"#eef6fd":"#7f7642"),spring:"#34c43a",summer:"#549e4e",fall:"#7a924e"}[sea];
+ ctx.globalAlpha=.55+.45*dim;ctx.fillStyle=groundC;
  ctx.beginPath();ctx.moveTo(x,y+h-16);
  ctx.quadraticCurveTo(x+w*.5,y+h-26,x+w,y+h-14);
  ctx.lineTo(x+w,y+h);ctx.lineTo(x,y+h);ctx.fill();
- // little trees on the horizon (bare in winter, leafy otherwise)
- for(let i=0;i<5;i++){
-   const tx=x+14+i*(w-28)/4+srand(i*17)*8,ty=horizon-6+srand(i*7)*8;
-   ctx.strokeStyle=sea==="winter"?"#5d6d7d":"#6e4525";ctx.lineWidth=2.4;
-   ctx.beginPath();ctx.moveTo(tx,ty+12);ctx.lineTo(tx,ty);ctx.stroke();
-   if(sea==="winter"){ctx.lineWidth=1.6;ctx.beginPath();
-     ctx.moveTo(tx,ty+3);ctx.lineTo(tx-7,ty-5);ctx.moveTo(tx,ty+2);ctx.lineTo(tx+7,ty-6);
-     ctx.moveTo(tx,ty);ctx.lineTo(tx-4,ty-9);ctx.moveTo(tx,ty);ctx.lineTo(tx+5,ty-10);ctx.stroke();}
-   else{ctx.fillStyle=sea==="fall"?"#d98a3a":sea==="spring"?"#2f9e44":"#5d9e4e";
-     ctx.beginPath();ctx.arc(tx,ty-6,9,0,7);ctx.fill();
-     ctx.beginPath();ctx.arc(tx-7,ty-1,6.5,0,7);ctx.fill();
-     ctx.beginPath();ctx.arc(tx+7,ty-1,6.5,0,7);ctx.fill();}}
  ctx.globalAlpha=1;
  drawTornadoScene(x,y,w,horizon-y+14,t); // visible through the glass too
  // precipitation outside the glass
