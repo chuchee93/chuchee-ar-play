@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.52";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.53";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.52";
+const W=420,H=760,VERSION="1.36.53";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -2105,6 +2105,7 @@ function season(){const m=etParts().month;return m>=3&&m<=5?"spring":m>=6&&m<=8?
    length, and lamp on/off all track real life in every season.
    Standard low-precision solar algorithm (accurate to ~1 minute). */
 const CLINTON={lat:34.9883,lon:-78.3520};
+const CLINTON_SKY={lat:34.99,lon:-78.33}; // declared here, not with the sky section below: solarPos() can run during script parse (music randomizer pick, Dec 18) and a later const is TDZ -- that ReferenceError killed startup ("Taking too long", v1.36.51/52)
 const RAD=Math.PI/180;
 function solarPos(date=new Date()){
  const d=date.getTime()/864e5-10957.5; // days since J2000.0
@@ -7519,7 +7520,7 @@ function dayMusicSwitchTo(cat){
  dayMusicLoad(dayMusicPickDifferent(cat),cat);
  if(dayMusic.started&&!document.hidden)dayMusicPlay();}
 function dayMusicEnsure(){
- if(!dayMusic.el)return;
+ if(!dayMusic.el||!dayMusic.started)return;
  const cat=musicCategory();
  if(cat!==dayMusic.category){dayMusicTransition(cat);return;}
  if(dayMusic.el.paused&&!document.hidden&&!dayMusic.fading)dayMusicPlay();}
@@ -7535,7 +7536,10 @@ function dayMusicTransition(cat){
 function dayMusicStart(){
  if(dayMusic.started){dayMusicEnsure();return;}
  dayMusic.started=true;
- if(dayMusic.el)dayMusic.el.preload="auto";
+ // pick was made during loading; only NOW touch the network, so the
+ // ~5MB track never competes with sprite loading (nick, Dec 18)
+ dayMusic.category=musicCategory();
+ dayMusicLoad(dayMusic.idxByCat[dayMusic.category],dayMusic.category);
  dayMusicEnsure();}
 function dayMusicTick(){
  if(!dayMusic.el||!dayMusic.started)return;
@@ -7545,8 +7549,7 @@ function dayMusicTick(){
  if(dayMusic.el.paused&&dayMusic.unlocked&&!document.hidden&&!dayMusic.fading)dayMusicPlay();}
 (function dayMusicInit(){
  try{
-  const el=new Audio();el.preload="metadata";
-  el.src=MUSIC_TRACKS[dayMusic.category][dayMusic.idx];
+  const el=new Audio();el.preload="none"; // no src yet: zero music bytes during loading
   dayMusic.el=el;
   el.addEventListener("ended",()=>{
    const cat=musicCategory();
@@ -15720,7 +15723,6 @@ function moonTick(dt){
    objects), so the comet catalog is honestly empty rather than
    faking one; the renderer below activates if a verified entry
    is ever added. */
-const CLINTON_SKY={lat:34.99,lon:-78.33};
 const BRIGHT_STARS=[
  ["Sirius",6.75,-16.7,-1.5],["Arcturus",14.26,19.2,0],["Vega",18.62,38.8,0],
  ["Capella",5.28,46,0.1],["Rigel",5.24,-8.2,0.1],["Procyon",7.65,5.2,0.4],
@@ -17444,12 +17446,14 @@ function sendCareSnapshot(force){
  checkUpdate();setInterval(checkUpdate,300000); // updates land in place, save intact
  ensureLoop();
  // fade the artwork loading screen only once the game has painted
- requestAnimationFrame(()=>requestAnimationFrame(()=>{
-   try{dayMusicStart();}catch(e){} // daytime randomizer starts in-game
+ let _revealed=false;const _reveal=()=>{if(_revealed)return;_revealed=true;
    const L=$("loading");if(L){L.classList.add("done");
      setTimeout(()=>L.remove(),650);}
+   try{dayMusicStart();}catch(e){} // soundtrack starts in-game, after reveal
    if(!(isNapTime()||isBedtime()||S.sleeping))
-     say(pick(["Hi you! 💙","You're here! 💙","I missed you!"]),3.4);}));
+     say(pick(["Hi you! 💙","You're here! 💙","I missed you!"]),3.4);};
+ requestAnimationFrame(()=>requestAnimationFrame(_reveal));
+ setTimeout(_reveal,2500); // RAF stall can never trap nick on loading
  setInterval(save,15000);
  sendCareSnapshot(true);setInterval(()=>sendCareSnapshot(false),60000);
  townKey();townSyncNow("open");setInterval(()=>townSyncNow("tick"),120000);
