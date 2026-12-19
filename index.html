@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.57";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.58";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.57";
+const W=420,H=760,VERSION="1.36.58";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -8991,12 +8991,14 @@ function seasonWash(y0=150){ // seasonal land tint over the grass
  else if(sea==="spring"){ctx.fillStyle="rgba(150,230,150,.16)";ctx.fillRect(0,y0,W,H-y0);
    for(let i=0;i<70;i++){const gx=srand(i*7+3)*W,gy=y0+16+srand(i*11+5)*(H-y0-32);
      ctx.fillStyle=i%3?"#fff3a6":"#ffc7dd";ctx.beginPath();ctx.arc(gx,gy,2.2,0,7);ctx.fill();}}}
-function gbaGround(paths=[]){const sea=season();
+function gbaGround(paths=[],treelineGap=null){const sea=season();
  if(!gbaPattern("gba-grass",0,150,W,H-150,1.15)){ctx.fillStyle="#58b84a";ctx.fillRect(0,150,W,H-150);}
  seasonWash(150); // land itself is seasonal (nick Dec 17)
  const cov=snowCoverAmt();if(cov>0){ctx.fillStyle=`rgba(238,246,253,${0.25+0.55*cov})`;ctx.fillRect(0,150,W,H-150);}
  for(const[x,y,w,h]of paths)if(!gbaPattern("gba-dirt",x,y,w,h,1.05)){ctx.fillStyle="#e8c88a";ctx.fillRect(x,y,w,h);}
- for(let x=-16;x<W+30;x+=46)gbaTree(x,198,0.92); // background trees: seasonal, never hive homes
+ for(let x=-16;x<W+30;x+=46){ // background trees: seasonal, never hive homes
+  if(treelineGap&&x>treelineGap[0]&&x<treelineGap[1])continue; // clean gap where a road passes (nick Dec 19)
+  gbaTree(x,198,0.92);}
  for(const[x,y,sc]of[[16,340,1],[404,340,1],[14,570,1.05],[406,570,1.05],[18,736,1],[402,736,1]])
   depthObj(y,()=>gbaTree(x,y,sc));
  {const room=viewRoom;
@@ -9006,6 +9008,7 @@ function gbaGround(paths=[]){const sea=season();
      asset=bushAsset(room,label,sea==="summer"?"gba-flowerbush":"gba-flowerbush-"+sea);
    depthObj(y+oy,()=>gbaAsset(asset,x+ox,y+oy,58,0.5));});}
  if(sea!=="winter")for(let i=0;i<56;i++){const gx=8+srand(i*5+11)*404,gy=215+srand(i*7+13)*520;
+  if(viewRoom==="route2"&&gx>146&&gx<274)continue; // never flowers on the highway
   ctx.font="11px serif";ctx.fillText(["🌼","🌸","🌷","🌻"][i%4],gx+gbaSway(gx+i,0.7),gy);}}
 function gbaLamp(x,y){const lit=lampsOn();
  if(lit){drawGlow(x,y-62,70,"255,214,120",.55);drawLightPool(x,y+4,38,"255,220,140",.4);}
@@ -9131,8 +9134,11 @@ function drawRoute1(){drawSky("route1");
 function drawRoute2(){drawSky("route2");
  /* Open grass + highway straight north-south (nick Dec 18):
     Library Row at the north end, Greenhaven at the south end.
-    Left open on purpose — design comes later. */
- gbaGround([]);
+    Left open on purpose — design comes later. The three centre
+    treeline trees that blocked the highway entrance are deleted
+    (nick Dec 19): gap 150-270 = the highway width, road clear
+    north-south end to end. */
+ gbaGround([],[150,270]);
  // highway: asphalt band with edge lines + dashed centre line
  ctx.fillStyle="#4a4f57";ctx.fillRect(150,150,120,H-150);
  ctx.fillStyle="#3c4046";ctx.fillRect(150,150,6,H-150);ctx.fillRect(264,150,6,H-150);
