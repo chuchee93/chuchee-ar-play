@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.99";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.37.00";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -92,6 +92,10 @@ canvas#xrcanvas{position:absolute;inset:0;width:100%;height:100%;display:none;ba
 .pmHead{display:grid;grid-template-columns:46px minmax(100px,1fr) fit-content(152px) 34px;align-items:center;gap:10px;background:#17365e;border:2px solid #3f8cff66;border-radius:16px;padding:7px 10px;min-width:0;max-width:100%}
 .pmFace{width:46px;height:46px;flex:none;object-fit:contain;image-rendering:pixelated;background:#fff3f7;border-radius:12px;padding:2px}
 .pmWho{min-width:0}
+.pmNameRow{display:flex;align-items:center;gap:6px;min-width:0}
+.pmBell{flex:none;display:inline-flex;align-items:center;gap:3px;background:#f5b93f;color:#3a2403;border:2px solid #fff3c4;border-radius:999px;padding:1px 8px;font:inherit;font-weight:900;font-size:12.5px;line-height:1.35;cursor:pointer;box-shadow:0 0 7px #f5b93f66}
+.pmBell.none{background:#ffffff1c;color:#dbeaff;border-color:#ffffff44;box-shadow:none}
+.pmBell:active{transform:scale(.94)}
 .pmName{font-size:20px;font-weight:900;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pmSub{font-size:12px;color:#b9d6ff;font-weight:700;overflow-wrap:break-word}
 .pmAct{font-size:12px;color:#ffd7ea;font-weight:800;line-height:1.25;overflow-wrap:break-word}
@@ -197,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.99";
+const W=420,H=760,VERSION="1.37.00";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -13812,13 +13816,80 @@ function pawHeaderSubject(){
   activity:fid==="chu"?chuActivity():villagerActivity(fid),
   coins:fid==="chu"?S.coins:S.villagers[fid].coins,
   img:assetURL("gba-"+fid+"-front"),following:followTarget===fid};}
+/* Notifications (nick Dec 19): every gold dot in the paw menu is
+   listed here with what/where, so a dot is never a mystery. The
+   bell pill in the character card shows the count; tapping it
+   opens the list. Each item can be tapped to go there, or
+   acknowledged (✕) which clears its dot until it happens again. */
+const notifAckedIds=new Set();
+function rawNotifications(){
+ const out=[];
+ const fv=followTarget&&followTarget!=="chu"&&NPCS.some(n=>n.id===followTarget)?followTarget:null;
+ const who=fv||"chu",whoName=fv?NPCS.find(n=>n.id===fv).name:"Chu";
+ if(arDesire().active&&chu.room!=="ar")out.push({id:"arwant",icon:"📷",
+  title:"Chu wants to hang out in Your Room",
+  desc:"She asked to visit your real room (AR). Tap to let her in.",tabs:["chu","more"]});
+ for(const id of arWantingGuests())out.push({id:"guest-"+id,icon:"📷",
+  title:NPCS.find(n=>n.id===id).name+" wants to hang out in Your Room",
+  desc:"Tap to invite "+NPCS.find(n=>n.id===id).name+" into your real room (AR).",tabs:["chu","friends"]});
+ const n=fv?(ensureVillagerNeeds(S.villagers[fv]),S.villagers[fv]):S.needs;
+ for(const[k,label,icon]of[["hunger","Food","🍽️"],["happiness","Happy","💙"],
+  ["energy","Energy","⚡"],["cleanliness","Clean","🫧"],["health","Health","❤️"]])
+  if(n[k]<28)out.push({id:"need-"+who+"-"+k,icon,
+   title:whoName+"'s "+label+" is low ("+Math.round(n[k])+")",
+   desc:"That's the gold dot on the "+whoName+" tab. Tap to see the care stats — "
+    +whoName+" looks after it, this just tells you why.",tabs:["chu"]});
+ if(n.bathroom>75)out.push({id:"need-"+who+"-bathroom",icon:"🚽",
+  title:whoName+" needs the bathroom ("+Math.round(n.bathroom)+")",
+  desc:"That's the gold dot on the "+whoName+" tab. Tap to see the care stats.",tabs:["chu"]});
+ const bt=bodyTempOf(who);
+ if(bt<63)out.push({id:"temp-"+who+"-cold",icon:"🥶",
+  title:whoName+" is freezing ("+Math.round(bt)+"°F feels-cold)",
+  desc:"Cold weather is getting to "+whoName+" — that's the gold dot on the "
+   +whoName+" tab. Warmth (indoors, fireplace, campfire, cocoa) fixes it. Tap for care stats.",tabs:["chu"]});
+ else if(bt>84)out.push({id:"temp-"+who+"-hot",icon:"🥵",
+  title:whoName+" is too hot ("+Math.round(bt)+"°F feels-hot)",
+  desc:"Heat is getting to "+whoName+" — that's the gold dot on the "
+   +whoName+" tab. Shade, a cold drink, indoors or a swim cools off. Tap for care stats.",tabs:["chu"]});
+ const nw=wishUnseenCount();
+ if(nw)out.push({id:"wishes",icon:"💡",
+  title:nw+" new wish"+(nw>1?"es":"")+" waiting",
+  desc:"Villagers dreamed something up. Tap to read and approve or pass — nothing builds without your say-so.",tabs:["town","book"]});
+ const ev=activeEvent()||todaysEvents()[0];
+ if(ev)out.push({id:"event-"+ev.id+"-"+etDay(),icon:ev.icon,
+  title:ev.name+(eventActiveNow(ev)?" is on now!":" is today"),
+  desc:ev.desc+" " +ev.window[0]+":00–"+ev.window[1]+":00 ET at "
+   +(ROOMNAMES[ev.room]||ev.room)+". Tap for town events.",tabs:["town","book"]});
+ const ready=maturePlots();
+ if(ready.length)out.push({id:"garden",icon:"🌟",
+  title:ready.length+" crop"+(ready.length>1?"s":"")+" ready in Chu's garden",
+  desc:ready.map(i=>plantById(S.plots[i].id).icon+" "+plantById(S.plots[i].id).name).join(", ")
+   +" — ready to harvest. Tap to go to the garden.",tabs:["book"]});
+ return out;}
+function notifications(){
+ const raw=rawNotifications(),live=new Set(raw.map(x=>x.id));
+ for(const id of[...notifAckedIds])if(!live.has(id))notifAckedIds.delete(id);
+ return raw.filter(x=>!notifAckedIds.has(x.id));}
+function ackNotification(id){
+ if(id==="wishes")markWishesSeen();
+ notifAckedIds.add(id);}
+function goNotification(id){
+ if(id==="arwant"){closePanel();enterAR();closeDrawer();}
+ else if(id.startsWith("guest-")){closePanel();inviteARGuests([id.slice(6)]);closeDrawer();}
+ else if(id.startsWith("need-")||id.startsWith("temp-")){
+  closePanel();pawTab="chu";buildDrawer();$("drawer").classList.add("open");}
+ else if(id==="wishes")openPanel("wishes");
+ else if(id.startsWith("event-"))openPanel("events");
+ else if(id==="garden"){closePanel();browseRoom("garden");closeDrawer();}}
 function pawHeaderHTML(){
  const h=pawHeaderSubject();
  const sub=(h.following?"📍 following · ":"👀 viewing · ")
   +(ROOMNAMES[h.room]||h.room)+" · "+phase()+" · "+season()
   +(h.id&&viewRoom!==h.room?" · 👀 "+(ROOMNAMES[viewRoom]||viewRoom):"");
+ const _nc=notifications().length;
  return `<img class="pmFace" id="pmFaceImg" src="${h.img}" alt="">
-   <div class="pmWho"><div class="pmName" id="pmName">${h.name}</div>
+   <div class="pmWho"><div class="pmNameRow"><div class="pmName" id="pmName">${h.name}</div>
+   <button class="pmBell${_nc?"":" none"}" id="pmBell" aria-label="Notifications">🔔${_nc?` ${_nc}`:""}</button></div>
    <div class="pmSub" id="pmSub">${sub}</div>
    <div class="pmAct" id="pmAct">${h.activity}</div></div>
    <div class="pmCoins">${h.coins!=null?`<span class="pmCoin" id="pmCoin">${fmtCoinHTML(h.coins)}</span>`:""}
@@ -13848,6 +13919,8 @@ function refreshPawHeader(){
  head.innerHTML=html;
  const nc=head.querySelector("#pmClose");
  if(nc)nc.onclick=()=>closeDrawer();
+ const nb=head.querySelector("#pmBell");
+ if(nb)nb.onclick=()=>openPanel("notifs");
  setupWxMarquee();}
 setInterval(refreshPawHeader,1000); // live room/activity/coins/weather while open
 let pawTab="chu";
@@ -13867,8 +13940,9 @@ function buildDrawer(){
     dotted/visible inside that tab. Chu tab: Your Room card (arWant),
     Invite card (wanting), low stat bars (lowNeed). Garden-ready lands
     on Book's Garden card, not Chu/Town. More: Your Room card. */
- const dots={chu:!!(arWant||wanting.length||lowNeed),town:!!(_nw||_ev),
-  friends:!!wanting.length,book:!!(_nw||_ev||ready),more:!!arWant};
+ const _notifs=notifications();
+ const dots={chu:false,town:false,friends:false,book:false,more:false};
+ for(const x of _notifs)for(const t of x.tabs)dots[t]=true;
  const lookNeighbours=viewRoom==="ar"?["living"]
   :[...(WORLD_GRAPH[viewRoom]||[]),...(viewRoom==="living"?["ar"]:[])];
  const rooms=[viewRoom,...lookNeighbours.filter(r=>r!==viewRoom)];
@@ -13888,6 +13962,7 @@ function buildDrawer(){
   b.textContent=label;if(dots[id])b.innerHTML+=`<span class="pmDot"></span>`;
   b.onclick=()=>{pawTab=id;buildDrawer();};tabsEl.appendChild(b);}
  $("pmClose").onclick=()=>closeDrawer();
+ $("pmBell").onclick=()=>openPanel("notifs");
  $("pmFollow").onclick=()=>{setFollow("chu");closeDrawer();toast("📍 Following Chuchee");};
  $("pmMapBtn").onclick=()=>openPanel("map");
  $("pmMoveBtn").onclick=()=>enterFurnMode();
@@ -13931,10 +14006,10 @@ function buildDrawer(){
   card(g,{icon:"💗",title:"Belly rubs",sub:"Play together",fn:()=>{if(fv)villagerAffection(fv,"rubs");else{viewChu();bellyRub();}closeDrawer();}});
   card(g,{icon:"👃",title:"Boop nose",sub:"Play together",fn:()=>{if(fv)villagerAffection(fv,"boop");else{viewChu();boop();}closeDrawer();}});
   card(g,{icon:"🎾",title:"Play Fetch",sub:"Throw the ball",fn:()=>{if(fv)actFetchVillager(fv);else{viewChu();actFetch();}closeDrawer();}});
-  if(arWant)card(g,{icon:"📷",title:"Your Room",sub:"Chu wants to hang out!",cls:"pink",dot:true,fn:()=>{enterAR();closeDrawer();}});
+  if(arWant)card(g,{icon:"📷",title:"Your Room",sub:"Chu wants to hang out!",cls:"pink",dot:!notifAckedIds.has("arwant"),fn:()=>{enterAR();closeDrawer();}});
   if(fv&&npcState[fv].room!=="ar")card(g,{icon:"📷",title:"Bring "+fvName,sub:"To Your Room",cls:"pink",fn:()=>{bringVillagerToAR(fv);closeDrawer();}});
   if(fv&&npcState[fv].room==="ar")card(g,{icon:"🏠",title:"Send "+fvName+" home",sub:"From Your Room",fn:()=>{sendGuestHome(fv);closeDrawer();}});
-  if(wanting.length)card(g,{icon:"📷",title:"Invite "+wanting.map(arGuestName).join(" + "),sub:"Wanting to hang out!",cls:"pink",dot:true,fn:()=>{inviteARGuests(wanting);closeDrawer();}});
+  if(wanting.length)card(g,{icon:"📷",title:"Invite "+wanting.map(arGuestName).join(" + "),sub:"Wanting to hang out!",cls:"pink",dot:wanting.some(id=>!notifAckedIds.has("guest-"+id)),fn:()=>{inviteARGuests(wanting);closeDrawer();}});
   const awakeOff=NPCS.filter(x=>isConscious(x.id)&&!onDuty(x.id)&&npcState[x.id].room!=="ar").map(x=>x.id);
   if(awakeOff.length>1)card(g,{icon:"📷",title:"Invite everyone awake",sub:awakeOff.length+" villagers",cls:"pink",fn:()=>{inviteARGuests(awakeOff);closeDrawer();}});
   if(arGuests.length)card(g,{icon:"🏠",title:"Send AR guests home",sub:arGuests.length+" visiting",fn:()=>{sendAllGuestsHome();closeDrawer();}});
@@ -13963,14 +14038,14 @@ function buildDrawer(){
    sub:r===viewRoom?"You are here":r==="library"&&!bizOpen(r)?"📖 nook 24/7":
     r==="bank"&&!bizOpen(r)?"🔴 closed":r==="garden"&&ready?"🌟 "+ready+" ready":
     r==="ar"&&arWant?"💙 she wants to hang out!":"Only nearby areas",
-   cls:r===viewRoom?"pink":"",on:r===viewRoom,dot:r==="garden"&&!!ready,
+   cls:r===viewRoom?"pink":"",on:r===viewRoom,dot:r==="garden"&&!!ready&&!notifAckedIds.has("garden"),
    fn:()=>{if(r==="ar")enterAR();else browseRoom(r);closeDrawer();}});
   const acts=roomActions();
   if(acts.length){g=sec("📍 Here · "+(ROOMNAMES[viewRoom]||viewRoom));
    for(const a of acts)card(g,{icon:"🐾",title:stripEmoji(a.label),sub:"",cls:a.cls||"",fn:a.fn});}
   g=sec("🏘️ Pawhaven");
-  card(g,{icon:"💡",title:"Wishes",sub:_nw?_nw+" new wish"+(_nw>1?"es":""):"Approve or pass",cls:_nw?"gold":"",dot:!!_nw,fn:()=>openPanel("wishes")});
-  card(g,{icon:"🎉",title:"Events",sub:_ev?_ev.icon+" today!":"Town events",cls:_ev?"pink":"",dot:!!_ev,fn:()=>openPanel("events")});
+  card(g,{icon:"💡",title:"Wishes",sub:_nw?_nw+" new wish"+(_nw>1?"es":""):"Approve or pass",cls:_nw?"gold":"",dot:!!_nw&&!notifAckedIds.has("wishes"),fn:()=>openPanel("wishes")});
+  card(g,{icon:"🎉",title:"Events",sub:_ev?_ev.icon+" today!":"Town events",cls:_ev?"pink":"",dot:!!_ev&&!notifAckedIds.has("event-"+_ev.id+"-"+etDay()),fn:()=>openPanel("events")});
   card(g,{img:assetURL("int-living-sofa"),title:"Move Furniture",sub:"Decorate anywhere",fn:()=>enterFurnMode()});
   card(g,{img:assetURL("gba-tree"),title:"Region Map",sub:"Pawhaven to Greenhaven",fn:()=>openPanel("map")});
  }
@@ -13981,7 +14056,7 @@ function buildDrawer(){
   for(const npc of NPCS){const st=npcState[npc.id],v=S.villagers[npc.id];
    card(g,{img:assetURL("gba-"+npc.id+"-front"),title:npc.name,
     sub:villagerActivity(npc.id)+" · 🪙 "+v.coins,
-    on:followTarget===npc.id,dot:wanting.includes(npc.id),
+    on:followTarget===npc.id,dot:wanting.includes(npc.id)&&!notifAckedIds.has("guest-"+npc.id),
     fn:()=>{setFollow(npc.id);closeDrawer();toast("📍 Following "+npc.name);}});}
   g=sec("🏙️ Greenhaven crew");
   for(const c of GH_CREW){
@@ -13992,7 +14067,7 @@ function buildDrawer(){
   g=sec("💗 Friends & AR");
   card(g,{icon:"💗",title:"Friends",sub:"Bonds & birthdays",cls:"pink",fn:()=>openPanel("friends")});
   card(g,{icon:"✋",title:"Stop following",sub:"Camera stays here",fn:()=>{followTarget=null;followChu=false;updateHUD();closeDrawer();toast("📍 Follow off — camera stays here");}});
-  if(wanting.length)card(g,{icon:"📷",title:"Invite "+wanting.map(arGuestName).join(" + "),sub:"Wanting to hang out!",cls:"pink",dot:true,fn:()=>{inviteARGuests(wanting);closeDrawer();}});
+  if(wanting.length)card(g,{icon:"📷",title:"Invite "+wanting.map(arGuestName).join(" + "),sub:"Wanting to hang out!",cls:"pink",dot:wanting.some(id=>!notifAckedIds.has("guest-"+id)),fn:()=>{inviteARGuests(wanting);closeDrawer();}});
   if(arGuests.length)card(g,{icon:"🏠",title:"Send AR guests home",sub:arGuests.length+" visiting",fn:()=>{sendAllGuestsHome();closeDrawer();}});
  }
  else if(pawTab==="book"){
@@ -14000,16 +14075,16 @@ function buildDrawer(){
   card(g,{icon:"📖",title:"Care Book",sub:"Town + villagers",fn:()=>openPanel("care")});
   card(g,{icon:"💬",title:"Chat Log",sub:"What they said",fn:()=>openPanel("chatlog")});
   card(g,{img:assetURL("gba-flowerbush"),title:"Almanac",sub:"Sky, seasons, fish",fn:()=>openPanel("almanac")});
-  card(g,{icon:"🎉",title:"Events",sub:_ev?_ev.icon+" today!":"Town events",dot:!!_ev,fn:()=>openPanel("events")});
+  card(g,{icon:"🎉",title:"Events",sub:_ev?_ev.icon+" today!":"Town events",dot:!!_ev&&!notifAckedIds.has("event-"+_ev.id+"-"+etDay()),fn:()=>openPanel("events")});
   card(g,{icon:"🧑‍🍳",title:"Recipes",sub:"Chu's recipe book",cls:"gold",fn:()=>openRecipePanel("chu")});
-  card(g,{img:assetURL("int-garden-carrot-bed"),title:"Garden",sub:ready?"🌟 "+ready+" ready":"Plots + watering",dot:!!ready,
+  card(g,{img:assetURL("int-garden-carrot-bed"),title:"Garden",sub:ready?"🌟 "+ready+" ready":"Plots + watering",dot:!!ready&&!notifAckedIds.has("garden"),
    fn:()=>{browseRoom("garden");closeDrawer();}});
   card(g,{icon:"🎒",title:"Inventory",sub:"Food, crafts, gifts",fn:()=>openPanel("inv")});
-  card(g,{icon:"💡",title:"Wishes",sub:_nw?_nw+" new":"Approve or pass",dot:!!_nw,fn:()=>openPanel("wishes")});
+  card(g,{icon:"💡",title:"Wishes",sub:_nw?_nw+" new":"Approve or pass",dot:!!_nw&&!notifAckedIds.has("wishes"),fn:()=>openPanel("wishes")});
  }
  else{
   let g=sec("⚙️ More");
-  card(g,{icon:"📷",title:"Your Room",sub:"AR hangout",cls:"pink",dot:arWant,fn:()=>{enterAR();closeDrawer();}});
+  card(g,{icon:"📷",title:"Your Room",sub:"AR hangout",cls:"pink",dot:arWant&&!notifAckedIds.has("arwant"),fn:()=>{enterAR();closeDrawer();}});
   card(g,{icon:"💡",title:"Suggestions",sub:"Ideas she decides",fn:()=>{pawTab="chu";buildDrawer();}});
   card(g,{icon:AU.muted?"🔇":"🔊",title:AU.muted?"Sound off":"Sound on",sub:"Tap to toggle",fn:()=>{audioInit();audioToggleMute();}});
   card(g,{icon:"🔉",title:"Quieter",sub:"Sound down",fn:()=>{audioInit();audioSetVol(AU.vol-0.2);}});
@@ -14313,6 +14388,24 @@ function renderPanel(){
    body.querySelectorAll("[data-ghfollow]").forEach(b=>b.onclick=()=>{
     closePanel();setFollow(b.dataset.ghfollow);
     toast("📍 Following "+ghCrewById(b.dataset.ghfollow).name);});}
+ else if(panelKind==="notifs"){$("panelTitle").textContent="🔔 Notifications";tabs([]);
+   const list=notifications();
+   body.innerHTML="<p class='small'>Every gold dot in the paw menu, explained. "+
+    "Tap one to go there, or ✕ to acknowledge it and clear its dot.</p>"
+    +(list.length?list.map(x=>
+      `<div class="shopitem"><div class="ic">${x.icon}</div><div class="inf">
+       <div class="nm">${x.title}</div><div class="ds">${x.desc}</div>
+       <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="act green" data-notif-go="${x.id}" style="flex:1;min-height:44px">Go there</button>
+        <button class="act ghost" data-notif-ack="${x.id}" style="min-height:44px" aria-label="Acknowledge">✕ Got it</button>
+       </div></div></div>`).join("")
+      +`<button class="act ghost" id="notifClearAll" style="width:100%;min-height:48px">Clear all</button>`
+     :"<div class='card'>🔔 All clear — no notifications right now. When a gold dot appears, it'll be explained here.</div>");
+   body.querySelectorAll("[data-notif-go]").forEach(b=>b.onclick=()=>goNotification(b.dataset.notifGo));
+   body.querySelectorAll("[data-notif-ack]").forEach(b=>b.onclick=()=>{
+     ackNotification(b.dataset.notifAck);renderPanel();});
+   const ca=$("notifClearAll");
+   if(ca)ca.onclick=()=>{notifications().forEach(x=>ackNotification(x.id));renderPanel();};}
  else if(panelKind==="events"){$("panelTitle").textContent="🎉 Town Events";tabs([]);
    const es=eventState(),up=upcomingEvents(8);
    body.innerHTML="<p class='small'>Real-life seasonal calendar, Eastern Time. Everyone travels to events themselves — you just watch and enjoy. 🎄 Christmas has its own magic (trees Dec 1, Santa Dec 24, 11 PM).</p>"
