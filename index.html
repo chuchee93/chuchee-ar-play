@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.98";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.99";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -78,9 +78,9 @@ canvas#xrcanvas{position:absolute;inset:0;width:100%;height:100%;display:none;ba
 .chatrow{display:flex;gap:8px;margin-top:10px}
 .chatrow input{flex:1;border-radius:14px;border:2px solid #3f8cff;padding:11px 13px;font-size:16px;background:#0a1a33;color:#fff}
 /* Paw drawer button bottom-center above the Town pill (nick, Dec 14):
-   same 66px button, one only, tap zone exactly on it. Bottom 48px
+   same 66px button, one only, tap zone exactly on it, 50% transparent (nick, Dec 19). Bottom 48px
    clears the canvas door pills (y716-748 of 760) at every stage size. */
-#pawBtn{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(48px + env(safe-area-inset-bottom));width:66px;height:66px;border-radius:50%;border:3px solid #fff;background:linear-gradient(145deg,#3f8cff,#1b4f9e);color:#fff;font-size:32px;z-index:9;box-shadow:0 6px 18px #0007;cursor:pointer}
+#pawBtn{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(48px + env(safe-area-inset-bottom));width:66px;height:66px;border-radius:50%;border:3px solid #fff;background:linear-gradient(145deg,#3f8cff,#1b4f9e);color:#fff;font-size:32px;z-index:9;box-shadow:0 6px 18px #0007;cursor:pointer;opacity:.5}
 #pawBtn:active{transform:translateX(-50%) scale(.94)}
 #unfollowBtn{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(124px + env(safe-area-inset-bottom));z-index:9;background:linear-gradient(145deg,#ff7eb6,#d84f92);color:#fff;border:2.5px solid #fff;border-radius:999px;padding:8px 14px;font:inherit;font-weight:900;font-size:14px;box-shadow:0 4px 12px #0008;cursor:pointer;display:none}
 #unfollowBtn:active{transform:translateX(-50%) scale(.94)}
@@ -197,7 +197,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.98";
+const W=420,H=760,VERSION="1.36.99";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
