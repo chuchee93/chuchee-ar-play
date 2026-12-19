@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.08";
+const W=420,H=760,VERSION="1.37.09";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -1034,7 +1034,7 @@ function sickTick(dt){
     charSay(id,pick(["Achoo! 🤧 Home, soup, rest… 🍲",
      "Feeling poorly… soup day 🍲🤧","Sniffle… couch and soup for me 🛋️🍲"]),3.8);}
    else if(a.room===homeRoomOf(id)&&Math.random()<0.3)
-    charSay(id,pick(["Soup helps… 🍲🤧","Resting up… 💤","Achoo! 🤧"]),3.4);}}}}
+    charSay(id,pick(["Soup helps… 🍲🤧","Resting up… 💤","Achoo! 🤧"]),3.4);}}}
 function noteFreeze(id,room){const m=coldMem(id);
  if(now()-m.lastAt<25*60e3)return; // one episode, not per tick
  m.lastAt=now();m.freezes++;m.today=(m.today||0)+1;
