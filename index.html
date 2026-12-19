@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.77";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.78";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -29,7 +29,11 @@
  L.onclick=function(){location.replace(location.pathname+"?r="+Date.now())};
  }catch(e){}}
  window.addEventListener("error",function(){setTimeout(stuck,600)});
- setTimeout(stuck,15000);})();</script>
+ (function watch(){setTimeout(function(){
+   var L=document.getElementById("loading");
+   if(!L||L.classList.contains("done")||window.__loadReady)return;
+   if(Date.now()-(window.__loadBeat||0)<25000){watch();return;} // still loading: honest progress, never trap
+   stuck();},15000);})();})();</script>
 <meta name="theme-color" content="#1b3a6b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -181,7 +185,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.77";
+const W=420,H=760,VERSION="1.36.78";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -4827,7 +4831,7 @@ let _loadedSprites=0;
    (unchanged sprites keep their cache). */
 const ASSET_BUST={"gba-pond-frozen":"1.36.26","gba-grass":"1.36.25","gba-dirt":"1.36.25","gba-beehive":"1.36.24","gba-beehive-stopped":"1.36.24","gba-tree-spring":"1.36.24","gba-tree-fall":"1.36.24","gba-tree-winter":"1.36.24","gh-tree-pine-spring":"1.36.24","gh-tree-pine-winter":"1.36.24","gba-berrybush-spring":"1.36.24","gba-berrybush-summer":"1.36.24","gba-berrybush-fall":"1.36.24","gba-berrybush-winter":"1.36.24","gba-flowerbush-spring":"1.36.24","gba-flowerbush-fall":"1.36.24","gba-flowerbush-winter":"1.36.24","gba-bench":"1.36.22","int-living-sofa":"1.36.09","int-living-armchair":"1.36.09","gba-house-purple":"1.36.09","gba-bandstand":"1.36.72","int-living-sofa-r":"1.35.74","int-living-sofa-b":"1.35.74","int-living-sofa-l":"1.35.74","int-living-fireplace":"1.35.74","int-living-fireplace-r":"1.35.74","int-living-fireplace-b":"1.35.74","int-living-fireplace-l":"1.35.74","int-living-bookshelf":"1.35.74","int-living-bookshelf-r":"1.35.74","int-living-bookshelf-b":"1.35.74","int-living-bookshelf-l":"1.35.74","int-living-armchair-r":"1.35.74","int-living-armchair-b":"1.35.74","int-living-armchair-l":"1.35.74","int-bath-bathtub":"1.35.74","int-bath-bathtub-r":"1.35.74","int-bath-bathtub-b":"1.35.74","int-bath-bathtub-l":"1.35.74","int-living-coffee-table":"1.35.74","int-living-coffee-table-r":"1.35.74","int-living-coffee-table-b":"1.35.74","int-living-coffee-table-l":"1.35.74","int-kitchen-pantry-hutch":"1.35.74","int-kitchen-pantry-hutch-r":"1.35.74","int-kitchen-pantry-hutch-b":"1.35.74","int-kitchen-pantry-hutch-l":"1.35.74","int-kitchen-chair-front":"1.35.74","int-kitchen-chair-front-r":"1.35.74","int-kitchen-chair-front-b":"1.35.74","int-kitchen-chair-front-l":"1.35.74","int-kitchen-chair-side":"1.35.74","int-kitchen-chair-side-r":"1.35.74","int-kitchen-chair-side-b":"1.35.74","int-kitchen-chair-side-l":"1.35.74","int-bedroom-bed":"1.35.74","int-bedroom-bed-r":"1.35.74","int-bedroom-bed-b":"1.35.74","int-bedroom-bed-l":"1.35.74","int-bedroom-vanity":"1.35.74","int-bedroom-vanity-r":"1.35.74","int-bedroom-vanity-b":"1.35.74","int-bedroom-vanity-l":"1.35.74","int-bedroom-wardrobe":"1.35.74","int-bedroom-wardrobe-r":"1.35.74","int-bedroom-wardrobe-b":"1.35.74","int-bedroom-wardrobe-l":"1.35.74","int-bedroom-bookshelf":"1.35.74","int-bedroom-bookshelf-r":"1.35.74","int-bedroom-bookshelf-b":"1.35.74","int-bedroom-bookshelf-l":"1.35.74","int-living-side-table-teapot":"1.35.74","int-living-side-table-teapot-r":"1.35.74","int-living-side-table-teapot-b":"1.35.74","int-living-side-table-teapot-l":"1.35.74","int-kitchen-sideboard":"1.35.74","int-kitchen-sideboard-r":"1.35.74","int-kitchen-sideboard-b":"1.35.74","int-kitchen-sideboard-l":"1.35.74","int-living-toy-crate":"1.35.74","int-living-toy-crate-r":"1.35.74","int-living-toy-crate-b":"1.35.74","int-living-toy-crate-l":"1.35.74","int-bath-vanity-sink":"1.35.74","int-bath-vanity-sink-r":"1.35.74","int-bath-vanity-sink-b":"1.35.74","int-bath-vanity-sink-l":"1.35.74","int-kitchen-dining-table":"1.35.74","int-kitchen-dining-table-r":"1.35.74","int-kitchen-dining-table-b":"1.35.74","int-kitchen-dining-table-l":"1.35.74","dir-nw":"1.35.14","gh-depot-truck-stop":"1.36.61","truck-north":"1.36.61","truck-south":"1.36.61","truck-west":"1.36.61","truck-east":"1.36.61"}; // restored Dec 18: v1.36.35 deleted this declaration, ReferenceError killed startup ("Taking too long")
 for(const _id of["chu","mochi","clover","pip","bramble","penny","juniper"])for(const _d of["front","back","left","right","se","sw","ne","nw"])for(const _s of["","-w1","-w2"])ASSET_BUST["gba-"+_id+"-"+_d+_s]="1.36.36"; // high-res directional standard (nick Dec 17)
-const assetURL=name=>"assets/"+name+".png"+(/^greenhaven\//.test(name)?"?v=1.36.61":/^gba-chu-(front|back|left|right|se|sw|ne|nw)(-w[12])?$/.test(name)?"?v=1.36.36":/^gba-chu-/.test(name)?"?v=1.36.41":/^gba-(mochi|clover|pip|bramble|penny|juniper)-/.test(name)?"?v=1.36.45":ASSET_BUST[name]?"?v="+ASSET_BUST[name]:""); // other villagers deep-saturated to their action standard incl. front/directional (nick Dec 18, Juniper screenshots); Chu skipped, keeps her busts
+const assetURL=name=>"assets/"+name+".png"+(/-sleep(-2)?$/.test(name)?"?v=1.36.78":/^greenhaven\//.test(name)?"?v=1.36.61":/^gba-chu-(front|back|left|right|se|sw|ne|nw)(-w[12])?$/.test(name)?"?v=1.36.36":/^gba-chu-/.test(name)?"?v=1.36.41":/^gba-(mochi|clover|pip|bramble|penny|juniper)-/.test(name)?"?v=1.36.45":ASSET_BUST[name]?"?v="+ASSET_BUST[name]:""); // other villagers deep-saturated to their action standard incl. front/directional (nick Dec 18, Juniper screenshots); Chu skipped, keeps her busts
 /* Gold coin (nick Dec 17): the coin emoji renders silver on iOS — every
    coin shown is this gold paw coin instead, DOM and canvas alike. */
 const coinImgHTML=n=>'<img class="coinIco" src="assets/'+coinIconFor(n)+'-coin.png?v=1.36.00" alt="C">';
@@ -4862,7 +4866,10 @@ new MutationObserver(ms=>{for(const m of ms)for(const n of m.addedNodes)
   if(n.nodeType===1)goldifyCoins(n);}).observe(document.body,{childList:true,subtree:true});
 function loadImg(name,crit){return new Promise(res=>{const i=new Image();let done=false;
  const fin=ok=>{if(done)return;done=true;if(ok)IMG[name]=i;_loadedSprites++;
-  try{const b=$("loadBar");if(b)b.style.width=Math.min(100,Math.round(_loadedSprites/(window._loadTotal||SPRITES.length)*100))+"%";}catch(e){}
+  window.__loadBeat=Date.now();
+  try{const pct=Math.min(100,Math.round(_loadedSprites/(window._loadTotal||SPRITES.length)*100));
+   const b=$("loadBar");if(b)b.style.width=pct+"%";
+   const p=$("loadPill");if(p&&!window.__loadReady)p.textContent="🐾 Loading… "+pct+"%";}catch(e){}
   res();};
  i.onload=()=>fin(true);i.onerror=()=>fin(false);
  setTimeout(()=>fin(false),10000); // a stalled sprite never traps the loading screen
@@ -8492,7 +8499,8 @@ const DAY_TRACKS=MUSIC_TRACKS.daytime;
 function musicCategory(){return phase()==="night"?"nighttime":"daytime";}
 const dayMusic={el:null,idx:0,idxByCat:{daytime:Math.floor(Math.random()*3),nighttime:Math.floor(Math.random()*3)},
  category:musicCategory(),started:false,unlocked:false,fading:false,fails:0,
- userPaused:false};
+ userPaused:false,preloaded:false,preloadCat:null,blobUrl:null,
+ nextIdx:null,nextCat:null,nextBlob:null,prefetching:false};
 /* Background music player (nick, Dec 19): every song carries the
    Chu AR logo as its artwork. Media Session metadata updates on
    every track/category change; play/pause handlers are wired so
@@ -8531,20 +8539,72 @@ function dayMusicPlay(){
  const el=dayMusic.el;if(!el)return;
  el.volume=dayMusicVolume();
  const p=el.play();if(p&&p.catch)p.catch(()=>{});}
-function dayMusicLoad(idx,cat){
+function dayMusicLoad(idx,cat,blobUrl){
  const el=dayMusic.el;if(!el)return;
  cat=cat||dayMusic.category;dayMusic.idxByCat[cat]=idx;dayMusic.idx=idx;
- el.src=MUSIC_TRACKS[cat][idx];el.load();
- dayMusicMediaSession(cat,idx);} // artwork/title follow every track
+ if(dayMusic.blobUrl&&dayMusic.blobUrl!==blobUrl){try{URL.revokeObjectURL(dayMusic.blobUrl);}catch(e){}}
+ dayMusic.blobUrl=blobUrl||null;
+ el.src=blobUrl||MUSIC_TRACKS[cat][idx];el.load();
+ dayMusicMediaSession(cat,idx); // artwork/title follow every track
+ if(dayMusic.started)setTimeout(dayMusicPrefetchNext,4000);}
+/* Fetch a track fully into memory (blob) with byte progress, so it
+   is genuinely buffered before it is ever asked to play. */
+async function dayMusicFetchBlob(cat,idx,onProg){
+ const r=await fetch(MUSIC_TRACKS[cat][idx]);
+ if(!r.ok)throw new Error("track "+r.status);
+ const total=+r.headers.get("content-length")||0;
+ if(!r.body||!r.body.getReader){const b=await r.blob();if(onProg)onProg(1);return URL.createObjectURL(b);}
+ const reader=r.body.getReader(),chunks=[];let got=0;
+ for(;;){const{done,value}=await reader.read();if(done)break;
+  chunks.push(value);got+=value.length;window.__loadBeat=Date.now();
+  if(onProg&&total)onProg(Math.min(1,got/total));}
+ if(onProg)onProg(1);
+ return URL.createObjectURL(new Blob(chunks,{type:"audio/mpeg"}));}
+/* Loading screen (nick Dec 19): the chosen first song loads fully
+   during loading, so the tap that enters the game starts it
+   instantly -- no fetch, no delay. */
+async function dayMusicPreloadFirst(onProg){
+ const cat=musicCategory();dayMusic.category=cat;
+ for(let tries=0;tries<3;tries++){
+  const idx=dayMusic.idxByCat[cat];
+  try{
+   const blob=await dayMusicFetchBlob(cat,idx,onProg);
+   dayMusicLoad(idx,cat,blob);
+   await new Promise(res=>{const el=dayMusic.el;let d=false;
+    const fin=()=>{if(!d){d=true;res();}};
+    el.addEventListener("canplaythrough",fin,{once:true});
+    setTimeout(fin,3500);}); // blob is in memory either way
+   dayMusic.preloaded=true;dayMusic.preloadCat=cat;return true;
+  }catch(e){dayMusicPickDifferent(cat);}}
+ return false;}
+/* While a song plays, quietly buffer the NEXT random pick, so the
+   randomizer rolls on in the background with no network wait. */
+async function dayMusicPrefetchNext(){
+ if(dayMusic.prefetching||dayMusic.nextBlob||!dayMusic.started)return;
+ const cat=musicCategory();let n;
+ do{n=Math.floor(Math.random()*3);}while(n===dayMusic.idxByCat[cat]);
+ dayMusic.prefetching=true;
+ try{dayMusic.nextBlob=await dayMusicFetchBlob(cat,n);
+  dayMusic.nextIdx=n;dayMusic.nextCat=cat;}
+ catch(e){dayMusic.nextBlob=null;}
+ dayMusic.prefetching=false;}
+function dayMusicPlayNext(){
+ const cat=musicCategory();
+ if(cat!==dayMusic.category){dayMusic.nextBlob=null;dayMusicSwitchTo(cat);return;}
+ if(dayMusic.nextBlob&&dayMusic.nextCat===cat){
+  const blob=dayMusic.nextBlob,idx=dayMusic.nextIdx;
+  dayMusic.nextBlob=null;dayMusic.nextIdx=null;
+  dayMusicLoad(idx,cat,blob);dayMusicPlay();return;}
+ dayMusicLoad(dayMusicPickDifferent(cat),cat);dayMusicPlay();}
 function dayMusicSwitchTo(cat){
  dayMusic.category=cat;dayMusic.fails=0;dayMusic.fading=false;
  dayMusicLoad(dayMusicPickDifferent(cat),cat);
- if(dayMusic.started&&!document.hidden)dayMusicPlay();}
+ if(dayMusic.started&&!dayMusic.userPaused)dayMusicPlay();} // plays in background too
 function dayMusicEnsure(){
  if(!dayMusic.el||!dayMusic.started||dayMusic.userPaused)return;
  const cat=musicCategory();
  if(cat!==dayMusic.category){dayMusicTransition(cat);return;}
- if(dayMusic.el.paused&&!document.hidden&&!dayMusic.fading)dayMusicPlay();}
+ if(dayMusic.el.paused&&!dayMusic.fading)dayMusicPlay();}
 function dayMusicTransition(cat){
  const el=dayMusic.el;
  if(!el||el.paused||dayMusic.fading){if(!dayMusic.fading)dayMusicSwitchTo(cat);return;}
@@ -8556,31 +8616,36 @@ function dayMusicTransition(cat){
  step();}
 function dayMusicStart(){
  if(dayMusic.started){dayMusicEnsure();return;}
- dayMusic.started=true;
- // pick was made during loading; only NOW touch the network, so the
- // ~5MB track never competes with sprite loading (nick, Dec 18)
- dayMusic.category=musicCategory();
- dayMusicLoad(dayMusic.idxByCat[dayMusic.category],dayMusic.category);
- dayMusicEnsure();}
+ dayMusic.started=true;dayMusic.unlocked=true;
+ const cat=musicCategory();
+ if(dayMusic.preloaded&&dayMusic.preloadCat===cat){
+  dayMusic.category=cat;dayMusicPlay(); // buffered in loading: instant
+  setTimeout(dayMusicPrefetchNext,4000);return;}
+ dayMusic.category=cat;dayMusic.nextBlob=null;
+ dayMusicLoad(dayMusic.idxByCat[cat],cat);
+ dayMusicPlay();}
 function dayMusicTick(){
  if(!dayMusic.el||!dayMusic.started)return;
  const cat=musicCategory();
  if(cat!==dayMusic.category){dayMusicTransition(cat);return;}
  if(!dayMusic.fading)dayMusic.el.volume=dayMusicVolume();
- if(dayMusic.el.paused&&dayMusic.unlocked&&!dayMusic.userPaused&&!document.hidden&&!dayMusic.fading)dayMusicPlay();}
+ if(dayMusic.el.paused&&dayMusic.unlocked&&!dayMusic.userPaused&&!dayMusic.fading)dayMusicPlay();}
 (function dayMusicInit(){
  try{
-  const el=new Audio();el.preload="none"; // no src yet: zero music bytes during loading
+  const el=new Audio();el.preload="auto";el.playsInline=true;
+  el.style.display="none";document.body.appendChild(el); // in-DOM: iOS keeps background audio alive
   dayMusic.el=el;
   dayMusicMediaSession(dayMusic.category,dayMusic.idx);
   el.addEventListener("play",()=>{try{
    navigator.mediaSession.playbackState="playing";}catch(e){}});
   el.addEventListener("pause",()=>{try{
    navigator.mediaSession.playbackState="paused";}catch(e){}});
-  el.addEventListener("ended",()=>{
-   const cat=musicCategory();
-   if(cat!==dayMusic.category){dayMusicSwitchTo(cat);return;}
-   dayMusic.fails=0;dayMusicLoad(dayMusicPickDifferent(cat),cat);dayMusicPlay();});
+  el.addEventListener("ended",()=>{ // rolls on even swiped away
+   dayMusic.fails=0;dayMusicPlayNext();});
+  document.addEventListener("visibilitychange",()=>{
+   // swipe-away: NEVER pause the song; nudge it if iOS parked it
+   if(document.hidden&&dayMusic.started&&!dayMusic.userPaused&&el.paused)
+    dayMusicPlay();});
   el.addEventListener("error",()=>{
    const cat=musicCategory();
    if(++dayMusic.fails>=MUSIC_TRACKS[cat].length)return;
@@ -8589,7 +8654,7 @@ function dayMusicTick(){
    if(dayMusic.started)dayMusicPlay();});
   setInterval(dayMusicTick,1000);
  }catch(e){}})();
-addEventListener("pointerdown",()=>{dayMusic.unlocked=true;dayMusicEnsure();},{passive:true});
+addEventListener("pointerdown",()=>{dayMusic.unlocked=true;if(window.__entered)dayMusicEnsure();},{passive:true});
 window.__dayMusic=dayMusic;
 /* ---------- keep screen on while in game (Screen Wake Lock) ----------
    Feature-detected: Safari 16.4+ in a tab; Home Screen web app needs
@@ -18802,18 +18867,12 @@ function sendCareSnapshot(force){
 /* ---------- init ---------- */
 (async()=>{
  try{
- /* Startup fix (nick Dec 18, "Taking too long"): SPRITES is ~1,040
-    images -- awaiting ALL of them before first paint blew past the
-    15s watchdog on phone, especially after a cache-bust forced every
-    villager sprite to re-download. Now: only a small critical set
-    (villager fronts/talk/sleep, buildings/nature, current-room
-    interiors) gates the reveal, capped at 4s; everything else streams
-    in behind the game with limited concurrency, in priority order
-    (walk/actions first, cake/event/santa last). Every draw path
-    already guards a missing IMG, so late sprites just pop in.
-    Directional villager bust stays 1.36.36 (unchanged standard);
-    action sprites bust to 1.36.41 for the deep-saturation match and
-    stream in behind the reveal, so no full re-download gates startup. */
+ /* Loading sequence (nick Dec 19): EVERY close/open runs the
+    loading screen, and it loads ALL assets plus the first song
+    before entry -- then his tap enters and the song starts
+    instantly from memory. Priority order still applies (walk/
+    actions first), progress is honest (sprites + song bytes), and
+    the watchdog only fires if progress truly stalls. */
  const _all=[...new Set(SPRITES)];
  const _roomPfx={bathroom:"int-bath-",living:"int-living-",kitchen:"int-kitchen-",
    bedroom:"int-bedroom-",garden:"int-garden-"}[chu.room]||"int-living-";
@@ -18829,15 +18888,19 @@ function sendCareSnapshot(force){
    if(n.startsWith("int-"))return 2;
    if(/^(santa|reindeer)-/.test(n))return 5;
    return 4;};
- const _crit=_all.filter(_isCrit);
- const _rest=_all.filter(n=>!_isCrit(n)).sort((a,b)=>_prio(a)-_prio(b));
- window._loadTotal=_crit.length;
- const _bg=(async()=>{let _i=0;
-   const _worker=async()=>{while(_i<_rest.length)await loadImg(_rest[_i++]);};
-   await Promise.all(Array.from({length:8},_worker));})();
- _bg.catch(()=>{});
- await Promise.race([Promise.all(_crit.map(n=>loadImg(n,true))),
-   new Promise(r=>setTimeout(r,4000))]); // reveal cap: never trap on loading
+ const _ordered=[..._all].sort((a,b)=>(_isCrit(b)?1:0)-(_isCrit(a)?1:0)||_prio(a)-_prio(b));
+ const _SONG_UNITS=60; // song bytes share the bar honestly
+ window._loadTotal=_ordered.length+_SONG_UNITS;window.__loadBeat=Date.now();
+ {let _i=0;const _worker=async()=>{while(_i<_ordered.length){
+    const n=_ordered[_i++];await loadImg(n,_isCrit(n));}};
+  await Promise.all(Array.from({length:12},_worker));}
+ // first song fully buffered during loading (nick Dec 19)
+ try{const _pill=$("loadPill");if(_pill)_pill.textContent="🎵 Loading song…";
+  await dayMusicPreloadFirst(frac=>{
+   const pct=Math.min(100,Math.round((_ordered.length+frac*_SONG_UNITS)/window._loadTotal*100));
+   const b=$("loadBar");if(b)b.style.width=pct+"%";
+   const p=$("loadPill");if(p)p.textContent="🎵 Loading song… "+pct+"%";});
+ }catch(e){console.error('song preload',e);}
  if(chu.room==="ar")chu.room="living";
  validateAllPositions(); // nobody inside/on furniture or the tree
  viewRoom=chu.room;followTarget="chu";followChu=true;
@@ -18850,15 +18913,21 @@ function sendCareSnapshot(force){
  try{if(new URLSearchParams(location.search).get("v")===VERSION)history.replaceState(null,"",location.pathname);}catch(e){}
  checkUpdate();setInterval(checkUpdate,300000); // updates land in place, save intact
  ensureLoop();
- // fade the artwork loading screen only once the game has painted
+ // Everything loaded: tap to enter, song starts instantly (nick Dec 19)
+ window.__loadReady=true;
+ {const b=$("loadBar");if(b)b.style.width="100%";
+  const p=$("loadPill");if(p)p.textContent="👆 Tap to enter 🐾";}
  let _revealed=false;const _reveal=()=>{if(_revealed)return;_revealed=true;
+   window.__entered=true;
    const L=$("loading");if(L){L.classList.add("done");
      setTimeout(()=>L.remove(),650);}
-   try{dayMusicStart();}catch(e){} // soundtrack starts in-game, after reveal
+   try{dayMusicStart();}catch(e){} // preloaded: plays this instant
    if(!(isNapTime()||isBedtime()||S.sleeping))
      say(pick(["Hi you! 💙","You're here! 💙","I missed you!"]),3.4);};
- requestAnimationFrame(()=>requestAnimationFrame(_reveal));
- setTimeout(_reveal,2500); // RAF stall can never trap nick on loading
+ {const L=$("loading");
+  if(L){L.style.cursor="pointer";
+   L.addEventListener("pointerdown",_reveal,{once:true});}
+  else _reveal();}
  setInterval(save,15000);
  sendCareSnapshot(true);setInterval(()=>sendCareSnapshot(false),60000);
  townKey();townSyncNow("open");setInterval(()=>townSyncNow("tick"),120000);
@@ -18888,6 +18957,7 @@ function sendCareSnapshot(force){
   {passive:true});
  }catch(e){console.error('init',e); // reveal the game anyway — never trap nick on loading
   try{ensureLoop();}catch(_){}
+  window.__loadReady=true;window.__entered=true;
   const L=$("loading");if(L){L.classList.add("done");setTimeout(()=>L.remove(),650);}
   try{toast("⚠️ Startup hiccup — the village is still here 💙");}catch(_){}}
 })();
