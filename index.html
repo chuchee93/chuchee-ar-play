@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.82";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.83";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -99,9 +99,17 @@ canvas#xrcanvas{position:absolute;inset:0;width:100%;height:100%;display:none;ba
 .pmClose{background:#ffffff1c;color:#fff;border:2px solid #ffffff55;border-radius:50%;width:34px;height:34px;font:inherit;font-weight:900;cursor:pointer;flex:none}
 .coinIco{width:1.15em;height:1.15em;vertical-align:-0.22em;display:inline-block}
 .pmCoin{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;background:#f5b93f;color:#3a2403;border-radius:999px;padding:2px 9px;font-weight:900;font-size:13px}
-.pmWx{display:block;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;margin-top:3px;background:#24477c;border-radius:999px;padding:2px 9px;font-weight:800;font-size:12px}
+.pmWx{display:block;position:relative;white-space:nowrap;max-width:100%;overflow:hidden;margin-top:3px;background:#24477c;border-radius:999px;padding:2px 9px;font-weight:800;font-size:12px}
+.pmWxIn{display:inline-block;white-space:nowrap;will-change:transform}
+.pmWx.mq .pmWxIn{animation:pmWxScroll var(--mqdur,7s) ease-in-out infinite}
+.pmWx.mq::before,.pmWx.mq::after{position:absolute;top:0;bottom:0;display:flex;align-items:center;background:#24477c;z-index:2;pointer-events:none}
+.pmWx.mq::before{content:"\2026";left:0;padding:0 1px 0 6px;opacity:0;animation:pmWxDotsL var(--mqdur,7s) ease-in-out infinite}
+.pmWx.mq::after{content:"\2026";right:0;padding:0 6px 0 1px;opacity:1;animation:pmWxDotsR var(--mqdur,7s) ease-in-out infinite}
+@keyframes pmWxScroll{0%,28%{transform:translateX(0)}48%,78%{transform:translateX(var(--mqshift,0px))}98%,100%{transform:translateX(0)}}
+@keyframes pmWxDotsL{0%,28%{opacity:0}48%,78%{opacity:1}98%,100%{opacity:0}}
+@keyframes pmWxDotsR{0%,28%{opacity:1}48%,78%{opacity:0}98%,100%{opacity:1}}
 .pmTabs{display:flex;gap:5px;margin:9px 0 4px}
-.pmTab{flex:1;position:relative;background:#17365e;color:#dbeaff;border:2px solid #3f8cff77;border-radius:13px;padding:9px 2px;font:inherit;font-weight:900;font-size:14px;cursor:pointer}
+.pmTab{flex:1;min-width:0;position:relative;background:#17365e;color:#dbeaff;border:2px solid #3f8cff77;border-radius:13px;padding:9px 2px;font:inherit;font-weight:900;font-size:14px;cursor:pointer}
 .pmTab.on{background:linear-gradient(145deg,#ff7eb6,#d84f92);color:#fff;border-color:#fff}
 .pmBody{overflow-y:auto;flex:1;padding:2px 1px 8px;scrollbar-width:none}
 .pmBody::-webkit-scrollbar{display:none}
@@ -115,11 +123,15 @@ canvas#xrcanvas{position:absolute;inset:0;width:100%;height:100%;display:none;ba
 .pmTitle{font-weight:900;font-size:15px;line-height:1.15}
 .pmDesc{font-size:11.5px;color:#b9d6ff;font-weight:700;line-height:1.25;margin-top:2px}
 .pmDot{position:absolute;top:7px;right:7px;width:11px;height:11px;border-radius:50%;background:#f5b93f;border:2px solid #fff3c4;box-shadow:0 0 7px #f5b93f}
-.pmStats{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:4px 0 2px}
-.pmStat{background:#17365e;border:1.5px solid #3f8cff44;border-radius:12px;padding:6px 9px;font-size:12.5px;font-weight:800;display:flex;align-items:center;gap:7px}
-.pmStat .bar{flex:1;height:8px;background:#ffffff2b;border-radius:99px;overflow:hidden}
+.pmStats{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;margin:4px 0 2px}
+.pmStat{background:#17365e;border:1.5px solid #3f8cff44;border-radius:12px;padding:6px 9px;font-size:12.5px;font-weight:800;display:flex;align-items:center;gap:7px;min-width:0;overflow:hidden}
+.pmStat .bar{flex:1;min-width:24px;height:8px;background:#ffffff2b;border-radius:99px;overflow:hidden}
 .pmStat .fill{display:block;height:100%;background:#7ee08a;border-radius:99px}
 .pmStat.low .fill{background:#ffb347}.pmStat.crit .fill{background:#ff6b6b}
+.pmTemp{grid-column:1/-1}
+.pmTemp .pmTempTxt{flex:none;white-space:nowrap}
+.pmTemp .thermo{flex:1;min-width:60px;height:10px;border-radius:99px;position:relative;overflow:visible;background:linear-gradient(90deg,#3f8cff 0%,#57c8ff 22%,#7ee08a 45%,#b8e986 58%,#ffd166 74%,#ff9f43 87%,#ff6b6b 100%);box-shadow:inset 0 0 0 1.5px #ffffff44}
+.pmTemp .thermo .needle{position:absolute;top:-3px;width:5px;height:16px;margin-left:-2.5px;border-radius:3px;background:#fff;box-shadow:0 0 0 1.5px #0d1f3d,0 1px 4px #0009}
 .pmPin{display:flex;gap:7px;padding-top:8px;border-top:2px solid #3f8cff44}
 .pmPin button{flex:1;border:2.5px solid #fff;border-radius:999px;padding:11px 4px;font:inherit;font-weight:900;font-size:15px;color:#fff;cursor:pointer}
 .pmPin button:active{transform:scale(.96)}
@@ -185,7 +197,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.82";
+const W=420,H=760,VERSION="1.36.83";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -1000,6 +1012,9 @@ const bodyTempOf=id=>{const n=id==="chu"?S.needs:ensureVillagerNeeds(S.villagers
  if(typeof n.bodyTemp!=="number")n.bodyTemp=72;return n.bodyTemp;};
 const tempLabel=t=>t<60?"freezing 🥶":t<66?"cold":t<70?"chilly":
  t<=76?"cozy":t<82?"warm":t<87?"hot 🥵":"overheated 🥵";
+/* Care-stats thermometer label (nick Dec 19): five plain bands. */
+const tempCareLabel=t=>t<63?"Freezing":t<70?"Chilly":t<=76?"Comfy":
+ t<84?"Warm":"Too hot";
 /* Cold exposure (nick Dec 19, approved): below 50F is cold.
    Tolerance outdoors ~45min at 45-50F, ~30min at 32-44F,
    15-20min below freezing, ~10min under 20F; scarf +15min,
@@ -12820,15 +12835,33 @@ function pawHeaderHTML(){
    <div class="pmSub" id="pmSub">${sub}</div>
    <div class="pmAct" id="pmAct">${h.activity}</div></div>
    <div class="pmCoins">${h.coins!=null?`<span class="pmCoin" id="pmCoin">${fmtCoinHTML(h.coins)}</span>`:""}
-   <span class="pmWx" id="pmWx">${WX.icon} ${WX.temp!=null?WX.temp+"°F ":""}${WX.label}</span></div>
+   <span class="pmWx" id="pmWx"><span class="pmWxIn">${WX.icon} ${WX.temp!=null?WX.temp+"°F ":""}${WX.label}</span></span></div>
    <button class="pmClose" id="pmClose" aria-label="Close menu">✕</button>`;}
+/* Weather-pill marquee (nick Dec 19): only when the text overflows
+   the pill — pause at the start (trailing …), slowly scroll to
+   reveal the rest (leading … as the first letters slide away),
+   pause, scroll back, repeat. Fits = static, nothing pushes X out. */
+function setupWxMarquee(){
+ const wx=document.getElementById("pmWx");if(!wx)return;
+ const inner=wx.querySelector(".pmWxIn");if(!inner)return;
+ wx.classList.remove("mq");inner.style.transform="";
+ requestAnimationFrame(()=>{
+  const over=inner.scrollWidth-(wx.clientWidth-18); // minus pill padding
+  if(over>2){
+   wx.style.setProperty("--mqshift",(-over)+"px");
+   wx.style.setProperty("--mqdur",Math.max(6,over/9+5).toFixed(1)+"s");
+   wx.classList.add("mq");}});}
+let _lastHeadHTML="";
 function refreshPawHeader(){
  const d=$("drawer");if(!d||!d.classList.contains("open"))return;
  const head=d.querySelector(".pmHead");if(!head)return;
- const close=head.querySelector("#pmClose");
- head.innerHTML=pawHeaderHTML();
+ const html=pawHeaderHTML();
+ if(html===_lastHeadHTML)return; // unchanged: don't restart marquee
+ _lastHeadHTML=html;
+ head.innerHTML=html;
  const nc=head.querySelector("#pmClose");
- if(nc)nc.onclick=()=>closeDrawer();}
+ if(nc)nc.onclick=()=>closeDrawer();
+ setupWxMarquee();}
 setInterval(refreshPawHeader,1000); // live room/activity/coins/weather while open
 let pawTab="chu";
 function buildDrawer(){
@@ -12860,7 +12893,9 @@ function buildDrawer(){
    <button class="pmFollow" id="pmFollow">Follow Chu</button>
    <button class="pmMap" id="pmMapBtn">Map</button>
    <button class="pmMove" id="pmMoveBtn">Move</button></div>`;
+ _lastHeadHTML=pawHeaderHTML();
  const tabsEl=$("pmTabs"),body=$("pmBody");
+ setupWxMarquee();
  for(const[id,label]of[["chu",fvName||"Chu"],["town","Town"],["friends","Friends"],["book","Book"],["more","More"]]){
   const b=document.createElement("button");b.className="pmTab"+(pawTab===id?" on":"");
   b.textContent=label;if(dots[id])b.innerHTML+=`<span class="pmDot"></span>`;
@@ -12888,8 +12923,11 @@ function buildDrawer(){
    st.innerHTML+=`<div class="pmStat ${crit?"crit":bad?"low":""}">${icon} ${label}`+
     `<span class="bar"><span class="fill" style="width:${clamp(val,0,100)}%"></span></span></div>`;}
   {const bt=bodyTempOf(fv||"chu"),bad=bt<63||bt>84,crit=bt<58||bt>88;
-   st.innerHTML+=`<div class="pmStat ${crit?"crit":bad?"low":""}">🌡️ ${Math.round(bt)}°F ${tempLabel(bt)}${coldExposureOf(fv||"chu")>5?" ❄️"+Math.round(coldExposureOf(fv||"chu"))+"m":heatExposureOf(fv||"chu")>5?" 🔥"+Math.round(heatExposureOf(fv||"chu"))+"m":""}`+
-    `<span class="bar"><span class="fill" style="width:${clamp((bt-50)/44*100,0,100)}%"></span></span></div>`;}
+   /* Thermometer row (nick Dec 19): blue -> comfy green -> red
+      gradient with a needle, under the care stats, full width so
+      nothing gets pushed outside the menu boundary. */
+   st.innerHTML+=`<div class="pmStat pmTemp ${crit?"crit":bad?"low":""}"><span class="pmTempTxt">🌡️ ${Math.round(bt)}°F ${tempCareLabel(bt)}${coldExposureOf(fv||"chu")>5?" ❄️"+Math.round(coldExposureOf(fv||"chu"))+"m":heatExposureOf(fv||"chu")>5?" 🔥"+Math.round(heatExposureOf(fv||"chu"))+"m":""}</span>`+
+    `<span class="thermo"><span class="needle" style="left:${clamp((bt-50)/44*100,0,100)}%"></span></span></div>`;}
   const info=document.createElement("p");info.className="small";
   info.textContent=fvCrew?`🏙️ ${ghCrewById(fvCrew).name} the ${ghCrewById(fvCrew).kind} · ${ghCrewActivity(fvCrew)} · Greenhaven crew`
    :`⭐ ${S.stars} stars · Day ${ageDays()} · ${S.streak}-day streak · ${season()} in Pawhaven`+
