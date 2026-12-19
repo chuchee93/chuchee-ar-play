@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.07";
+const W=420,H=760,VERSION="1.37.08";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -859,6 +859,7 @@ const CRAFT_STALL={x:148,y:626,w:84,h:40,spot:[252,656],pipSpot:[190,704]};
 const COM_SEATS=[[110,452],[210,452],[310,452],[110,578],[210,578],[310,578],[62,520],[358,520]];
 let craftJob=null,comMeal=null,kiteFly=null,craftCheckT=18,comCheckT=35,wishFlipDone=false;
 function craftFree(id){
+ if(typeof isSick==="function"&&isSick(id))return false; // sick: rest
  if(!isConscious(id)||onDuty(id)||urgentNeed(id))return false;
  const a=actorOf(id);if(!a||a.travel||a.path.length||a.tvReserved)return false;
  if(a.room==="ar"||a.couchUntil>now()||a.activityUntil>now())return false;
@@ -1001,9 +1002,39 @@ const CAMPFIRE_SPOTS=[ // open grass, off paths, clear of objects
    counted per villager with the room they froze in, and drives
    action: a strategic shared campfire near that workflow and
    warm clothes crafted ahead of pots/decorations. */
+function isSick(id){return !!(S.sick&&S.sick[id]&&S.sick[id].day===etDay());}
 function coldMem(id){S.coldMemory=S.coldMemory||{};
  const m=S.coldMemory[id]=S.coldMemory[id]||{freezes:0,lastAt:0,room:null,day:null};
- if(m.day!==etDay()){m.day=etDay();m.today=0;}return m;}
+ if(m.day!==etDay()){
+  // caught freezing 3-4x yesterday -> high chance wake sick (nick)
+  if(m.day&&(m.today||0)>=3&&Math.random()<((m.today||0)>=4?0.85:0.65)){
+   S.sick=S.sick||{};S.sick[id]={day:etDay()};
+   const n=id==="chu"?S.needs:ensureVillagerNeeds(S.villagers[id]);
+   n.energy=Math.min(n.energy,50);n.health=Math.min(n.health,50);
+   logAct(id,"sick",MEM_NAMES[id]+" woke up sick 🤧 after freezing "
+    +(m.today)+" times yesterday — home, soup and rest today 🍲",720);}
+  m.day=etDay();m.today=0;}
+ return m;}
+let sickTickT=0;
+function sickTick(dt){
+ sickTickT+=dt;if(sickTickT<45)return;sickTickT=0;
+ for(const id of ALL_IDS){coldMem(id); // day rollover / wake sick
+  if(!isSick(id))continue;
+  const n=id==="chu"?S.needs:ensureVillagerNeeds(S.villagers[id]);
+  n.energy=Math.min(n.energy,50); // 50% less energy (nick)
+  n.health=Math.min(n.health,50); // 50% less health while sick
+  const a=actorOf(id);
+  if(a&&isConscious(id)){
+   if(a.room===viewRoom)particles.push({x:a.x+rnd(-10,10),y:a.y-84,
+    vy:-12,vx:rnd(-5,5),life:1.2,emoji:"🤧",room:a.room});
+   // mostly stay home eating soup, rest (nick)
+   if(!isBedtime()&&a.room!==homeRoomOf(id)&&!a.travel
+     &&!(a.path&&a.path.length)){
+    craftGo(id,homeRoomOf(id),[210,470],"home sick — soup and rest");
+    charSay(id,pick(["Achoo! 🤧 Home, soup, rest… 🍲",
+     "Feeling poorly… soup day 🍲🤧","Sniffle… couch and soup for me 🛋️🍲"]),3.8);}
+   else if(a.room===homeRoomOf(id)&&Math.random()<0.3)
+    charSay(id,pick(["Soup helps… 🍲🤧","Resting up… 💤","Achoo! 🤧"]),3.4);}}}}
 function noteFreeze(id,room){const m=coldMem(id);
  if(now()-m.lastAt<25*60e3)return; // one episode, not per tick
  m.lastAt=now();m.freezes++;m.today=(m.today||0)+1;
@@ -14046,6 +14077,11 @@ function rawNotifications(){
   title:ev.name+(eventActiveNow(ev)?" is on now!":" is today"),
   desc:ev.desc+" " +ev.window[0]+":00–"+ev.window[1]+":00 ET at "
    +(ROOMNAMES[ev.room]||ev.room)+". Tap for town events.",tabs:["town","book"]});
+ for(const id of ALL_IDS)if(isSick(id))
+  out.push({id:"sick-"+id,icon:"🤧",
+   title:MEM_NAMES[id]+" is sick today",
+   desc:"Caught freezing too many times yesterday. Energy and health capped at 50% — home, soup and rest today, better tomorrow. Tap for care stats.",
+   tabs:["chu","friends"]});
  for(const id of ALL_IDS)for(const item of DURABLE_ITEMS){
   const d=durabilityOf(id,item);
   if((craftState(id).items[item]||0)>0&&d<25)
@@ -14075,7 +14111,9 @@ function goNotification(id){
  else if(id==="wishes")openPanel("wishes");
  else if(id.startsWith("event-"))openPanel("events");
  else if(id==="garden"){closePanel();browseRoom("garden");closeDrawer();}
- else if(id.startsWith("dur-"))openPanel("care");}
+ else if(id.startsWith("dur-"))openPanel("care");
+ else if(id.startsWith("sick-")){closePanel();pawTab="chu";buildDrawer();
+  $("drawer").classList.add("open");}}
 function pawHeaderHTML(){
  const h=pawHeaderSubject();
  const sub=(h.following?"📍 following · ":"👀 viewing · ")
@@ -20218,7 +20256,7 @@ function frameBody(t){
  if(chu.path.length&&!S.sleeping)sfx("step",chu.room);
  stepPhysics(dt);stepBall(dt);
  travelTick(chu,dt,true);ghCrewTick(dt);
- bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);villagerCareTick(dt);shoppingTick(dt);struggleEarnTick(dt);readingTick(dt);moonTick(dt);skyChatterTick(dt);meteorGatherTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);stormBehaviorTick();fishingTick();xmasTick(dt);eventsTick(dt);bandTick(dt);storyTick(dt);tvTick(dt);lateNightTick(dt);craftTick(dt);woodTick();campfireTick(dt);clothTick(dt);durabilityTick(dt);swimTick(dt);bodyTempTick(dt);kiteTick(dt);craftPlayTick(dt);comMealTick(dt);cgTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);ghTick(dt);
+ bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);villagerCareTick(dt);shoppingTick(dt);struggleEarnTick(dt);readingTick(dt);moonTick(dt);skyChatterTick(dt);meteorGatherTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);stormBehaviorTick();fishingTick();xmasTick(dt);eventsTick(dt);bandTick(dt);storyTick(dt);tvTick(dt);lateNightTick(dt);craftTick(dt);woodTick();campfireTick(dt);clothTick(dt);durabilityTick(dt);sickTick(dt);swimTick(dt);bodyTempTick(dt);kiteTick(dt);craftPlayTick(dt);comMealTick(dt);cgTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);ghTick(dt);
  decayT+=dt;if(decayT>20){decayT=0;applyDecay();stormRoll();}
  hudT+=dt;if(hudT>2){hudT=0;updateHUD();checkMatureCrops();}
  xrTick(dt);arGuestsTick(dt); // tracked AR + guests (desires/play/fetch)
