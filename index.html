@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.91";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.92";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -197,7 +197,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.91";
+const W=420,H=760,VERSION="1.36.92";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -10670,7 +10670,7 @@ function foregroundDecor(room){
      const[ox,oy]=furnOff("town",label),asset=bushAsset("town",label,season()==="summer"?"gba-berrybush-summer":"gba-berrybush-"+season());
      add(nd.y+16+oy,()=>{const sw=gbaSway(nd.x+ox,0.7);
        ctx.fillStyle="#00000026";ctx.beginPath();ctx.ellipse(nd.x+ox,nd.y+14+oy,28,7,0,0,7);ctx.fill();
-       gbaAsset(asset,nd.x+ox+sw,nd.y+16+oy,66,0.5);
+       gbaAsset(asset,nd.x+ox,nd.y+16+oy,66,0.5);
        if(forageRipe(nd)){ctx.font="12px serif";ctx.fillText("🫐",nd.x+ox+sw,nd.y-16+oy);}});}
    add(craftStall().y+40,()=>drawCraftStall()); // Pip's craft stall, movable
    if(!furnGone("town","bench")){const[bx,by]=fp("town","bench",185,678);
@@ -11009,27 +11009,58 @@ function updateCamera(){
  const dy=clamp(H/2-ty*z,26,42);
  if(camSnap){camPan.x=dx;camPan.y=dy;camSnap=false;return;}
  camPan.x+=(dx-camPan.x)*0.14;camPan.y+=(dy-camPan.y)*0.14;}
-/* Tree/bush sway only when real wind is 10 mph or more
-   (nick, Dec 19; replaces the 5 mph rule): below that — or
-   before weather loads — trees and bushes stand completely
-   still. Intensity is set by the actual mph, continuously:
-   amplitude 1.0px at 10 mph, +0.30px per mph (4.0 at 20,
-   7.0 at 30), capped at 7.5px so nothing distorts; sway
-   speed 0.65x at 10 mph, +0.055x per mph (1.20x at 20,
-   1.75x at 30), capped at 2.0x. Phase is integrated over
-   time so a wind change never makes the sway jump.
+/* Canopy-only sway (nick, Dec 19): trunk/bark NEVER moves,
+   only leaves/canopy (bushes: foliage only), offset growing
+   toward the top. Sway only at real wind 10+ mph; below
+   that — or before weather loads — completely still.
+   Intensity follows the Beaufort scale, interpolated
+   continuously by actual mph: F3 gentle breeze (10-12,
+   leaves rustle), F4 moderate (13-18, small branches),
+   F5 fresh (19-24, small trees sway), F6 strong (25-31,
+   large branches), F7 near gale (32-38, whole canopy),
+   capped at F8 gale (39+) so nothing distorts. Bare
+   winter trees have no leaves and never sway. Phase is
+   integrated over time so wind changes never jump.
    WX.wind is real mph from Open-Meteo. */
 let swayPhase=0,swayLast=performance.now();
+const SWAY_PTS=[[10,0.6,0.55],[13,1.2,0.75],[18,2.2,1.0],
+ [24,3.6,1.3],[31,5.4,1.65],[38,7.0,1.9],[46,7.0,1.9]];
+function swayAmpSpeed(w){if(w<10)return[0,0];
+ for(let i=1;i<SWAY_PTS.length;i++){const[a,aa,as]=SWAY_PTS[i-1],
+  [b,ba,bs]=SWAY_PTS[i];if(w<=b){const f=(w-a)/(b-a);
+  return[aa+(ba-aa)*f,as+(bs-as)*f];}}
+ return[7.0,1.9];}
 function gbaSway(x,amp=1){const w=WX.wind||0,t=performance.now();
  if(w<10){swayLast=t;return 0;}
- const over=w-10,dt=Math.min(100,t-swayLast);swayLast=t;
- swayPhase+=dt/620*(0.65+Math.min(1.35,over*0.055));
- return Math.sin(swayPhase+x*0.045)
-  *Math.min(7.5,1+over*0.30)*amp;}
+ const[base,speed]=swayAmpSpeed(w),
+  dt=Math.min(100,t-swayLast);swayLast=t;
+ swayPhase+=dt/620*speed;
+ return Math.sin(swayPhase+x*0.045)*base*amp;}
 function gbaAsset(name,cx,baseY,w,sway=0){const im=IMG[name];if(!im)return false;
- const h=w*im.naturalHeight/im.naturalWidth,sw=sway?gbaSway(cx,sway):0;
- ctx.save();ctx.translate(cx+sw,baseY);if(sway)ctx.rotate(sw*0.004);
- ctx.imageSmoothingEnabled=true;ctx.drawImage(im,-w/2,-h,w,h);ctx.restore();return true;}
+ const h=w*im.naturalHeight/im.naturalWidth;
+ ctx.imageSmoothingEnabled=true;
+ const bare=/tree-winter/.test(name),
+  foliaged=/tree|pine|bush/.test(name)&&!bare;
+ if(!sway||bare){ctx.drawImage(im,cx-w/2,baseY-h,w,h);return true;}
+ const sw=gbaSway(cx,sway);
+ if(!sw){ctx.drawImage(im,cx-w/2,baseY-h,w,h);return true;}
+ if(!foliaged){ctx.save();ctx.translate(cx+sw,baseY);
+  ctx.rotate(sw*0.004);ctx.drawImage(im,-w/2,-h,w,h);
+  ctx.restore();return true;}
+ /* sliced canopy sway: trunk/base zone drawn static,
+    horizontal offset ramps in through the canopy and is
+    largest at the top; no rotation, bark never shifts */
+ const bush=/bush/.test(name),still=bush?0.12:0.32,
+  full=bush?0.45:0.62,strips=28,sh=h/strips,
+  srcSh=im.naturalHeight/strips;
+ for(let i=0;i<strips;i++){const t=(i+0.5)/strips; // 0 base, 1 top
+  let f=t<=still?0:t>=full?1:(t-still)/(full-still);
+  f=f*f*(3-2*f); // smoothstep ramp
+  if(t>full)f*=1+0.35*(t-full)/(1-full); // more at the top
+  const dy=baseY-(i+1)*sh;
+  ctx.drawImage(im,0,im.naturalHeight-(i+1)*srcSh,
+   im.naturalWidth,srcSh+1,cx-w/2+sw*f,dy,w,sh+1);}
+ return true;}
 function gbaPattern(name,x,y,w,h,scale=0.5){const im=IMG[name];if(!im)return false;
  ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();
  const tw=256*scale,th=256*scale;
