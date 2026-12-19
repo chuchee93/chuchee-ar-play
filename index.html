@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.97";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.98";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -197,7 +197,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.97";
+const W=420,H=760,VERSION="1.36.98";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -3406,7 +3406,7 @@ async function fetchWeather(){try{
  WX={temp:Math.round(j.current.temperature_2m),code:c,label:l,icon:i,
      precip:j.current.precipitation||0,snowfallNow:j.current.snowfall||0,wind:Math.round((j.current.wind_speed_10m||0)*0.621),gust:Math.round((j.current.wind_gusts_10m||0)*0.621),currentKnown:true,hourly};
  try{snowCoverTick();}catch(e){}try{rainWaterTick();}catch(e){}return true;}catch(e){WX._err=e;return false;}}
-/* adaptive refresh scheduled below, after alerts (nick Dec 19) */
+/* refresh cadence scheduled below, after alerts (nick Dec 19) */
 function wxNow(){ // forecast entry for the current Eastern hour
  if(!WX.hourly?.length)return null;
  const p=etParts(),key=p.year+"-"+String(p.month).padStart(2,"0")+"-"+String(p.day).padStart(2,"0")+"T"+String(p.hour%24).padStart(2,"0")+":00";
@@ -3519,7 +3519,7 @@ async function fetchAlerts(){
   if(WXALERT.hurrExpires&&now()>WXALERT.hurrExpires)WXALERT.hurricane=null;
   if(WXALERT.severeExpires&&now()>WXALERT.severeExpires)WXALERT.severe=false;
   return false; }}
-/* adaptive refresh scheduled below (nick Dec 19) */
+/* refresh cadence scheduled below (nick Dec 19) */
 const tornadoState=()=>WXALERT.expires&&now()>WXALERT.expires?null:WXALERT.tornado;
 /* Hurricane sky state (nick Dec 19): real NWS hurricane/tropical
    alerts, or observed sustained hurricane wind (>=74 mph). Tropical
@@ -3543,44 +3543,36 @@ function windNowMph(){
  const t=performance.now()/1000;
  const pulse=Math.pow(0.5+0.5*Math.sin(t*0.55+Math.sin(t*0.23)*2.1),3);
  return sus+(gust-sus)*pulse;}
-/* ---------- adaptive weather refresh (nick Dec 19) ----------
-   Frequent updates only for dangerous UNPREDICTABLE events:
-   thunderstorms with high winds, possible tornadoes. Hurricanes
-   are predictable, so refresh stays normal (15min) for them —
-   unless a tornado/severe alert fires inside one.
-   normal weather 15min / alerts 5min; watch 5min / 5min;
-   tornado warning or severe storm weather 2min / alerts 1min.
-   No hammering: jitter, hidden tab slows to normal, failures back
-   off exponentially (cap 15min), 429 honours Retry-After. */
-function wxTier(){
- if(tornadoState()==="warning"||severeStormNow()||isHailing())
-   return"danger";
- if(tornadoState()==="watch")return"watch";
- if(isHurricane())return"normal"; // predictable: stay at 15min
- if(isStorm()||(WX.gust||0)>=40||(WX.wind||0)>=35)return"watch";
- return"normal";}
-const WX_DELAY={weather:{normal:15*60e3,watch:5*60e3,danger:2*60e3},
-                alerts:{normal:5*60e3,watch:5*60e3,danger:60e3}};
-const _wxFail={weather:0,alerts:0},_wxTimer={};
-function scheduleWx(kind){
+/* ---------- weather refresh cadence (nick Dec 19) ----------
+   Update as often as each service itself updates, never faster,
+   so we never get rate-limited: Open-Meteo current conditions
+   refresh about every 15min, so weather polls every 15min and
+   never sooner (no danger acceleration — asking faster only
+   returns the same numbers). NWS alerts are real-time, so alerts
+   poll every 1 minute always, and a new watch/warning hits the
+   game within a minute. Failures back off exponentially (cap
+   15min); a 429 honours Retry-After. Returning to the tab
+   refreshes only what is actually due. */
+const WX_DELAY={weather:15*60e3,alerts:60e3};
+const _wxFail={weather:0,alerts:0},_wxTimer={},_wxLast={weather:0,alerts:0};
+function scheduleWx(kind,delay){
  clearTimeout(_wxTimer[kind]);
- let d=WX_DELAY[kind][wxTier()];
- if(document.hidden)d=Math.max(d,WX_DELAY[kind].normal);
- if(_wxFail[kind])d=Math.min(15*60e3,d*Math.pow(2,_wxFail[kind]));
- d*=0.9+Math.random()*0.2; // jitter, no synchronised hammering
+ let d=delay!=null?delay:WX_DELAY[kind];
+ if(_wxFail[kind])d=Math.min(15*60e3,Math.max(d,WX_DELAY[kind]*Math.pow(2,_wxFail[kind])));
  _wxTimer[kind]=setTimeout(()=>runWx(kind),d);}
 async function runWx(kind){
+ _wxLast[kind]=Date.now();
  const ok=kind==="weather"?await fetchWeather():await fetchAlerts();
  const err=kind==="weather"?WX._err:WXALERT._err;
  if(ok)_wxFail[kind]=0;else _wxFail[kind]=Math.min(4,_wxFail[kind]+1);
- scheduleWx(kind);
  if(!ok&&err&&err.status===429&&err.retryAfter){
-   clearTimeout(_wxTimer[kind]);
-   _wxTimer[kind]=setTimeout(()=>runWx(kind),
-     Math.min(15*60e3,Math.max(30e3,err.retryAfter*1000)));}}
+   scheduleWx(kind,Math.min(15*60e3,Math.max(30e3,err.retryAfter*1000)));return;}
+ scheduleWx(kind);}
 runWx("weather");runWx("alerts");
 document.addEventListener("visibilitychange",()=>{
- if(!document.hidden){runWx("weather");runWx("alerts");}});
+ if(document.hidden)return;
+ for(const kind of["weather","alerts"])
+   if(Date.now()-_wxLast[kind]>=WX_DELAY[kind])runWx(kind);});
 const isHailing=()=>WX.code===96||WX.code===99||(WXALERT.hail&&(!WXALERT.expires||now()<WXALERT.expires));
 
 /* ---------- storm behavior (nick, Dec 14) ----------
