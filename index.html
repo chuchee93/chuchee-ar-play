@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.66";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.67";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.66";
+const W=420,H=760,VERSION="1.36.67";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -6274,8 +6274,8 @@ const WORLD_GRAPH={
  garden:["living","park"],
  town:["living","shop","friend-mochi","friend-clover","friend-pip","friend-bramble","easttown","route1"],
  easttown:["town","bank","friend-penny","libraryrow"],bank:["easttown"],
- libraryrow:["easttown","library","friend-juniper","route2"],library:["libraryrow"],route1:["town","greenhouse"],route2:["libraryrow","greenhaven"],greenhaven:["route2","gh-inn","gh-shop","gh-market","gh-depot"],"gh-inn":["greenhaven"],"gh-shop":["greenhaven"],"gh-market":["greenhaven"],"gh-depot":["greenhaven"],greenhouse:["route1"],
- park:["garden","southpark"],southpark:["park","comkitchen"],comkitchen:["southpark"],shop:["town"],
+ libraryrow:["easttown","library","friend-juniper","route2"],library:["libraryrow"],route1:["town","greenhouse","park"],route2:["libraryrow","greenhaven"],greenhaven:["route2","gh-inn","gh-shop","gh-market","gh-depot"],"gh-inn":["greenhaven"],"gh-shop":["greenhaven"],"gh-market":["greenhaven"],"gh-depot":["greenhaven"],greenhouse:["route1"],
+ park:["garden","southpark","route1"],southpark:["park","comkitchen"],comkitchen:["southpark"],shop:["town"],
  "friend-mochi":["town"],"friend-clover":["town"],
  "friend-pip":["town"],"friend-bramble":["town"],"friend-penny":["easttown"],
  "friend-juniper":["libraryrow"]};
@@ -6288,17 +6288,17 @@ const DOOR_POINTS={
  kitchen:{living:[64,716],garden:[356,716]},
  bedroom:{living:[210,716]},bathroom:{living:[210,716]},
  garden:{living:[210,216],kitchen:[140,716],town:[250,716],park:[392,620]}, // living exit at north end of central path (Chu house is north of Gardens, nick Dec 19)
- park:{town:[64,716],garden:[28,640],southpark:[210,716]},
+ park:{town:[64,716],garden:[28,640],southpark:[210,716],route1:[210,364]},
  southpark:{park:[28,620],comkitchen:[210,476]},
  comkitchen:{southpark:[210,716]},
  town:{living:[210,716],garden:[64,716],park:[356,716],
    shop:TOWN_BUILDINGS.shop.door,"friend-mochi":TOWN_BUILDINGS["friend-mochi"].door,
    "friend-clover":TOWN_BUILDINGS["friend-clover"].door,
    "friend-pip":TOWN_BUILDINGS["friend-pip"].door,
-   "friend-bramble":TOWN_BUILDINGS["friend-bramble"].door,easttown:[368,492],route1:[356,716]},
+   "friend-bramble":TOWN_BUILDINGS["friend-bramble"].door,easttown:[368,492],route1:[210,716]},
  easttown:{town:[56,492],bank:[210,370],"friend-penny":[99,528],libraryrow:[364,492]},
  bank:{easttown:[210,716]},
- libraryrow:{easttown:[56,492],library:[210,370],"friend-juniper":[99,528],route2:[356,716]},route1:{town:[56,320],greenhouse:[210,396]},route2:{libraryrow:[210,300],greenhaven:[210,716]},greenhaven:{route2:[210,320],"gh-market":[86,392],"gh-inn":[334,392],"gh-depot":[150,700],"gh-shop":[344,706]},"gh-inn":{greenhaven:[210,716]},"gh-shop":{greenhaven:[210,716]},"gh-market":{greenhaven:[210,716]},"gh-depot":{greenhaven:[210,716]},greenhouse:{route1:[210,716]},
+ libraryrow:{easttown:[56,492],library:[210,370],"friend-juniper":[99,528],route2:[356,716]},route1:{town:[28,438],greenhouse:[210,396],park:[210,732]},route2:{libraryrow:[210,300],greenhaven:[210,716]},greenhaven:{route2:[210,320],"gh-market":[86,392],"gh-inn":[334,392],"gh-depot":[150,700],"gh-shop":[344,706]},"gh-inn":{greenhaven:[210,716]},"gh-shop":{greenhaven:[210,716]},"gh-market":{greenhaven:[210,716]},"gh-depot":{greenhaven:[210,716]},greenhouse:{route1:[210,716]},
  library:{libraryrow:[210,716]},
  shop:{town:[210,716]}};
 for(const n of NPCS){
@@ -6340,7 +6340,9 @@ const EXIT_ARROWS={
  "southpark:park":[[4,600,56,40],"left"],
  "easttown:town":[[4,424,56,40],"left"],"easttown:libraryrow":[[360,424,56,40],"right"],
  "libraryrow:easttown":[[4,424,56,40],"left"],"libraryrow:route2":[[340,712,56,40],"down"],
- "route1:town":[[182,196,56,40],"up"],
+ "route1:town":[[4,418,56,40],"left"], // west end of horizontal road, off greenhouse roof (nick Dec 19)
+ "route1:park":[[182,712,56,40],"down"], // south over bridge to Park+Pond, map road (nick Dec 19)
+ "park:route1":[[182,344,56,40],"up"], // north end of park path back to Route 1
  "route2:libraryrow":[[182,196,56,40],"up"],"route2:greenhaven":[[182,712,56,40],"down"],
  "greenhaven:route2":[[182,196,56,40],"up"],
  "living:bathroom":[[4,450,56,40],"left"],"living:bedroom":[[360,450,56,40],"right"],
@@ -6391,7 +6393,7 @@ function doorDefaultRect(room,next){
   return null;}
  if(room==="southpark"&&next==="comkitchen")return[187,362,46,78];
  if(room==="route1"&&next==="greenhouse")return[187,300,46,86]; // baked door, centered on path
- if(room==="route1"&&next==="town")return[28,296,64,32]; // north back to Town
+ if(room==="route1"&&next==="town")return[4,418,56,40]; // west back to Town
  if(room==="route2"&&next==="libraryrow")return[160,276,100,32]; // north end of dirt road
  if(room==="greenhaven"&&next==="route2")return[160,296,100,32]; // north back via Route 2
  if(room==="greenhaven"&&next==="gh-market")return[63,298,46,76]; // baked market door
@@ -6446,7 +6448,7 @@ const isBuildingDoor=(room,next)=>BUILDING_DOORS.has(room+":"+next);
 function exitDir(room,next){
  const key=room+":"+next;
  if(EXIT_ARROWS[key])return EXIT_ARROWS[key][1];
- if(key==="route1:town"||key==="route2:libraryrow"||key==="greenhaven:route2")return"up";
+ if(key==="route2:libraryrow"||key==="greenhaven:route2")return"up";
  if(key==="town:route1"||key==="libraryrow:route2"||key==="route2:greenhaven")return"down";
  const pt=DOOR_POINTS[room]?.[next];if(!pt)return"down";
  const[dx,dy]=pt;
