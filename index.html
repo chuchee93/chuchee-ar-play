@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.65";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.66";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.65";
+const W=420,H=760,VERSION="1.36.66";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -1613,7 +1613,7 @@ function drawGreenhouse(){
 /* ---------- drawing: south park path + community kitchen ---------- */
 function drawSouthPark(){
  drawSky("southpark");gbaGround([[178,430,64,330],[0,600,W,58]]);
- depthObj(444,()=>gbaBuilding("gba-comkitchen",210,448,318,null,1));
+ depthObj(468,()=>gbaBuilding("gba-comkitchen",223,472,318,null,1)); // shifted east: door centre aligns with central path centre x210 (nick Dec 19)
  if(!furnGone("southpark","tree-1")){const[a,b]=fp("southpark","tree-1",52,330);tree(a,b,1.0);}
  if(!furnGone("southpark","tree-2")){const[a,b]=fp("southpark","tree-2",368,330);tree(a,b,1.0);}
  /* small foreground trees deleted (nick Dec 19 X marks) */
@@ -1621,14 +1621,14 @@ function drawSouthPark(){
  // smaller hive in the middle-bottom half of each canopy
  depthObj(392,()=>beehive(64,352,FORAGE_NODES.find(n=>n.id==="park-hive1")));
  depthObj(392,()=>beehive(356,352,FORAGE_NODES.find(n=>n.id==="park-hive2")));
- if(!furnGone("southpark","flower-bed-1")){const[a,b]=fp("southpark","flower-bed-1",70,470);flowerBed(a,b,90,"southpark","flower-bed-1");}
- if(!furnGone("southpark","flower-bed-2")){const[a,b]=fp("southpark","flower-bed-2",260,470);flowerBed(a,b,90,"southpark","flower-bed-2");}
+ if(!furnGone("southpark","flower-bed-1")){const[a,b]=fp("southpark","flower-bed-1",83,494);flowerBed(a,b,90,"southpark","flower-bed-1");}
+ if(!furnGone("southpark","flower-bed-2")){const[a,b]=fp("southpark","flower-bed-2",273,494);flowerBed(a,b,90,"southpark","flower-bed-2");}
  // the Community Kitchen building, set back on its plot off the path
- depthObj(450,()=>{const cx=210;
+ depthObj(474,()=>{const cx=210;
   // no in-world text labels (nick Dec 17)
   const open=doorIsOpen("southpark","comkitchen")||doorIsOpen("comkitchen","southpark");
   // old flat door overlay deleted (nick Dec 17): detailed baked door shows
-  if(open){ctx.font="16px serif";ctx.fillText("✨",cx,354);}});
+  if(open){ctx.font="16px serif";ctx.fillText("✨",cx,378);}});
  if(!furnGone("southpark","bench-1")){const[a,b]=fp("southpark","bench-1",96,620);gbaBench(a,b);}
  if(!furnGone("southpark","bench-2")){const[a,b]=fp("southpark","bench-2",324,620);gbaBench(a,b);}
  ctx.font="26px serif";ctx.fillText("🧺",150,660);ctx.fillText("🌻",280,668);}
@@ -4835,7 +4835,7 @@ const ROOMS={
    spots:{tub:[115,395],toilet:[345,410],sink:[345,565]}},
  bedroom:{indoor:true,colliders:[[40,300,190,110,"bed"],[320,280,70,90,"dresser"],[333,540,32,52,"floor lamp"],[246,458,32,24,"slippers"]],
    spots:{bed:[135,440],lamp:[300,600]}},
- garden:{indoor:false,colliders:[[0,672,56,32,"bush"],[364,672,56,32,"bush"],[40,252,10,38,"tree trunk"],[370,250,12,48,"tree trunk"],[4,300,164,14,"fence"],[252,300,164,14,"fence"],[110,352,36,44,"scarecrow"],[304,586,28,84,"garden lantern"],[84,700,36,16,"flower bed"],[160,700,70,16,"flower bed"],[270,700,66,16,"flower bed"]],spots:{gate:[210,680]}},
+ garden:{indoor:false,colliders:[[0,672,56,32,"bush"],[364,672,56,32,"bush"],[40,252,10,38,"tree trunk"],[370,250,12,48,"tree trunk"],[0,300,178,14,"fence"],[242,300,178,14,"fence"],[110,352,36,44,"scarecrow"],[304,586,28,84,"garden lantern"],[84,700,36,16,"flower bed"],[160,700,70,16,"flower bed"],[270,700,66,16,"flower bed"]],spots:{gate:[210,680]}},
  town:{indoor:false,colliders:[[2,195,128,150,"shop"],[146,195,128,150,"mochi house"],[290,195,128,150,"clover house"],[8,532,128,150,"pip house"],[284,532,128,150,"bramble house"],
    [26,384,10,20,"lamp-1"],[384,384,10,20,"lamp-2"],[26,488,10,20,"lamp-3"],[384,488,10,20,"lamp-4"],
    [128,330,20,40,"bush"],[272,330,20,40,"bush"],[148,626,84,40,"craft stall"] /* counter body only: slip spaces either side stay passable lanes (you, Dec 13) */,[133,662,104,34,"bench"],[21,660,30,40,"mailbox"],
@@ -4898,8 +4898,8 @@ const ROOMS={
  "friend-bramble":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"shop counter"],[18,536,80,104,"bookshelf"],[245,382,120,82,"TV console"]],spots:{couch:[120,388],counter:[322,420]}},
  "friend-penny":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"ledger desk"],[18,536,80,104,"bookshelf"],[245,382,120,82,"TV console"]],spots:{couch:[120,388],counter:[322,420]}},
  "friend-juniper":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"library desk"],[18,536,80,104,"bookshelf"],[245,382,120,82,"TV console"]],spots:{couch:[120,388],counter:[322,420]}},
- southpark:{indoor:false,colliders:[[70,250,280,190,"community kitchen"],[40,300,24,40,"tree-1"],[356,300,24,40,"tree-2"],[70,440,90,18,"flower-bed-1"],[260,440,90,18,"flower-bed-2"],[52,596,88,30,"bench-1"],[280,596,88,30,"bench-2"],[26,488,10,20,"lamp-1"],[384,488,10,20,"lamp-2"]],
-   spots:{door:[210,470],grass:[210,600]}},
+ southpark:{indoor:false,colliders:[[83,274,280,190,"community kitchen"],[40,300,24,40,"tree-1"],[356,300,24,40,"tree-2"],[83,464,90,18,"flower-bed-1"],[273,464,90,18,"flower-bed-2"],[52,596,88,30,"bench-1"],[280,596,88,30,"bench-2"],[26,488,10,20,"lamp-1"],[384,488,10,20,"lamp-2"]],
+   spots:{door:[210,494],grass:[210,600]}},
  comkitchen:{indoor:true,colliders:[[20,240,90,150,"fridge"],[140,288,150,72,"stove counter"],[70,470,280,64,"table"],[316,250,74,110,"shelf"]],
    spots:{fridge:[132,420],oven:[215,420],table:[210,578]}},
  greenhouse:{indoor:true,colliders:[[16,250,96,110,"seed shelf"],[308,250,96,110,"potting bench"],[16,620,84,54,"compost bin"],[320,620,84,54,"watering cans"]],
@@ -5185,7 +5185,7 @@ const OUT_PIECES={
  southpark:{"bench-1":[52,596,88,30],"bench-2":[280,596,88,30],
   "lamp-1":[26,488,10,20],"lamp-2":[384,488,10,20],
   "tree-1":[40,300,24,40],"tree-2":[356,300,24,40],
-  "flower-bed-1":[70,440,90,18],"flower-bed-2":[260,440,90,18]},
+  "flower-bed-1":[83,464,90,18],"flower-bed-2":[273,464,90,18]},
  route1:{"bench-1":[52,640,88,30],"bench-2":[280,640,88,30],
   "lamp-1":[26,488,10,20],"lamp-2":[384,488,10,20],
   "tree-1":[40,300,24,40],"tree-2":[356,300,24,40]},
@@ -6287,9 +6287,9 @@ const DOOR_POINTS={
  living:{town:[210,716],garden:[64,716],kitchen:[356,716],bedroom:[392,470],bathroom:[28,470]},
  kitchen:{living:[64,716],garden:[356,716]},
  bedroom:{living:[210,716]},bathroom:{living:[210,716]},
- garden:{living:[210,716],kitchen:[140,716],town:[250,716],park:[392,620]},
+ garden:{living:[210,216],kitchen:[140,716],town:[250,716],park:[392,620]}, // living exit at north end of central path (Chu house is north of Gardens, nick Dec 19)
  park:{town:[64,716],garden:[28,640],southpark:[210,716]},
- southpark:{park:[28,620],comkitchen:[210,452]},
+ southpark:{park:[28,620],comkitchen:[210,476]},
  comkitchen:{southpark:[210,716]},
  town:{living:[210,716],garden:[64,716],park:[356,716],
    shop:TOWN_BUILDINGS.shop.door,"friend-mochi":TOWN_BUILDINGS["friend-mochi"].door,
@@ -6305,7 +6305,7 @@ for(const n of NPCS){
  DOOR_POINTS[n.home]={[homeOutside(n.id)]:[210,716],
    [friendSub(n.id,"kitchen")]:[64,716],[friendSub(n.id,"bath")]:[356,716],
    [friendSub(n.id,"bed")]:[28,470],[friendSub(n.id,"grow")]:[392,470]};
- for(const k of FRIEND_SUBS)DOOR_POINTS[friendSub(n.id,k)]={[n.home]:[210,716]};}
+ for(const k of FRIEND_SUBS)DOOR_POINTS[friendSub(n.id,k)]={[n.home]:k==="grow"?[210,300]:[210,716]};} // backyard exit at house back door, top/north (nick Dec 19)
 const DOOR_LABELS={living:"🏠 Home",kitchen:"🍳 Kitchen",bedroom:"🛏️ Bedroom",
  bathroom:"🛁 Bathroom",garden:"🌻 Garden",town:"🏘️ Town",park:"🌳 Park",shop:"🐾 Paw Shop",easttown:"🏦 Bank Row",bank:"🏦 Paw Bank",libraryrow:"📚 Library Row",library:"📚 Paw Library",southpark:"🌳 South Park ↓",comkitchen:"🍲 Community Kitchen",greenhouse:"🌱 Community Greenhouse",route1:"🌲 Route 1",route2:"🌾 Route 2",greenhaven:"🏙️ Greenhaven","gh-inn":"🛎️ Greenhaven Inn","gh-shop":"🦝 City Shop","gh-market":"🦔 Market Hall","gh-depot":"🚚 Depot"};
 /* Slim labelled door pills (nick, Dec 13): the old generic overlay drew
@@ -6347,7 +6347,7 @@ const EXIT_ARROWS={
  "living:garden":[[36,712,56,40],"down"],"living:town":[[182,712,56,40],"down"],
  "living:kitchen":[[328,712,56,40],"down"],
  "kitchen:living":[[36,712,56,40],"down"],"kitchen:garden":[[328,712,56,40],"down"],
- "garden:living":[[182,712,56,40],"down"]}; // ONE south arrow centred on path (nick Dec 19)
+ "garden:living":[[182,196,56,40],"up"]}; // north arrow at top of central path to Chu house; bottom down arrow deleted (nick Dec 19)
 /* Friend houses share Chu's pattern: bed left, backyard right,
    kitchen / town / bath along the bottom. */
 for(const n of NPCS){
@@ -6355,7 +6355,8 @@ for(const n of NPCS){
  EXIT_ARROWS[n.home+":"+friendSub(n.id,"grow")]=[[360,450,56,40],"right"];
  EXIT_ARROWS[n.home+":"+friendSub(n.id,"kitchen")]=[[36,712,56,40],"down"];
  EXIT_ARROWS[n.home+":"+friendSub(n.id,"bath")]=[[328,712,56,40],"down"];
- EXIT_ARROWS[n.home+":"+homeOutside(n.id)]=[[182,712,56,40],"down"];}
+ EXIT_ARROWS[n.home+":"+homeOutside(n.id)]=[[182,712,56,40],"down"];
+ EXIT_ARROWS[friendSub(n.id,"grow")+":"+n.home]=[[182,260,56,40],"up"];} // backyard -> house: up at back door (nick Dec 19)
 /* Town south arrows to Garden/Park deleted (nick Dec 19): camera
    reaches them via Chu's house/Garden/Park chain; WORLD_GRAPH and
    villager routing are unchanged, only these two arrows go. */
@@ -10296,7 +10297,7 @@ function drawRoom(){
    // hive home: garden tree 1, smaller, middle-bottom of canopy
    if(!furnGone(r,"garden tree 1")){const[hox,hoy]=furnOff(r,"garden tree 1");
      depthObj(366+hoy,()=>beehive(370+hox,320+hoy,FORAGE_NODES.find(n=>n.id==="garden-hive")));}
-   for(const fx of[34,110,262,338,398])depthObj(318,()=>gbaAsset("gba-fence",fx,324,76)); // centre fence segment deleted: gate gap on path
+   for(const fx of[-12,64,140,280,356,432])depthObj(318,()=>gbaAsset("gba-fence",fx,324,76)); // fence runs flush to path edges x178/x242: X'd east segment deleted, gate opening = path width (nick Dec 19)
    flowerBedPiece("garden","flower bed 1",84,700,36);flowerBedPiece("garden","flower bed 2",160,700,70);flowerBedPiece("garden","flower bed 3",270,700,66);
    // scarecrow renders IN FRONT of the top-row crops behind it
    // (nick Dec 15): depth 414 sits just south of the top plot row's
@@ -18033,7 +18034,7 @@ const TAPZONES={
         " · saved "+fmtBankC(bankAcct(w).savings)).join(" · "))},
        {r:[302,470,88,104],info:true,fn:()=>toast("🔐 The vault — everyone's savings sleep here")}],
  shop:[{r:[40,288,340,72],info:true,fn:()=>toast("🐾 Paw Shop ("+bizStatus("shop")+") — Bramble runs the counter; Chu does her own shopping 🛒")}],
- southpark:[{r:[62,226,296,220],info:true,fn:()=>browseRoom("comkitchen")}],
+ southpark:[{r:[75,250,296,220],info:true,fn:()=>browseRoom("comkitchen")}],
  route1:[{r:[70,141,280,245],info:true,fn:()=>browseRoom("greenhouse")}],
  greenhouse:[{r:[16,250,96,110],info:true,fn:()=>toast("🌱 Seed bank — "+(Object.values(cgState().seedBank).reduce((t,n)=>t+n,0)||0)+" saved seeds for replanting")},
        {r:[308,250,96,110],info:true,fn:()=>toast("🪴 Potting bench — shared plots grow year-round, any season")},
