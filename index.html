@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.84";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.85";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -197,7 +197,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.84";
+const W=420,H=760,VERSION="1.36.85";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -915,6 +915,138 @@ function woodTick(){
    &&(craftState(id).mat.wood||0)<2&&!(craftJob&&craftJob.who===id));
  if(free.length&&ripeWoodNode())startWoodTrip(pick(free),3);}
 
+/* Shared campfire (nick Dec 19): wood's purpose beyond crafting.
+   ONE villager decides to build a little campfire on open ground
+   outdoors — anywhere they want, validated clear of furniture,
+   trees, buildings and paths so nothing overlaps or blocks — for
+   everyone to gather around and warm up. Consumes real wood stock
+   (3 logs, chopping in Northwood first if needed), burns 5 hours
+   total, a tossed log adds ~100min. Temporary: when it burns out
+   it disappears completely — no ash pile, no permanent object,
+   gone by morning if it dies while they sleep. Cold villagers
+   seek it; cocoa/marshmallow coziness, dialogue and memories. */
+const CAMPFIRE_SPOTS=[ // open grass, off paths, clear of objects
+ ["northwood",302,530],["northwood",118,430],["northwood",302,430],
+ ["route3",110,600],["route3",312,600],["route3",110,470],
+ ["lakeside",105,685],["lakeside",318,685],
+ ["southpark",210,685]];
+function campfireSpotClear(room,x,y){
+ const cols=(ROOMS[room]&&ROOMS[room].colliders)||[];
+ if(x<62||x>358||y<320||y>712)return false;
+ for(const c of cols){const dx=Math.max(c[0]-x,0,x-(c[0]+c[2])),
+   dy=Math.max(c[1]-y,0,y-(c[1]+c[3]));
+  if(Math.hypot(dx,dy)<48)return false;} // not too close to anything
+ for(let i=0;i<6;i++){const a=i/6*Math.PI*2,rx=x+Math.cos(a)*72,ry=y+Math.sin(a)*44+16;
+  for(const c of cols)if(rx>c[0]-8&&rx<c[0]+c[2]+8&&ry>c[1]-8&&ry<c[1]+c[3]+8)
+   return false;} // gather ring clear too
+ return true;}
+function pickCampfireSpot(){
+ const ok=CAMPFIRE_SPOTS.filter(([r,x,y])=>campfireSpotClear(r,x,y));
+ if(!ok.length)return null;const[r,x,y]=pick(ok);return{room:r,x,y};}
+const campfireLit=()=>!!(S.campfire&&now()<S.campfire.until);
+function nearCampfire(a){return !!(a&&campfireLit()&&a.room===S.campfire.room
+ &&Math.hypot(a.x-S.campfire.x,a.y-S.campfire.y)<135);}
+function campfireRingSpot(id){
+ const cf=S.campfire,i=Math.max(0,ALL_IDS.indexOf(id));
+ const a=(i/ALL_IDS.length)*Math.PI*2+0.5;
+ return[clamp(cf.x+Math.cos(a)*72,36,384),clamp(cf.y+Math.sin(a)*44+22,300,726)];}
+const CAMPFIRE_LINES=["So cozy… 🔥","Marshmallow time! 🍡","Cocoa by the fire ☕🔥",
+ "The crackle is my favorite sound ✨","Warm toes, happy heart 💙",
+ "Best seat in Pawhaven 🔥","Who wants a toasted marshmallow? 🍡"];
+let campfireNextAt=now()+rnd(6,14)*60e3,campfireChatAt=0;
+function startCampfireBuild(id){
+ const spot=pickCampfireSpot();if(!spot)return false;
+ const a=actorOf(id);if(!a)return false;
+ const go=()=>{craftReserve(id,20);
+  craftGo(id,spot.room,[spot.x,spot.y+58],"building a campfire");
+  a.campfireBuild={room:spot.room,x:spot.x,y:spot.y,startedAt:now()};
+  charSay(id,"Campfire idea! Gathering everyone 🔥🪵",3.6);};
+ if((craftState(id).mat.wood||0)>=3){go();return true;}
+ // real wood first: chop in Northwood, then build with it
+ return startWoodTrip(id,3,got=>{
+  if((craftState(id).mat.wood||0)>=3&&!campfireLit())go();
+  else charSay(id,"Not quite enough wood for a fire… 🪵",3.4);});}
+function campfireTick(dt){
+ // builder arrived -> consume wood, light it, invite everyone
+ for(const id of ALL_IDS){const a=actorOf(id);if(!a||!a.campfireBuild)continue;
+  const b=a.campfireBuild;
+  if(now()-b.startedAt>25*60e3){a.campfireBuild=null;continue;}
+  if(a.travel||(a.path&&a.path.length)||a.room!==b.room)continue;
+  if(Math.hypot(a.x-b.x,a.y-(b.y+58))>70)continue;
+  a.campfireBuild=null;
+  const c=craftState(id);
+  if(campfireLit()||(c.mat.wood||0)<3)continue;
+  c.mat.wood-=3; // real stock burned
+  S.campfire={room:b.room,x:b.x,y:b.y,builder:id,
+   litAt:now(),until:now()+5*3600e3}; // 5 hours total (nick)
+  save();
+  a.face="back";a.coffeeUntil=now()+15*60e3;
+  charSay(id,"Campfire's lit! Come warm up, everyone! 🔥",4);
+  hearts(b.x,b.y-40,6,"🔥",b.room);
+  logAct(id,"campfire",MEM_NAMES[id]+" built a campfire in "+ROOMNAMES[b.room]+" for everyone to gather around 🔥🪵",720);
+  const guests=ALL_IDS.filter(g=>g!==id&&craftFree(g)&&isConscious(g))
+   .sort(()=>Math.random()-0.5).slice(0,3);
+  guests.forEach((g,i)=>{craftReserve(g,16);
+   craftGo(g,b.room,campfireRingSpot(g),"gathering at the campfire");
+   actorOf(g).coffeeUntil=now()+15*60e3;
+   setTimeout(()=>{if(isConscious(g))charSay(g,pick(CAMPFIRE_LINES),3.6);},4000+i*5000);
+   logAct(g,"campfire",MEM_NAMES[g]+" gathered at "+MEM_NAMES[id]+"'s campfire 🔥☕",720);});}
+ if(S.campfire&&now()>=S.campfire.until){
+  // burned out: disappears completely, no ash pile (nick)
+  const cf=S.campfire;S.campfire=null;save();
+  const b=actorOf(cf.builder);
+  if(b&&b.room===cf.room&&isConscious(cf.builder))
+   charSay(cf.builder,"Fire's out — all cozy now 🔥💤",3.4);}
+ if(campfireLit()){
+  // gathered villager tosses a log when it runs low (real stock)
+  const cf=S.campfire;
+  if(cf.until-now()<25*60e3&&Math.random()<dt/240){
+   const feeder=ALL_IDS.find(id=>{const a=actorOf(id);
+    return a&&nearCampfire(a)&&isConscious(id)&&(craftState(id).mat.wood||0)>=1;});
+   if(feeder){craftState(feeder).mat.wood-=1;
+    cf.until+=100*60e3;save();
+    charSay(feeder,"Tossing another log on! 🪵🔥",3.4);
+    logAct(feeder,"campfire",MEM_NAMES[feeder]+" tossed a log on the campfire 🪵🔥",720);}}
+  // cozy chatter among whoever is gathered
+  if(now()>campfireChatAt){campfireChatAt=now()+rnd(2.5,5)*60e3;
+   const here=ALL_IDS.filter(id=>nearCampfire(actorOf(id))&&isConscious(id));
+   if(here.length)charSay(pick(here),pick(CAMPFIRE_LINES),3.6);}
+  return;}
+ // decide to build: cold day, waking hours, not raining
+ if(now()<campfireNextAt||isBedtime()||isWindDown())return;
+ campfireNextAt=now()+rnd(12,25)*60e3;
+ const amb=WX.temp!=null?WX.temp:72,h=etParts().hour;
+ if(amb>=52||h<8||h>=21||isRaining()||isStorm())return;
+ if(Math.random()>0.55)return; // occasional, one builder only
+ const cand=ALL_IDS.filter(id=>craftFree(id)&&isConscious(id)
+  &&!actorOf(id).campfireBuild);
+ if(cand.length)startCampfireBuild(pick(cand));}
+function drawCampfire(){
+ const cf=S.campfire;if(!cf||viewRoom!==cf.room||!campfireLit())return;
+ depthObj(cf.y+14,()=>{
+  const t=performance.now()/1000,x=cf.x,y=cf.y;
+  const left=cf.until-now(),fade=clamp(left/(10*60e3),0.35,1);
+  // warm glow pool (stronger at night via lighting overlay contrast)
+  const gl=ctx.createRadialGradient(x,y-14,6,x,y-14,125);
+  gl.addColorStop(0,"rgba(255,170,60,"+(0.36*fade)+")");
+  gl.addColorStop(1,"rgba(255,140,40,0)");
+  ctx.fillStyle=gl;ctx.beginPath();ctx.arc(x,y-14,125,0,7);ctx.fill();
+  // approved design (nick Dec 19): 4 flicker frames extracted from
+  // campfire-design.webp — stone ring, crossed logs, embers, smoke
+  const fr=Math.floor(t*6)%4,im=IMG["gba-campfire-"+fr];
+  const w=118*fade+18,h=w*340/300;
+  if(im)ctx.drawImage(im,x-w/2,y+16-h,w,h);
+  // small extra smoke wisps rising
+  for(let i=0;i<3;i++){const p=((t*0.14+i/3)%1);
+   ctx.fillStyle=`rgba(190,200,215,${0.20*(1-p)*fade})`;
+   ctx.beginPath();ctx.ellipse(x+Math.sin(t*0.9+i*2.2)*7*p,y-72-p*46,5+p*9,(5+p*9)*0.62,0,0,7);ctx.fill();}
+  // rising sparks
+  ctx.fillStyle="#ffcf7a";
+  for(let i=0;i<6;i++){const p=((t*0.35+i/6)%1);
+   ctx.globalAlpha=(1-p)*0.9*fade;
+   ctx.beginPath();ctx.arc(x+Math.sin(t*3+i*2.4)*10*p,y-30-p*52,1.8,0,7);ctx.fill();}
+  ctx.globalAlpha=1;});}
+
 /* Lakeside swimming + weather life (nick Dec 19): hot days only
    (80F+, never frozen/rain/storm), real walked route via Route 3
    to the pier, in-water swim sprites, splash play with a partner,
@@ -993,14 +1125,47 @@ function swimSpriteFor(a,id){
  if(f==="left")return{name:"gba-"+id+"-swim-left"};
  if(f==="right")return{name:"gba-"+id+"-swim-left",flip:true};
  return{name:"gba-"+id+"-swim"};}
+/* Lake colour at a point (nick Dec 19): swimmer waterline/ripples
+   sample the SAME gradient + depth bands drawLakeside paints, so a
+   swimmer blends seamlessly shallow or deep — no baked water box in
+   the sprites (stripped), transparent below the waist. Night works
+   automatically: the lighting overlay darkens lake + swimmer alike. */
+function lakeColorAt(x,y){
+ const stops=[[0,[143,216,236]],[.45,[63,168,201]],[1,[37,111,156]]];
+ const f=clamp((y-262)/336,0,1);let c=stops[2][1];
+ for(let i=0;i<2;i++)if(f<=stops[i+1][0]){const u=(f-stops[i][0])/(stops[i+1][0]-stops[i][0]);
+  c=stops[i][1].map((v,j)=>v+(stops[i+1][1][j]-v)*u);break;}
+ const r=Math.hypot((x-210)/168,(y-430)/158);
+ for(const[lim,rgb,a]of[[.84,[31,110,160],.45],[.62,[23,88,140],.5],[.4,[16,66,112],.55]])
+  if(r<lim)c=c.map((v,j)=>v+(rgb[j]-v)*a);
+ return c;}
+const lakeCSS=(x,y,a)=>{const c=lakeColorAt(x,y);
+ return `rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`;};
 function drawSwimRipples(x,y,splash){
  const t=performance.now()/1000;
+ // depth-matched tint pool under the swimmer, feathered edge
+ const g=ctx.createRadialGradient(x,y+2,4,x,y+2,44);
+ g.addColorStop(0,lakeCSS(x,y,.55));g.addColorStop(1,lakeCSS(x,y,0));
+ ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(x,y+2,44,16,0,0,7);ctx.fill();
  for(let i=0;i<3;i++){const ph=((t/1.6)+i/3)%1;
-  ctx.strokeStyle=`rgba(230,248,255,${.55*(1-ph)})`;ctx.lineWidth=2;
+  ctx.strokeStyle=`rgba(235,250,255,${.5*(1-ph)})`;ctx.lineWidth=2;
   ctx.beginPath();ctx.ellipse(x,y+3,16+ph*30,(16+ph*30)*.36,0,0,7);ctx.stroke();}
  if(splash){ctx.fillStyle="#dff3ff";
   for(let i=0;i<14;i++){const ph=((t*1.4)+i*.13)%1;
    ctx.beginPath();ctx.arc(x+(i-6.5)*5,y-6-Math.sin(ph*Math.PI)*26,2.4,0,7);ctx.fill();}}}
+function drawSwimWaterline(x,y){
+ // over the sprite's waist: lake-coloured submersion fade + foam lip,
+ // sampled at the swimmer's exact depth so it melts into the lake
+ const t=performance.now()/1000,bob=Math.sin(t*2.2+x*.05)*1.6;
+ const g=ctx.createLinearGradient(0,y-9+bob,0,y+7+bob);
+ g.addColorStop(0,lakeCSS(x,y,0));g.addColorStop(.55,lakeCSS(x,y,.72));
+ g.addColorStop(1,lakeCSS(x,y,.96));
+ ctx.fillStyle=g;ctx.beginPath();
+ ctx.ellipse(x,y+1+bob,30,10,0,0,7);ctx.fill();
+ ctx.strokeStyle="rgba(255,252,240,.75)";ctx.lineWidth=1.8;
+ ctx.beginPath();ctx.ellipse(x,y-3+bob,27,8.4,0,Math.PI*.08,Math.PI*.92);ctx.stroke();
+ ctx.strokeStyle="rgba(235,250,255,.4)";ctx.lineWidth=1.4;
+ ctx.beginPath();ctx.ellipse(x,y+4+bob,33,10.5,0,Math.PI*.15,Math.PI*.85);ctx.stroke();}
 
 /* Villager temperature comfort (nick Dec 19): bodyTemp is how
    cold/hot each villager FEELS (target 72F cozy), driven by real
@@ -1060,6 +1225,7 @@ function tempTarget(id){
   if(a.chopping||a.digging)feels+=6;
   if(inShade(a))feels-=6; // tree shade
   if(a.coffeeUntil>now())feels+=4; // hot drink in paws
+  if(nearCampfire(a))feels=Math.max(feels,84); // campfire warmth
  }else{
   return 72; // interiors are temperature-controlled perfect (nick
              // Dec 19): comfort always recovers to comfy indoors
@@ -1075,9 +1241,9 @@ function bodyTempTick(dt){
   if(typeof n.bodyTemp!=="number")n.bodyTemp=72;
   {const a0=actorOf(id),amb=WX.temp!=null?WX.temp:72;
    if(typeof n.coldExposure!=="number")n.coldExposure=0;
-   if(a0&&isConscious(id)&&isOutdoorRoom(a0.room)&&amb<50)
+   if(a0&&isConscious(id)&&isOutdoorRoom(a0.room)&&amb<50&&!nearCampfire(a0))
     n.coldExposure+=dt/60;
-   else if(a0&&!isOutdoorRoom(a0.room)&&n.coldExposure>0){
+   else if(a0&&(!isOutdoorRoom(a0.room)||nearCampfire(a0))&&n.coldExposure>0){
     const tol=coldTolerance(id); // perfect indoors: 10min reset
     n.coldExposure=Math.max(0,n.coldExposure-(dt/60)*((isFinite(tol)?tol:30)/10));}}
   {const a0=actorOf(id),amb=WX.temp!=null?WX.temp:72;
@@ -1130,12 +1296,17 @@ function bodyTempTick(dt){
   &&(bodyTempOf(id)<=63||bodyTempOf(id)>=84));
  if(!cand.length)return;
  const id=pick(cand),a=actorOf(id),t=bodyTempOf(id);
- if(t<=63){ // seek warmth: home fireplace + hot drink
-  craftReserve(id,12);
+ if(t<=63){ // seek warmth: shared campfire if lit, else home
+  craftReserve(id,14);
+  if(campfireLit()){craftGo(id,S.campfire.room,campfireRingSpot(id),"warming up at the campfire");
+   a.coffeeUntil=now()+10*60e3;
+   charSay(id,pick(["Brr… to the campfire! 🔥","Cold paws — campfire time! 🥶🔥"]),3.4);
+   logAct(id,"warm-up",MEM_NAMES[id]+" felt cold ("+Math.round(t)+"°F) and warmed up at the campfire 🔥",720);
+  }else{
   craftGo(id,homeRoomOf(id),[210,470],"warming up by the fireplace");
   a.coffeeUntil=now()+10*60e3;
   charSay(id,pick(["Brr… fireplace and cocoa time 🥶☕","So cold — warming up inside! 🔥","Cold paws! Hot drink, please ☕"]),3.4);
-  logAct(id,"warm-up",MEM_NAMES[id]+" felt cold ("+Math.round(t)+"°F) and went in to warm up 🔥☕",720);
+  logAct(id,"warm-up",MEM_NAMES[id]+" felt cold ("+Math.round(t)+"°F) and went in to warm up 🔥☕",720);}
  }else{ // seek shade + cold drink (swim stays occasional, own scheduler)
   craftReserve(id,10);
   a.shadeUntil=now()+10*60e3;craftGo(id,"park",[210,620],"cooling off in the shade");
@@ -5073,7 +5244,7 @@ let _loadedSprites=0;
    (unchanged sprites keep their cache). */
 const ASSET_BUST={"gba-pond-frozen":"1.36.26","gba-grass":"1.36.25","gba-dirt":"1.36.25","gba-beehive":"1.36.24","gba-beehive-stopped":"1.36.24","gba-tree-spring":"1.36.24","gba-tree-fall":"1.36.24","gba-tree-winter":"1.36.24","gh-tree-pine-spring":"1.36.24","gh-tree-pine-winter":"1.36.24","gba-berrybush-spring":"1.36.24","gba-berrybush-summer":"1.36.24","gba-berrybush-fall":"1.36.24","gba-berrybush-winter":"1.36.24","gba-flowerbush-spring":"1.36.24","gba-flowerbush-fall":"1.36.24","gba-flowerbush-winter":"1.36.24","gba-bench":"1.36.22","int-living-sofa":"1.36.09","int-living-armchair":"1.36.09","gba-house-purple":"1.36.09","gba-bandstand":"1.36.72","int-living-sofa-r":"1.35.74","int-living-sofa-b":"1.35.74","int-living-sofa-l":"1.35.74","int-living-fireplace":"1.35.74","int-living-fireplace-r":"1.35.74","int-living-fireplace-b":"1.35.74","int-living-fireplace-l":"1.35.74","int-living-bookshelf":"1.35.74","int-living-bookshelf-r":"1.35.74","int-living-bookshelf-b":"1.35.74","int-living-bookshelf-l":"1.35.74","int-living-armchair-r":"1.35.74","int-living-armchair-b":"1.35.74","int-living-armchair-l":"1.35.74","int-bath-bathtub":"1.35.74","int-bath-bathtub-r":"1.35.74","int-bath-bathtub-b":"1.35.74","int-bath-bathtub-l":"1.35.74","int-living-coffee-table":"1.35.74","int-living-coffee-table-r":"1.35.74","int-living-coffee-table-b":"1.35.74","int-living-coffee-table-l":"1.35.74","int-kitchen-pantry-hutch":"1.35.74","int-kitchen-pantry-hutch-r":"1.35.74","int-kitchen-pantry-hutch-b":"1.35.74","int-kitchen-pantry-hutch-l":"1.35.74","int-kitchen-chair-front":"1.35.74","int-kitchen-chair-front-r":"1.35.74","int-kitchen-chair-front-b":"1.35.74","int-kitchen-chair-front-l":"1.35.74","int-kitchen-chair-side":"1.35.74","int-kitchen-chair-side-r":"1.35.74","int-kitchen-chair-side-b":"1.35.74","int-kitchen-chair-side-l":"1.35.74","int-bedroom-bed":"1.35.74","int-bedroom-bed-r":"1.35.74","int-bedroom-bed-b":"1.35.74","int-bedroom-bed-l":"1.35.74","int-bedroom-vanity":"1.35.74","int-bedroom-vanity-r":"1.35.74","int-bedroom-vanity-b":"1.35.74","int-bedroom-vanity-l":"1.35.74","int-bedroom-wardrobe":"1.35.74","int-bedroom-wardrobe-r":"1.35.74","int-bedroom-wardrobe-b":"1.35.74","int-bedroom-wardrobe-l":"1.35.74","int-bedroom-bookshelf":"1.35.74","int-bedroom-bookshelf-r":"1.35.74","int-bedroom-bookshelf-b":"1.35.74","int-bedroom-bookshelf-l":"1.35.74","int-living-side-table-teapot":"1.35.74","int-living-side-table-teapot-r":"1.35.74","int-living-side-table-teapot-b":"1.35.74","int-living-side-table-teapot-l":"1.35.74","int-kitchen-sideboard":"1.35.74","int-kitchen-sideboard-r":"1.35.74","int-kitchen-sideboard-b":"1.35.74","int-kitchen-sideboard-l":"1.35.74","int-living-toy-crate":"1.35.74","int-living-toy-crate-r":"1.35.74","int-living-toy-crate-b":"1.35.74","int-living-toy-crate-l":"1.35.74","int-bath-vanity-sink":"1.35.74","int-bath-vanity-sink-r":"1.35.74","int-bath-vanity-sink-b":"1.35.74","int-bath-vanity-sink-l":"1.35.74","int-kitchen-dining-table":"1.35.74","int-kitchen-dining-table-r":"1.35.74","int-kitchen-dining-table-b":"1.35.74","int-kitchen-dining-table-l":"1.35.74","dir-nw":"1.35.14","gh-depot-truck-stop":"1.36.61","truck-north":"1.36.61","truck-south":"1.36.61","truck-west":"1.36.61","truck-east":"1.36.61"}; // restored Dec 18: v1.36.35 deleted this declaration, ReferenceError killed startup ("Taking too long")
 for(const _id of["chu","mochi","clover","pip","bramble","penny","juniper"])for(const _d of["front","back","left","right","se","sw","ne","nw"])for(const _s of["","-w1","-w2"])ASSET_BUST["gba-"+_id+"-"+_d+_s]="1.36.36"; // high-res directional standard (nick Dec 17)
-const assetURL=name=>"assets/"+name+".png"+(/-sleep(-2)?$/.test(name)?"?v=1.36.78":/^greenhaven\//.test(name)?"?v=1.36.61":/^gba-chu-(front|back|left|right|se|sw|ne|nw)(-w[12])?$/.test(name)?"?v=1.36.36":/^gba-chu-/.test(name)?"?v=1.36.41":/^gba-(mochi|clover|pip|bramble|penny|juniper)-/.test(name)?"?v=1.36.45":ASSET_BUST[name]?"?v="+ASSET_BUST[name]:""); // other villagers deep-saturated to their action standard incl. front/directional (nick Dec 18, Juniper screenshots); Chu skipped, keeps her busts
+const assetURL=name=>"assets/"+name+".png"+(/-swim/.test(name)?"?v=1.36.85":/-sleep(-2)?$/.test(name)?"?v=1.36.78":/^greenhaven\//.test(name)?"?v=1.36.61":/^gba-chu-(front|back|left|right|se|sw|ne|nw)(-w[12])?$/.test(name)?"?v=1.36.36":/^gba-chu-/.test(name)?"?v=1.36.41":/^gba-(mochi|clover|pip|bramble|penny|juniper)-/.test(name)?"?v=1.36.45":ASSET_BUST[name]?"?v="+ASSET_BUST[name]:""); // other villagers deep-saturated to their action standard incl. front/directional (nick Dec 18, Juniper screenshots); Chu skipped, keeps her busts
 /* Gold coin (nick Dec 17): the coin emoji renders silver on iOS — every
    coin shown is this gold paw coin instead, DOM and canvas alike. */
 const coinImgHTML=n=>'<img class="coinIco" src="assets/'+coinIconFor(n)+'-coin.png?v=1.36.00" alt="C">';
@@ -5118,7 +5289,7 @@ function loadImg(name,crit){return new Promise(res=>{const i=new Image();let don
  try{i.decoding="async";i.fetchPriority=crit?"high":"low";}catch(e){}
  i.src=assetURL(name);});}
 const EVENT_SPRITES=["flower","easter","firefly","picnic","berry","honey","harvest","halloween","feast","newyear","birthday","market"];
-const SPRITES=["gba-bandstand", // legacy dir/face/walk/npc/chu sprite sets removed from preload Dec 18: only the one-size high-res gba set loads, no old sprite can appear
+const SPRITES=["gba-campfire-0","gba-campfire-1","gba-campfire-2","gba-campfire-3","gba-bandstand", // legacy dir/face/walk/npc/chu sprite sets removed from preload Dec 18: only the one-size high-res gba set loads, no old sprite can appear
  ...ALLPLANTS.flatMap(pl=>[0,1,2,3].map(st=>"crop-"+pl.id+"-"+st)),
  ...ALL_IDS.flatMap(id=>Array.from({length:8},(_,i)=>"gba-"+id+"-cake-"+i)), // high-res cake set (nick Dec 17)
  ...ALL_IDS.flatMap(id=>Array.from({length:6},(_,i)=>"gba-"+id+"-snow-"+i)), // high-res snow set
@@ -10742,6 +10913,7 @@ function drawGhInterior(r){
 function drawRoom(){
  ctx.textAlign="center";ctx.textBaseline="middle";
  const r=viewRoom;
+ drawCampfire();
  if(r==="ar"){ctx.clearRect(0,0,W,H);return;}
  if(r==="living"||isFriendLiving(r)){
    const fid=isFriendRoom(r)?friendIdOf(r):null;
@@ -11868,6 +12040,7 @@ function drawChu(){
  if((chu.pose==="bath"||chu.bathUntil>now())&&(chu.room==="bathroom"||friendSubOf(chu.room)==="bath")){drawTubFront(chu.room,chu.x,chu.y);
    ctx.font="16px serif";ctx.fillText("🫧",chu.x+38*AS,chu.y-fh-2);}
  if(!chu.tvSit&&chu.tvController)drawController(chu.x+15*AS,chu.y-30*AS,0.68*AS,true);
+ if(chu.swim&&(chu.swim.phase==="in"||chu.swim.phase==="out"))drawSwimWaterline(chu.x,chu.y);
  if(chu.swim&&chu.swim.phase==="dry"){ctx.fillStyle="#ff9ec6";ctx.beginPath();ctx.ellipse(chu.x,chu.y+4,34,9,0,0,7);ctx.fill();ctx.fillStyle="#fff";ctx.beginPath();ctx.ellipse(chu.x,chu.y+4,22,5.5,0,0,7);ctx.fill();}
  drawWornCrafts("chu",chu.x,chu.y-lift*AS,chu.face,AS,{spr:name,sx,sy,seated:!!chu.tvSit,gba:name.startsWith("gba-")});
  if(chu.carryBall&&!name.startsWith("gba-chu-fetch")){ctx.font=Math.round(15*AS)+"px serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("🎾",chu.x+11*AS,chu.y-28*AS);}
@@ -11936,6 +12109,7 @@ function drawNPCs(){
       &&now()>(st._cuddleHeartAt||0)){st._cuddleHeartAt=now()+900;
      hearts(st.x,st.y-62*ACTOR_SCALE,1,"💗",st.room);}
    if(!st.tvSit&&st.tvController)drawController(st.x+15*ns,st.y-30*ns,0.68*ns,true);
+   if(st.swim&&(st.swim.phase==="in"||st.swim.phase==="out"))drawSwimWaterline(st.x,st.y);
    if(st.swim&&st.swim.phase==="dry"){ctx.fillStyle="#7ec8e3";ctx.beginPath();ctx.ellipse(st.x,st.y+4,34,9,0,0,7);ctx.fill();ctx.fillStyle="#fff";ctx.beginPath();ctx.ellipse(st.x,st.y+4,22,5.5,0,0,7);ctx.fill();}
    drawWornCrafts(npc.id,st.x,st.y-lift,st.face,ns,{spr,sx,sy,seated:!!st.tvSit,gba:spr.startsWith("gba-")});
    if(!(craftState(npc.id).items.basket>0))drawBasket(st.x,st.y-lift,st.face,st.carryBasket,ns);
@@ -14944,7 +15118,7 @@ function townBriefing(aId,bId){
   if(cur.length)text+="Right now "+cur.map(st=>CHARNAME[st.id]
    +" is struggling ("+struggleReasonText(st)+")").join("; ")
    +". Their plan is real and already happening: fish for coin at the pond, craft goods for the Town Sell Stall, sell surplus, then buy seeds and grow again. Talk about pulling through that way. ";}catch(e){}
- text+="Villager temperature comfort: "+ALL_IDS.map(id=>MEM_NAMES[id]+" "+Math.round(bodyTempOf(id))+"F "+tempLabel(bodyTempOf(id))+(coldExposureOf(id)>5?" cold-exposed "+Math.round(coldExposureOf(id))+"min":heatExposureOf(id)>5?" heat-exposed "+Math.round(heatExposureOf(id))+"min":"")).join(", ")+". ";
+ text+=(campfireLit()?"A shared campfire is lit in "+ROOMNAMES[S.campfire.room]+" (built by "+MEM_NAMES[S.campfire.builder]+"), villagers gather there to warm up. ":"")+"Villager temperature comfort: "+ALL_IDS.map(id=>MEM_NAMES[id]+" "+Math.round(bodyTempOf(id))+"F "+tempLabel(bodyTempOf(id))+(coldExposureOf(id)>5?" cold-exposed "+Math.round(coldExposureOf(id))+"min":heatExposureOf(id)>5?" heat-exposed "+Math.round(heatExposureOf(id))+"min":"")).join(", ")+". ";
  text+="On hot days (80F+) villagers swim and splash-play at Lakeside; outdoors in real rain everyone carries their own coloured umbrella. ";
  text+="Route 3 east of Library Row leads north to Lakeside (big fishing lake) and west to Northwood (dense woods where villagers chop wood for crafting); Pawhaven villagers walk Route 3. ";
  text+="Greenhaven is a real town south down Route 2 where Bramwell the badger driver, Marigold the goat innkeeper, Rocco the raccoon shopkeeper, Hettie the hedgehog market keeper and Otis the otter mechanic live and work; Pawhaven villagers never walk Route 2. Goods left at the Town Sell Stall are picked up by Bramwell in the Greenhaven truck at 1:00 AM and paid into bank accounts, then wallets, by 6 AM. Never invent other place names, orders, letters or suppliers. ";
@@ -18910,7 +19084,7 @@ function frameBody(t){
  if(chu.path.length&&!S.sleeping)sfx("step",chu.room);
  stepPhysics(dt);stepBall(dt);
  travelTick(chu,dt,true);ghCrewTick(dt);
- bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);villagerCareTick(dt);shoppingTick(dt);struggleEarnTick(dt);readingTick(dt);moonTick(dt);skyChatterTick(dt);meteorGatherTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);stormBehaviorTick();fishingTick();xmasTick(dt);eventsTick(dt);bandTick(dt);storyTick(dt);tvTick(dt);lateNightTick(dt);craftTick(dt);woodTick();swimTick(dt);bodyTempTick(dt);kiteTick(dt);craftPlayTick(dt);comMealTick(dt);cgTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);ghTick(dt);
+ bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);villagerCareTick(dt);shoppingTick(dt);struggleEarnTick(dt);readingTick(dt);moonTick(dt);skyChatterTick(dt);meteorGatherTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);stormBehaviorTick();fishingTick();xmasTick(dt);eventsTick(dt);bandTick(dt);storyTick(dt);tvTick(dt);lateNightTick(dt);craftTick(dt);woodTick();campfireTick(dt);swimTick(dt);bodyTempTick(dt);kiteTick(dt);craftPlayTick(dt);comMealTick(dt);cgTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);ghTick(dt);
  decayT+=dt;if(decayT>20){decayT=0;applyDecay();stormRoll();}
  hudT+=dt;if(hudT>2){hudT=0;updateHUD();checkMatureCrops();}
  xrTick(dt);arGuestsTick(dt); // tracked AR + guests (desires/play/fetch)
