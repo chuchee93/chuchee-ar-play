@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.09";
+const W=420,H=760,VERSION="1.37.10";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -2804,14 +2804,14 @@ function drawGreenhouse(){
   for(let x=-20;x<=440;x+=20)
     ctx.lineTo(x,224+Math.sin(x*.021)*14+Math.sin(x*.008)*8);
   ctx.lineTo(440,258);ctx.closePath();
-  ctx.fillStyle=shade(sea==="winter"?(snowCoverAmt()>0.3?"#c9dcee":"#8d8471")
-    :sea==="fall"?"#b98a4e":sea==="spring"?"#3f9e52":"#6d9e5a",dim);ctx.fill();
+  ctx.fillStyle=shade(sea==="winter"?(snowCoverAmt()>0.3?"#c9dcee":"#8a6238")
+    :sea==="fall"?"#7a8f52":sea==="spring"?"#34c43a":"#549e4e",dim);ctx.fill();
   // the land itself: seasonal grass up to the glass
-  if(!gbaPattern("gba-grass",0,240,W,90,0.85)){
+  if(!grassPattern(0,240,W,90,0.85)){
     ctx.fillStyle="#58b84a";ctx.fillRect(0,240,W,90);}
   seasonWash(240);
   {const cov=snowCoverAmt();
-   if(cov>0){ctx.fillStyle=`rgba(238,246,253,${0.25+0.55*cov})`;
+   if(cov>0&&!snowOnGround()){ctx.fillStyle=`rgba(238,246,253,${0.25+0.55*cov})`;
      ctx.fillRect(0,240,W,90);}}
   // distant trees + bushes on the horizon, near ones at the glass:
   // same seasonal sprites as outdoors (fall colors, winter bare,
@@ -6143,7 +6143,7 @@ let _loadedSprites=0;
    name, add/update its entry here with the new version so phones fetch the
    fresh art in place -- no re-adding the web app, no full re-download
    (unchanged sprites keep their cache). */
-const ASSET_BUST={"gba-pond-frozen":"1.36.26","gba-grass":"1.36.25","gba-dirt":"1.36.25","gba-beehive":"1.36.24","gba-beehive-stopped":"1.36.24","gba-tree-spring":"1.36.24","gba-tree-fall":"1.36.24","gba-tree-winter":"1.36.24","gh-tree-pine-spring":"1.36.24","gh-tree-pine-winter":"1.36.24","gba-berrybush-spring":"1.36.24","gba-berrybush-summer":"1.36.24","gba-berrybush-fall":"1.36.24","gba-berrybush-winter":"1.36.24","gba-flowerbush-spring":"1.36.24","gba-flowerbush-fall":"1.36.24","gba-flowerbush-winter":"1.36.24","gba-bench":"1.36.22","int-living-sofa":"1.36.09","int-living-armchair":"1.36.09","gba-house-purple":"1.36.09","gba-bandstand":"1.36.72","int-living-sofa-r":"1.35.74","int-living-sofa-b":"1.35.74","int-living-sofa-l":"1.35.74","int-living-fireplace":"1.35.74","int-living-fireplace-r":"1.35.74","int-living-fireplace-b":"1.35.74","int-living-fireplace-l":"1.35.74","int-living-bookshelf":"1.35.74","int-living-bookshelf-r":"1.35.74","int-living-bookshelf-b":"1.35.74","int-living-bookshelf-l":"1.35.74","int-living-armchair-r":"1.35.74","int-living-armchair-b":"1.35.74","int-living-armchair-l":"1.35.74","int-bath-bathtub":"1.35.74","int-bath-bathtub-r":"1.35.74","int-bath-bathtub-b":"1.35.74","int-bath-bathtub-l":"1.35.74","int-living-coffee-table":"1.35.74","int-living-coffee-table-r":"1.35.74","int-living-coffee-table-b":"1.35.74","int-living-coffee-table-l":"1.35.74","int-kitchen-pantry-hutch":"1.35.74","int-kitchen-pantry-hutch-r":"1.35.74","int-kitchen-pantry-hutch-b":"1.35.74","int-kitchen-pantry-hutch-l":"1.35.74","int-kitchen-chair-front":"1.35.74","int-kitchen-chair-front-r":"1.35.74","int-kitchen-chair-front-b":"1.35.74","int-kitchen-chair-front-l":"1.35.74","int-kitchen-chair-side":"1.35.74","int-kitchen-chair-side-r":"1.35.74","int-kitchen-chair-side-b":"1.35.74","int-kitchen-chair-side-l":"1.35.74","int-bedroom-bed":"1.35.74","int-bedroom-bed-r":"1.35.74","int-bedroom-bed-b":"1.35.74","int-bedroom-bed-l":"1.35.74","int-bedroom-vanity":"1.35.74","int-bedroom-vanity-r":"1.35.74","int-bedroom-vanity-b":"1.35.74","int-bedroom-vanity-l":"1.35.74","int-bedroom-wardrobe":"1.35.74","int-bedroom-wardrobe-r":"1.35.74","int-bedroom-wardrobe-b":"1.35.74","int-bedroom-wardrobe-l":"1.35.74","int-bedroom-bookshelf":"1.35.74","int-bedroom-bookshelf-r":"1.35.74","int-bedroom-bookshelf-b":"1.35.74","int-bedroom-bookshelf-l":"1.35.74","int-living-side-table-teapot":"1.35.74","int-living-side-table-teapot-r":"1.35.74","int-living-side-table-teapot-b":"1.35.74","int-living-side-table-teapot-l":"1.35.74","int-kitchen-sideboard":"1.35.74","int-kitchen-sideboard-r":"1.35.74","int-kitchen-sideboard-b":"1.35.74","int-kitchen-sideboard-l":"1.35.74","int-living-toy-crate":"1.35.74","int-living-toy-crate-r":"1.35.74","int-living-toy-crate-b":"1.35.74","int-living-toy-crate-l":"1.35.74","int-bath-vanity-sink":"1.35.74","int-bath-vanity-sink-r":"1.35.74","int-bath-vanity-sink-b":"1.35.74","int-bath-vanity-sink-l":"1.35.74","int-kitchen-dining-table":"1.35.74","int-kitchen-dining-table-r":"1.35.74","int-kitchen-dining-table-b":"1.35.74","int-kitchen-dining-table-l":"1.35.74","dir-nw":"1.35.14","gh-depot-truck-stop":"1.36.61","truck-north":"1.36.61","truck-south":"1.36.61","truck-west":"1.36.61","truck-east":"1.36.61"}; // restored Dec 18: v1.36.35 deleted this declaration, ReferenceError killed startup ("Taking too long")
+const ASSET_BUST={"gba-pond-frozen":"1.36.26","gba-grass":"1.36.25","gba-grass-spring":"1.37.10","gba-grass-summer":"1.37.10","gba-grass-fall":"1.37.10","gba-grass-winter":"1.37.10","gba-grass-snow":"1.37.10","gba-dirt":"1.36.25","gba-beehive":"1.36.24","gba-beehive-stopped":"1.36.24","gba-tree-spring":"1.36.24","gba-tree-fall":"1.36.24","gba-tree-winter":"1.36.24","gh-tree-pine-spring":"1.36.24","gh-tree-pine-winter":"1.36.24","gba-berrybush-spring":"1.36.24","gba-berrybush-summer":"1.36.24","gba-berrybush-fall":"1.36.24","gba-berrybush-winter":"1.36.24","gba-flowerbush-spring":"1.36.24","gba-flowerbush-fall":"1.36.24","gba-flowerbush-winter":"1.36.24","gba-bench":"1.36.22","int-living-sofa":"1.36.09","int-living-armchair":"1.36.09","gba-house-purple":"1.36.09","gba-bandstand":"1.36.72","int-living-sofa-r":"1.35.74","int-living-sofa-b":"1.35.74","int-living-sofa-l":"1.35.74","int-living-fireplace":"1.35.74","int-living-fireplace-r":"1.35.74","int-living-fireplace-b":"1.35.74","int-living-fireplace-l":"1.35.74","int-living-bookshelf":"1.35.74","int-living-bookshelf-r":"1.35.74","int-living-bookshelf-b":"1.35.74","int-living-bookshelf-l":"1.35.74","int-living-armchair-r":"1.35.74","int-living-armchair-b":"1.35.74","int-living-armchair-l":"1.35.74","int-bath-bathtub":"1.35.74","int-bath-bathtub-r":"1.35.74","int-bath-bathtub-b":"1.35.74","int-bath-bathtub-l":"1.35.74","int-living-coffee-table":"1.35.74","int-living-coffee-table-r":"1.35.74","int-living-coffee-table-b":"1.35.74","int-living-coffee-table-l":"1.35.74","int-kitchen-pantry-hutch":"1.35.74","int-kitchen-pantry-hutch-r":"1.35.74","int-kitchen-pantry-hutch-b":"1.35.74","int-kitchen-pantry-hutch-l":"1.35.74","int-kitchen-chair-front":"1.35.74","int-kitchen-chair-front-r":"1.35.74","int-kitchen-chair-front-b":"1.35.74","int-kitchen-chair-front-l":"1.35.74","int-kitchen-chair-side":"1.35.74","int-kitchen-chair-side-r":"1.35.74","int-kitchen-chair-side-b":"1.35.74","int-kitchen-chair-side-l":"1.35.74","int-bedroom-bed":"1.35.74","int-bedroom-bed-r":"1.35.74","int-bedroom-bed-b":"1.35.74","int-bedroom-bed-l":"1.35.74","int-bedroom-vanity":"1.35.74","int-bedroom-vanity-r":"1.35.74","int-bedroom-vanity-b":"1.35.74","int-bedroom-vanity-l":"1.35.74","int-bedroom-wardrobe":"1.35.74","int-bedroom-wardrobe-r":"1.35.74","int-bedroom-wardrobe-b":"1.35.74","int-bedroom-wardrobe-l":"1.35.74","int-bedroom-bookshelf":"1.35.74","int-bedroom-bookshelf-r":"1.35.74","int-bedroom-bookshelf-b":"1.35.74","int-bedroom-bookshelf-l":"1.35.74","int-living-side-table-teapot":"1.35.74","int-living-side-table-teapot-r":"1.35.74","int-living-side-table-teapot-b":"1.35.74","int-living-side-table-teapot-l":"1.35.74","int-kitchen-sideboard":"1.35.74","int-kitchen-sideboard-r":"1.35.74","int-kitchen-sideboard-b":"1.35.74","int-kitchen-sideboard-l":"1.35.74","int-living-toy-crate":"1.35.74","int-living-toy-crate-r":"1.35.74","int-living-toy-crate-b":"1.35.74","int-living-toy-crate-l":"1.35.74","int-bath-vanity-sink":"1.35.74","int-bath-vanity-sink-r":"1.35.74","int-bath-vanity-sink-b":"1.35.74","int-bath-vanity-sink-l":"1.35.74","int-kitchen-dining-table":"1.35.74","int-kitchen-dining-table-r":"1.35.74","int-kitchen-dining-table-b":"1.35.74","int-kitchen-dining-table-l":"1.35.74","dir-nw":"1.35.14","gh-depot-truck-stop":"1.36.61","truck-north":"1.36.61","truck-south":"1.36.61","truck-west":"1.36.61","truck-east":"1.36.61"}; // restored Dec 18: v1.36.35 deleted this declaration, ReferenceError killed startup ("Taking too long")
 for(const _id of["chu","mochi","clover","pip","bramble","penny","juniper"])for(const _d of["front","back","left","right","se","sw","ne","nw"])for(const _s of["","-w1","-w2"])ASSET_BUST["gba-"+_id+"-"+_d+_s]="1.36.36"; // high-res directional standard (nick Dec 17)
 const assetURL=name=>"assets/"+name+".png"+(/-swim/.test(name)?"?v=1.36.85":/^gba-campfire-/.test(name)?"?v=1.36.87":/-sleep(-2)?$/.test(name)?"?v=1.36.78":/^greenhaven\//.test(name)?"?v=1.36.61":/^gba-chu-(front|back|left|right|se|sw|ne|nw)(-w[12])?$/.test(name)?"?v=1.36.36":/^gba-chu-/.test(name)?"?v=1.36.41":/^gba-(mochi|clover|pip|bramble|penny|juniper)-/.test(name)?"?v=1.36.45":ASSET_BUST[name]?"?v="+ASSET_BUST[name]:""); // other villagers deep-saturated to their action standard incl. front/directional (nick Dec 18, Juniper screenshots); Chu skipped, keeps her busts
 /* Gold coin (nick Dec 17): the coin emoji renders silver on iOS — every
@@ -6203,7 +6203,7 @@ const SPRITES=["gba-campfire-0","gba-campfire-1","gba-campfire-2","gba-campfire-
  ...["market-hall","inn","depot-truck-stop","shop-general","tree-pine","tree-round-large","bridge-wooden","crates-barrels","market-stall-green","route-gate-arch"].map(k=>"gh-"+k),
  ...["north","south","west","east"].map(d=>"truck-"+d), // Greenhaven truck: exactly 4 sprites (nick Dec 19)
  ...GH_CREW_SPRITES, // Greenhaven crew: all 324 extracted sprites, background-loaded
- ...["house-red","house-teal","house-purple","house-bakery","house-yellow","bank","library","house-penny","house-juniper","comkitchen","greenhouse","bandstand","tree-big","tree","bush","flowerbush","flowerbush-r","flowerbush-b","flowerbush-l","stall","lamp","sign","bench","fence","pond","pond-frozen","grass","dirt","beehive","beehive-stopped"].map(k=>"gba-"+k),
+ ...["house-red","house-teal","house-purple","house-bakery","house-yellow","bank","library","house-penny","house-juniper","comkitchen","greenhouse","bandstand","tree-big","tree","bush","flowerbush","flowerbush-r","flowerbush-b","flowerbush-l","stall","lamp","sign","bench","fence","pond","pond-frozen","grass","grass-spring","grass-summer","grass-fall","grass-winter","grass-snow","dirt","beehive","beehive-stopped"].map(k=>"gba-"+k),
  ...["spring","fall","winter"].flatMap(sea=>["gba-tree-"+sea,"gba-berrybush-"+sea,"gba-flowerbush-"+sea,
    ...["-r","-b","-l"].flatMap(suf=>["gba-berrybush-"+sea+suf,"gba-flowerbush-"+sea+suf])]),
  "gba-berrybush-summer","gh-tree-pine-spring","gh-tree-pine-winter",
@@ -10654,7 +10654,7 @@ function drawBackdrop(room){
    const y=282+Math.sin((x+off*.6)*.021)*17+Math.sin((x+off)*.008)*10;
    ctx.lineTo(x,y);}
  ctx.lineTo(440,318);ctx.closePath();
- ctx.fillStyle=shade(sea==="winter"?(snowCoverAmt()>0.3?"#c9dcee":"#8d8471"):sea==="fall"?"#b98a4e":sea==="spring"?"#3f9e52":"#6d9e5a",dim);ctx.fill();
+ ctx.fillStyle=shade(sea==="winter"?(snowCoverAmt()>0.3?"#c9dcee":"#8a6238"):sea==="fall"?"#7a8f52":sea==="spring"?"#34c43a":"#549e4e",dim);ctx.fill();
  // near tree line silhouettes (pines + round trees)
  const treeCol=shade(sea==="winter"?"#4a5d4a":sea==="fall"?"#b85a2a":sea==="spring"?"#1f7a38":"#4a7a44",dim);
  for(let i=0;i<15;i++){
@@ -11177,8 +11177,8 @@ function drawInteriorWindow(x,y,w,h){
      ctx.beginPath();ctx.ellipse(x+w/2+Math.sin(t*.25+i)*16,fy,w*.62,13,0,0,7);ctx.fill();}}
  // distant hills + seasonal ground + tree line through the glass
  const dim=.35+.65*L.daylight;
- const hill={winter:(snowCoverAmt()>0.3?"#a9c4dc":"#8d8471"),spring:"#3f9e52",summer:"#6d9e5a",fall:"#b98a4e"}[sea];
- const groundC={winter:(snowCoverAmt()>0.3?"#eef6fd":"#9a8f6d"),spring:"#4fae4a",summer:"#79a854",fall:"#b08a4e"}[sea];
+ const hill={winter:(snowCoverAmt()>0.3?"#a9c4dc":"#8a6238"),spring:"#34c43a",summer:"#549e4e",fall:"#7a8f52"}[sea];
+ const groundC={winter:(snowCoverAmt()>0.3?"#eef6fd":"#92663a"),spring:"#34c43a",summer:"#549e4e",fall:"#7a924e"}[sea];
  ctx.globalAlpha=.55+.45*dim;ctx.fillStyle=hill;
  ctx.beginPath();ctx.moveTo(x,horizon);
  ctx.quadraticCurveTo(x+w*.3,horizon-30,x+w*.55,horizon-14);
@@ -11436,24 +11436,19 @@ function gbaTree(x,y,s=1){const sea=season();
  const asset=sea==="summer"?(s>0.9?"gba-tree-big":"gba-tree"):"gba-tree-"+sea;
  if(gbaAsset(asset,x,y+8,118*s,0.9*s))return;
  gbaAsset(s>0.9?"gba-tree-big":"gba-tree",x,y+8,118*s,0.9*s);}
-function seasonWash(y0=150){ // seasonal land tint over the grass
- const sea=season();
- if(sea==="winter"){ctx.fillStyle="rgba(154,143,109,.52)";ctx.fillRect(0,y0,W,H-y0);
-   ctx.fillStyle="rgba(196,208,220,.28)";ctx.fillRect(0,y0,W,H-y0);
-   if(snowCoverAmt()>0.3){ctx.fillStyle="rgba(244,250,255,.8)";
-   for(let i=0;i<30;i++){const gx=srand(i*7+3)*W,gy=y0+20+srand(i*11+5)*(H-y0-40);
-     ctx.beginPath();ctx.ellipse(gx,gy,14+srand(i*3)*22,4+srand(i*5)*4,0,0,7);ctx.fill();}}}
- else if(sea==="fall"){ctx.fillStyle="rgba(216,132,44,.34)";ctx.fillRect(0,y0,W,H-y0);
-   for(let i=0;i<60;i++){const gx=srand(i*7+3)*W,gy=y0+16+srand(i*11+5)*(H-y0-32);
-     ctx.fillStyle=["#d97b2f","#c95a2e","#e8a83e"][i%3];ctx.beginPath();
-     ctx.ellipse(gx,gy,4.4,2.4,srand(i)*3,0,7);ctx.fill();}}
- else if(sea==="spring"){ctx.fillStyle="rgba(150,230,150,.16)";ctx.fillRect(0,y0,W,H-y0);
-   for(let i=0;i<70;i++){const gx=srand(i*7+3)*W,gy=y0+16+srand(i*11+5)*(H-y0-32);
-     ctx.fillStyle=i%3?"#fff3a6":"#ffc7dd";ctx.beginPath();ctx.arc(gx,gy,2.2,0,7);ctx.fill();}}}
+/* Detailed seasonal grass (nick approved design sheet Dec 19):
+   spring vibrant+flowers+thick, summer -25% no flowers, fall faded
+   green+brown spots, winter all brown, snow-covered when snow is
+   actually on the ground (snowOnGround, observed snowfall only). */
+function grassAsset(){return snowOnGround()?"gba-grass-snow":"gba-grass-"+season();}
+function grassPattern(x,y,w,h,scale=1.15){
+ if(gbaPattern(grassAsset(),x,y,w,h,scale))return true;
+ return gbaPattern("gba-grass",x,y,w,h,scale);}
+function seasonWash(y0=150){/* tile itself is seasonal now — no tint wash */}
 function gbaGround(paths=[],treelineGap=null){const sea=season();
- if(!gbaPattern("gba-grass",0,150,W,H-150,1.15)){ctx.fillStyle="#58b84a";ctx.fillRect(0,150,W,H-150);}
+ if(!grassPattern(0,150,W,H-150,1.15)){ctx.fillStyle="#58b84a";ctx.fillRect(0,150,W,H-150);}
  seasonWash(150); // land itself is seasonal (nick Dec 17)
- const cov=snowCoverAmt();if(cov>0){ctx.fillStyle=`rgba(238,246,253,${0.25+0.55*cov})`;ctx.fillRect(0,150,W,H-150);}
+ const cov=snowCoverAmt();if(cov>0&&!snowOnGround()){ctx.fillStyle=`rgba(238,246,253,${0.25+0.55*cov})`;ctx.fillRect(0,150,W,H-150);}
  for(const[x,y,w,h]of paths)if(!gbaPattern("gba-dirt",x,y,w,h,1.05)){ctx.fillStyle="#e8c88a";ctx.fillRect(x,y,w,h);}
  for(let x=-16;x<W+30;x+=46){ // background trees: seasonal, never hive homes
   if(treelineGap&&x>treelineGap[0]&&x<treelineGap[1])continue; // clean gap where a road passes (nick Dec 19)
@@ -11476,7 +11471,7 @@ function gbaGround(paths=[],treelineGap=null){const sea=season();
    const[ox,oy]=furnOff(room,label),
      asset=bushAsset(room,label,sea==="summer"?"gba-flowerbush":"gba-flowerbush-"+sea);
    depthObj(y+oy,()=>gbaAsset(asset,x+ox,y+oy,58,0.5));});}
- if(sea!=="winter")for(let i=0;i<56;i++){const gx=8+srand(i*5+11)*404,gy=215+srand(i*7+13)*520;
+ if(sea==="spring"&&!snowOnGround())for(let i=0;i<56;i++){const gx=8+srand(i*5+11)*404,gy=215+srand(i*7+13)*520;
   if(viewRoom==="route2"&&gx>146&&gx<274)continue; // never flowers on the dirt road
   if(viewRoom==="route3"&&((gx>146&&gx<274&&gy<500)||(gy>382&&gy<494&&gx<274)||(gy>226&&gy<294&&gx<214)))continue;
   if(viewRoom==="lakeside"&&((gx-210)/185)**2+((gy-430)/175)**2<1)continue; // no flowers in lake
@@ -11556,11 +11551,11 @@ function gbaHouse(room,b){const cx=b.x+b.w/2,sea=season(),lit=lampsOn();
 function drawGBATown(){drawSky("town");
  const sea=season();
  // lush textured grass from mockup
- if(!gbaPattern("gba-grass",0,150,W,H-150,1.15)){
+ if(!grassPattern(0,150,W,H-150,1.15)){
    ctx.fillStyle="#58b84a";ctx.fillRect(0,150,W,H-150);}
  seasonWash(150);
  const cov=snowCoverAmt();
- if(cov>0){ctx.fillStyle=`rgba(238,246,253,${0.25+0.55*cov})`;ctx.fillRect(0,150,W,H-150);}
+ if(cov>0&&!snowOnGround()){ctx.fillStyle=`rgba(238,246,253,${0.25+0.55*cov})`;ctx.fillRect(0,150,W,H-150);}
  // sandy dirt cross paths exactly like mockup composition
  const dirt=(x,y,w,h)=>{if(!gbaPattern("gba-dirt",x,y,w,h,1.05)){
    ctx.fillStyle="#e8c88a";ctx.fillRect(x,y,w,h);}};
@@ -11594,7 +11589,7 @@ function drawGBATown(){drawSky("town");
    rr(21+mx,670+my,30,18,7,"#3f8cff");ctx.font="12px serif";
    ctx.fillText("✉️",36+mx,680+my);});}
  // flowers sway dense
- if(sea!=="winter")for(let i=0;i<70;i++){const gx=8+srand(i*5+3)*404,gy=210+srand(i*7+9)*530;
+ if(sea==="spring"&&!snowOnGround())for(let i=0;i<70;i++){const gx=8+srand(i*5+3)*404,gy=210+srand(i*7+9)*530;
    if(gy>386&&gy<490)continue;const sw=gbaSwayPx(gx+i,0.7);
    ctx.font="11px serif";ctx.fillText(["🌼","🌸","🌷","🌻"][i%4],gx+sw,gy);}
 }
@@ -12003,11 +11998,10 @@ function drawRoom(){
      wallPiece(r,"wall lantern 2",()=>intDraw("int-garden-wall-lantern",258,216,30,44));
      wallPiece(r,"flower box 1",()=>intDraw("int-garden-flower-box",44,252,76,40));
      wallPiece(r,"flower box 2",()=>intDraw("int-garden-flower-box",300,252,76,40));
-     if(!intTile("int-garden-grass-tile",0,300,W,H-300,104)){
+     if(!grassPattern(0,300,W,H-300,1.15)){
        ctx.fillStyle="#58b84a";ctx.fillRect(0,300,W,H-300);}
-     ctx.fillStyle="rgba(70,170,70,.22)";ctx.fillRect(0,300,W,H-300);
      const cov=snowCoverAmt();
-     if(cov>0){ctx.fillStyle=`rgba(238,246,253,${0.35+0.65*cov})`;
+     if(cov>0&&!snowOnGround()){ctx.fillStyle=`rgba(238,246,253,${0.35+0.65*cov})`;
        ctx.fillRect(0,300,W,H-300);}
      intTile("int-garden-stone-path-tile",178,300,64,150,64);
      /* fence run with a gate gap at the path */
