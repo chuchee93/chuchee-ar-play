@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.64";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.65";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.64";
+const W=420,H=760,VERSION="1.36.65";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -1616,11 +1616,11 @@ function drawSouthPark(){
  depthObj(444,()=>gbaBuilding("gba-comkitchen",210,448,318,null,1));
  if(!furnGone("southpark","tree-1")){const[a,b]=fp("southpark","tree-1",52,330);tree(a,b,1.0);}
  if(!furnGone("southpark","tree-2")){const[a,b]=fp("southpark","tree-2",368,330);tree(a,b,1.0);}
- tree(96,560,.7);tree(330,580,.7);
+ /* small foreground trees deleted (nick Dec 19 X marks) */
  // hive homes: these two accessible foreground trees, forever,
  // smaller hive in the middle-bottom half of each canopy
- depthObj(632,()=>beehive(110,568,FORAGE_NODES.find(n=>n.id==="park-hive1")));
- depthObj(652,()=>beehive(316,588,FORAGE_NODES.find(n=>n.id==="park-hive2")));
+ depthObj(392,()=>beehive(64,352,FORAGE_NODES.find(n=>n.id==="park-hive1")));
+ depthObj(392,()=>beehive(356,352,FORAGE_NODES.find(n=>n.id==="park-hive2")));
  if(!furnGone("southpark","flower-bed-1")){const[a,b]=fp("southpark","flower-bed-1",70,470);flowerBed(a,b,90,"southpark","flower-bed-1");}
  if(!furnGone("southpark","flower-bed-2")){const[a,b]=fp("southpark","flower-bed-2",260,470);flowerBed(a,b,90,"southpark","flower-bed-2");}
  // the Community Kitchen building, set back on its plot off the path
@@ -1910,8 +1910,8 @@ const FORAGE_NODES=[
  {id:"garden-bush2",kind:"wildberry",room:"garden",x:392,y:688,max:2,spot:[344,688]},
  {id:"town-bush1",kind:"wildberry",room:"town",x:145,y:350,max:2},
  {id:"town-bush2",kind:"wildberry",room:"town",x:275,y:350,max:2},
- {id:"park-hive1",kind:"honey",room:"southpark",x:110,y:568,max:2,spot:[96,668]},
- {id:"park-hive2",kind:"honey",room:"southpark",x:316,y:588,max:2,spot:[330,688]},
+ {id:"park-hive1",kind:"honey",room:"southpark",x:64,y:352,max:2,spot:[96,420]},
+ {id:"park-hive2",kind:"honey",room:"southpark",x:356,y:352,max:2,spot:[324,420]},
  {id:"garden-hive",kind:"honey",room:"garden",x:370,y:320,max:2,spot:[360,374]}];
 /* Hive homes (nick Dec 17): a few fixed, easily accessible
    foreground trees only - South Park's two front trees and
@@ -4835,7 +4835,7 @@ const ROOMS={
    spots:{tub:[115,395],toilet:[345,410],sink:[345,565]}},
  bedroom:{indoor:true,colliders:[[40,300,190,110,"bed"],[320,280,70,90,"dresser"],[333,540,32,52,"floor lamp"],[246,458,32,24,"slippers"]],
    spots:{bed:[135,440],lamp:[300,600]}},
- garden:{indoor:false,colliders:[[0,672,56,32,"bush"],[364,672,56,32,"bush"],[40,252,10,38,"tree trunk"],[370,250,12,48,"tree trunk"],[4,300,412,14,"fence"],[192,352,36,44,"scarecrow"],[304,586,28,84,"garden lantern"],[84,700,36,16,"flower bed"],[160,700,70,16,"flower bed"],[270,700,66,16,"flower bed"]],spots:{gate:[210,680]}},
+ garden:{indoor:false,colliders:[[0,672,56,32,"bush"],[364,672,56,32,"bush"],[40,252,10,38,"tree trunk"],[370,250,12,48,"tree trunk"],[4,300,164,14,"fence"],[252,300,164,14,"fence"],[110,352,36,44,"scarecrow"],[304,586,28,84,"garden lantern"],[84,700,36,16,"flower bed"],[160,700,70,16,"flower bed"],[270,700,66,16,"flower bed"]],spots:{gate:[210,680]}},
  town:{indoor:false,colliders:[[2,195,128,150,"shop"],[146,195,128,150,"mochi house"],[290,195,128,150,"clover house"],[8,532,128,150,"pip house"],[284,532,128,150,"bramble house"],
    [26,384,10,20,"lamp-1"],[384,384,10,20,"lamp-2"],[26,488,10,20,"lamp-3"],[384,488,10,20,"lamp-4"],
    [128,330,20,40,"bush"],[272,330,20,40,"bush"],[148,626,84,40,"craft stall"] /* counter body only: slip spaces either side stay passable lanes (you, Dec 13) */,[133,662,104,34,"bench"],[21,660,30,40,"mailbox"],
@@ -4926,7 +4926,7 @@ const ROOMS={
    too; scarecrow base (304) gets a wide visible gap. Bottom row
    base 584 stays clear of the lantern (top 586), paw button and
    door pills. Plot contents are by index, so saves carry over. */
-const PLOTPOS=Array.from({length:12},(_,i)=>[63+(i%4)*80,382+Math.floor(i/4)*88]);
+const PLOTPOS=Array.from({length:12},(_,i)=>[[68,144,276,352][i%4],382+Math.floor(i/4)*88]); // right columns shifted east, left west: central north path clear (nick Dec 19)
 /* Stand spot beside a plot for tending: below-right, with the
    right-hand column stepping further east so she never stands
    inside the garden lantern collider (x 304-332). */
@@ -5189,7 +5189,7 @@ const OUT_PIECES={
  route1:{"bench-1":[52,640,88,30],"bench-2":[280,640,88,30],
   "lamp-1":[26,488,10,20],"lamp-2":[384,488,10,20],
   "tree-1":[40,300,24,40],"tree-2":[356,300,24,40]},
- garden:{scarecrow:[192,352,36,44],"garden lantern":[304,586,28,84]}};
+ garden:{scarecrow:[110,352,36,44],"garden lantern":[304,586,28,84]}};
 const OUT_LABELS=new Set(Object.values(OUT_PIECES).flatMap(o=>Object.keys(o)));
 const PAW_DEFAULT=[177,646,66,66]; // bottom-center above Town pills
 const furnRoomOk=room=>room!=="ar"&&!!ROOMS[room];
@@ -6270,8 +6270,8 @@ const TOWN_BUILDINGS={
 const STREET={y:404,h:76}; // road band between the sidewalks
 const WORLD_GRAPH={
  living:["kitchen","bedroom","bathroom","garden","town"],
- kitchen:["living","garden"],bedroom:["living"],bathroom:["living"],
- garden:["living","kitchen","park"],
+ kitchen:["living"],bedroom:["living"],bathroom:["living"],
+ garden:["living","park"],
  town:["living","shop","friend-mochi","friend-clover","friend-pip","friend-bramble","easttown","route1"],
  easttown:["town","bank","friend-penny","libraryrow"],bank:["easttown"],
  libraryrow:["easttown","library","friend-juniper","route2"],library:["libraryrow"],route1:["town","greenhouse"],route2:["libraryrow","greenhaven"],greenhaven:["route2","gh-inn","gh-shop","gh-market","gh-depot"],"gh-inn":["greenhaven"],"gh-shop":["greenhaven"],"gh-market":["greenhaven"],"gh-depot":["greenhaven"],greenhouse:["route1"],
@@ -6287,9 +6287,9 @@ const DOOR_POINTS={
  living:{town:[210,716],garden:[64,716],kitchen:[356,716],bedroom:[392,470],bathroom:[28,470]},
  kitchen:{living:[64,716],garden:[356,716]},
  bedroom:{living:[210,716]},bathroom:{living:[210,716]},
- garden:{living:[64,716],kitchen:[140,716],town:[250,716],park:[356,716]},
- park:{town:[64,716],garden:[356,716],southpark:[210,716]},
- southpark:{park:[64,716],comkitchen:[210,452]},
+ garden:{living:[210,716],kitchen:[140,716],town:[250,716],park:[392,620]},
+ park:{town:[64,716],garden:[28,640],southpark:[210,716]},
+ southpark:{park:[28,620],comkitchen:[210,452]},
  comkitchen:{southpark:[210,716]},
  town:{living:[210,716],garden:[64,716],park:[356,716],
    shop:TOWN_BUILDINGS.shop.door,"friend-mochi":TOWN_BUILDINGS["friend-mochi"].door,
@@ -6334,10 +6334,10 @@ function doorLabel(next){const sub=friendSubOf(next);
 const EXIT_ARROWS={
  "town:living":[[4,424,56,40],"left"],"town:easttown":[[360,424,56,40],"right"],
  "town:route1":[[182,712,56,40],"down"], // ONE south arrow, centred on the central dirt path (nick Dec 19: left+centre X'd, right moved to centre; keeps Route 1 destination)
- "garden:park":[[360,540,56,40],"right"],"garden:town":[[182,196,56,40],"up"],
- "park:garden":[[4,540,56,40],"left"],"park:town":[[36,196,56,40],"up"],
+ "garden:park":[[360,600,56,40],"right"],"garden:town":[[182,196,56,40],"up"],
+ "park:garden":[[4,620,56,40],"left"],"park:town":[[36,196,56,40],"up"],
  "park:southpark":[[182,712,56,40],"down"],
- "southpark:park":[[36,196,56,40],"up"],
+ "southpark:park":[[4,600,56,40],"left"],
  "easttown:town":[[4,424,56,40],"left"],"easttown:libraryrow":[[360,424,56,40],"right"],
  "libraryrow:easttown":[[4,424,56,40],"left"],"libraryrow:route2":[[340,712,56,40],"down"],
  "route1:town":[[182,196,56,40],"up"],
@@ -6347,7 +6347,7 @@ const EXIT_ARROWS={
  "living:garden":[[36,712,56,40],"down"],"living:town":[[182,712,56,40],"down"],
  "living:kitchen":[[328,712,56,40],"down"],
  "kitchen:living":[[36,712,56,40],"down"],"kitchen:garden":[[328,712,56,40],"down"],
- "garden:living":[[36,712,56,40],"down"],"garden:kitchen":[[112,712,56,40],"down"]};
+ "garden:living":[[182,712,56,40],"down"]}; // ONE south arrow centred on path (nick Dec 19)
 /* Friend houses share Chu's pattern: bed left, backyard right,
    kitchen / town / bath along the bottom. */
 for(const n of NPCS){
@@ -6360,14 +6360,14 @@ for(const n of NPCS){
    reaches them via Chu's house/Garden/Park chain; WORLD_GRAPH and
    villager routing are unchanged, only these two arrows go. */
 const HIDDEN_EXIT_ARROWS=new Set(["town:garden","town:park",
- "garden:town","park:town"]); // chain: Town->living->garden->park, no shortcuts
+ "garden:town","park:town","garden:kitchen"]); // garden: one south arrow only, kitchen via living // chain: Town->living->garden->park, no shortcuts
 /* Interior/backyard exit arrows are fixed (nick Dec 19: Chu's
    living room showed only one arrow): a stale saved Move-mode
    position or deletion can never hide or shift them. Outdoor
    area arrows stay movable. */
 function isFixedExit(room,next){
  return !isBuildingDoor(room,next)&&
-  !!(ROOMS[room]?.indoor||room==="garden"||/-grow$/.test(room));}
+  !!(EXIT_ARROWS[room+":"+next]||ROOMS[room]?.indoor||room==="garden"||/-grow$/.test(room));} // arrows follow map precisely: fixed, stale Move saves never hide them (nick Dec 19)
 function doorDefaultRect(room,next){
  const ea=EXIT_ARROWS[room+":"+next];if(ea)return[...ea[0]];
  if(room==="town"){const sc=TOWN_SHORTCUTS.find(x=>x.room===next);
@@ -6744,7 +6744,7 @@ function snowmanSpotFree(room,x,y){
    for(const[px,py]of PLOTPOS)if(rectHit(x,y,[px-34,py-26,68,52],30))return false; // never on a plot
    if(distToSeg(x,y,210,716,210,620)<42)return false;
    if(rectHit(x,y,[114,694,192,28],14))return false;
-   if(Math.hypot(x-210,y-374)<56)return false;} // scarecrow
+   if(Math.hypot(x-128,y-374)<56)return false;} // scarecrow (west)
  return true;}
 function findSnowmanSpot(who){
  const rooms=who==="chu"?["garden","park","town","easttown","libraryrow"]:["park","town","garden","easttown","libraryrow"];
@@ -9853,8 +9853,12 @@ function gbaGround(paths=[],treelineGap=null){const sea=season();
     a shifted Market/Inn/Shop/Depot footprint or a door; not relocated
     into the road. Other areas keep theirs. */
  if(viewRoom!=="greenhaven")
-  for(const[x,y,sc]of[[16,340,1],[404,340,1],[14,570,1.05],[406,570,1.05],[18,736,1],[402,736,1]])
-   depthObj(y,()=>gbaTree(x,y,sc));
+  for(const[x,y,sc]of[[16,340,1],[404,340,1],[14,570,1.05],[406,570,1.05],[18,736,1],[402,736,1]]){
+   /* trees blocking arrows/plots/paths deleted (nick Dec 19 X marks):
+      garden both sides mid rows, park/southpark west arrow trees */
+   if(viewRoom==="garden"&&(y===340||y===570))continue;
+   if((viewRoom==="park"||viewRoom==="southpark")&&x<100&&(y===570||y===736))continue;
+   depthObj(y,()=>gbaTree(x,y,sc));}
  {const room=viewRoom;
   GBA_GROUND_BUSH.forEach(([x,y],i)=>{const label="flower bush "+(i+1);
    if(furnGone(room,label))return;
@@ -10283,7 +10287,7 @@ function drawRoom(){
    ctx.font="24px serif";ctx.fillText("⭐ 🌙",175,252);
    if(!furnGone(r,"dresser")){const[dx,dy]=fp(r,"dresser",320,280);drawDresser(dx,dy,70,90);}
    if(!furnGone(r,"floor lamp")){const[lx,ly]=fp(r,"floor lamp",349,588);drawFloorLamp(lx,ly);}}
- else if(r==="garden"){drawSky(r);gbaGround([[178,300,64,460],[40,600,340,54]]);
+ else if(r==="garden"){drawSky(r);gbaGround([[178,196,64,564],[40,600,340,54]],[150,270]); // north path to Chu house clear, 3 centre backdrop trees deleted
    decorPiece(r,"garden tree 1",(season()==="summer"?"gba-tree":"gba-tree-"+season()),316,240,104,118) /* base-line depth; plots ground rank */;
    decorPiece(r,"garden tree 2",(season()==="summer"?"gba-tree":"gba-tree-"+season()),2,246,98,112);
    decorPiece(r,"birdbath","int-garden-birdbath",322,640,64,84);
@@ -10292,15 +10296,15 @@ function drawRoom(){
    // hive home: garden tree 1, smaller, middle-bottom of canopy
    if(!furnGone(r,"garden tree 1")){const[hox,hoy]=furnOff(r,"garden tree 1");
      depthObj(366+hoy,()=>beehive(370+hox,320+hoy,FORAGE_NODES.find(n=>n.id==="garden-hive")));}
-   for(const fx of[34,110,186,262,338,398])depthObj(318,()=>gbaAsset("gba-fence",fx,324,76));
+   for(const fx of[34,110,262,338,398])depthObj(318,()=>gbaAsset("gba-fence",fx,324,76)); // centre fence segment deleted: gate gap on path
    flowerBedPiece("garden","flower bed 1",84,700,36);flowerBedPiece("garden","flower bed 2",160,700,70);flowerBedPiece("garden","flower bed 3",270,700,66);
    // scarecrow renders IN FRONT of the top-row crops behind it
    // (nick Dec 15): depth 414 sits just south of the top plot row's
    // base (408) and north of the second row, so kale leaves never
    // cover its body, while south rows/actors still pass in front.
    if(!furnGone("garden","scarecrow")){const[ox,oy]=furnOff("garden","scarecrow");
-   depthObj(396+oy,()=>{if(!intDraw("int-garden-scarecrow",210+ox-34,396+oy-104,68,104)){
-     ctx.font="30px serif";ctx.fillText("🎃",210+ox,320+oy);}});}
+   depthObj(396+oy,()=>{if(!intDraw("int-garden-scarecrow",128+ox-34,396+oy-104,68,104)){ // moved west out of central path
+     ctx.font="30px serif";ctx.fillText("🎃",128+ox,320+oy);}});}
    for(let i=0;i<12;i++){const[x,y]=PLOTPOS[i];const p=S.plots[i];
     depthObj(y+26,()=>{ // plot+crop; actors always in front (nick Dec 17)
      // tilled soil visibly darkens as moisture rises (watering or rain)
