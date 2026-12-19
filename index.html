@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.69";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.70";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.69";
+const W=420,H=760,VERSION="1.36.70";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -303,7 +303,7 @@ const NPCS=[
 {id:"penny",name:"Penny",kind:"banker",emoji:"🦉",color:"#b08968",home:"friend-penny",lines:["Welcome to the Paw Bank! 🦉","Every coin accounted for.","Save a little, smile a lot."]},
 {id:"juniper",name:"Juniper",kind:"librarian",emoji:"🦌",color:"#a9744f",home:"friend-juniper",lines:["Welcome to the Paw Library! 🦌📚","Shh… just kidding, tell me everything.","Every book has a home on the shelf."]}];
 const ALL_IDS=["chu",...NPCS.map(n=>n.id)];
-const ROOMNAMES={living:"Living Room",kitchen:"Kitchen",bathroom:"Bathroom",bedroom:"Bedroom",garden:"Garden",town:"Town",shop:"Paw Shop",park:"Park","friend-mochi":"Mochi's House","friend-clover":"Clover's House","friend-pip":"Pip's House","friend-bramble":"Bramble's House","friend-penny":"Penny's House","friend-juniper":"Juniper's House",easttown:"Bank Row",bank:"Paw Bank",libraryrow:"Library Row",library:"Paw Library",southpark:"South Park Path",comkitchen:"Community Kitchen",greenhouse:"Community Greenhouse",route1:"Route 1",route2:"Route 2",greenhaven:"Greenhaven","gh-inn":"Greenhaven Inn","gh-shop":"Greenhaven City Shop","gh-market":"Greenhaven Market","gh-depot":"Greenhaven Depot",ar:"Your Room"};
+const ROOMNAMES={living:"Living Room",kitchen:"Kitchen",bathroom:"Bathroom",bedroom:"Bedroom",garden:"Garden",town:"Town",shop:"Paw Shop",park:"Park","friend-mochi":"Mochi's House","friend-clover":"Clover's House","friend-pip":"Pip's House","friend-bramble":"Bramble's House","friend-penny":"Penny's House","friend-juniper":"Juniper's House",easttown:"Bank Row",bank:"Paw Bank",libraryrow:"Library Row",library:"Paw Library",southpark:"South Park Path",comkitchen:"Community Kitchen",greenhouse:"Community Greenhouse",route1:"Route 1",route2:"Route 2",route3:"Route 3",greenhaven:"Greenhaven","gh-inn":"Greenhaven Inn","gh-shop":"Greenhaven City Shop","gh-market":"Greenhaven Market","gh-depot":"Greenhaven Depot",ar:"Your Room"};
 const ACH=[
 {id:"first-feed",name:"First Meal",desc:"Chuchee eats a meal"},
 {id:"first-bath",name:"Squeaky Clean",desc:"Chuchee takes a bath"},
@@ -4908,6 +4908,10 @@ const ROOMS={
  /* Route 2 (nick Dec 18): south of Library Row to Greenhaven.
     Open grass + dirt road north-south for now, design later. */
  route2:{indoor:false,colliders:[[40,300,24,40,"tree-1"],[356,300,24,40,"tree-2"],[40,640,24,40,"tree-3"],[356,640,24,40,"tree-4"]],spots:{street:[210,492],grass:[110,600]}},
+ /* Route 3 (nick Dec 19): east of Library Row, dirt road north
+    to Lakeside, west branch to Northwood, both coming soon.
+    Open grass, plain packed dirt, no tire tracks, design later. */
+ route3:{indoor:false,colliders:[[356,300,24,40,"tree-2"],[40,640,24,40,"tree-3"],[356,640,24,40,"tree-4"]],spots:{street:[210,492],grass:[110,600]}},
  greenhaven:{indoor:false,colliders:[[12,200,144,160,"market hall"],[264,200,144,160,"inn"],[12,530,144,150,"depot"],[264,545,144,135,"city shop"],[26,488,10,20,"lamp-1"],[384,488,10,20,"lamp-2"]],spots:{street:[210,492],plaza:[132,512]}},
  /* Greenhaven interiors (nick, Dec 19): each crew member's own
     business, detailed and simple, buildings stay off the road */
@@ -5083,7 +5087,7 @@ function extraPieces(room){
    selectable, movable anywhere, deletable, rotatable. Rects match
    the drawn art exactly; draw/collider/forage all follow. */
 const GBA_GROUND_BUSH=[[52,640],[368,640],[70,520],[350,520]];
-const GBA_GROUND_ROOMS=["garden","park","easttown","libraryrow","southpark","route1","route2","greenhaven"];
+const GBA_GROUND_ROOMS=["garden","park","easttown","libraryrow","southpark","route1","route2","route3","greenhaven"];
 const FLOWER_BEDS={town:[[164,352,36],[220,352,36]],
  garden:[[84,700,36],[160,700,70],[270,700,66]],
  easttown:[[96,356,72],[252,356,72]],
@@ -6274,7 +6278,7 @@ const WORLD_GRAPH={
  garden:["living","park"],
  town:["living","shop","friend-mochi","friend-clover","friend-pip","friend-bramble","easttown","route1"],
  easttown:["town","bank","friend-penny","libraryrow"],bank:["easttown"],
- libraryrow:["easttown","library","friend-juniper","route2"],library:["libraryrow"],route1:["town","greenhouse","park"],route2:["libraryrow","greenhaven"],greenhaven:["route2","gh-inn","gh-shop","gh-market","gh-depot"],"gh-inn":["greenhaven"],"gh-shop":["greenhaven"],"gh-market":["greenhaven"],"gh-depot":["greenhaven"],greenhouse:["route1"],
+ libraryrow:["easttown","library","friend-juniper","route2","route3"],route3:["libraryrow"],library:["libraryrow"],route1:["town","greenhouse","park"],route2:["libraryrow","greenhaven"],greenhaven:["route2","gh-inn","gh-shop","gh-market","gh-depot"],"gh-inn":["greenhaven"],"gh-shop":["greenhaven"],"gh-market":["greenhaven"],"gh-depot":["greenhaven"],greenhouse:["route1"],
  park:["garden","southpark","route1"],southpark:["park","comkitchen"],comkitchen:["southpark"],shop:["town"],
  "friend-mochi":["town"],"friend-clover":["town"],
  "friend-pip":["town"],"friend-bramble":["town"],"friend-penny":["easttown"],
@@ -6298,7 +6302,7 @@ const DOOR_POINTS={
    "friend-bramble":TOWN_BUILDINGS["friend-bramble"].door,easttown:[368,492],route1:[210,716]},
  easttown:{town:[56,492],bank:[210,370],"friend-penny":[99,528],libraryrow:[364,492]},
  bank:{easttown:[210,716]},
- libraryrow:{easttown:[56,492],library:[210,370],"friend-juniper":[99,528],route2:[210,732]},route1:{town:[28,438],greenhouse:[210,396],park:[210,732]},route2:{libraryrow:[210,300],greenhaven:[210,716]},greenhaven:{route2:[210,320],"gh-market":[86,392],"gh-inn":[334,392],"gh-depot":[150,700],"gh-shop":[344,706]},"gh-inn":{greenhaven:[210,716]},"gh-shop":{greenhaven:[210,716]},"gh-market":{greenhaven:[210,716]},"gh-depot":{greenhaven:[210,716]},greenhouse:{route1:[210,716]},
+ libraryrow:{easttown:[56,492],library:[210,370],"friend-juniper":[99,528],route2:[210,732],route3:[392,444]},route3:{libraryrow:[28,444]},route1:{town:[28,438],greenhouse:[210,396],park:[210,732]},route2:{libraryrow:[210,300],greenhaven:[210,716]},greenhaven:{route2:[210,320],"gh-market":[86,392],"gh-inn":[334,392],"gh-depot":[150,700],"gh-shop":[344,706]},"gh-inn":{greenhaven:[210,716]},"gh-shop":{greenhaven:[210,716]},"gh-market":{greenhaven:[210,716]},"gh-depot":{greenhaven:[210,716]},greenhouse:{route1:[210,716]},
  library:{libraryrow:[210,716]},
  shop:{town:[210,716]}};
 for(const n of NPCS){
@@ -6307,7 +6311,7 @@ for(const n of NPCS){
    [friendSub(n.id,"bed")]:[28,470],[friendSub(n.id,"grow")]:[392,470]};
  for(const k of FRIEND_SUBS)DOOR_POINTS[friendSub(n.id,k)]={[n.home]:k==="grow"?[210,300]:[210,716]};} // backyard exit at house back door, top/north (nick Dec 19)
 const DOOR_LABELS={living:"🏠 Home",kitchen:"🍳 Kitchen",bedroom:"🛏️ Bedroom",
- bathroom:"🛁 Bathroom",garden:"🌻 Garden",town:"🏘️ Town",park:"🌳 Park",shop:"🐾 Paw Shop",easttown:"🏦 Bank Row",bank:"🏦 Paw Bank",libraryrow:"📚 Library Row",library:"📚 Paw Library",southpark:"🌳 South Park ↓",comkitchen:"🍲 Community Kitchen",greenhouse:"🌱 Community Greenhouse",route1:"🌲 Route 1",route2:"🌾 Route 2",greenhaven:"🏙️ Greenhaven","gh-inn":"🛎️ Greenhaven Inn","gh-shop":"🦝 City Shop","gh-market":"🦔 Market Hall","gh-depot":"🚚 Depot"};
+ bathroom:"🛁 Bathroom",garden:"🌻 Garden",town:"🏘️ Town",park:"🌳 Park",shop:"🐾 Paw Shop",easttown:"🏦 Bank Row",bank:"🏦 Paw Bank",libraryrow:"📚 Library Row",library:"📚 Paw Library",southpark:"🌳 South Park ↓",comkitchen:"🍲 Community Kitchen",greenhouse:"🌱 Community Greenhouse",route1:"🌲 Route 1",route2:"🌾 Route 2",route3:"🌲 Route 3",greenhaven:"🏙️ Greenhaven","gh-inn":"🛎️ Greenhaven Inn","gh-shop":"🦝 City Shop","gh-market":"🦔 Market Hall","gh-depot":"🚚 Depot"};
 /* Slim labelled door pills (nick, Dec 13): the old generic overlay drew
    huge 46x92 brown door slabs along every room's bottom (four across
    the garden) and 34x104 side doors, burying the labels. Now every
@@ -6342,6 +6346,8 @@ const EXIT_ARROWS={
  "southpark:park":[[4,609,56,40],"left"], // centred on horizontal path
  "easttown:town":[[4,424,56,40],"left"],"easttown:libraryrow":[[360,424,56,40],"right"],
  "libraryrow:easttown":[[4,424,56,40],"left"],"libraryrow:route2":[[182,712,56,40],"down"], // centred on central dirt road south end (nick Dec 19)
+ "libraryrow:route3":[[360,424,56,40],"right"], // east end of horizontal road to Route 3 (nick Dec 19)
+ "route3:libraryrow":[[4,424,56,40],"left"], // west/south end back to Library Row
  "route1:town":[[4,418,56,40],"left"], // west end of horizontal road, off greenhouse roof (nick Dec 19)
  "route1:park":[[182,712,56,40],"down"], // south over bridge to Park+Pond, map road (nick Dec 19)
  "park:route1":[[182,344,56,40],"up"], // north end of park path back to Route 1
@@ -6364,6 +6370,11 @@ for(const n of NPCS){
 /* Town south arrows to Garden/Park deleted (nick Dec 19): camera
    reaches them via Chu's house/Garden/Park chain; WORLD_GRAPH and
    villager routing are unchanged, only these two arrows go. */
+/* Coming-soon exits (nick Dec 19): gold arrows on real paths to
+   unbuilt towns; tap = toast, no travel, villagers never route. */
+const COMING_SOON_ARROWS={route3:[
+ [[182,196,56,40],"up","🌊 Lakeside — coming soon"],
+ [[4,250,56,40],"left","🌲 Northwood — coming soon"]]};
 const HIDDEN_EXIT_ARROWS=new Set(["town:garden","town:park",
  "garden:town","park:town","garden:kitchen"]); // garden: one south arrow only, kitchen via living // chain: Town->living->garden->park, no shortcuts
 /* Interior/backyard exit arrows are fixed (nick Dec 19: Chu's
@@ -6498,7 +6509,7 @@ function routeRooms(from,to){
     Greenhaven crew never walk Route 2 (nick, Dec 19) */
  const bothGH=GH_SIDE.has(from)&&GH_SIDE.has(to);
  if(GH_SIDE.has(from)!==GH_SIDE.has(to))return null;
- if(to==="route2")return null;
+ if(to==="route2")return null; // Route 3 IS walkable by Pawhaven villagers (nick Dec 19); only truck-only Route 2 blocked
  if(from===to)return[from];
  const prev={[from]:null},q=[from];
  while(q.length){const r=q.shift();
@@ -6510,7 +6521,7 @@ function routeRooms(from,to){
  return[from,to];}
 function roomHomeSpot(room){
  return{garden:[210,680],park:[210,610],town:[210,492],shop:[210,410],southpark:[210,600],comkitchen:[210,620],
-  easttown:[210,560],bank:[210,470],libraryrow:[210,560],library:[210,470],route1:[210,560],route2:[210,560],greenhaven:[210,600],greenhouse:[210,640],
+  easttown:[210,560],bank:[210,470],libraryrow:[210,560],library:[210,470],route1:[210,560],route2:[210,560],route3:[210,560],greenhaven:[210,600],greenhouse:[210,640],
   "gh-inn":[210,560],"gh-shop":[210,560],"gh-market":[210,560],"gh-depot":[210,560],
   "friend-mochi":[205,470],"friend-clover":[205,470],
   "friend-pip":[205,470],"friend-bramble":[205,470],"friend-penny":[205,470],
@@ -8319,7 +8330,7 @@ function audioSave(){try{localStorage.setItem(AUDIO_KEY,
    so a future sound can never leak globally by omission. Active
    sounds carry their own gain node, re-gated by the scheduler, so
    moving the camera away mid-sound stops hearing it. */
-const OUTDOOR_ROOMS=["garden","town","park","easttown","libraryrow","southpark","route1","route2","greenhaven"];
+const OUTDOOR_ROOMS=["garden","town","park","easttown","libraryrow","southpark","route1","route2","route3","greenhaven"];
 const isOutdoorRoom=r=>OUTDOOR_ROOMS.includes(r)||friendSubOf(r)==="grow"; // villager backyards are outdoors (nick Dec 17)
 const soundRooms=room=>Array.isArray(room)?room.filter(Boolean):room?[room]:[];
 const soundAudible=room=>soundRooms(room).includes(viewRoom);
@@ -9785,7 +9796,7 @@ let camPan={x:0,y:0,z:1}; /* separate area screens (nick Dec 17):
    door point), paw-menu jump/follow unchanged. Greenhaven and
    Route 1 stay reachable the same way. */
 const OUTDOOR_AREAS=new Set(["garden","town","easttown","libraryrow",
- "route1","route2","greenhaven","park","southpark"]);
+ "route1","route2","route3","greenhaven","park","southpark"]);
 const worldOff=()=>[0,0]; // no world offsets: one area, one screen
 const isWorldRoom=r=>OUTDOOR_AREAS.has(r);
 let camSnap=false;
@@ -9863,6 +9874,7 @@ function gbaGround(paths=[],treelineGap=null){const sea=season();
       garden both sides mid rows, park/southpark west arrow trees */
    if(viewRoom==="garden"&&(y===340||y===570))continue;
    if((viewRoom==="park"||viewRoom==="southpark")&&x<100&&(y===570||y===736))continue;
+   if(viewRoom==="route3"&&x<100)continue; // west arrows/branches clear
    depthObj(y,()=>gbaTree(x,y,sc));}
  {const room=viewRoom;
   GBA_GROUND_BUSH.forEach(([x,y],i)=>{const label="flower bush "+(i+1);
@@ -9872,6 +9884,7 @@ function gbaGround(paths=[],treelineGap=null){const sea=season();
    depthObj(y+oy,()=>gbaAsset(asset,x+ox,y+oy,58,0.5));});}
  if(sea!=="winter")for(let i=0;i<56;i++){const gx=8+srand(i*5+11)*404,gy=215+srand(i*7+13)*520;
   if(viewRoom==="route2"&&gx>146&&gx<274)continue; // never flowers on the dirt road
+  if(viewRoom==="route3"&&((gx>146&&gx<274&&gy<500)||(gy>382&&gy<494&&gx<274)||(gy>226&&gy<294&&gx<214)))continue;
   if(viewRoom==="greenhaven"&&gx>164&&gx<256)continue; // nor on Greenhaven's north road
   ctx.font="11px serif";ctx.fillText(["🌼","🌸","🌷","🌻"][i%4],gx+gbaSway(gx+i,0.7),gy);}}
 function gbaLamp(x,y){const lit=lampsOn();
@@ -10021,6 +10034,26 @@ function drawRoute2(){drawSky("route2");
   ctx.beginPath();ctx.ellipse(x,y,2.4,1.6,0,0,7);ctx.fill();}
  const cov=snowCoverAmt();if(cov>0){ctx.fillStyle=`rgba(238,246,253,${0.18+0.4*cov})`;ctx.fillRect(150,150,120,H-150);}
  depthObj(356,()=>{gbaTree(52,356,0.95);gbaTree(368,356,0.95);});
+ depthObj(700,()=>{gbaTree(52,700,0.95);gbaTree(368,700,0.95);});}
+function drawRoute3(){drawSky("route3");
+ /* Route 3 (nick Dec 19): like Route 2, open grass + dirt road
+    north-south, plain packed dirt with NO tire tracks/wheel ruts
+    (not a truck road). Entered from Library Row at the west/
+    south end; road runs north to Lakeside (coming soon), west
+    branch toward Northwood (coming soon). No buildings/clutter,
+    seasonal trees at edges, design later. */
+ gbaGround([[150,150,120,340],[0,386,270,104],[0,230,210,60]],[150,270]);
+ /* soft worn edges + scattered stones, no ruts */
+ for(let y=158;y<490;y+=26){const j=srand(y*3)*10-5;
+  ctx.fillStyle="rgba(232,200,138,0.5)";
+  ctx.beginPath();ctx.ellipse(150+j,y,13,15,0,0,7);ctx.fill();
+  ctx.beginPath();ctx.ellipse(270-j,y+12,13,15,0,0,7);ctx.fill();}
+ for(let i=0;i<70;i++){const x=156+srand(i*7+2)*108,y=156+srand(i*13+5)*330;
+  ctx.fillStyle=i%3?"rgba(120,88,50,0.35)":"rgba(255,240,200,0.45)";
+  ctx.beginPath();ctx.ellipse(x,y,2.4,1.6,0,0,7);ctx.fill();}
+ const cov=snowCoverAmt();if(cov>0){ctx.fillStyle=`rgba(238,246,253,${0.18+0.4*cov})`;
+  ctx.fillRect(150,150,120,340);ctx.fillRect(0,386,270,104);ctx.fillRect(0,230,210,60);}
+ depthObj(356,()=>{gbaTree(368,356,0.95);});
  depthObj(700,()=>{gbaTree(52,700,0.95);gbaTree(368,700,0.95);});}
 function drawGreenhaven(){drawSky("greenhaven");
  /* Houses shifted out of the way (nick Dec 19): Market Hall west,
@@ -10343,6 +10376,7 @@ function drawRoom(){
  else if(r==="town"){drawGBATown();}
  else if(r==="route1"){drawRoute1();}
  else if(r==="route2"){drawRoute2();}
+ else if(r==="route3"){drawRoute3();}
  else if(r==="greenhaven"){drawGreenhaven();}
  else if(r==="easttown"){drawSky(r);gbaGround([[178,340,64,420],[0,386,W,104],[240,490,84,210]]);
    const sea=season();
@@ -10716,6 +10750,7 @@ function drawExits(r){
    if(isBuildingDoor(r,next))continue;
    const dr2=doorRect(r,next);
    if(dr2)drawExitArrow(dr2,exitDir(r,next));}
+ for(const[rect,dir]of COMING_SOON_ARROWS[r]||[])drawExitArrow(rect,dir);
 } /* no nav label pills, no side slabs: arrows + building doors + paw menu */
 function growth(p,at=now()){const pl=plantById(p.id);if(!pl)return 0;
  const days=(at-p.plantedAt)/864e5-(p.dryPenalty||0);return clamp(days/pl.days,0,1);}
@@ -12263,7 +12298,7 @@ function buildDrawer(){
   const roomIcon={living:"🏠",kitchen:"🍳",bedroom:"🛏️",bathroom:"🛁",
    garden:"🌻",town:"🏘️",park:"🌳",southpark:"🌿",comkitchen:"🍲",
    easttown:"🏦",bank:"🏦",libraryrow:"📚",library:"📚",shop:"🐾",greenhouse:"🌱",
-   route1:"🌲",route2:"🌾",greenhaven:"🏙️","gh-inn":"🛎️","gh-shop":"🦝",
+   route1:"🌲",route2:"🌾",route3:"🌲",greenhaven:"🏙️","gh-inn":"🛎️","gh-shop":"🦝",
    "gh-market":"🦔","gh-depot":"🚚",ar:"📷"};
   const npcIcon={mochi:"🐱",clover:"🐰",pip:"🐦",bramble:"🦊",penny:"🦉",juniper:"🦌"};
   const iconFor=r=>roomIcon[r]||npcIcon[friendIdOf(r)]
@@ -12464,14 +12499,15 @@ function renderPanel(){
      <path d="M16 34 H86" fill="none" stroke="#c9a86a" stroke-width="2.6"/>
      <path d="M40 34 V46 H59 M86 34 V64" fill="none" stroke="#c9a86a" stroke-width="2.4"/>
      <path d="M16 34 V60 H40 V86 H60" fill="none" stroke="#c9a86a" stroke-width="2.4"/>
-     <path d="M40 34 V16 H60" fill="none" stroke="#fff" stroke-width="1.4" stroke-dasharray="3 2.4"/>
-     <path d="M86 16 V34" fill="none" stroke="#fff" stroke-width="1.4" stroke-dasharray="3 2.4"/>
+     <path d="M33 46 V60 H42" fill="none" stroke="#c9a86a" stroke-width="2.4"/>
+     <path d="M86 34 V14" fill="none" stroke="#fff" stroke-width="1.4" stroke-dasharray="3 2.4"/>
+     <path d="M86 24 H62 V16" fill="none" stroke="#fff" stroke-width="1.4" stroke-dasharray="3 2.4"/>
     </svg>
     <div style="position:absolute;left:3%;top:10.5%;font-size:17px;letter-spacing:3px">🌲🌲</div>
     <div style="position:absolute;left:30%;top:12%;transform:translate(-50%,-50%);font-weight:800;color:#14532d;font-size:10px;white-space:nowrap">🌲 Whisper Forest</div>
     <div style="position:absolute;left:14%;top:4.5%;transform:translate(-50%,-50%);font-weight:900;font-size:12px;color:#17365e;background:#fff8ec;border:2px solid #8a5a33;border-radius:10px;padding:3px 9px;white-space:nowrap;z-index:2">🐾 Pawhaven</div>
     
-    ${route("Route 3",50,23)}
+    ${node("route3","Route 3",86,24,"🌲")}
     ${place("Northwood",62,14,"🌲")}
     ${place("Lakeside",86,14,"🌊")}
     ${node("living","Chu's House",16,34,"🏠")}
@@ -12490,8 +12526,9 @@ function renderPanel(){
    <div class='small' style="line-height:1.65;margin-top:14px">
     <div style="padding:7px 2px">🏙️ <b>Greenhaven</b><br><span style="opacity:.85">Real visitable city — walk Route 2 south from Library Row. Bramwell, Marigold, Rocco, Hettie and Otis live and work here; the truck depot is here.</span></div>
     <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14)">🌱 <b>Community Greenhouse</b><br><span style="opacity:.85">On Route 1, set back off the road — Pip\u2019s wish, built for you. Shared plots grow year-round; harvests restock the community fridge and Chu when her garden runs low.</span></div>
-    <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14)">🌲 <b>Northwood</b><br><span style="opacity:.85">Forest village, via Route 3.</span></div>
-    <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14)">🌊 <b>Lakeside</b><br><span style="opacity:.85">Water town, beyond the library road.</span></div>
+    <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14)">🌲 <b>Route 3</b><br><span style="opacity:.85">Real visitable dirt road east of Library Row — north to Lakeside, west branch to Northwood, both coming soon.</span></div>
+    <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14)">🌲 <b>Northwood</b><br><span style="opacity:.85">Forest village — west branch off Route 3, coming soon.</span></div>
+    <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14)">🌊 <b>Lakeside</b><br><span style="opacity:.85">Water town — north end of Route 3, coming soon.</span></div>
     <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14);opacity:.85">More towns join the region as routes open.</div>
    </div>`;
    body.querySelectorAll("[data-map-room]").forEach(b=>b.onclick=()=>{
@@ -18143,6 +18180,9 @@ cv.addEventListener("pointerdown",e=>{
      const hit=(dr&&p.x>=dr[0]&&p.x<=dr[0]+dr[2]&&p.y>=dr[1]&&p.y<=dr[1]+dr[3])
         ||(sr&&p.x>=sr[0]&&p.x<=sr[0]+sr[2]&&p.y>=sr[1]&&p.y<=sr[1]+sr[3]);
      if(hit){browseRoom(next);return;}}
+ // tap a coming-soon arrow: toast only, no travel (nick Dec 19)
+ for(const[rect,dir,msg]of COMING_SOON_ARROWS[viewRoom]||[])
+   if(p.x>=rect[0]&&p.x<=rect[0]+rect[2]&&p.y>=rect[1]&&p.y<=rect[1]+rect[3]){toast(msg);return;}
  // tap furniture / buildings (exact drawn rects): info + camera only.
  // Town buildings take nick's camera inside, even while Chu sleeps.
  for(const z of TAPZONES[viewRoom]||[]){const[x,y,w,h]=typeof z.r==="function"?z.r():z.r;
