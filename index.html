@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.03";
+const W=420,H=760,VERSION="1.37.04";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -804,6 +804,47 @@ function craftState(id){
   S.craftUnlocks[id]=[...(CRAFT_SIGNATURE[id]||["scarf","kite"])];
  return c;}
 const craftUnlocked=(id,cid)=>{craftState(id);return S.craftUnlocks[id].includes(cid);};
+/* Durability (nick Dec 19): WORN items only — scarf, mittens, bow,
+   flower crown, umbrella, tote, apron. Season pace: craft once,
+   lasts the whole season, breaks by next season (~90 days of
+   aging + use), then must be recrafted. Blankets, curtains and
+   placed home items are permanent, no wear ever. Warmth/effect
+   fades as durability drops. */
+const DURABLE_ITEMS=["scarf","mittens","bow","flowercrown","umbrella","tote","apron"];
+function durabilityOf(id,item){const c=craftState(id);
+ if((c.items[item]||0)<1)return 0;
+ c.durability=c.durability||{};
+ if(typeof c.durability[item]!=="number")c.durability[item]=100;
+ return c.durability[item];}
+const durFactor=(id,item)=>0.35+0.65*durabilityOf(id,item)/100;
+let durTickT=0;
+function durabilityTick(dt){
+ durTickT+=dt;if(durTickT<60)return;const mins=durTickT/60;durTickT=0;
+ for(const id of ALL_IDS){const c=craftState(id),a=actorOf(id);
+  c.durability=c.durability||{};
+  for(const item of DURABLE_ITEMS){
+   if((c.items[item]||0)<1)continue;
+   if(typeof c.durability[item]!=="number")c.durability[item]=100;
+   // season aging: ~100 days owned = worn out by next season
+   let wear=mins/(100*24*60)*100;
+   const used=isConscious(id)&&a&&(
+    (["scarf","mittens","bow","flowercrown"].includes(item)&&c.worn[item])
+    ||(item==="umbrella"&&typeof umbrellaOn==="function"&&umbrellaOn(id,"front"))
+    ||(item==="tote"&&(a.woodTrip||a.chopping||a.carryBasket||a.carryBag))
+    ||(item==="apron"&&c.worn.apron&&(a.cookUntil>now()||a.room==="comkitchen")));
+   if(used)wear*=2.2; // use wears faster, still season-long
+   c.durability[item]-=wear;
+   if(c.durability[item]<=0){
+    c.items[item]--;c.worn[item]=false;
+    c.durability[item]=(c.items[item]||0)>0?100:0;
+    const cr=craftById(item);
+    if(isConscious(id))charSay(id,"My "+cr.name+" wore out! "+cr.icon+" Time to make a new one…",3.8);
+    logAct(id,"worn-out",MEM_NAMES[id]+"'s "+cr.name+" "+cr.icon
+     +" wore out after a season of use — time to recraft it 🧵",720);
+    if(typeof clothWant==="function")
+     clothWant(id,item,["scarf","mittens"].includes(item)
+      ?"wore out — keeps freezing, warm clothes first":"wore out, needs replacing");
+    save();}}}}
 function craftUnlockCheck(id){ // gathering all materials unlocks, like recipes
  const c=craftState(id);let changed=false;
  for(const cr of CRAFTS){
@@ -922,7 +963,7 @@ function woodTick(){
    const trip=a.woodTrip;a.chopping=null;a.woodTrip=null;a.activityUntil=0;
    let got=0;
    if(nd){const st=woodNodeState(nd);
-    got=Math.min((trip?trip.need:3)+((craftState(id).items.tote||0)>0?2:0),st.n);st.n-=got; // tote bag carries more
+    got=Math.min((trip?trip.need:3)+((craftState(id).items.tote||0)>0?(durabilityOf(id,"tote")>50?2:durabilityOf(id,"tote")>20?1:0):0),st.n);st.n-=got; // tote bag carries more
     if(st.n<nd.max&&!st.regrowAt)st.regrowAt=now()+2*864e5;
     if(st.n<=0)st.regrowAt=now()+2*864e5;}
    if(got>0){const c=craftState(id);c.mat.wood=(c.mat.wood||0)+got;
@@ -1258,8 +1299,8 @@ function coldTolerance(id){
  const amb=WX.temp!=null?WX.temp:72;
  let tol=amb>=50?Infinity:amb>=45?45:amb>=32?30:amb>=20?17.5:10;
  const c=craftState(id);
- if(c.worn.scarf&&(c.items.scarf||0)>0)tol+=15;
- if(c.worn.mittens&&(c.items.mittens||0)>0)tol+=10;
+ if(c.worn.scarf&&(c.items.scarf||0)>0)tol+=15*durFactor(id,"scarf");
+ if(c.worn.mittens&&(c.items.mittens||0)>0)tol+=10*durFactor(id,"mittens");
  return tol;}
 const coldExposureOf=id=>{const n=id==="chu"?S.needs:S.villagers[id];
  return (n&&n.coldExposure)||0;};
@@ -1285,12 +1326,13 @@ function tempTarget(id){
  if(isOutdoorRoom(a.room)){
   feels=amb;
   if(amb<60)feels-=Math.min(6,Math.max(0,((WX.wind||0)-5)*0.3)); // wind chill
-  if(isRaining()||isStorm())feels-=umbrellaOn(id,"front")?2:5;
+  if(isRaining()||isStorm())feels-=umbrellaOn(id,"front")
+   ?5-3*durFactor(id,"umbrella"):5; // worn umbrella leaks more
   if(isSnowing())feels-=4;
   if(WX.code<=1&&amb>=65&&etParts().hour>=9&&etParts().hour<17)feels+=4; // sun
   const c=craftState(id);
-  if(c.worn.scarf&&(c.items.scarf||0)>0)feels+=6;
-  if(c.worn.mittens&&(c.items.mittens||0)>0)feels+=4;
+  if(c.worn.scarf&&(c.items.scarf||0)>0)feels+=6*durFactor(id,"scarf");
+  if(c.worn.mittens&&(c.items.mittens||0)>0)feels+=4*durFactor(id,"mittens");
   if(a.path&&a.path.length)feels+=3;
   if(a.chopping||a.digging)feels+=6;
   if(inShade(a))feels-=6; // tree shade
@@ -1620,6 +1662,7 @@ function craftTick(dt){
     for(const[m,n]of Object.entries(cr.mats))
      c.mat[m]=Math.max(0,(c.mat[m]||0)-n);
     c.items[cr.id]=(c.items[cr.id]||0)+1;c.made++;
+    if(DURABLE_ITEMS.includes(cr.id)){c.durability=c.durability||{};c.durability[cr.id]=100;}
     if(job.pipHelps&&who!=="pip"&&craftCoinsOf(who)>=4){
      spendCoins(who,4,"Craft stall help");earnCoins("pip",4,"Craft stall help for "+MEM_NAMES[who]);}
     charSay(who,"Ta-da! A "+cr.name+"! "+cr.icon,3.8);
@@ -1760,9 +1803,14 @@ const clothPlaced=(id,cid)=>{const c=craftState(id);
 const clothOwns=(id,cid)=>(craftState(id).items[cid]||0)>0
  ||clothPlaced(id,cid);
 function clothWantOf(id){S.clothWant=S.clothWant||{};
- const w=S.clothWant[id];return w&&!clothOwns(id,w.item)?w.item:null;}
+ const w=S.clothWant[id];if(!w)return null;
+ if(!clothOwns(id,w.item))return w.item;
+ // worn nearly out: replacement crafting may start before it breaks
+ if(DURABLE_ITEMS.includes(w.item)&&durabilityOf(id,w.item)<15)return w.item;
+ return null;}
 function clothWant(id,item,why){
- if(clothOwns(id,item))return false;
+ if(clothOwns(id,item)&&!(DURABLE_ITEMS.includes(item)
+   &&durabilityOf(id,item)<25))return false;
  const cr=craftById(item);if(cr.only&&cr.only!==id)return false;
  S.clothWant=S.clothWant||{};
  if(S.clothWant[id]&&S.clothWant[id].item===item)return false;
@@ -1889,6 +1937,8 @@ function clothFinish(job){
    :(who==="chu"?(item==="curtains"?"living":"bedroom"):homeRoomOf(who));
   c.placed.push({craft:item,room,x:210,y:600,at:now()});}
  else c.items[item]=(c.items[item]||0)+1;
+ if(DURABLE_ITEMS.includes(item)){c.durability=c.durability||{};
+  c.durability[item]=100;}
  if(item==="apron")c.worn.apron=true;
  if(S.clothWant)delete S.clothWant[who];
  charSay(who,"Ta-da! My "+cr.name+"! "+cr.icon+"🧵",3.8);
@@ -1917,8 +1967,8 @@ function clothTick(dt){
   if(amb<52||ALL_IDS.some(id=>coldScore(id)>=3)){
    for(const id of ALL_IDS){
     if(!isConscious(id))continue;
-    const need=!clothOwns(id,"scarf")?"scarf"
-     :!clothOwns(id,"mittens")?"mittens":null;
+    const need=(!clothOwns(id,"scarf")||durabilityOf(id,"scarf")<25)?"scarf"
+     :(!clothOwns(id,"mittens")||durabilityOf(id,"mittens")<25)?"mittens":null;
     if(!need)continue;
     if(bodyTempOf(id)>68&&coldScore(id)<3&&amb>=45)continue;
     const cur=clothWantOf(id);
@@ -2042,7 +2092,7 @@ function clothTick(dt){
    plots[job.idx]=null;
    if(job.stage==="gh-harvest"){g.harvests++;
     g.seedBank.cotton=(g.seedBank.cotton||0)+1;}
-   const got=2+((craftState(who).items.tote||0)>0?1:0); // tote carries more
+   const got=2+((craftState(who).items.tote||0)>0&&durabilityOf(who,"tote")>30?1:0); // tote carries more (until worn)
    addCarried(who,"produce","cotton",got);
    hearts(a.x,a.y-110,6,"☁️",room);
    charSay(who,"Cotton picked! ☁️🧵",3.6);
@@ -13954,6 +14004,14 @@ function rawNotifications(){
   title:ev.name+(eventActiveNow(ev)?" is on now!":" is today"),
   desc:ev.desc+" " +ev.window[0]+":00–"+ev.window[1]+":00 ET at "
    +(ROOMNAMES[ev.room]||ev.room)+". Tap for town events.",tabs:["town","book"]});
+ for(const id of ALL_IDS)for(const item of DURABLE_ITEMS){
+  const d=durabilityOf(id,item);
+  if((craftState(id).items[item]||0)>0&&d<25)
+   out.push({id:"dur-"+id+"-"+item,icon:"🧵",
+    title:MEM_NAMES[id]+"'s "+craftById(item).name+" is wearing out ("+Math.round(d)+"%)",
+    desc:"Worn items last about a season, then break and need recrafting. "
+     +( ["scarf","mittens"].includes(item)?"Warmth fades as it wears — replacement is prioritized. ":"")
+     +"Tap for the Care Book.",tabs:["chu","book"]});}
  const ready=maturePlots();
  if(ready.length)out.push({id:"garden",icon:"🌟",
   title:ready.length+" crop"+(ready.length>1?"s":"")+" ready in Chu's garden",
@@ -13974,7 +14032,8 @@ function goNotification(id){
   closePanel();pawTab="chu";buildDrawer();$("drawer").classList.add("open");}
  else if(id==="wishes")openPanel("wishes");
  else if(id.startsWith("event-"))openPanel("events");
- else if(id==="garden"){closePanel();browseRoom("garden");closeDrawer();}}
+ else if(id==="garden"){closePanel();browseRoom("garden");closeDrawer();}
+ else if(id.startsWith("dur-"))openPanel("care");}
 function pawHeaderHTML(){
  const h=pawHeaderSubject();
  const sub=(h.following?"📍 following · ":"👀 viewing · ")
@@ -14429,7 +14488,7 @@ function renderPanel(){
        return `<div class="card">${n.emoji} <b>${n.name}</b><br>🍽️ ${Math.round(v.hunger)}% · 💙 ${Math.round(v.happiness)}% · ⚡ ${Math.round(v.energy)}%<br>🫧 ${Math.round(v.cleanliness)}% · 🚽 ${Math.round(v.bathroom)}% · ❤️ ${Math.round(v.health)}%${fc?`<br>🎣 ${fc} fish in inventory — for the Town Sell Stall`:""}</div>`;}).join("")}
      <div class="card">🍲 <b>Community Kitchen</b> (south of the park)<br>Shared meals, shared fridge (${fridgeTotal("community")}/${FRIDGE_CAP}) — Mochi's wish, built for you 💗<br><span class="ds">Everyone brings ingredients, cooks together, eats at the long table</span></div>
      <div class="card">🌱 <b>Community Greenhouse</b> (Route 1)<br>Shared plots ${cgState().plots.filter(Boolean).length}/8 planted · harvests ×${cgState().harvests||0} · seed bank ${Object.values(cgState().seedBank).reduce((t,n)=>t+n,0)} — Pip's wish, built for you 💗<br><span class="ds">Grows year-round in any season; harvests restock the community fridge and Chu when her garden runs low</span></div>
-     <div class="card">✂️ <b>Pip's Craft Stall</b> (in town)<br>Crafts made town-wide ×${ALL_IDS.reduce((t,id)=>t+craftState(id).made,0)} · kite repairs by Pip 🪁<br><span class="ds">Scarves, bows, plushies, candles, kites — worn, placed, gifted, sold</span><br><span class="ds">🧵 Cloth crafts (cloth = weave 2 cotton they grow): ☂️ Rain Umbrella 🪵×3+🧵×2+🍯×1 · 🧺 Picnic Blanket 🧵×3 · 🏖️ Beach Towel 🧵×2 · 🛏️ Bed Blanket 🧵×3+🧶×1 · 👜 Tote 🧵×2+🎀×1 · 🪁 Kite Sail 🧵×2+🎀×1 · 🪟 Curtains 🧵×2 · 🍽️ Tablecloth 🧵×3+🎀×1 · 🚩 Festival Flags 🧵×2+🎀×2 · 👩‍🍳 Mochi Apron 🧵×2+🎀×1 · 🛏️ Pillow 🧵×1+☁️×2 · ☁️ Cotton Balls ☁️×1 · 🩹 Bandage 🧵×1</span><br><span class="ds">☁️ Cotton direct uses: spin yarn (🧣 scarves/🧤 mittens), stuffing (🧸 plush/🛏️ pillows), candle wick (🕯️), cotton balls, bandages, Mochi presses cottonseed oil 🫒</span><br><span class="ds">☂️ Umbrellas owned: ${ALL_IDS.filter(id=>(craftState(id).items.umbrella||0)>0).map(id=>MEM_NAMES[id]).join(", ")||"nobody yet — rain will motivate them!"}</span></div>
+     <div class="card">✂️ <b>Pip's Craft Stall</b> (in town)<br>Crafts made town-wide ×${ALL_IDS.reduce((t,id)=>t+craftState(id).made,0)} · kite repairs by Pip 🪁<br><span class="ds">Scarves, bows, plushies, candles, kites — worn, placed, gifted, sold</span><br><span class="ds">🧵 Cloth crafts (cloth = weave 2 cotton they grow): ☂️ Rain Umbrella 🪵×3+🧵×2+🍯×1 · 🧺 Picnic Blanket 🧵×3 · 🏖️ Beach Towel 🧵×2 · 🛏️ Bed Blanket 🧵×3+🧶×1 · 👜 Tote 🧵×2+🎀×1 · 🪁 Kite Sail 🧵×2+🎀×1 · 🪟 Curtains 🧵×2 · 🍽️ Tablecloth 🧵×3+🎀×1 · 🚩 Festival Flags 🧵×2+🎀×2 · 👩‍🍳 Mochi Apron 🧵×2+🎀×1 · 🛏️ Pillow 🧵×1+☁️×2 · ☁️ Cotton Balls ☁️×1 · 🩹 Bandage 🧵×1</span><br><span class="ds">☁️ Cotton direct uses: spin yarn (🧣 scarves/🧤 mittens), stuffing (🧸 plush/🛏️ pillows), candle wick (🕯️), cotton balls, bandages, Mochi presses cottonseed oil 🫒</span><br><span class="ds">🧵 Worn-item durability (season pace — craft once, breaks by next season; blankets/curtains/home items permanent): ${ALL_IDS.map(id=>{const w=DURABLE_ITEMS.filter(it=>(craftState(id).items[it]||0)>0);return w.length?MEM_NAMES[id]+" "+w.map(it=>craftById(it).icon+Math.round(durabilityOf(id,it))+"%").join(" "):null;}).filter(Boolean).join(" · ")||"nothing worn yet"}</span><br><span class="ds">☂️ Umbrellas owned: ${ALL_IDS.filter(id=>(craftState(id).items.umbrella||0)>0).map(id=>MEM_NAMES[id]).join(", ")||"nobody yet — rain will motivate them!"}</span></div>
      <div class="card">🎾 Fetch ×${S.counts.fetch}<br>🌱 Harvests ×${S.counts.harvest}<br>🧑‍🍳 Baked ×${S.counts.bake||0}</div>
      <div class="card">📖 Bandstand story nights ×${storyState().told||0}${storyState().lastTitle?`<br>Last tale: '${storyState().lastTitle}' told by ${CHAR_NAMES[storyState().lastTeller]||""}`:"<br>No tale told yet — some evening soon, at the park"}<br><span class="ds">One tale a night at most, never back-to-back nights</span></div>
      <div class="card">🎮 TV console games ×${tvState().played||0}${tvState().last?`<br>Last: ${TV_GAMES[tvState().last.game].name} — ${CHAR_NAMES[tvState().last.host]} ${tvState().last.scores[0]}${tvState().last.partner?` vs ${CHAR_NAMES[tvState().last.partner]} ${tvState().last.scores[1]}`:" (solo)"}`:"<br>No game night yet — someone will ask soon"}<br><span class="ds">Two controllers, take turns, beat the score</span></div>
@@ -20117,7 +20176,7 @@ function frameBody(t){
  if(chu.path.length&&!S.sleeping)sfx("step",chu.room);
  stepPhysics(dt);stepBall(dt);
  travelTick(chu,dt,true);ghCrewTick(dt);
- bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);villagerCareTick(dt);shoppingTick(dt);struggleEarnTick(dt);readingTick(dt);moonTick(dt);skyChatterTick(dt);meteorGatherTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);stormBehaviorTick();fishingTick();xmasTick(dt);eventsTick(dt);bandTick(dt);storyTick(dt);tvTick(dt);lateNightTick(dt);craftTick(dt);woodTick();campfireTick(dt);clothTick(dt);swimTick(dt);bodyTempTick(dt);kiteTick(dt);craftPlayTick(dt);comMealTick(dt);cgTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);ghTick(dt);
+ bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);villagerCareTick(dt);shoppingTick(dt);struggleEarnTick(dt);readingTick(dt);moonTick(dt);skyChatterTick(dt);meteorGatherTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);stormBehaviorTick();fishingTick();xmasTick(dt);eventsTick(dt);bandTick(dt);storyTick(dt);tvTick(dt);lateNightTick(dt);craftTick(dt);woodTick();campfireTick(dt);clothTick(dt);durabilityTick(dt);swimTick(dt);bodyTempTick(dt);kiteTick(dt);craftPlayTick(dt);comMealTick(dt);cgTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);ghTick(dt);
  decayT+=dt;if(decayT>20){decayT=0;applyDecay();stormRoll();}
  hudT+=dt;if(hudT>2){hudT=0;updateHUD();checkMatureCrops();}
  xrTick(dt);arGuestsTick(dt); // tracked AR + guests (desires/play/fetch)
