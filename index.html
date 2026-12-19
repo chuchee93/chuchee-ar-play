@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.88";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.89";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -197,7 +197,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.88";
+const W=420,H=760,VERSION="1.36.89";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -772,7 +772,7 @@ const CRAFTS=[
  {id:"bedblanket",name:"Cozy Bed Blanket",icon:"🛏️",mats:{cloth:3,yarn:1},sell:48,kind:"place",cloth:true,desc:"Warm up faster after cold days."},
  {id:"tote",name:"Tote Bag",icon:"👜",mats:{cloth:2,ribbon:1},sell:36,kind:"hold",cloth:true,desc:"Carry more while gathering."},
  {id:"kitesail",name:"Cloth Kite Sail",icon:"🪁",mats:{cloth:2,ribbon:1},sell:40,kind:"use",cloth:true,desc:"Kite upgrade: flies better, breaks less."},
- {id:"curtains",name:"Window Curtains",icon:"🪟",mats:{cloth:2},sell:38,kind:"place",cloth:true,desc:"Patterned curtains for home windows."},
+ {id:"curtains",name:"Window Curtains",icon:"🪟",mats:{cloth:2},sell:38,kind:"place",cloth:true,desc:"Your own unique pattern — open tied-back, closed only in the bathroom."},
  {id:"tablecloth",name:"Kitchen Tablecloth",icon:"🍽️",mats:{cloth:3,ribbon:1},sell:46,kind:"place",cloth:true,desc:"For the Community Kitchen long table."},
  {id:"flags",name:"Festival Flags",icon:"🚩",mats:{cloth:2,ribbon:2},sell:42,kind:"place",cloth:true,desc:"Bunting for festivals and band nights."},
  {id:"apron",name:"Baker's Apron",icon:"👩‍🍳",mats:{cloth:2,ribbon:1},sell:38,kind:"wear",cloth:true,only:"mochi",desc:"Mochi wears it cooking and baking."},
@@ -1713,7 +1713,6 @@ const clothOwns=(id,cid)=>(craftState(id).items[cid]||0)>0
 function clothWantOf(id){S.clothWant=S.clothWant||{};
  const w=S.clothWant[id];return w&&!clothOwns(id,w.item)?w.item:null;}
 function clothWant(id,item,why){
- if(item==="curtains")return false; // design approval first (nick Dec 19)
  if(clothOwns(id,item))return false;
  const cr=craftById(item);if(cr.only&&cr.only!==id)return false;
  S.clothWant=S.clothWant||{};
@@ -1867,7 +1866,7 @@ function clothTick(dt){
  if(Math.random()<dt/900&&!isBedtime()&&!isWindDown()){
   const cand=[];
   for(const id of ALL_IDS)for(const cr of CRAFTS)
-   if((cr.cloth||cr.mats.cotton||cr.mats.yarn)&&cr.id!=="curtains"
+   if((cr.cloth||cr.mats.cotton||cr.mats.yarn)
      &&!clothOwns(id,cr.id)&&!clothWantOf(id)
      &&(!cr.only||cr.only===id))cand.push([id,cr.id]);
   if(cand.length){const[id,item]=pick(cand);
@@ -2064,6 +2063,114 @@ function drawClothPattern(x,y,w,h,col,pattern){
  ctx.fillStyle=col; // scalloped bottom edge
  for(let i=0;i<Math.floor(w/14);i++){ctx.beginPath();
   ctx.arc(x+8+i*14,y+h,5,0,Math.PI);ctx.fill();}}
+
+/* Unique per-villager curtains (nick-approved design sheet Dec 19):
+   own colours + personality pattern, pair each side of the window,
+   scalloped valance + hem, rod with finials, tieback ring when open.
+   Chu royal blue/pink flowers+bone tags, Mochi orange gingham/
+   croissants+cupcakes, Clover mint/carrots+clover, Pip sky blue/
+   music notes+kites+clouds, Bramble rust plaid/leaves+acorns,
+   Penny deep purple/gold coins+stars, Juniper teal/books+leaves. */
+const CURTAIN_DESIGNS={
+ chu:{base:"#2456d6",dark:"#173a96",trim:"#ff5a9e",motif:"flower"},
+ mochi:{base:"#d97b36",dark:"#a85a24",trim:"#ffe3b8",motif:"gingham"},
+ clover:{base:"#2da44e",dark:"#1d7a38",trim:"#ff8c2e",motif:"carrot"},
+ pip:{base:"#3d9be9",dark:"#2273b8",trim:"#ffd94d",motif:"note"},
+ bramble:{base:"#a85a38",dark:"#7c3f24",trim:"#ffb84d",motif:"plaid"},
+ penny:{base:"#6a3ec9",dark:"#4a2896",trim:"#ffd94d",motif:"coin"},
+ juniper:{base:"#0f7a6d",dark:"#09574e",trim:"#ffe9c4",motif:"book"}};
+function curtainOwnerOf(r){
+ if(["living","bedroom","bathroom","kitchen"].includes(r))return"chu";
+ return friendIdOf(r);}
+function curtainRect(r,side){
+ const o=curtainOwnerOf(r);
+ if(o&&clothPlaced(o,"curtains")&&roomKind(r)==="bath")
+  return side===1?[150,48,60,156]:[210,48,60,156]; // closed over glass
+ return side===1?[122,48,38,156]:[260,48,38,156];} // open tied-back
+function drawCurtainMotif(kind,x,y,s,trim){
+ ctx.save();ctx.translate(x,y);
+ if(kind==="flower"){ctx.fillStyle="#ff5a9e";
+  for(let i=0;i<5;i++){const a=i/5*Math.PI*2-Math.PI/2;
+   ctx.beginPath();ctx.arc(Math.cos(a)*s*.62,Math.sin(a)*s*.62,s*.55,0,7);ctx.fill();}
+  ctx.fillStyle="#ffd94d";ctx.beginPath();ctx.arc(0,0,s*.45,0,7);ctx.fill();}
+ else if(kind==="carrot"){ctx.fillStyle="#ff8c2e";
+  ctx.beginPath();ctx.moveTo(-s*.55,-s*.3);ctx.lineTo(s*.55,-s*.3);
+  ctx.lineTo(0,s*1.1);ctx.closePath();ctx.fill();
+  ctx.strokeStyle="#2da44e";ctx.lineWidth=1.6;
+  for(const d of[-1,0,1]){ctx.beginPath();ctx.moveTo(0,-s*.3);
+   ctx.lineTo(d*s*.5,-s*1.05);ctx.stroke();}}
+ else if(kind==="note"){ctx.fillStyle="#ffd94d";
+  ctx.beginPath();ctx.ellipse(-s*.3,s*.55,s*.5,s*.38,-.4,0,7);ctx.fill();
+  ctx.fillRect(s*.05,-s*.95,s*.22,s*1.5);
+  ctx.beginPath();ctx.moveTo(s*.05,-s*.95);
+  ctx.quadraticCurveTo(s*1.0,-s*.8,s*.75,-s*.1);
+  ctx.quadraticCurveTo(s*.45,-s*.55,s*.05,-s*.45);ctx.fill();}
+ else if(kind==="coin"){ctx.fillStyle="#ffd94d";
+  ctx.beginPath();ctx.arc(0,0,s*.85,0,7);ctx.fill();
+  ctx.strokeStyle="#c9930a";ctx.lineWidth=1.4;ctx.stroke();
+  ctx.fillStyle="#8a5f00";ctx.font="bold "+Math.round(s*1.25)+"px serif";
+  ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("$",0,s*.08);}
+ else if(kind==="book"){ctx.fillStyle="#ffe9c4";
+  ctx.beginPath();ctx.roundRect(-s*.62,-s*.8,s*1.24,s*1.6,2);ctx.fill();
+  ctx.strokeStyle="#0f7a6d";ctx.lineWidth=1.4;
+  ctx.beginPath();ctx.moveTo(0,-s*.8);ctx.lineTo(0,s*.8);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(-s*.62,-s*.25);ctx.lineTo(s*.62,-s*.25);ctx.stroke();}
+ else if(kind==="gingham"){ // cupcake
+  ctx.fillStyle="#ff9ec6";ctx.beginPath();
+  ctx.arc(0,-s*.25,s*.62,Math.PI,0);ctx.fill();
+  ctx.fillStyle="#ffe3b8";ctx.beginPath();
+  ctx.moveTo(-s*.55,0);ctx.lineTo(s*.55,0);ctx.lineTo(s*.35,s*.85);
+  ctx.lineTo(-s*.35,s*.85);ctx.closePath();ctx.fill();}
+ else{ // plaid: autumn leaf
+  ctx.fillStyle="#ffb84d";ctx.beginPath();
+  ctx.moveTo(0,-s);ctx.quadraticCurveTo(s*.8,-s*.2,0,s);
+  ctx.quadraticCurveTo(-s*.8,-s*.2,0,-s);ctx.fill();
+  ctx.strokeStyle="#a85a38";ctx.lineWidth=1.3;
+  ctx.beginPath();ctx.moveTo(0,-s);ctx.lineTo(0,s);ctx.stroke();}
+ ctx.restore();}
+function drawCurtainPanel(rect,owner,closed,side){
+ const[x,y,w,h]=rect,d=CURTAIN_DESIGNS[owner]||CURTAIN_DESIGNS.chu;
+ ctx.save();ctx.beginPath();ctx.roundRect(x,y,w,h,7);ctx.clip();
+ ctx.fillStyle=d.base;ctx.fillRect(x,y,w,h);
+ if(d.motif==="gingham"||d.motif==="plaid"){ // woven checks
+  ctx.fillStyle="rgba(255,255,255,.16)";
+  for(let i=0;i<w;i+=12)ctx.fillRect(x+i,y,6,h);
+  ctx.fillStyle="rgba(0,0,0,.14)";
+  for(let j=0;j<h;j+=12)ctx.fillRect(x,y+j,w,6);}
+ // folds: soft vertical light/shadow bands
+ for(let i=0;i<w;i+=9){
+  const g=ctx.createLinearGradient(x+i,0,x+i+9,0);
+  g.addColorStop(0,"rgba(0,0,0,.30)");g.addColorStop(.45,"rgba(255,255,255,.16)");
+  g.addColorStop(1,"rgba(0,0,0,.30)");
+  ctx.fillStyle=g;ctx.fillRect(x+i,y,9,h);}
+ // personality pattern, staggered rows
+ const step=closed?21:19;
+ for(let ry=y+34,row=0;ry<y+h-20;ry+=30,row++)
+  for(let rx=x+11+(row%2?step/2:0);rx<x+w-4;rx+=step)
+   drawCurtainMotif(d.motif,rx,ry,5.2,d.trim);
+ // scalloped valance across the top
+ ctx.fillStyle=d.base;ctx.fillRect(x,y,w,13);
+ for(let vx=x+7;vx<x+w;vx+=14){ctx.beginPath();
+  ctx.arc(vx,y+13,7,0,Math.PI);ctx.fill();
+  ctx.strokeStyle=d.trim;ctx.lineWidth=1.8;ctx.stroke();}
+ // hem band + scalloped bottom edge
+ ctx.fillStyle=d.trim;ctx.fillRect(x,y+h-11,w,7);
+ for(let vx=x+7;vx<x+w;vx+=14){ctx.beginPath();
+  ctx.arc(vx,y+h-4,6,0,Math.PI);ctx.fill();}
+ ctx.restore();
+ ctx.strokeStyle=d.dark;ctx.lineWidth=2;
+ ctx.beginPath();ctx.roundRect(x,y,w,h,7);ctx.stroke();
+ if(!closed){ // tieback ring gathering the open panel
+  const tx=x+(side<0?w-8:8),ty=y+h*.58;
+  ctx.strokeStyle=d.trim;ctx.lineWidth=3.4;
+  ctx.beginPath();ctx.ellipse(tx,ty,6,4.4,side*.5,0,7);ctx.stroke();}}
+function drawCurtainRod(owner,closed){
+ const d=CURTAIN_DESIGNS[owner]||CURTAIN_DESIGNS.chu;
+ ctx.fillStyle="#8a5a33";ctx.fillRect(114,42,192,6);
+ ctx.fillStyle="rgba(255,255,255,.35)";ctx.fillRect(114,42,192,2);
+ for(const fx of[112,308]){ctx.fillStyle=d.trim;
+  ctx.beginPath();ctx.arc(fx,45,6.5,0,7);ctx.fill();
+  ctx.strokeStyle="#8a5a33";ctx.lineWidth=1.6;ctx.stroke();}}
 function drawFestivalFlags(){
  const cols=["#ff5a6e","#ffd94d","#7ee08a","#6fc3ff","#ff9ec6"];
  const t=performance.now()/1000;
@@ -2864,7 +2971,7 @@ function drawPlacedCrafts(room){
   drawFestivalFlags();
  if(room==="comkitchen"&&ALL_IDS.some(id=>clothPlaced(id,"tablecloth")))
   depthObj(540,()=>drawClothPattern(78,462,264,58,"#e8452c","checker"));
- /* curtains held: unique per-villager designs await nick approval */
+ /* curtains drawn in the interior pass (unique per villager, nick-approved design) */
  {const owner=ALL_IDS.find(id=>clothPlaced(id,"bedblanket")
     &&(homeRoomOf(id)===room||(id==="chu"&&room==="bedroom")));
   if(owner)depthObj(475,()=>{drawClothPattern(52,396,166,30,
@@ -6135,7 +6242,7 @@ function wallPieces(room){
   "flower box 1":[44,252,76,40],"flower box 2":[300,252,76,40]};
  if(!ROOMS[room]?.indoor)return{};
  const out={"wall picture 1":[52,84,56,68],"wall picture 2":[336,84,56,68],
-  "curtain 1":[138,52,22,140],"curtain 2":[260,52,22,140],
+  "curtain 1":curtainRect(room,1),"curtain 2":curtainRect(room,2),
   window:[154,60,112,140],"window flower box":[172,196,76,30]};
  const kind=roomKind(room);
  if(kind==="living")out["hanging ivy"]=[8,120,44,96];
@@ -11867,11 +11974,22 @@ function drawRoom(){
  // interior detail pass: trim, pictures, curtains, themed touches
  if(ROOMS[r]?.indoor&&r!=="greenhouse"){ // greenhouse is glass: no window, no curtains/pictures (nick Dec 17)
    // (skirting/ceiling trim are drawn in wallRoom, behind the furniture)
-   // curtains on the window
-   wallPiece(r,"curtain 1",()=>rr(138,52,22,140,9,"#ff9ec6cc"));
-   wallPiece(r,"curtain 2",()=>rr(260,52,22,140,9,"#ff9ec6cc"));
-   if(!furnGone(r,"curtain 1")||!furnGone(r,"curtain 2")){
-    ctx.fillStyle="#8a5a33";ctx.fillRect(132,46,156,7);}
+   // curtains on the window: once the owner crafts theirs, their
+   // unique design (nick-approved sheet) replaces the old pink pair.
+   // OPEN tied-back in living/bedroom/kitchen (weather + sky show),
+   // CLOSED only in the bathroom for privacy (nick Dec 19).
+   const cOwner=curtainOwnerOf(r);
+   if(cOwner&&clothPlaced(cOwner,"curtains")){
+    const closed=roomKind(r)==="bath";
+    wallPiece(r,"curtain 1",()=>drawCurtainPanel(curtainRect(r,1),cOwner,closed,-1));
+    wallPiece(r,"curtain 2",()=>drawCurtainPanel(curtainRect(r,2),cOwner,closed,1));
+    if(!furnGone(r,"curtain 1")||!furnGone(r,"curtain 2"))
+     drawCurtainRod(cOwner,closed);
+   }else{
+    wallPiece(r,"curtain 1",()=>rr(138,52,22,140,9,"#ff9ec6cc"));
+    wallPiece(r,"curtain 2",()=>rr(260,52,22,140,9,"#ff9ec6cc"));
+    if(!furnGone(r,"curtain 1")||!furnGone(r,"curtain 2")){
+     ctx.fillStyle="#8a5a33";ctx.fillRect(132,46,156,7);}}
    // framed pictures either side of the window
    const pics={living:["🌻","🐾"],kitchen:["🧁","🍓"],bathroom:["🫧","🦆"],
      bedroom:["🌙","⭐"],shop:["🐾","🪙"],
