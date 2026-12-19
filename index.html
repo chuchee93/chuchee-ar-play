@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.40";
+const W=420,H=760,VERSION="1.37.41";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -1451,6 +1451,8 @@ function tempTarget(id){
   if(a.coffeeUntil>now())feels+=4; // hot drink in paws
   {const hf=campfireHeatFeels(a); // 3 heat layers, decreasing outward
    if(hf!=null)feels=Math.max(feels,hf);}
+  if(typeof cuddleWarmFeels==="function"){const cf=cuddleWarmFeels(id);
+   if(cf!=null)feels=Math.max(feels,cf);} // cuddling sustains warmth (nick Dec 19)
  }else{
   return 72; // interiors are temperature-controlled perfect (nick
              // Dec 19): comfort always recovers to comfy indoors
@@ -1479,6 +1481,7 @@ function interruptForWarmth(id){
  try{if(a.fishing&&typeof endFishing==="function")endFishing(id);}catch(e){}
  try{if(typeof clearCouch==="function")clearCouch(id);}catch(e){}
  a.readUntil=0;a.couchUntil=0;a.couchKind=null;a.couchPartner=null;
+ if(a.cuddlePair&&typeof clearCuddlePair==="function")clearCuddlePair(id);
  a.eatUntil=0;a.cookUntil=0;a.brushUntil=0;a.activityUntil=0;
  a.seatRoom=null;a.seatLabel=null;a.seatBase=null;a.seatFurn=null;
  a.craftPose=null;a.kiteFly=false;a.digging=null;a.swim=null;
@@ -1675,6 +1678,8 @@ function coldWarmTick(dt){
   // inner layer anyone, outer layer a fisher by their spot
   if(campfireHeatLayer(a)>=2)continue;
   if(campfireHeatLayer(a)>=1&&a.fishing)continue;
+  if(typeof cuddleWarming==="function"&&cuddleWarming(id))continue; // blanket/bench cuddle sustains temp (nick Dec 19)
+  if(a.cuddlePair)continue; // on their way to cuddle warm: don't interrupt the pair
   if(a.swim&&(a.swim.phase==="in"||a.swim.phase==="out")){
    a.swim.phase="out";a.swim.target=[210,628]; // get out, then warm
    a.warmTrip={kind:"swim-exit",until:now()+5*60e3};
@@ -1688,9 +1693,9 @@ function bodyTempTick(dt){
   if(typeof n.bodyTemp!=="number")n.bodyTemp=72;
   {const a0=actorOf(id),amb=WX.temp!=null?WX.temp:72;
    if(typeof n.coldExposure!=="number")n.coldExposure=0;
-   if(a0&&isConscious(id)&&isOutdoorRoom(a0.room)&&amb<50&&!nearCampfire(a0))
+   if(a0&&isConscious(id)&&isOutdoorRoom(a0.room)&&amb<50&&!nearCampfire(a0)&&!(typeof cuddleWarming==="function"&&cuddleWarming(id)))
     n.coldExposure+=dt/60;
-   else if(a0&&(!isOutdoorRoom(a0.room)||nearCampfire(a0))&&n.coldExposure>0){
+   else if(a0&&(!isOutdoorRoom(a0.room)||nearCampfire(a0)||(typeof cuddleWarming==="function"&&cuddleWarming(id)))&&n.coldExposure>0){
     const tol=coldTolerance(id); // perfect indoors: 10min reset
     const blanket=(craftState(id).items.bedblanket||0)>0
      ||clothPlaced(id,"bedblanket");
@@ -6435,7 +6440,7 @@ let _loadedSprites=0;
    (unchanged sprites keep their cache). */
 const ASSET_BUST={"gba-pond-frozen":"1.36.26","gba-grass":"1.36.25","gba-grass-spring":"1.37.16","gba-grass-summer":"1.37.16","gba-grass-fall":"1.37.16","gba-grass-winter":"1.37.16","gba-grass-snow":"1.37.10","gba-dirt":"1.36.25","gba-beehive":"1.36.24","gba-beehive-stopped":"1.36.24","gba-tree-spring":"1.37.12","gba-tree-summer":"1.37.12","gba-tree-fall":"1.37.12","gba-tree-winter":"1.37.12","gba-tree-snow":"1.37.12","gba-tree-big":"1.37.12","gba-tree":"1.37.12","gba-appletree-spring":"1.37.12","gba-appletree-summer":"1.37.12","gba-appletree-fall":"1.37.12","gba-appletree-winter":"1.37.12","gba-appletree-snow":"1.37.12","gh-tree-pine-spring":"1.36.24","gh-tree-pine-winter":"1.36.24","gba-berrybush-spring":"1.37.11","gba-berrybush-summer":"1.37.11","gba-berrybush-fall":"1.37.11","gba-berrybush-winter":"1.37.11","gba-flowerbush-spring":"1.37.11","gba-flowerbush-fall":"1.37.11","gba-flowerbush-winter":"1.37.11","gba-berrybush-snow":"1.37.11","gba-flowerbush-snow":"1.37.11","gba-flowerbush-summer":"1.37.11","gba-bench":"1.36.22","int-living-sofa":"1.36.09","int-living-armchair":"1.36.09","gba-house-purple":"1.36.09","gba-bandstand":"1.36.72","int-living-sofa-r":"1.35.74","int-living-sofa-b":"1.35.74","int-living-sofa-l":"1.35.74","int-living-fireplace":"1.35.74","int-living-fireplace-r":"1.35.74","int-living-fireplace-b":"1.35.74","int-living-fireplace-l":"1.35.74","int-living-bookshelf":"1.35.74","int-living-bookshelf-r":"1.35.74","int-living-bookshelf-b":"1.35.74","int-living-bookshelf-l":"1.35.74","int-living-armchair-r":"1.35.74","int-living-armchair-b":"1.35.74","int-living-armchair-l":"1.35.74","int-bath-bathtub":"1.35.74","int-bath-bathtub-r":"1.35.74","int-bath-bathtub-b":"1.35.74","int-bath-bathtub-l":"1.35.74","int-living-coffee-table":"1.35.74","int-living-coffee-table-r":"1.35.74","int-living-coffee-table-b":"1.35.74","int-living-coffee-table-l":"1.35.74","int-kitchen-pantry-hutch":"1.35.74","int-kitchen-pantry-hutch-r":"1.35.74","int-kitchen-pantry-hutch-b":"1.35.74","int-kitchen-pantry-hutch-l":"1.35.74","int-kitchen-chair-front":"1.35.74","int-kitchen-chair-front-r":"1.35.74","int-kitchen-chair-front-b":"1.35.74","int-kitchen-chair-front-l":"1.35.74","int-kitchen-chair-side":"1.35.74","int-kitchen-chair-side-r":"1.35.74","int-kitchen-chair-side-b":"1.35.74","int-kitchen-chair-side-l":"1.35.74","int-bedroom-bed":"1.35.74","int-bedroom-bed-r":"1.35.74","int-bedroom-bed-b":"1.35.74","int-bedroom-bed-l":"1.35.74","int-bedroom-vanity":"1.35.74","int-bedroom-vanity-r":"1.35.74","int-bedroom-vanity-b":"1.35.74","int-bedroom-vanity-l":"1.35.74","int-bedroom-wardrobe":"1.35.74","int-bedroom-wardrobe-r":"1.35.74","int-bedroom-wardrobe-b":"1.35.74","int-bedroom-wardrobe-l":"1.35.74","int-bedroom-bookshelf":"1.35.74","int-bedroom-bookshelf-r":"1.35.74","int-bedroom-bookshelf-b":"1.35.74","int-bedroom-bookshelf-l":"1.35.74","int-living-side-table-teapot":"1.35.74","int-living-side-table-teapot-r":"1.35.74","int-living-side-table-teapot-b":"1.35.74","int-living-side-table-teapot-l":"1.35.74","int-kitchen-sideboard":"1.35.74","int-kitchen-sideboard-r":"1.35.74","int-kitchen-sideboard-b":"1.35.74","int-kitchen-sideboard-l":"1.35.74","int-living-toy-crate":"1.35.74","int-living-toy-crate-r":"1.35.74","int-living-toy-crate-b":"1.35.74","int-living-toy-crate-l":"1.35.74","int-bath-vanity-sink":"1.35.74","int-bath-vanity-sink-r":"1.35.74","int-bath-vanity-sink-b":"1.35.74","int-bath-vanity-sink-l":"1.35.74","int-kitchen-dining-table":"1.35.74","int-kitchen-dining-table-r":"1.35.74","int-kitchen-dining-table-b":"1.35.74","int-kitchen-dining-table-l":"1.35.74","dir-nw":"1.35.14","gh-depot-truck-stop":"1.36.61","truck-north":"1.36.61","truck-south":"1.36.61","truck-west":"1.36.61","truck-east":"1.36.61"}; // restored Dec 18: v1.36.35 deleted this declaration, ReferenceError killed startup ("Taking too long")
 for(const _id of["chu","mochi","clover","pip","bramble","penny","juniper"])for(const _d of["front","back","left","right","se","sw","ne","nw"])for(const _s of["","-w1","-w2"])ASSET_BUST["gba-"+_id+"-"+_d+_s]="1.36.36"; // high-res directional standard (nick Dec 17)
-const assetURL=name=>"assets/"+name+".png"+(/^gba-(chu|mochi|clover|pip|bramble|penny|juniper)-/.test(name)?"?v=1.37.40":/-(bench-sit|chair-sit|couch-sit|seated-read|seated-eat|cozy|cuddle|tv-seated)(-2)?$/.test(name)?"?v=1.37.30":/-fish-(front|back)$/.test(name)||/^gba-juniper-back(-w1)?$/.test(name)?"?v=1.37.27":/^(gba-(tree|appletree|berrybush|flowerbush|bush|grass)|int-garden-(fence-bush|tree)|gh-tree-pine)/.test(name)?"?v=1.37.13":/-swim/.test(name)?"?v=1.36.85":/^gba-campfire-/.test(name)?"?v=1.37.24":/-sleep(-2)?$/.test(name)?"?v=1.36.78":/^greenhaven\//.test(name)?"?v=1.36.61":/^gba-chu-(front|back|left|right|se|sw|ne|nw)(-w[12])?$/.test(name)?"?v=1.36.36":/^gba-chu-/.test(name)?"?v=1.36.41":/^gba-(mochi|clover|pip|bramble|penny|juniper)-/.test(name)?"?v=1.36.45":ASSET_BUST[name]?"?v="+ASSET_BUST[name]:""); // other villagers deep-saturated to their action standard incl. front/directional (nick Dec 18, Juniper screenshots); Chu skipped, keeps her busts
+const assetURL=name=>"assets/"+name+".png"+(/^gba-cuddle-/.test(name)?"?v=1.37.41":/^gba-(chu|mochi|clover|pip|bramble|penny|juniper)-/.test(name)?"?v=1.37.41":/-(bench-sit|chair-sit|couch-sit|seated-read|seated-eat|cozy|cuddle|tv-seated)(-2)?$/.test(name)?"?v=1.37.30":/-fish-(front|back)$/.test(name)||/^gba-juniper-back(-w1)?$/.test(name)?"?v=1.37.27":/^(gba-(tree|appletree|berrybush|flowerbush|bush|grass)|int-garden-(fence-bush|tree)|gh-tree-pine)/.test(name)?"?v=1.37.13":/-swim/.test(name)?"?v=1.36.85":/^gba-campfire-/.test(name)?"?v=1.37.24":/-sleep(-2)?$/.test(name)?"?v=1.36.78":/^greenhaven\//.test(name)?"?v=1.36.61":/^gba-chu-(front|back|left|right|se|sw|ne|nw)(-w[12])?$/.test(name)?"?v=1.36.36":/^gba-chu-/.test(name)?"?v=1.36.41":/^gba-(mochi|clover|pip|bramble|penny|juniper)-/.test(name)?"?v=1.36.45":ASSET_BUST[name]?"?v="+ASSET_BUST[name]:""); // other villagers deep-saturated to their action standard incl. front/directional (nick Dec 18, Juniper screenshots); Chu skipped, keeps her busts
 /* Gold coin (nick Dec 17): the coin emoji renders silver on iOS — every
    coin shown is this gold paw coin instead, DOM and canvas alike. */
 const coinImgHTML=n=>'<img class="coinIco" src="assets/'+coinIconFor(n)+'-coin.png?v=1.36.00" alt="C">';
@@ -6487,6 +6492,7 @@ const SPRITES=["gba-campfire-0","gba-campfire-1","gba-campfire-2","gba-campfire-
  ...["pot","pan","pie","bowl","meal","soup","cake","cocoa"].map(k=>"prop-"+k),
  ...ALL_IDS.flatMap(id=>EVENT_SPRITES.map(k=>"gba-"+id+"-event-"+k)), // high-res event set
  ...ALL_IDS.map(id=>"gba-"+id+"-worm"), // high-res worm pose
+ ...ALL_IDS.flatMap((a,i)=>ALL_IDS.slice(i+1).flatMap(b=>["couch","bench","ground"].map(k=>"gba-cuddle-"+a+"-"+b+"-"+k))), // all 21 cuddle pairs x couch/bench/ground (nick Dec 19)
  "santa-walk-0","santa-walk-1","santa-walk-2","santa-walk-3","santa-walk-front","santa-walk-back","santa-stand","santa-place","santa-wave","santa-back","santa-sleigh","santa-reindeer",
  "reindeer-gallop-0","reindeer-gallop-1","reindeer-gallop-2","reindeer-gallop-3","reindeer-landing","reindeer-takeoff","reindeer-paw","reindeer-breath",
  ...ALL_IDS.flatMap(id=>["front","back","left","right","se","sw","ne","nw"].flatMap(d=>["gba-"+id+"-"+d,"gba-"+id+"-"+d+"-w1","gba-"+id+"-"+d+"-w2"])),
@@ -7761,6 +7767,7 @@ function npcSprite(npc,st){
    return gbaDir(id,st);}
  if(st.swim&&(st.swim.phase==="in"||st.swim.phase==="out"))return swimSpriteFor(st,id);
  if(st.path.length)return gbaDir(id,st); // 8-dir walk, every room
+ if(st.cuddlePair&&st.cuddlePair.active)return st.cuddlePair.leader===id?{name:cuddleSpriteName(id,st.cuddlePair.partner,st.cuddlePair.kind)}:{name:"__cuddle_hidden"};
  if(st.cookUntil>now())return gbaAct(id,"cook",2.2);
  if(st.eatUntil>now())return gbaAct(id,"seated-eat",1.8); // at a table seat: seated, never standing
  const ap=actionPose(st,id);if(ap)return ap;
@@ -12949,6 +12956,7 @@ function currentSprite(){
  if(chu.carryBall&&IMG["gba-chu-fetch-2"])return{name:"gba-chu-fetch-2"}; // ball carried in mouth
  if(chu.swim&&(chu.swim.phase==="in"||chu.swim.phase==="out"))return swimSpriteFor(chu,"chu");
  if(chu.path.length)return gbaDir("chu",chu); // 8-dir walk, every room
+ if(chu.cuddlePair&&chu.cuddlePair.active)return chu.cuddlePair.leader==="chu"?{name:cuddleSpriteName("chu",chu.cuddlePair.partner,chu.cuddlePair.kind)}:{name:"__cuddle_hidden"};
  if(chu.pose==="cook")return gbaAct("chu","cook",2.2);
  if(chu.pose==="eatmeal")return gbaAct("chu","seated-eat",1.8); // table seat
  if(chu.pose==="eat")return gbaAct("chu","eat",1.8); // standing sip/snack
@@ -13244,6 +13252,7 @@ function drawVariantUmbrella(g,A,id,front){
  g.fillStyle=UMBRELLA_PAW[id]||"#c98a5a";g.fill();
  g.strokeStyle="rgba(0,0,0,0.25)";g.lineWidth=Math.max(2,A.bh*0.008);g.stroke();}
 function wornVariantSprite(name,im){
+ if(/^gba-cuddle-/.test(name))return im; // pair sprite: no baked worn items on either partner
  const m=name.match(/^gba-(chu|mochi|clover|pip|bramble|penny|juniper)-(.+)$/)
   ||name.match(/^greenhaven\/(bramwell|marigold|rocco|hettie|otis)-(.+)$/);
  if(!m)return im;
@@ -13297,7 +13306,7 @@ function wornVariantSprite(name,im){
  wornVariantCache.set(key,cv);return cv;}
 function drawSprite(name,x,y,h=FIGH,flip=false,sx=1,sy=1,rot=0){
  const im=IMG[name];if(!im)return 0;
- if(/^gba-(chu|mochi|clover|pip|bramble|penny|juniper)-/.test(name)||
+ if(/^gba-cuddle-/.test(name)||/^gba-(chu|mochi|clover|pip|bramble|penny|juniper)-/.test(name)||
     /^greenhaven\/(bramwell|marigold|rocco|hettie|otis)-/.test(name)){
    /* Greenhaven crew canvases are 320x320, figure 248, feet 302:
       the same math as villagers, so they stand exactly villager-size */
@@ -13476,6 +13485,7 @@ function drawChu(){
  else if(!S.sleeping)drawActorShadow(chu.x,chu.y,shW,lift*AS); // in bed: no floor shadow
  if(chu.tvSit)drawTvSeated("chu",chu.x,chu.y-lift*AS,
    !!(tvGame&&(tvGame.turn===0?tvGame.host:tvGame.partner)==="chu"),AS);
+ else if(name==="__cuddle_hidden"){}
  else if(!drawSprite(name,chu.x+sprDx+(bodyTempOf("chu")<=61&&isConscious("chu")?Math.sin(performance.now()/45)*0.8:0),chu.y-lift*AS,FIGH*AS,flip,sx,sy,sprRot))
   drawSprite("gba-chu-front",chu.x,chu.y-lift*AS,FIGH*AS,false,sx,sy); // never invisible
  if((S.sleeping||chu.pose==="sleep")&&chu.room==="bedroom")drawBedCover(chu.room);
@@ -13542,12 +13552,14 @@ function drawNPCs(){
    if(sel.rot)rot=sel.rot;if(sel.sx)sx=sel.sx;if(sel.sy)sy=sel.sy;
    if(st.tvSit)drawTvSeated(npc.id,st.x,st.y-lift,
      !!(tvGame&&(tvGame.turn===0?tvGame.host:tvGame.partner)===npc.id),ns);
+   else if(spr==="__cuddle_hidden"){}
    else if(IMG[spr])drawSprite(spr,st.x+(sel.dx||0)+(bodyTempOf(npc.id)<=61&&isConscious(npc.id)?Math.sin(performance.now()/45)*0.8:0),st.y-lift-(sel.lift||0),FIGH*ns,!!sel.flip,sx,sy,rot);
    else if(IMG["gba-"+npc.id+"-front"])drawSprite("gba-"+npc.id+"-front",st.x,st.y-lift,FIGH*ns,false,sx,sy,rot);
    else{ctx.font=Math.round(44*ns)+"px serif";ctx.fillText(npc.emoji,st.x,st.y-46*ns);}
    if(npcAsleep(npc.id)&&st.room===friendSub(npc.id,"bed"))drawBedCover(st.room);
    if(st.bathUntil>now()&&!st.path.length&&friendSubOf(st.room)==="bath")drawTubFront(st.room,st.x,st.y);
    // couch reading: read sprite already holds the book — no emoji overlay (nick, Dec 15)
+   if(st.cuddlePair&&st.cuddlePair.active&&st.cuddlePair.leader===npc.id&&now()>(st._cuddleHeartAt||0)){st._cuddleHeartAt=now()+1100;hearts(st.x,st.y-62*ACTOR_SCALE,1,"💗",st.room);}
    if(st.couchUntil>now()&&st.couchKind==="cuddle"&&!st.path.length
       &&now()>(st._cuddleHeartAt||0)){st._cuddleHeartAt=now()+900;
      hearts(st.x,st.y-62*ACTOR_SCALE,1,"💗",st.room);}
@@ -14065,6 +14077,7 @@ function villagerActivity(id){
  if(st.yoyoUntil>now())return"🪀 playing with a yo-yo";
  if(st.plushUntil>now())return"🧸 hugging a plush";
  if(st.travel)return"🚶 "+(st.travel.purpose||"walking");
+ if(st.cuddlePair&&st.cuddlePair.active)return"💗 cuddling with "+MEM_NAMES[st.cuddlePair.partner]+(st.cuddlePair.kind==="ground"?" under a blanket":st.cuddlePair.kind==="bench"?" on the bench":" on the couch");
  if(st.couchUntil>now())return st.couchKind==="cuddle"?"💗 cuddling on the couch"
    :st.couchKind==="read"?"📖 reading on the couch":"🛋️ relaxing on the couch";
  if(st.cookUntil>now())return"🍳 cooking";
@@ -14405,6 +14418,7 @@ function chuActivity(){
  if(chu.swim&&chu.swim.phase==="in")return"🏊 swimming at Lakeside";
  if(chu.swim&&chu.swim.phase==="dry")return"☀️ drying off at Lakeside";
  if(chu.fishing)return"🎣 fishing";
+ if(chu.cuddlePair&&chu.cuddlePair.active)return"💗 cuddling with "+MEM_NAMES[chu.cuddlePair.partner]+(chu.cuddlePair.kind==="ground"?" under a blanket":chu.cuddlePair.kind==="bench"?" on the bench":" on the couch");
  if(chu.couchUntil>now())return chu.couchKind==="cuddle"?"💗 cuddling on the couch"
   :chu.couchKind==="read"?"📖 reading on the couch":"🛋️ relaxing on the couch";
  const poseAct={cook:"🍳 cooking",eatmeal:"🍽️ eating",bath:"🛁 bubble bath",
@@ -15412,7 +15426,7 @@ const COUCH_SEATS=[[78,374],[162,374]],COUCH_CENTER=[120,374];
 const COUCH_MINS=35; // a proper sit-down, not a blink
 const actorOf=id=>id==="chu"?chu:npcState[id];
 const committed=id=>{const a=actorOf(id);
- return !!a&&(a.couchUntil>now()||a.activityUntil>now()||a.bathUntil>now()||a.cookUntil>now()||a.eatUntil>now()||a.brushUntil>now()||a.fridgeBusy||a.tvReserved);}; // bath counts: couch must never interrupt a bubble bath (nick Dec 18)
+ return !!a&&(a.cuddlePair||a.couchUntil>now()||a.activityUntil>now()||a.bathUntil>now()||a.cookUntil>now()||a.eatUntil>now()||a.brushUntil>now()||a.fridgeBusy||a.tvReserved);}; // bath counts: couch must never interrupt a bubble bath (nick Dec 18)
 function urgentNeed(id){
  if(id==="chu"){const n=S.needs;
   return n.bathroom>=85||n.hunger<=25||n.cleanliness<=25||n.energy<=25;}
@@ -15420,6 +15434,7 @@ function urgentNeed(id){
  return v.bathroom>=85||v.hunger<=25||v.cleanliness<=25
    ||v.energy<=20||v.health<=25;}
 function clearCouch(id){const a=actorOf(id);if(!a)return;
+ if(a.cuddlePair&&typeof clearCuddlePair==="function")clearCuddlePair(id);
  a.couchUntil=0;a.activityUntil=0;a.couchKind=null;a.couchPartner=null;
  if(id==="chu"&&["cuddle","read","sit","dangle","lay"].includes(chu.pose))
    chu.pose=null;}
@@ -15531,6 +15546,155 @@ function couchTick(){
      logAct(id,"couch-energy",CHARNAME[id]
        +" recharged on the couch (+10% energy) ⚡🛋️",20);}
    save();updateHUD();}}}
+/* ---------- cuddle pairs: couch / bench / ground blanket ----------
+   All 21 pair variations (nick Dec 19): every villager can cuddle
+   every other, pressed close holding each other, happy faces.
+   Three places: couch, bench, and ground wrapped in a blanket.
+   Bench is ONE spot: a solo sitter or a cuddle pair both attach
+   that same spot (pair sprite centred on it, both actors there).
+   Ground cuddle only if one of the two crafted a blanket.
+   Warmth: +1F bodyTemp every 5 seconds for BOTH while cuddling,
+   friendship/bond grows — a way to sustain temperature in cold. */
+const cuddleSpriteName=(a,b,kind)=>{
+ const i=ALL_IDS.indexOf(a),j=ALL_IDS.indexOf(b);
+ return "gba-cuddle-"+(i<j?a+"-"+b:b+"-"+a)+"-"+kind;};
+const hasBlanket=id=>clothOwns(id,"picnicblanket")||clothOwns(id,"bedblanket");
+function cuddleWarming(id){const a=actorOf(id);
+ return !!(a&&a.cuddlePair&&a.cuddlePair.active
+  &&isConscious(id)&&isConscious(a.cuddlePair.partner));}
+function cuddleWarmFeels(id){return null;} // warmth is exactly +1F/5s in cuddleTick (nick Dec 19)
+function clearCuddlePair(id){const a=actorOf(id);if(!a||!a.cuddlePair)return;
+ const partner=a.cuddlePair.partner;
+ for(const who of[id,partner]){const w=actorOf(who);if(!w)continue;
+  w.cuddlePair=null;w.couchUntil=0;w.couchKind=null;w.couchPartner=null;
+  w.activityUntil=0;w.seatRoom=null;w.seatLabel=null;w.seatBase=null;w.seatFurn=null;
+  if(who==="chu"){if(chu.pose==="cuddle")chu.pose=null;chu.busyUntil=0;}
+  else{w.anim=null;w.animUntil=0;w.visitUntil=now()+6000;}}}
+const BENCH_SPOTS=[["park","bench seat",[210,588]],["town","bench seat",[185,688]],
+ ["libraryrow","bench seat",[290,660]],["southpark","bench seat 1",[96,616]],
+ ["southpark","bench seat 2",[324,616]],["route1","bench seat 1",[96,660]],
+ ["route1","bench seat 2",[324,660]]];
+function spotTaken(room,label,except){
+ return ALL_IDS.some(id=>{if(except&&except.includes(id))return false;
+  const a=actorOf(id);if(!a||a.room!==room)return false;
+  if(a.cuddlePair&&a.cuddlePair.room===room&&a.cuddlePair.label===label)return true;
+  return a.seatRoom===room&&a.seatLabel===label
+   &&(a.couchUntil>now()||a.readUntil>now()||a.activityUntil>now());});}
+function cuddleSpotFor(kind,aId,bId){
+ if(kind==="couch"){const host=pick([aId,bId]);
+  const room=host==="chu"?"living":NPCS.find(n=>n.id===host).home;
+  if(furnGone(room,"couch")||spotTaken(room,"couch seat 1",[aId,bId]))return null;
+  const sd=seatAdj(room,"couch seat 1",COUCH_SEATS[0]);
+  return{room,label:"couch seat 1",furn:"couch",
+   pt:[COUCH_CENTER[0]+(sd.pt[0]-COUCH_SEATS[0][0]),
+       COUCH_CENTER[1]+(sd.pt[1]-COUCH_SEATS[0][1])]};}
+ if(kind==="bench"){const free=BENCH_SPOTS.filter(([room,label])=>
+   !furnGone(room,seatParent(room,label)||"bench")
+   &&!spotTaken(room,label,[aId,bId]));
+  if(!free.length)return null;
+  const[room,label,base]=pick(free),sd=seatAdj(room,label,base);
+  return{room,label,furn:seatParent(room,label)||"bench",pt:sd.pt,base};}
+ // ground: only with a crafted blanket between the two of them
+ const owner=hasBlanket(aId)?aId:hasBlanket(bId)?bId:null;
+ if(!owner)return null;
+ const spots=[["park",[150,662]],["southpark",[210,552]],["garden",[210,560]]]
+  .filter(([room])=>!spotTaken(room,"ground blanket",[aId,bId]));
+ if(!spots.length)return null;
+ const[room,pt]=pick(spots);
+ return{room,label:"ground blanket",furn:null,pt,blanketOwner:owner};}
+function startCuddlePair(aId,bId,kind,mins=25){
+ if(isBedtime()||!allConscious([aId,bId]))return false;
+ if([aId,bId].some(id=>committed(id)||actorOf(id).travel||onDuty(id)
+   ||urgentNeed(id)))return false;
+ if(kind==="ground"&&!hasBlanket(aId)&&!hasBlanket(bId))return false;
+ if(kind!=="couch"&&(isStorm()||isRaining()))return false;
+ const spot=cuddleSpotFor(kind,aId,bId);if(!spot)return false;
+ const until=now()+(mins+6)*60e3,leader=aId;
+ for(const id of[aId,bId]){const a=actorOf(id);
+  a.cuddlePair={partner:id===aId?bId:aId,kind,room:spot.room,
+   label:spot.label,x:spot.pt[0],y:spot.pt[1],leader,active:false,
+   until,blanketOwner:spot.blanketOwner||null,warmAt:0};
+  a.activityUntil=until;
+  if(id!=="chu")a.visitUntil=Math.max(a.visitUntil||0,until+30000);}
+ let arrived=0;
+ const begin=()=>{if(++arrived<2)return;
+  if(!allConscious([aId,bId])||isBedtime()){clearCuddlePair(aId);return;}
+  const end=now()+mins*60e3;
+  for(const id of[aId,bId]){const a=actorOf(id);
+   if(!a.cuddlePair)return;
+   // both attach the SAME spot: couch centre / the one bench spot /
+   // the ground blanket spot — pair sprite centred there
+   a.x=spot.pt[0];a.y=spot.pt[1];a.path=[];a.face="front";
+   a.room=spot.room;a.seatRoom=spot.room;a.seatLabel=spot.label;
+   a.seatBase=spot.base||spot.pt;a.seatFaceBase="front";a.seatFurn=spot.furn;
+   a.cuddlePair.active=true;a.cuddlePair.until=end;a.cuddlePair.warmAt=now();
+   a.couchUntil=end;a.couchKind="cuddle";
+   a.couchPartner=id===aId?bId:aId;a.activityUntil=end;
+   if(id==="chu"){setPose("cuddle",mins*60);busy(mins*60);gainHappy(8);}
+   else{npcAnim(a,"sit",mins*60);a.t=mins*60;
+    const v=ensureVillagerNeeds(S.villagers[id]);
+    v.happiness=clamp(v.happiness+8,0,100);}}
+  // friendship grows from cuddling (nick Dec 19)
+  if(aId==="chu"||bId==="chu"){const o=aId==="chu"?bId:aId;
+   S.friends[o]=clamp((S.friends[o]||0)+0.5,0,10);
+   if(S.friends[o]>=5)award("besties");}
+  else S.bonds[bondKey(aId,bId)]=clamp(bondOf(aId,bId)+0.5,0,10);
+  charSay(aId,pick(COUCH_LINES.cuddle[aId]),3.8);
+  setTimeout(()=>{if(allConscious([aId,bId]))
+   charSay(bId,pick(COUCH_LINES.cuddle[bId]),3.8);},2600);
+  hearts(spot.pt[0],spot.pt[1]-116,6,"💗",spot.room);
+  const where=kind==="ground"?"cuddled on the ground wrapped in "
+     +MEM_NAMES[spot.blanketOwner]+"'s blanket 💗🧺"
+    :kind==="bench"?"cuddled together on the bench 💗"
+    :"cuddled on the couch 💗🛋️";
+  log(CHARNAME[aId]+" & "+CHARNAME[bId]+" "+where,[aId,bId]);
+  save();};
+ for(const id of[aId,bId]){
+  const a=actorOf(id);a.seatRoom=spot.room;a.seatLabel=spot.label;
+  a.seatBase=spot.base||spot.pt;a.seatFaceBase="front";a.seatFurn=spot.furn;
+  if(id==="chu")chuGo(spot.room,spot.pt,begin,{purpose:"cuddle with "+MEM_NAMES[bId]});
+  else npcGo(NPCS.find(n=>n.id===id),spot.room,spot.pt,begin,
+   {purpose:"cuddle with "+MEM_NAMES[aId]});}
+ return true;}
+let cuddleNextAt=now()+90e3;
+function cuddleTick(dt){
+ // warmth: +1F every 5 seconds for BOTH partners while cuddling
+ for(const id of ALL_IDS){const a=actorOf(id);
+  if(!a||!a.cuddlePair)continue;
+  if(now()>=a.cuddlePair.until||!isConscious(id)
+     ||!isConscious(a.cuddlePair.partner)){
+   if(a.cuddlePair.leader===id)clearCuddlePair(id);continue;}
+  if(a.cuddlePair.active&&now()>=(a.cuddlePair.warmAt||0)+5000){
+   a.cuddlePair.warmAt=now();
+   const n=id==="chu"?S.needs:ensureVillagerNeeds(S.villagers[id]);
+   if(typeof n.bodyTemp!=="number")n.bodyTemp=72;
+   n.bodyTemp=clamp(n.bodyTemp+1,50,80); // warm, never overheated by cuddles
+   if(a.cuddlePair.leader===id&&a.room===viewRoom&&Math.random()<0.5)
+    hearts(a.x,a.y-104,1,"💗",a.room);}}
+ if(now()<cuddleNextAt||isBedtime()||isWindDown())return;
+ cuddleNextAt=now()+rnd(150,300)*1000;
+ const free=ALL_IDS.filter(id=>isConscious(id)&&!onDuty(id)
+  &&!committed(id)&&!actorOf(id).travel&&!urgentNeed(id));
+ if(free.length<2)return;
+ // cold villagers seek a cuddle to sustain temperature; otherwise
+ // pairs form by bond, any of the 21 variations
+ const amb=WX.temp!=null?WX.temp:72;
+ const cold=free.filter(id=>bodyTempOf(id)<68||amb<50);
+ let aId,bId;
+ if(cold.length&&Math.random()<0.75){aId=pick(cold);
+  const others=free.filter(id=>id!==aId)
+   .sort((x,y)=>bondOf(aId,y)-bondOf(aId,x));bId=others[0];}
+ else{const pairs=[];
+  for(let i=0;i<free.length;i++)for(let j=i+1;j<free.length;j++)
+   pairs.push([free[i],free[j],bondOf(free[i],free[j])+Math.random()*2]);
+  pairs.sort((x,y)=>y[2]-x[2]);[aId,bId]=pairs[0];}
+ if(!aId||!bId)return;
+ const blanket=hasBlanket(aId)||hasBlanket(bId);
+ const coldOut=amb<55||bodyTempOf(aId)<68||bodyTempOf(bId)<68;
+ let kinds=coldOut&&blanket?["ground","ground","bench","couch"]
+  :blanket?["couch","bench","ground","bench"]:["couch","bench","bench"];
+ if(isStorm()||isRaining())kinds=["couch"];
+ for(const kind of kinds)if(startCuddlePair(aId,bId,kind,25))return;}
 function friendshipEvent(){
  if(isStorm())return null; // no visiting during a thunderstorm
  const pairs=[];for(let i=0;i<NPCS.length;i++)for(let j=i+1;j<NPCS.length;j++){
@@ -20663,7 +20827,7 @@ function frameBody(t){
  if(chu.path.length&&!S.sleeping)sfx("step",chu.room);
  stepPhysics(dt);stepBall(dt);
  travelTick(chu,dt,true);ghCrewTick(dt);
- bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);villagerCareTick(dt);shoppingTick(dt);struggleEarnTick(dt);readingTick(dt);moonTick(dt);skyChatterTick(dt);meteorGatherTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);stormBehaviorTick();fishingTick();xmasTick(dt);eventsTick(dt);bandTick(dt);storyTick(dt);tvTick(dt);lateNightTick(dt);craftTick(dt);woodTick();campfireTick(dt);clothTick(dt);durabilityTick(dt);sickTick(dt);swimTick(dt);bodyTempTick(dt);kiteTick(dt);craftPlayTick(dt);comMealTick(dt);cgTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);ghTick(dt);
+ bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);villagerCareTick(dt);shoppingTick(dt);struggleEarnTick(dt);readingTick(dt);moonTick(dt);skyChatterTick(dt);meteorGatherTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);stormBehaviorTick();fishingTick();xmasTick(dt);eventsTick(dt);bandTick(dt);storyTick(dt);tvTick(dt);lateNightTick(dt);craftTick(dt);woodTick();campfireTick(dt);clothTick(dt);durabilityTick(dt);sickTick(dt);swimTick(dt);bodyTempTick(dt);kiteTick(dt);craftPlayTick(dt);comMealTick(dt);cuddleTick(dt);cgTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);ghTick(dt);
  decayT+=dt;if(decayT>20){decayT=0;applyDecay();stormRoll();}
  hudT+=dt;if(hudT>2){hudT=0;updateHUD();checkMatureCrops();}
  xrTick(dt);arGuestsTick(dt); // tracked AR + guests (desires/play/fetch)
@@ -20739,6 +20903,7 @@ function frameBody(t){
    let y=shadow;
    for(const label of labels){const r=furnRect(room,label);
      if(r)y=Math.max(y,r[1]+r[3]+1);}
+   if(a.cuddlePair&&a.cuddlePair.active)y=Math.max(y,a.y+30); // pair sprite in FRONT of bench/couch back, both attached to the one spot
    return y;};
  /* Sleeping crew clear their own bed's base line (nick Dec 19):
     gh beds depth-sort at y+h (inn 550, shop/market/depot 644),
