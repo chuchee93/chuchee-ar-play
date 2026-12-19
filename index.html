@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.62";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.63";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.62";
+const W=420,H=760,VERSION="1.36.63";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -3216,8 +3216,8 @@ const GH_CREW=[
 const GH_CREW_IDS=GH_CREW.map(c=>c.id);
 const GH_SIDE=new Set(["greenhaven","gh-inn","gh-shop","gh-market","gh-depot"]);
 const GH_INTERIORS=["gh-inn","gh-shop","gh-market","gh-depot"];
-const GH_DOOR_OUT={"gh-market":[111,392],"gh-inn":[309,392],
- "gh-depot":[200,700],"gh-shop":[319,706]};
+const GH_DOOR_OUT={"gh-market":[86,392],"gh-inn":[334,392],
+ "gh-depot":[150,700],"gh-shop":[344,706]};
 const GH_DOOR_IN=[210,694];
 /* every extracted crew sprite except the bonus/contact sheets:
    8 idle + 32 walk + 20 shared poses + each role set = 324 */
@@ -3235,29 +3235,29 @@ const GH_SPOTS={
  innWork2:{room:"gh-inn",x:262,y:392,face:"s"},
  innBed:{room:"gh-inn",x:100,y:532,face:"s"},
  innSit:{room:"gh-inn",x:320,y:560,face:"s"},
- innPorch:{room:"greenhaven",x:309,y:416,face:"s"},
+ innPorch:{room:"greenhaven",x:334,y:416,face:"s"},
  marketWork:{room:"gh-market",x:170,y:392,face:"s"},
  marketWork2:{room:"gh-market",x:285,y:392,face:"s"},
  marketBed:{room:"gh-market",x:100,y:622,face:"s"},
  marketSit:{room:"gh-market",x:310,y:648,face:"s"},
- marketStall:{room:"greenhaven",x:118,y:584,face:"s"},
+ marketStall:{room:"greenhaven",x:88,y:584,face:"s"},
  shopWork:{room:"gh-shop",x:210,y:392,face:"s"},
  shopWork2:{room:"gh-shop",x:120,y:392,face:"s"},
  shopBed:{room:"gh-shop",x:100,y:622,face:"s"},
  shopSit:{room:"gh-shop",x:310,y:648,face:"s"},
- shopFront:{room:"greenhaven",x:356,y:716,face:"w"},
+ shopFront:{room:"greenhaven",x:372,y:716,face:"w"},
  depotBram:{room:"gh-depot",x:140,y:392,face:"s"},
  depotOtis:{room:"gh-depot",x:300,y:392,face:"s"},
  depotBedB:{room:"gh-depot",x:100,y:622,face:"s"},
  depotBedO:{room:"gh-depot",x:320,y:622,face:"s"},
  depotSit:{room:"gh-depot",x:176,y:548,face:"s"},
  depotSit2:{room:"gh-depot",x:248,y:548,face:"s"},
- plazaA1:{room:"greenhaven",x:182,y:512,face:"e"},
- plazaA2:{room:"greenhaven",x:238,y:512,face:"w"},
- innFront1:{room:"greenhaven",x:272,y:430,face:"e"},
- innFront2:{room:"greenhaven",x:328,y:430,face:"w"},
- yardTalk1:{room:"greenhaven",x:210,y:648,face:"s"},
- yardTalk2:{room:"greenhaven",x:210,y:706,face:"n"},
+ plazaA1:{room:"greenhaven",x:104,y:512,face:"e"},
+ plazaA2:{room:"greenhaven",x:160,y:512,face:"w"},
+ innFront1:{room:"greenhaven",x:300,y:430,face:"e"},
+ innFront2:{room:"greenhaven",x:356,y:430,face:"w"},
+ yardTalk1:{room:"greenhaven",x:132,y:648,face:"e"},
+ yardTalk2:{room:"greenhaven",x:132,y:706,face:"e"},
  truckEast:{room:"greenhaven",x:216,y:696,face:"w"},
  truckCreeper:{room:"greenhaven",x:168,y:722,face:"n"},
  truckTire:{room:"greenhaven",x:220,y:708,face:"w"},
@@ -3408,9 +3408,10 @@ function ghWalkSegs(fromSpot,toSpot){
    const len=Math.hypot(pts[j][0]-pts[j-1][0],pts[j][1]-pts[j-1][1]);
    if(len>0.5)segs.push({room,x1:pts[j-1][0],y1:pts[j-1][1],
     x2:pts[j][0],y2:pts[j][1],len,dur:len/GH_WALK_SPEED});}
-  if(i<rooms.length-1)
+  if(i<rooms.length-1){
+   const nxt=rooms[i+1]==="greenhaven"?GH_DOOR_OUT[room]:GH_DOOR_IN;
    segs.push({door:true,fromRoom:room,toRoom:rooms[i+1],
-    x:end[0],y:end[1],len:0,dur:0.7});}
+    x:end[0],y:end[1],ox:nxt[0],oy:nxt[1],len:0,dur:0.7});}}
  return segs;}
 let _ghTimelines=null;
 function ghTimelines(){
@@ -3448,7 +3449,8 @@ function ghCrewPosAt(id,secOfDay,items){
   for(const s of b.segs){
    if(e<=s.dur){
     if(s.door){const half=e<s.dur/2;
-     return{id,room:half?s.fromRoom:s.toRoom,x:s.x,y:s.y,
+     return{id,room:half?s.fromRoom:s.toRoom,
+      x:half?s.x:(s.ox??s.x),y:half?s.y:(s.oy??s.y),
       face:b.spot.face||"s",pose:"idle",walking:false,doorFade:half?
        1-e/(s.dur/2):(e-s.dur/2)/(s.dur/2),walkDist:dist,
       activity:"🚶 heading to "+(ROOMNAMES[b.spot.room]||b.spot.room),
@@ -3539,18 +3541,21 @@ function drawGhCrewOne(id){
 /* ---------- the 1 AM truck: exact choreography ----------
    Parked south-facing in the depot yard at (168,688), engine off.
    Bramwell walks out of the depot, gets in, starts her up (lights
-   + exhaust), south a few px, east onto the road, south out of
-   Greenhaven, in at the south end of Route 2 heading north up the
-   northbound lane, in at the east end of Library Row heading
-   west, through Bank Row to the pickup box arriving 1:00:00 AM.
-   He gets out, checks the stall, carries crates to the back of
-   the truck trip by trip (or flashlights the empty box: "well
-   there's nothing here"), gets back in, turns around, east out
-   of Library Row, south down Route 2, in at the south end of
-   Greenhaven heading north a little, left, stop, backs up
-   turning to face south into the parking spot, engine off, walks
-   back inside the depot. Engine/lights/smoke on for the whole
-   run including loading idle; off only at the final park.
+   + exhaust), south a few px, east onto the central dirt road,
+   then NORTH out of Greenhaven between Market Hall and the Inn
+   through the treeline gap (nick Dec 19: houses shifted west/east
+   clear of the road, 3 X'd trees deleted), in at the south end
+   of Route 2 heading north, in at the east end of Library Row
+   heading west, through Bank Row to the pickup box arriving
+   1:00:00 AM. He gets out, checks the stall, carries crates to
+   the back of the truck trip by trip (or flashlights the empty
+   box: "well there's nothing here"), gets back in, turns
+   around, east out of Library Row, south down Route 2, in at
+   the NORTH end of Greenhaven heading south down the central
+   road, west at the bottom, stop, backs up turning to face
+   south into the parking spot, engine off, walks back inside
+   the depot. Engine/lights/smoke on for the whole run including
+   loading idle; off only at the final park.
    Position is a pure function of seconds relative to 1:00 AM ET
    plus the persisted run item count. */
 const GH_TRUCK_PARK={x:168,y:688};
@@ -3620,15 +3625,17 @@ function ghRunTimeline(items){
   ghWalkPhase("gh-depot",[[140,392],[190,520],[210,694]],GH_WALK_SPEED,
    "walk","🚶 Bramwell heading out to the truck"),
   {kind:"door",fromRoom:"gh-depot",toRoom:"greenhaven",x:210,y:694,
-   ox:200,oy:700,dur:0.7,activity:"🚶 Bramwell heading out to the truck"},
-  ghWalkPhase("greenhaven",[[200,700],[206,652]],GH_WALK_SPEED,
+   ox:150,oy:700,dur:0.7,activity:"🚶 Bramwell heading out to the truck"},
+  ghWalkPhase("greenhaven",[[150,700],[214,700],[206,652]],GH_WALK_SPEED,
    "walk","🚶 Bramwell heading out to the truck"),
   {kind:"getIn",room:"greenhaven",x:206,y:652,dur:1.2,
    activity:"🚚 Bramwell climbing into the truck"},
   {kind:"startup",room:"greenhaven",dur:2.6,phase:"startup"},
-  ghDrivePhase("greenhaven",[[168,688],[168,706],[240,706],[240,782]],
+  ghDrivePhase("greenhaven",[[168,688],[168,712],[210,712]],
    GH_MANEUVER_SPEED,{phase:"out"}),
-  ghDrivePhase("route2",[[240,782],[240,108]],GH_DRIVE_SPEED,{phase:"out"}),
+  ghDrivePhase("greenhaven",[[210,712],[210,108]],
+   GH_DRIVE_SPEED,{phase:"out"}),
+  ghDrivePhase("route2",[[210,782],[210,108]],GH_DRIVE_SPEED,{phase:"out"}),
   ghDrivePhase("libraryrow",[[432,424],[-12,424]],GH_DRIVE_SPEED,{phase:"out"}),
   ghDrivePhase("easttown",[[432,424],[stopX,424]],GH_DRIVE_SPEED,{phase:"out"})];
  const preDur=pre.reduce((t,p)=>t+p.dur,0);
@@ -3665,17 +3672,19 @@ function ghRunTimeline(items){
   ghDrivePhase("easttown",[[stopX,424],[stopX-24,436],[stopX-24,460],
    [stopX,460],[432,460]],GH_MANEUVER_SPEED,{phase:"back"}),
   ghDrivePhase("libraryrow",[[-12,460],[432,460]],GH_DRIVE_SPEED,{phase:"back"}),
-  ghDrivePhase("route2",[[180,108],[180,782]],GH_DRIVE_SPEED,{phase:"back"}),
-  ghDrivePhase("greenhaven",[[228,782],[228,724],[138,724]],
+  ghDrivePhase("route2",[[210,108],[210,782]],GH_DRIVE_SPEED,{phase:"back"}),
+  ghDrivePhase("greenhaven",[[210,108],[210,724]],
+   GH_DRIVE_SPEED,{phase:"back"}),
+  ghDrivePhase("greenhaven",[[210,724],[138,724]],
    GH_MANEUVER_SPEED,{phase:"back"}),
   {kind:"pause",room:"greenhaven",x:138,y:724,dx:-1,dy:0,dur:1.0,phase:"back"},
   {kind:"reverseArc",room:"greenhaven",dur:5.2,phase:"back"},
   {kind:"shutdown",room:"greenhaven",dur:1.4,phase:"parked"},
   {kind:"getOut",room:"greenhaven",x:206,y:652,dur:1.5,
    activity:"🚶 Bramwell heading back inside"},
-  ghWalkPhase("greenhaven",[[206,652],[200,700]],GH_WALK_SPEED,
+  ghWalkPhase("greenhaven",[[206,652],[214,700],[150,700]],GH_WALK_SPEED,
    "walk","🚶 Bramwell heading back inside"),
-  {kind:"door",fromRoom:"greenhaven",toRoom:"gh-depot",x:200,y:700,
+  {kind:"door",fromRoom:"greenhaven",toRoom:"gh-depot",x:150,y:700,
    ox:210,oy:694,dur:0.7,activity:"🚶 Bramwell heading back inside"},
   ghWalkPhase("gh-depot",[[210,694],[190,520],[140,392]],GH_WALK_SPEED,
    "walk","🚶 Bramwell heading back inside"));
@@ -4899,7 +4908,7 @@ const ROOMS={
  /* Route 2 (nick Dec 18): south of Library Row to Greenhaven.
     Open grass + dirt road north-south for now, design later. */
  route2:{indoor:false,colliders:[[40,300,24,40,"tree-1"],[356,300,24,40,"tree-2"],[40,640,24,40,"tree-3"],[356,640,24,40,"tree-4"]],spots:{street:[210,492],grass:[110,600]}},
- greenhaven:{indoor:false,colliders:[[36,210,150,150,"market hall"],[234,210,150,150,"inn"],[36,540,150,140,"depot"],[234,540,150,140,"city shop"],[26,488,10,20,"lamp-1"],[384,488,10,20,"lamp-2"]],spots:{street:[210,492],plaza:[210,600]}},
+ greenhaven:{indoor:false,colliders:[[12,200,144,160,"market hall"],[264,200,144,160,"inn"],[12,530,144,150,"depot"],[264,545,144,135,"city shop"],[26,488,10,20,"lamp-1"],[384,488,10,20,"lamp-2"]],spots:{street:[210,492],plaza:[132,512]}},
  /* Greenhaven interiors (nick, Dec 19): each crew member's own
     business, detailed and simple, buildings stay off the road */
  "gh-inn":{indoor:true,colliders:[[70,300,280,54,"gh counter"],[24,420,70,110,"gh shelf"],[326,420,70,110,"gh shelf 2"],[30,470,140,80,"gh bed"],[250,470,140,80,"gh bed 2"],[150,590,120,54,"gh table"]],
@@ -6287,7 +6296,7 @@ const DOOR_POINTS={
    "friend-bramble":TOWN_BUILDINGS["friend-bramble"].door,easttown:[368,492],route1:[356,716]},
  easttown:{town:[56,492],bank:[210,370],"friend-penny":[99,528],libraryrow:[364,492]},
  bank:{easttown:[210,716]},
- libraryrow:{easttown:[56,492],library:[210,370],"friend-juniper":[99,528],route2:[356,716]},route1:{town:[56,320],greenhouse:[210,396]},route2:{libraryrow:[210,300],greenhaven:[210,716]},greenhaven:{route2:[210,320],"gh-market":[111,392],"gh-inn":[309,392],"gh-depot":[200,700],"gh-shop":[319,706]},"gh-inn":{greenhaven:[210,716]},"gh-shop":{greenhaven:[210,716]},"gh-market":{greenhaven:[210,716]},"gh-depot":{greenhaven:[210,716]},greenhouse:{route1:[210,716]},
+ libraryrow:{easttown:[56,492],library:[210,370],"friend-juniper":[99,528],route2:[356,716]},route1:{town:[56,320],greenhouse:[210,396]},route2:{libraryrow:[210,300],greenhaven:[210,716]},greenhaven:{route2:[210,320],"gh-market":[86,392],"gh-inn":[334,392],"gh-depot":[150,700],"gh-shop":[344,706]},"gh-inn":{greenhaven:[210,716]},"gh-shop":{greenhaven:[210,716]},"gh-market":{greenhaven:[210,716]},"gh-depot":{greenhaven:[210,716]},greenhouse:{route1:[210,716]},
  library:{libraryrow:[210,716]},
  shop:{town:[210,716]}};
 for(const n of NPCS){
@@ -6359,10 +6368,10 @@ function doorDefaultRect(room,next){
  if(room==="route1"&&next==="town")return[28,296,64,32]; // north back to Town
  if(room==="route2"&&next==="libraryrow")return[160,276,100,32]; // north end of dirt road
  if(room==="greenhaven"&&next==="route2")return[160,296,100,32]; // north back via Route 2
- if(room==="greenhaven"&&next==="gh-market")return[88,298,46,76]; // baked market door
- if(room==="greenhaven"&&next==="gh-inn")return[286,298,46,76]; // baked inn door
- if(room==="greenhaven"&&next==="gh-depot")return[174,618,50,82]; // depot side door by the yard
- if(room==="greenhaven"&&next==="gh-shop")return[296,618,46,76]; // baked shop door
+ if(room==="greenhaven"&&next==="gh-market")return[63,298,46,76]; // baked market door
+ if(room==="greenhaven"&&next==="gh-inn")return[311,298,46,76]; // baked inn door
+ if(room==="greenhaven"&&next==="gh-depot")return[124,618,42,82]; // depot side door by the yard
+ if(room==="greenhaven"&&next==="gh-shop")return[321,618,46,76]; // baked shop door
  const pt=DOOR_POINTS[room]?.[next];if(!pt)return null;
  const[dx,dy]=pt,w=clamp([...doorLabel(next)].length*6+22,62,124);
  if(dy>=700)return[clamp(dx-w/2,4,W-w-4),716,w,32];
@@ -9813,8 +9822,12 @@ function gbaGround(paths=[],treelineGap=null){const sea=season();
  for(let x=-16;x<W+30;x+=46){ // background trees: seasonal, never hive homes
   if(treelineGap&&x>treelineGap[0]&&x<treelineGap[1])continue; // clean gap where a road passes (nick Dec 19)
   gbaTree(x,198,0.92);}
- for(const[x,y,sc]of[[16,340,1],[404,340,1],[14,570,1.05],[406,570,1.05],[18,736,1],[402,736,1]])
-  depthObj(y,()=>gbaTree(x,y,sc));
+ /* Greenhaven side trees deleted (nick Dec 19): every one overlapped
+    a shifted Market/Inn/Shop/Depot footprint or a door; not relocated
+    into the road. Other areas keep theirs. */
+ if(viewRoom!=="greenhaven")
+  for(const[x,y,sc]of[[16,340,1],[404,340,1],[14,570,1.05],[406,570,1.05],[18,736,1],[402,736,1]])
+   depthObj(y,()=>gbaTree(x,y,sc));
  {const room=viewRoom;
   GBA_GROUND_BUSH.forEach(([x,y],i)=>{const label="flower bush "+(i+1);
    if(furnGone(room,label))return;
@@ -9823,6 +9836,7 @@ function gbaGround(paths=[],treelineGap=null){const sea=season();
    depthObj(y+oy,()=>gbaAsset(asset,x+ox,y+oy,58,0.5));});}
  if(sea!=="winter")for(let i=0;i<56;i++){const gx=8+srand(i*5+11)*404,gy=215+srand(i*7+13)*520;
   if(viewRoom==="route2"&&gx>146&&gx<274)continue; // never flowers on the dirt road
+  if(viewRoom==="greenhaven"&&gx>164&&gx<256)continue; // nor on Greenhaven's north road
   ctx.font="11px serif";ctx.fillText(["🌼","🌸","🌷","🌻"][i%4],gx+gbaSway(gx+i,0.7),gy);}}
 function gbaLamp(x,y){const lit=lampsOn();
  if(lit){drawGlow(x,y-62,70,"255,214,120",.55);drawLightPool(x,y+4,38,"255,220,140",.4);}
@@ -9973,12 +9987,19 @@ function drawRoute2(){drawSky("route2");
  depthObj(356,()=>{gbaTree(52,356,0.95);gbaTree(368,356,0.95);});
  depthObj(700,()=>{gbaTree(52,700,0.95);gbaTree(368,700,0.95);});}
 function drawGreenhaven(){drawSky("greenhaven");
- gbaGround([[0,386,W,104],[178,300,64,460],[30,470,360,54]]);
- depthObj(374,()=>{gbaAsset("gh-market-hall",111,374,196);});
- depthObj(374,()=>{gbaAsset("gh-inn",309,374,196);});
- depthObj(694,()=>{gbaAsset("gh-depot-truck-stop",111,694,196);});
- depthObj(694,()=>{gbaAsset("gh-shop-general",309,694,196);});
- depthObj(540,()=>{gbaAsset("gh-market-stall-green",118,540,120);
+ /* Houses shifted out of the way (nick Dec 19): Market Hall west,
+    Paw Inn east, City Shop east (Depot west to match), all 164 wide
+    at cx86/334 so the central dirt road x168-252 runs fully clear
+    north out of Greenhaven between Market and Inn. Treeline gap
+    150-270 deletes the 3 X'd top-centre trees (x168/214/260);
+    gap = road width, north arrow visible in it. Buildings stay
+    off the road on their plots. */
+ gbaGround([[0,386,W,104],[168,150,84,H-150],[30,470,360,54]],[150,270]);
+ depthObj(374,()=>{gbaAsset("gh-market-hall",86,374,164);});
+ depthObj(374,()=>{gbaAsset("gh-inn",334,374,164);});
+ depthObj(694,()=>{gbaAsset("gh-depot-truck-stop",86,694,164);});
+ depthObj(694,()=>{gbaAsset("gh-shop-general",334,694,164);});
+ depthObj(540,()=>{gbaAsset("gh-market-stall-green",88,540,120);
   gbaAsset("gh-crates-barrels",348,540,84);
 }); // stall off the truck road (nick Dec 19)
  flowerBedPiece("greenhaven","flower bed 1",60,724,80);flowerBedPiece("greenhaven","flower bed 2",280,724,80);
@@ -17995,10 +18016,10 @@ const TAPZONES={
         fn:()=>toast(ghTruckPos().engine
          ?"🚚 Bramwell's truck — engine running, lights on"
          :"🚚 Bramwell's truck, parked at the depot — he drives the 1 AM pickup run")},
-       {r:[13,180,196,194],info:true,fn:()=>browseRoom("gh-market")},
-       {r:[211,180,196,194],info:true,fn:()=>browseRoom("gh-inn")},
-       {r:[13,487,196,207],info:true,fn:()=>browseRoom("gh-depot")},
-       {r:[211,527,196,167],info:true,fn:()=>browseRoom("gh-shop")}],
+       {r:[4,189,164,185],info:true,fn:()=>browseRoom("gh-market")},
+       {r:[252,178,164,196],info:true,fn:()=>browseRoom("gh-inn")},
+       {r:[4,521,164,173],info:true,fn:()=>browseRoom("gh-depot")},
+       {r:[252,554,164,140],info:true,fn:()=>browseRoom("gh-shop")}],
  "gh-inn":[{r:[64,292,292,62],info:true,fn:()=>toast("🛎️ Greenhaven Inn — Marigold the goat keeps the rooms warm and the kettle on")}],
  "gh-shop":[{r:[64,292,292,62],info:true,fn:()=>toast("🦝 Greenhaven City Shop — Rocco weighs everything twice, fair prices")}],
  "gh-market":[{r:[44,292,332,62],info:true,fn:()=>toast("🦔 Greenhaven Market Hall — Hettie arranges by colour, it sells itself")}],
