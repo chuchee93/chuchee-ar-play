@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.24";
+const W=420,H=760,VERSION="1.37.25";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -4009,18 +4009,27 @@ function pondXform(pt){
    south shore faces north into the lake, side shores face in. */
 /* Pier spots first (nick Dec 19): wide deck x168-252, back-to-back
    pairs fish west/east off the sides, end pair casts north. */
-const LAKE_SPOTS=[[186,470,"left",0,"lakeside",118,470],[234,470,"right",1,"lakeside",302,470],
- [186,545,"left",2,"lakeside",118,545],[234,545,"right",3,"lakeside",302,545],
- [188,428,"back",4,"lakeside",150,362],[232,428,"back",5,"lakeside",270,362],
- [90,628,"back",6,"lakeside",90,545],[330,628,"back",7,"lakeside",330,545]];
+/* Valid spots only (nick Dec 19 X marks): pier both sides, 4 rows
+   back-to-back, plus west/north shore facing the water. NO south
+   path / south-east shore spots — Chu was fishing off the path. */
+const LAKE_SPOTS=[[186,442,"left",0,"lakeside",118,442],[234,442,"right",1,"lakeside",302,442],
+ [186,492,"left",2,"lakeside",118,492],[234,492,"right",3,"lakeside",302,492],
+ [186,542,"left",4,"lakeside",118,542],[234,542,"right",5,"lakeside",302,542],
+ [186,592,"left",6,"lakeside",152,566],[234,592,"right",7,"lakeside",268,566],
+ [36,505,"right",8,"lakeside",105,505],[38,445,"right",9,"lakeside",110,445],
+ [38,385,"right",10,"lakeside",125,400],[64,332,"se",11,"lakeside",140,385],
+ [128,282,"front",12,"lakeside",140,360],[190,278,"front",13,"lakeside",195,350],
+ [252,282,"front",14,"lakeside",255,355],[318,282,"sw",15,"lakeside",285,365]];
 function fishSpotsLive(){
  const lake=LAKE_SPOTS.map(sp=>[...sp]);
  if(typeof furnGone==="function"&&furnGone("park","pond"))return lake;
  const dir=typeof furnDir==="function"?furnDir("park","pond"):0;
- const face=["right","down","left","up"][dir];
+ const rotFace=f=>{const cyc=["right","front","left","back"],dg=["se","sw","nw","ne"];
+   if(cyc.includes(f))return cyc[(cyc.indexOf(f)+dir)%4];
+   if(dg.includes(f))return dg[(dg.indexOf(f)+dir)%4];return f;};
  return [...FISH_SPOTS.map((sp,i)=>{const q=pondXform(sp);
    const b=pondXform(BOB_SPOT[i])||BOB_SPOT[i];
-   return[q[0],q[1],face,i,"park",b[0],b[1]];}),...lake];}
+   return[q[0],q[1],rotFace(sp[2]),i,"park",b[0],b[1]];}),...lake];}
 function freeFishSpots(){const taken=ALL_IDS.map(id=>actorOf(id))
    .filter(a=>a.fishing&&a.fishing.spot).map(a=>a.fishing.spot);
   return fishSpotsLive().filter(sp=>!taken.some(t=>(t[4]||"park")===(sp[4]||"park")&&Math.hypot(t[0]-sp[0],t[1]-sp[1])<44))
@@ -7215,7 +7224,7 @@ function actorBusyPosed(actor,isChu){
  if(actor.sleeping)return true;
  if(isBedtime()&&actor.id&&actor.room===friendSub(actor.id,"bed")
     &&!actor.travel)return true;
- return !!(actor.cookUntil>now()||actor.eatUntil>now()||
+ return !!(actor.fishing||actor.cookUntil>now()||actor.eatUntil>now()||
    actor.couchUntil>now()||actor.bathUntil>now()||
    actor.bandFrame!=null||actor.cakeFrame!=null||actor.snowUntil>now()||
    (actor.anim&&now()<actor.animUntil));}
