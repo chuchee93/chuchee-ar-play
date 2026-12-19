@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.83";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.84";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -197,7 +197,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.83";
+const W=420,H=760,VERSION="1.36.84";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -1059,12 +1059,10 @@ function tempTarget(id){
   if(a.path&&a.path.length)feels+=3;
   if(a.chopping||a.digging)feels+=6;
   if(inShade(a))feels-=6; // tree shade
- }else{
-  feels=71;
-  if((a.room==="living"||friendSubOf(a.room)==="living")&&fireplaceLit())feels+=6;
-  if(a.room==="greenhouse")feels+=5;
-  if(a.cookUntil>now())feels+=3;
   if(a.coffeeUntil>now())feels+=4; // hot drink in paws
+ }else{
+  return 72; // interiors are temperature-controlled perfect (nick
+             // Dec 19): comfort always recovers to comfy indoors
  }
  let tgt=clamp(72+(feels-72)*0.38,52,92);
  if(isOutdoorRoom(a.room)&&coldExposureOf(id)>=coldTolerance(id))tgt-=4; // chilled through
@@ -1080,9 +1078,8 @@ function bodyTempTick(dt){
    if(a0&&isConscious(id)&&isOutdoorRoom(a0.room)&&amb<50)
     n.coldExposure+=dt/60;
    else if(a0&&!isOutdoorRoom(a0.room)&&n.coldExposure>0){
-    const byFire=(a0.room==="living"||friendSubOf(a0.room)==="living")&&fireplaceLit();
-    const tol=coldTolerance(id);
-    n.coldExposure=Math.max(0,n.coldExposure-(dt/60)*((isFinite(tol)?tol:30)/(byFire?10:15)));}}
+    const tol=coldTolerance(id); // perfect indoors: 10min reset
+    n.coldExposure=Math.max(0,n.coldExposure-(dt/60)*((isFinite(tol)?tol:30)/10));}}
   {const a0=actorOf(id),amb=WX.temp!=null?WX.temp:72;
    if(typeof n.heatExposure!=="number")n.heatExposure=0;
    if(a0&&a0.swim&&(a0.swim.phase==="in"||a0.swim.phase==="out"))
@@ -1093,8 +1090,8 @@ function bodyTempTick(dt){
     else if(a0.path&&a0.path.length)rate*=1.3;
     n.heatExposure+=dt/60*rate;}
    else if(a0&&!isOutdoorRoom(a0.room)&&n.heatExposure>0){
-    const tol=heatTolerance(id);
-    n.heatExposure=Math.max(0,n.heatExposure-(dt/60)*((isFinite(tol)?tol:30)/15));}}
+    const tol=heatTolerance(id); // perfect indoors: 10min reset
+    n.heatExposure=Math.max(0,n.heatExposure-(dt/60)*((isFinite(tol)?tol:30)/10));}}
   const tgt=tempTarget(id);
   n.bodyTemp=clamp(n.bodyTemp+(tgt-n.bodyTemp)*Math.min(1,dt*0.02),50,94);
   if(isConscious(id)&&(n.bodyTemp<58||n.bodyTemp>88))
