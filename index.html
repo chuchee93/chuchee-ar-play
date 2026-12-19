@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.74";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.75";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -85,16 +85,17 @@ canvas#xrcanvas{position:absolute;inset:0;width:100%;height:100%;display:none;ba
 #drawer{position:absolute;left:0;right:0;bottom:0;z-index:11;background:#0d1f3df5;border-top:3px solid #3f8cff;border-radius:22px 22px 0 0;padding:10px 10px calc(10px + env(safe-area-inset-bottom));transform:translateY(105%);transition:transform .32s cubic-bezier(.2,1.4,.4,1);height:min(80%,660px);display:flex;flex-direction:column;overflow:hidden}
 #drawer.open{transform:translateY(0)}
 #drawer h3{margin:10px 2px 6px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#9fd0ff}
-.pmHead{display:flex;align-items:center;gap:10px;background:#17365e;border:2px solid #3f8cff66;border-radius:16px;padding:7px 10px}
-.pmFace{width:46px;height:46px;object-fit:contain;image-rendering:pixelated;background:#fff3f7;border-radius:12px;padding:2px}
-.pmName{font-size:20px;font-weight:900;line-height:1.05}
-.pmSub{font-size:12px;color:#b9d6ff;font-weight:700}
-.pmAct{font-size:12px;color:#ffd7ea;font-weight:800;line-height:1.25}
-.pmCoins{margin-left:auto;text-align:right}
+.pmHead{display:grid;grid-template-columns:46px minmax(100px,1fr) fit-content(152px) 34px;align-items:center;gap:10px;background:#17365e;border:2px solid #3f8cff66;border-radius:16px;padding:7px 10px;min-width:0;max-width:100%}
+.pmFace{width:46px;height:46px;flex:none;object-fit:contain;image-rendering:pixelated;background:#fff3f7;border-radius:12px;padding:2px}
+.pmWho{min-width:0}
+.pmName{font-size:20px;font-weight:900;line-height:1.05;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pmSub{font-size:12px;color:#b9d6ff;font-weight:700;overflow-wrap:break-word}
+.pmAct{font-size:12px;color:#ffd7ea;font-weight:800;line-height:1.25;overflow-wrap:break-word}
+.pmCoins{text-align:right;min-width:0}
 .pmClose{background:#ffffff1c;color:#fff;border:2px solid #ffffff55;border-radius:50%;width:34px;height:34px;font:inherit;font-weight:900;cursor:pointer;flex:none}
 .coinIco{width:1.15em;height:1.15em;vertical-align:-0.22em;display:inline-block}
-.pmCoin{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;background:#f5b93f;color:#3a2403;border-radius:999px;padding:2px 9px;font-weight:900;font-size:13px}
-.pmWx{display:block;white-space:nowrap;margin-top:3px;background:#24477c;border-radius:999px;padding:2px 9px;font-weight:800;font-size:12px}
+.pmCoin{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;background:#f5b93f;color:#3a2403;border-radius:999px;padding:2px 9px;font-weight:900;font-size:13px}
+.pmWx{display:block;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;margin-top:3px;background:#24477c;border-radius:999px;padding:2px 9px;font-weight:800;font-size:12px}
 .pmTabs{display:flex;gap:5px;margin:9px 0 4px}
 .pmTab{flex:1;position:relative;background:#17365e;color:#dbeaff;border:2px solid #3f8cff77;border-radius:13px;padding:9px 2px;font:inherit;font-weight:900;font-size:14px;cursor:pointer}
 .pmTab.on{background:linear-gradient(145deg,#ff7eb6,#d84f92);color:#fff;border-color:#fff}
@@ -180,7 +181,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.74";
+const W=420,H=760,VERSION="1.36.75";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -2690,9 +2691,12 @@ function pondXform(pt){
  return[POND_C[0]+x+ox,POND_C[1]+y+oy];}
 /* Lakeside shore spots (nick Dec 19): [x,y,face,idx,room,bobX,bobY]
    south shore faces north into the lake, side shores face in. */
-const LAKE_SPOTS=[[90,628,"back",0,"lakeside",90,545],[160,642,"back",1,"lakeside",160,555],
- [260,642,"back",2,"lakeside",260,555],[330,628,"back",3,"lakeside",330,545],
- [30,500,"right",4,"lakeside",95,500],[390,500,"left",5,"lakeside",325,500]];
+/* Pier spots first (nick Dec 19): wide deck x168-252, back-to-back
+   pairs fish west/east off the sides, end pair casts north. */
+const LAKE_SPOTS=[[186,470,"left",0,"lakeside",118,470],[234,470,"right",1,"lakeside",302,470],
+ [186,545,"left",2,"lakeside",118,545],[234,545,"right",3,"lakeside",302,545],
+ [188,428,"back",4,"lakeside",150,362],[232,428,"back",5,"lakeside",270,362],
+ [90,628,"back",6,"lakeside",90,545],[330,628,"back",7,"lakeside",330,545]];
 function fishSpotsLive(){
  const lake=LAKE_SPOTS.map(sp=>[...sp]);
  if(typeof furnGone==="function"&&furnGone("park","pond"))return lake;
@@ -5002,7 +5006,8 @@ const ROOMS={
  route3:{indoor:false,colliders:[[356,300,24,40,"tree-2"],[40,640,24,40,"tree-3"],[356,640,24,40,"tree-4"]],spots:{street:[210,492],grass:[110,600]}},
  /* Lakeside (nick Dec 19): big lake, trees AROUND it never in it,
     fishing shore + open south shore for future activities. */
- lakeside:{indoor:false,colliders:[[80,292,260,58,"lake"],[52,350,316,118,"lake"],[80,468,260,92,"lake"],
+ lakeside:{indoor:false,colliders:[[80,292,260,88,"lake"],[52,380,116,180,"lake"],[252,380,116,180,"lake"],
+   [80,560,88,60,"lake"],[252,560,88,60,"lake"], // pier deck x168-252 walkable, water either side
    [24,286,24,40,"tree-1"],[372,286,24,40,"tree-2"],[16,540,24,40,"tree-3"],[380,540,24,40,"tree-4"]],
   spots:{street:[210,680],grass:[110,680],shore:[210,640]}},
  /* Northwood (nick Dec 19): dense woods, real wood gathering. */
@@ -6388,9 +6393,9 @@ for(const n of NPCS){ // house layout: living hub, doors to every room
  for(const k of FRIEND_SUBS)WORLD_GRAPH[friendSub(n.id,k)]=[n.home];}
 const DOOR_POINTS={
  living:{town:[392,470],garden:[210,716],kitchen:[356,716],bedroom:[28,470],bathroom:[64,716]},
- kitchen:{living:[64,716],garden:[356,716]},
+ kitchen:{living:[28,420]}, // return west/left edge; no garden exit from kitchen (nick Dec 19)
  bedroom:{living:[210,716]},bathroom:{living:[210,716]},
- garden:{living:[210,216],kitchen:[140,716],town:[250,716],park:[392,620]}, // living exit at north end of central path (Chu house is north of Gardens, nick Dec 19)
+ garden:{living:[210,216],town:[250,716],park:[392,620]}, // living exit at north end of central path (Chu house is north of Gardens, nick Dec 19)
  park:{town:[64,716],garden:[28,687],southpark:[210,716],route1:[210,216]},
  southpark:{park:[28,620],comkitchen:[210,476]},
  comkitchen:{southpark:[210,716]},
@@ -6457,7 +6462,7 @@ const EXIT_ARROWS={
  "living:bedroom":[[4,450,56,40],"left"],"living:town":[[360,450,56,40],"right"],
  "living:bathroom":[[36,712,56,40],"down"],"living:garden":[[182,712,56,40],"down"],
  "living:kitchen":[[328,712,56,40],"down"],
- "kitchen:living":[[36,712,56,40],"down"],"kitchen:garden":[[328,712,56,40],"down"],
+ "kitchen:living":[[4,400,56,40],"left"], // west edge back to living; garden arrow deleted (nick Dec 19)
  "garden:living":[[182,196,56,40],"up"]}; // north arrow at top of central path to Chu house; bottom down arrow deleted (nick Dec 19)
 /* Friend houses share Chu's pattern: bed left, backyard right,
    kitchen / town / bath along the bottom. */
@@ -10160,31 +10165,107 @@ function drawRoute3(){drawSky("route3");
  depthObj(700,()=>{gbaTree(52,700,0.95);gbaTree(368,700,0.95);});}
 
 function drawLakeside(){drawSky("lakeside");
- /* Lakeside (nick Dec 19): BIG lake, plenty of trees AROUND it
-    and none inside it, fishing shore, open south shore left
-    clear for activities yet to be added. No invented buildings. */
+ /* Lakeside (nick Dec 19): very detailed lake — irregular natural
+    shoreline, depth shading, sparkle/ripples, lily pads, reeds,
+    rocks, sandy shore, reflections, frozen variant. Wide wooden
+    pier from the south shore: villagers stand back-to-back and
+    fish off both sides + the end. Trees AROUND, never in it;
+    the two mid-side trees deleted (nick X'd them). */
  gbaGround([[178,600,64,160],[0,600,W,54]],[150,270]);
- depthObj(430,()=>{ // sandy shore then water, frozen skin when ice forms
-  ctx.beginPath();ctx.ellipse(210,430,188,178,0,0,7);ctx.fillStyle="#e8d29a";ctx.fill();
+ const LAKE_PTS=[[210,268],[268,278],[322,306],[360,352],[378,410],[372,472],[342,532],[292,574],[238,594],[182,592],[128,572],[80,532],[48,478],[40,416],[56,356],[98,310],[152,282]];
+ const lakePath=sc=>{const pts=LAKE_PTS.map(([x,y])=>[210+(x-210)*sc,430+(y-430)*sc]);
+  ctx.beginPath();
+  pts.forEach(([x,y],i)=>{const[nx,ny]=pts[(i+1)%pts.length];
+   const mx=(x+nx)/2,my=(y+ny)/2;
+   i?ctx.quadraticCurveTo(x,y,mx,my):ctx.moveTo(mx,my);});
+  ctx.closePath();};
+ depthObj(430,()=>{
+  lakePath(1.07);ctx.fillStyle="#e8d29a";ctx.fill(); // sandy shore
+  lakePath(1.035);ctx.fillStyle="#cdb27e";ctx.fill(); // wet sand rim
+  // shore speckle + pebbles
+  for(let i=0;i<90;i++){const a=srand(i*7+1)*6.283,r=1.0+srand(i*13+3)*0.07;
+   const x=210+Math.cos(a)*172*r,y=430+Math.sin(a)*162*r;
+   ctx.fillStyle=i%3?"rgba(150,118,70,.45)":"rgba(255,244,205,.6)";
+   ctx.beginPath();ctx.ellipse(x,y,2.2,1.5,0,0,7);ctx.fill();}
   const g=ctx.createLinearGradient(0,262,0,598);
-  g.addColorStop(0,"#7fd4e8");g.addColorStop(.5,"#3fa8c9");g.addColorStop(1,"#2b7fa8");
-  ctx.beginPath();ctx.ellipse(210,430,175,165,0,0,7);ctx.fillStyle=g;ctx.fill();
-  ctx.strokeStyle="rgba(255,255,255,.5)";ctx.lineWidth=2;
-  for(let i=0;i<16;i++){const sx=70+(i*53+((Date.now()/50+i*17)%29))%280,sy=320+(i%7)*36;
-   if(((sx-210)/165)**2+((sy-430)/155)**2>0.92)continue;
-   ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(sx+24,sy);ctx.stroke();}
-  ctx.font="17px serif";ctx.textAlign="center";
-  for(const[lx,ly]of[[120,380],[300,360],[150,500],[285,505],[215,300]])ctx.fillText("🪷",lx,ly);
+  g.addColorStop(0,"#8fd8ec");g.addColorStop(.45,"#3fa8c9");g.addColorStop(1,"#256f9c");
+  lakePath(1);ctx.fillStyle=g;ctx.fill();
+  lakePath(.84);ctx.fillStyle="rgba(31,110,160,.45)";ctx.fill(); // depth bands
+  lakePath(.62);ctx.fillStyle="rgba(23,88,140,.5)";ctx.fill();
+  lakePath(.4);ctx.fillStyle="rgba(16,66,112,.55)";ctx.fill();
+  ctx.save();lakePath(1);ctx.clip();
+  // tree reflections along the north shore
+  for(let i=0;i<9;i++){const x=78+i*33+((i*17)%9);
+   ctx.fillStyle="rgba(24,64,52,.13)";
+   ctx.beginPath();ctx.ellipse(x,308+(i%3)*9,11,19,0,0,7);ctx.fill();
+   ctx.fillStyle="rgba(70,44,26,.22)";ctx.fillRect(x-2,292+(i%3)*9,4,30);}
+  // sun/moon glint column + sparkle
+  const t=Date.now()/600;
+  for(let i=0;i<26;i++){const y=292+i*11,x=210+Math.sin(t+i*1.7)*(10+i*1.1);
+   ctx.strokeStyle=`rgba(255,255,240,${.34-(i%4)*.06})`;ctx.lineWidth=2;
+   ctx.beginPath();ctx.moveTo(x-9-(i%3)*4,y);ctx.lineTo(x+9+(i%3)*4,y);ctx.stroke();}
+  ctx.lineWidth=1.6;
+  for(let i=0;i<18;i++){const sx=66+(i*61+((Date.now()/60+i*23)%37))%288,sy=310+(i%8)*34;
+   if(((sx-210)/168)**2+((sy-430)/158)**2>0.9)continue;
+   ctx.strokeStyle="rgba(255,255,255,.42)";
+   ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(sx+20,sy);ctx.stroke();}
+  // expanding ripples
+  for(let i=0;i<5;i++){const ph=((Date.now()/2400)+i*.37)%1;
+   const cx=[130,292,180,318,105][i],cy=[392,382,512,498,470][i];
+   ctx.strokeStyle=`rgba(255,255,255,${.4*(1-ph)})`;ctx.lineWidth=1.5;
+   ctx.beginPath();ctx.ellipse(cx,cy,6+ph*26,(6+ph*26)*.42,0,0,7);ctx.stroke();}
+  // lily pads with flowers
+  for(const[lx,ly,lr]of[[118,382,15],[302,358,17],[148,502,14],[288,508,16],[216,312,12],[96,452,11],[326,448,12]]){
+   ctx.fillStyle="#2e8b57";ctx.beginPath();ctx.ellipse(lx,ly,lr,lr*.62,0,0.5,6.0);ctx.fill();
+   ctx.fillStyle="#3aa868";ctx.beginPath();ctx.ellipse(lx-lr*.25,ly-lr*.18,lr*.55,lr*.34,-.4,0,7);ctx.fill();
+   ctx.fillStyle="#ffb7d5";ctx.beginPath();ctx.ellipse(lx+lr*.3,ly-3,4.4,3.6,0,0,7);ctx.fill();
+   ctx.fillStyle="#fff3f8";ctx.beginPath();ctx.ellipse(lx+lr*.3,ly-4.5,2.4,2,0,0,7);ctx.fill();}
+  ctx.restore();
+  lakePath(1);ctx.strokeStyle="rgba(255,252,230,.65)";ctx.lineWidth=2;ctx.stroke(); // foam edge
+  // reeds + cattails at the shore
+  for(const[rx,ry]of[[62,392],[76,516],[358,392],[346,516],[120,300],[300,300],[96,556],[324,556]]){
+   for(let b=-2;b<=2;b++){ctx.strokeStyle=b%2?"#3f7d3a":"#57a04a";ctx.lineWidth=2.4;
+    ctx.beginPath();ctx.moveTo(rx+b*4,ry);ctx.quadraticCurveTo(rx+b*5,ry-16,rx+b*7,ry-30-Math.abs(b)*2);ctx.stroke();}
+   ctx.fillStyle="#7a4a28";ctx.beginPath();ctx.ellipse(rx,ry-30,3,7,0,0,7);ctx.fill();}
+  // shore rocks
+  for(const[rx,ry,rr]of[[84,340,13],[338,336,15],[58,478,11],[364,478,12],[150,584,10],[272,586,11]]){
+   ctx.fillStyle="#8d99a6";ctx.beginPath();ctx.ellipse(rx,ry,rr,rr*.66,0,0,7);ctx.fill();
+   ctx.fillStyle="#b7c2cc";ctx.beginPath();ctx.ellipse(rx-rr*.3,ry-rr*.25,rr*.55,rr*.36,-.3,0,7);ctx.fill();
+   ctx.fillStyle="rgba(255,255,255,.5)";ctx.beginPath();ctx.ellipse(rx-rr*.4,ry-rr*.4,rr*.24,rr*.15,-.3,0,7);ctx.fill();}
   const ice=typeof pondIceThick==="function"?pondIceThick():0;
   if(ice>=0.25){ctx.globalAlpha=ice>=1?0.92:0.3+0.6*(ice-0.25)/0.75;
-   ctx.beginPath();ctx.ellipse(210,430,175,165,0,0,7);
-   ctx.fillStyle="#dceef7";ctx.fill();ctx.globalAlpha=1;
-   ctx.strokeStyle="rgba(140,180,205,.8)";ctx.lineWidth=1.6;
-   for(const[cx,cy]of[[150,380],[260,450],[190,520]]){
-    ctx.beginPath();ctx.moveTo(cx-34,cy);ctx.lineTo(cx,cy+12);ctx.lineTo(cx+38,cy-6);ctx.stroke();}}
+   lakePath(1);ctx.fillStyle="#dceef7";ctx.fill();ctx.globalAlpha=1;
+   ctx.strokeStyle="rgba(140,180,205,.85)";ctx.lineWidth=1.6;
+   for(const[cx,cy]of[[150,380],[260,450],[190,520],[300,360]]){
+    ctx.beginPath();ctx.moveTo(cx-36,cy);ctx.lineTo(cx,cy+13);ctx.lineTo(cx+40,cy-7);
+    ctx.moveTo(cx,cy+13);ctx.lineTo(cx+8,cy+30);ctx.stroke();}
+   ctx.fillStyle="rgba(255,255,255,.75)";
+   for(let i=0;i<24;i++){const x=76+srand(i*11+4)*268,y=300+srand(i*17+2)*268;
+    if(((x-210)/168)**2+((y-430)/158)**2>0.92)continue;
+    ctx.beginPath();ctx.ellipse(x,y,5,2.4,0,0,7);ctx.fill();}}
+  /* ---- wooden pier: wide deck south shore -> into the lake ---- */
+  ctx.fillStyle="rgba(20,60,90,.35)";ctx.fillRect(174,404,84,222); // water shadow
+  for(const px of[176,238])for(let py=416;py<=616;py+=50){ // posts in water
+   ctx.fillStyle="#6b4423";ctx.fillRect(px,py,9,20);
+   ctx.strokeStyle="rgba(255,255,255,.4)";ctx.lineWidth=1.4;
+   ctx.beginPath();ctx.ellipse(px+4,py+21,10,3.4,0,0,7);ctx.stroke();}
+  ctx.fillStyle="#a9743f";ctx.fillRect(168,398,84,232); // deck
+  for(let py=398;py<630;py+=16){ctx.fillStyle=(py/16)%2?"#b9854c":"#9c6a38";
+   ctx.fillRect(170,py+1,80,14);
+   ctx.fillStyle="rgba(90,55,25,.55)";ctx.fillRect(170,py+14,80,2);}
+  ctx.fillStyle="rgba(90,55,25,.5)";
+  for(let py=406;py<630;py+=16)for(const px of[178,210,242]){ctx.beginPath();ctx.ellipse(px,py,1.8,1.8,0,0,7);ctx.fill();}
+  ctx.fillStyle="#8a5a33";ctx.fillRect(166,396,88,7);ctx.fillRect(166,398,6,232);ctx.fillRect(248,398,6,232); // edge beams
+  // low side rails (posts + top rail, gaps so rods cast over)
+  for(const rx of[169,246]){ctx.fillStyle="#8a5a33";ctx.fillRect(rx,400,4,228);
+   ctx.fillStyle="#6b4423";
+   for(let py=402;py<=614;py+=53)ctx.fillRect(rx-1,py,6,14);}
+  ctx.fillStyle="#7a4a28";ctx.fillRect(168,396,84,6); // end rail
+  for(const px of[170,206,244])ctx.fillRect(px,396,6,20);
  },"ground");
- /* trees ring the lake — trunks on shore/grass, never in water */
- for(const[tx,ty,sc]of[[36,326,0.95],[384,326,0.95],[28,452,1],[392,452,1],
+ /* trees ring the lake — trunks on shore/grass, never in water;
+    mid-side pair deleted per nick's X marks */
+ for(const[tx,ty,sc]of[[36,326,0.95],[384,326,0.95],
    [28,580,0.95],[392,580,0.95],[70,724,0.95],[350,724,0.95]])
   depthObj(ty,()=>gbaTree(tx,ty,sc));}
 function drawNorthwood(){drawSky("northwood");
@@ -12344,7 +12425,7 @@ function pawHeaderHTML(){
   +(ROOMNAMES[h.room]||h.room)+" · "+phase()+" · "+season()
   +(h.id&&viewRoom!==h.room?" · 👀 "+(ROOMNAMES[viewRoom]||viewRoom):"");
  return `<img class="pmFace" id="pmFaceImg" src="${h.img}" alt="">
-   <div><div class="pmName" id="pmName">${h.name}</div>
+   <div class="pmWho"><div class="pmName" id="pmName">${h.name}</div>
    <div class="pmSub" id="pmSub">${sub}</div>
    <div class="pmAct" id="pmAct">${h.activity}</div></div>
    <div class="pmCoins">${h.coins!=null?`<span class="pmCoin" id="pmCoin">${fmtCoinHTML(h.coins)}</span>`:""}
@@ -18234,7 +18315,7 @@ const TAPZONES={
  shop:[{r:[40,288,340,72],info:true,fn:()=>toast("🐾 Paw Shop ("+bizStatus("shop")+") — Bramble runs the counter; Chu does her own shopping 🛒")}],
  southpark:[{r:[75,250,296,220],info:true,fn:()=>browseRoom("comkitchen")}],
  route1:[{r:[70,141,280,245],info:true,fn:()=>browseRoom("greenhouse")}],
- lakeside:[{r:[45,265,330,330],info:true,fn:()=>toast(pondFrozenNow()?"🌊 Lakeside — frozen over! ❄️🎣":"🌊 Lakeside — big lake, fishing shore, trees all around 🎣")}],
+ lakeside:[{r:[45,265,330,330],info:true,fn:()=>toast(pondFrozenNow()?"🌊 Lakeside — frozen over! ❄️🎣":"🌊 Lakeside — detailed lake + wide fishing pier, back-to-back spots 🎣")}],
  northwood:[{r:[0,230,420,500],info:true,fn:()=>toast("🌲 Northwood — dense woods, wood stock "+WOOD_NODES.reduce((t,n)=>t+woodNodeState(n).n,0)+" 🪵 villagers chop here for crafting")}],
  greenhouse:[{r:[16,250,96,110],info:true,fn:()=>toast("🌱 Seed bank — "+(Object.values(cgState().seedBank).reduce((t,n)=>t+n,0)||0)+" saved seeds for replanting")},
        {r:[308,250,96,110],info:true,fn:()=>toast("🪴 Potting bench — shared plots grow year-round, any season")},
