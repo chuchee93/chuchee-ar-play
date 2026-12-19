@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.05";
+const W=420,H=760,VERSION="1.37.06";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -1024,10 +1024,24 @@ function campfireSpotClear(room,x,y){
 const CAMP_ROOM_POS={garden:[0,1],park:[1,1],southpark:[1,2],town:[0,0],
  easttown:[1,0],libraryrow:[2,0],route1:[0,2],route3:[2,-1],
  lakeside:[2,-2],northwood:[1,-1],greenhouse:[0,2]};
+function truckRouteBlocked(room,x,y){
+ // truck: Greenhaven -> Route 2 -> Library Row -> Bank Row stall.
+ // Campfire anywhere on grass/paths EXCEPT that route (nick).
+ if(room==="route2"||room==="greenhaven")return true;
+ if(room==="libraryrow"&&(x>140&&x<280||(y>370&&y<480)))return true;
+ if(room==="easttown"&&(y>370&&y<480||(x>200&&x<365&&y>540)))return true;
+ return false;}
 function pickCampfireSpot(){
  // strategic (nick): near where cold villagers actually work/froze,
- // so warming up doesn't mean leaving the workflow
- const ok=CAMPFIRE_SPOTS.filter(([r,x,y])=>campfireSpotClear(r,x,y));
+ // so warming up doesn't mean leaving the workflow. Anywhere on
+ // grass or paths, not overlapping objects, off the truck route.
+ const ok=CAMPFIRE_SPOTS.filter(([r,x,y])=>campfireSpotClear(r,x,y)
+  &&!truckRouteBlocked(r,x,y));
+ for(const room of["town","easttown","libraryrow","park","garden",
+   "southpark","route1","route3","northwood","lakeside"])
+  for(let x=70;x<=350;x+=35)for(let y=350;y<=700;y+=35)
+   if(campfireSpotClear(room,x,y)&&!truckRouteBlocked(room,x,y))
+    ok.push([room,x,y]);
  if(!ok.length)return null;
  const anchors=[];
  for(const id of ALL_IDS){const m=coldMem(id),a=actorOf(id);
@@ -1825,10 +1839,15 @@ function clothWant(id,item,why){
   +(why?" ("+why+")":"")+" — cotton to grow, cloth to weave 🧵☁️",720);
  return true;}
 function clothCottonNeeded(){
+ // greenhouse cotton year-round incl. winter (nick): warm-clothes
+ // chain (yarn for scarf/mittens) counts, not just cloth
  return ALL_IDS.some(id=>{const w=clothWantOf(id);if(!w)return false;
-  const c=craftState(id);
-  return (c.mat.cloth||0)<craftById(w).mats.cloth
-   &&totalCount(id,"produce","cotton")<2;});}
+  const c=craftState(id),cr=craftById(w);
+  const cottonForCloth=Math.max(0,(cr.mats.cloth||0)-(c.mat.cloth||0))*2;
+  const cottonForYarn=Math.max(0,(cr.mats.yarn||0)-(c.mat.yarn||0));
+  const cottonRaw=Math.max(0,(cr.mats.cotton||0)-(c.mat.cotton||0));
+  return cottonForCloth+cottonForYarn+cottonRaw
+   >totalCount(id,"produce","cotton");});}
 function rainForecastSoon(){
  return (WX.hourly||[]).some(h=>{const t=Date.parse(h.t);
   return t>now()&&t<now()+24*3600e3&&(h.prob??0)>=60
