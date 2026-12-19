@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.14";
+const W=420,H=760,VERSION="1.37.15";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -2811,7 +2811,7 @@ function drawGreenhouse(){
     :sea==="fall"?"#7a8f52":sea==="spring"?"#34c43a":"#549e4e",dim);ctx.fill();
   // the land itself: seasonal grass up to the glass
   if(!grassPattern(0,240,W,90,0.85)){
-    ctx.fillStyle="#58b84a";ctx.fillRect(0,240,W,90);}
+    ctx.fillStyle=grassBaseColor();ctx.fillRect(0,240,W,90);}
   seasonWash(240);
   {const cov=snowCoverAmt();
    if(cov>0&&!snowOnGround()){ctx.fillStyle=`rgba(238,246,253,${0.25+0.55*cov})`;
@@ -11458,12 +11458,17 @@ function gbaTree(x,y,s=1,apple=false){
    green+brown spots, winter all brown, snow-covered when snow is
    actually on the ground (snowOnGround, observed snowfall only). */
 function grassAsset(){return snowOnGround()?"gba-grass-snow":"gba-grass-"+season();}
+/* Average colour of each seasonal grass tile — every fallback/base
+   fill must use this, never a hardcoded spring green (nick Dec 19:
+   bright green line down the left edge in winter). */
+function grassBaseColor(){return snowOnGround()?"#eaf3f8":
+ {spring:"#3abf3c",summer:"#549c4e",fall:"#7a8545",winter:"#8a6131"}[season()];}
 function grassPattern(x,y,w,h,scale=1.15){
  if(gbaPattern(grassAsset(),x,y,w,h,scale))return true;
  return gbaPattern("gba-grass",x,y,w,h,scale);}
 function seasonWash(y0=150){/* tile itself is seasonal now — no tint wash */}
 function gbaGround(paths=[],treelineGap=null){const sea=season();
- if(!grassPattern(0,150,W,H-150,1.15)){ctx.fillStyle="#58b84a";ctx.fillRect(0,150,W,H-150);}
+ if(!grassPattern(0,150,W,H-150,1.15)){ctx.fillStyle=grassBaseColor();ctx.fillRect(0,150,W,H-150);}
  seasonWash(150); // land itself is seasonal (nick Dec 17)
  const cov=snowCoverAmt();if(cov>0&&!snowOnGround()){ctx.fillStyle=`rgba(238,246,253,${0.25+0.55*cov})`;ctx.fillRect(0,150,W,H-150);}
  for(const[x,y,w,h]of paths)if(!gbaPattern("gba-dirt",x,y,w,h,1.05)){ctx.fillStyle="#e8c88a";ctx.fillRect(x,y,w,h);}
@@ -11569,7 +11574,7 @@ function drawGBATown(){drawSky("town");
  const sea=season();
  // lush textured grass from mockup
  if(!grassPattern(0,150,W,H-150,1.15)){
-   ctx.fillStyle="#58b84a";ctx.fillRect(0,150,W,H-150);}
+   ctx.fillStyle=grassBaseColor();ctx.fillRect(0,150,W,H-150);}
  seasonWash(150);
  const cov=snowCoverAmt();
  if(cov>0&&!snowOnGround()){ctx.fillStyle=`rgba(238,246,253,${0.25+0.55*cov})`;ctx.fillRect(0,150,W,H-150);}
@@ -11580,7 +11585,7 @@ function drawGBATown(){drawSky("town");
  dirt(0,386,W,104);                 // horizontal street as dirt path
  dirt(0,668,250,58);                // bottom lane
  // soft grass edges on paths
- ctx.fillStyle="rgba(70,160,60,.35)";
+ ctx.fillStyle=snowOnGround()?"rgba(238,246,253,.35)":season()==="winter"?"rgba(138,97,49,.35)":season()==="fall"?"rgba(122,133,69,.35)":"rgba(70,160,60,.35)";
  for(let i=0;i<60;i++){const gx=srand(i*3+1)*W,gy=160+srand(i*7+2)*590;
    ctx.beginPath();ctx.ellipse(gx,gy,10,4,0,0,7);ctx.fill();}
  // door paths — top row only; bottom-row stubs under the bench and
@@ -12016,7 +12021,7 @@ function drawRoom(){
      wallPiece(r,"flower box 1",()=>intDraw("int-garden-flower-box",44,252,76,40));
      wallPiece(r,"flower box 2",()=>intDraw("int-garden-flower-box",300,252,76,40));
      if(!grassPattern(0,300,W,H-300,1.15)){
-       ctx.fillStyle="#58b84a";ctx.fillRect(0,300,W,H-300);}
+       ctx.fillStyle=grassBaseColor();ctx.fillRect(0,300,W,H-300);}
      const cov=snowCoverAmt();
      if(cov>0&&!snowOnGround()){ctx.fillStyle=`rgba(238,246,253,${0.35+0.65*cov})`;
        ctx.fillRect(0,300,W,H-300);}
@@ -14491,7 +14496,7 @@ function renderPanel(){
    const place=(label,x,y,icon)=>`<div style="position:absolute;left:${x}%;top:${y}%;transform:translate(-50%,-50%);background:#e8e2d2;color:#5a4632;border:2px dashed #8a5a33;border-radius:11px;padding:4px 6px;font-weight:800;font-size:10.5px;line-height:1.3;text-align:center;z-index:2">${icon} ${label}<br><span style="font-weight:600;font-size:9px">coming soon</span></div>`;
    const route=(label,x,y)=>`<div style="position:absolute;left:${x}%;top:${y}%;transform:translate(-50%,-50%);font-weight:800;color:#7a5a2a;font-size:9.5px;background:rgba(255,248,236,.75);border-radius:6px;padding:1px 5px;white-space:nowrap;z-index:1">${label}</div>`;
    body.innerHTML=`<p class='small' style="line-height:1.65;margin:2px 2px 12px">Towns, routes, forest and water.<br>Tap a Pawhaven place to look there.<br>Each area is its own screen — camera follows Chu, villagers walk every route for real 🚶</p>
-   <div style="position:relative;height:505px;background:linear-gradient(#8fd0f5 0 9%,#58b84a 9% 100%);border-radius:16px;overflow:hidden;border:2px solid #2f7d2e">
+   <div style="position:relative;height:505px;background:linear-gradient(#8fd0f5 0 9%,${grassBaseColor()} 9% 100%);border-radius:16px;overflow:hidden;border:2px solid #2f7d2e">
     <svg style="position:absolute;inset:0;width:100%;height:100%" viewBox="0 0 100 100" preserveAspectRatio="none">
      <path d="M16 34 H86" fill="none" stroke="#c9a86a" stroke-width="2.6"/>
      <path d="M40 34 V46 H59 M86 34 V64" fill="none" stroke="#c9a86a" stroke-width="2.4"/>
@@ -20287,9 +20292,26 @@ function frameBody(t){
      const g=ctx.createLinearGradient(0,camPan.y,0,camPan.y+H*camPan.z);
      g.addColorStop(0,a);g.addColorStop(1,b);
      ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
-     ctx.fillStyle="#4da83e";
-     ctx.fillRect(0,174,camPan.x+1,H-174);
-     ctx.fillRect(camPan.x+W*camPan.z-1,174,W,H-174);
+     /* Side gaps get the SAME seasonal grass tile as the ground,
+        aligned to the world's tile origin — a hardcoded spring
+        green here showed as a bright green line down the edge in
+        winter/fall/snow (nick Dec 19). Horizon follows camPan.y. */
+     const hz=camPan.y+150*camPan.z, gim=IMG[grassAsset()]||IMG["gba-grass"];
+     ctx.fillStyle=grassBaseColor();
+     ctx.fillRect(0,hz,camPan.x+1,H-hz);
+     ctx.fillRect(camPan.x+W*camPan.z-1,hz,W,H-hz);
+     if(gim){const ts=256*1.15*camPan.z;
+       ctx.save();ctx.beginPath();
+       ctx.rect(0,hz,camPan.x+1,H-hz);
+       ctx.rect(camPan.x+W*camPan.z-1,hz,W,H-hz);ctx.clip();
+       for(let ty=camPan.y;ty<H;ty+=ts)
+         for(let tx=camPan.x-ts;tx<W;tx+=ts)
+           ctx.drawImage(gim,tx,ty,ts,ts);
+       const cov=snowCoverAmt();
+       if(cov>0&&!snowOnGround()){
+         ctx.fillStyle=`rgba(238,246,253,${0.25+0.55*cov})`;
+         ctx.fillRect(0,hz,W,H-hz);}
+       ctx.restore();}
      ctx.save();ctx.translate(camPan.x,camPan.y);ctx.scale(camPan.z,camPan.z);}
    drawRoom();} // separate screens: only the viewed area renders
  drawBall();
