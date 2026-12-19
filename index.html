@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.85";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.86";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -197,7 +197,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.85";
+const W=420,H=760,VERSION="1.36.86";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -936,7 +936,7 @@ function campfireSpotClear(room,x,y){
  for(const c of cols){const dx=Math.max(c[0]-x,0,x-(c[0]+c[2])),
    dy=Math.max(c[1]-y,0,y-(c[1]+c[3]));
   if(Math.hypot(dx,dy)<48)return false;} // not too close to anything
- for(let i=0;i<6;i++){const a=i/6*Math.PI*2,rx=x+Math.cos(a)*72,ry=y+Math.sin(a)*44+16;
+ for(let i=0;i<6;i++){const a=i/6*Math.PI*2,rx=x+Math.cos(a)*62,ry=y+Math.sin(a)*38+16;
   for(const c of cols)if(rx>c[0]-8&&rx<c[0]+c[2]+8&&ry>c[1]-8&&ry<c[1]+c[3]+8)
    return false;} // gather ring clear too
  return true;}
@@ -945,11 +945,11 @@ function pickCampfireSpot(){
  if(!ok.length)return null;const[r,x,y]=pick(ok);return{room:r,x,y};}
 const campfireLit=()=>!!(S.campfire&&now()<S.campfire.until);
 function nearCampfire(a){return !!(a&&campfireLit()&&a.room===S.campfire.room
- &&Math.hypot(a.x-S.campfire.x,a.y-S.campfire.y)<135);}
+ &&Math.hypot(a.x-S.campfire.x,a.y-S.campfire.y)<105);}
 function campfireRingSpot(id){
  const cf=S.campfire,i=Math.max(0,ALL_IDS.indexOf(id));
  const a=(i/ALL_IDS.length)*Math.PI*2+0.5;
- return[clamp(cf.x+Math.cos(a)*72,36,384),clamp(cf.y+Math.sin(a)*44+22,300,726)];}
+ return[clamp(cf.x+Math.cos(a)*62,36,384),clamp(cf.y+Math.sin(a)*38+20,300,726)];}
 const CAMPFIRE_LINES=["So cozy… 🔥","Marshmallow time! 🍡","Cocoa by the fire ☕🔥",
  "The crackle is my favorite sound ✨","Warm toes, happy heart 💙",
  "Best seat in Pawhaven 🔥","Who wants a toasted marshmallow? 🍡"];
@@ -958,7 +958,7 @@ function startCampfireBuild(id){
  const spot=pickCampfireSpot();if(!spot)return false;
  const a=actorOf(id);if(!a)return false;
  const go=()=>{craftReserve(id,20);
-  craftGo(id,spot.room,[spot.x,spot.y+58],"building a campfire");
+  craftGo(id,spot.room,[spot.x,spot.y+38],"building a campfire");
   a.campfireBuild={room:spot.room,x:spot.x,y:spot.y,startedAt:now()};
   charSay(id,"Campfire idea! Gathering everyone 🔥🪵",3.6);};
  if((craftState(id).mat.wood||0)>=3){go();return true;}
@@ -1027,24 +1027,24 @@ function drawCampfire(){
   const t=performance.now()/1000,x=cf.x,y=cf.y;
   const left=cf.until-now(),fade=clamp(left/(10*60e3),0.35,1);
   // warm glow pool (stronger at night via lighting overlay contrast)
-  const gl=ctx.createRadialGradient(x,y-14,6,x,y-14,125);
+  const gl=ctx.createRadialGradient(x,y-8,4,x,y-8,62);
   gl.addColorStop(0,"rgba(255,170,60,"+(0.36*fade)+")");
   gl.addColorStop(1,"rgba(255,140,40,0)");
-  ctx.fillStyle=gl;ctx.beginPath();ctx.arc(x,y-14,125,0,7);ctx.fill();
+  ctx.fillStyle=gl;ctx.beginPath();ctx.arc(x,y-8,62,0,7);ctx.fill();
   // approved design (nick Dec 19): 4 flicker frames extracted from
   // campfire-design.webp — stone ring, crossed logs, embers, smoke
   const fr=Math.floor(t*6)%4,im=IMG["gba-campfire-"+fr];
-  const w=118*fade+18,h=w*340/300;
-  if(im)ctx.drawImage(im,x-w/2,y+16-h,w,h);
+  const w=(118*fade+18)*0.4,h=w*340/300; // 60% smaller (nick Dec 19)
+  if(im)ctx.drawImage(im,x-w/2,y+10-h,w,h);
   // small extra smoke wisps rising
   for(let i=0;i<3;i++){const p=((t*0.14+i/3)%1);
    ctx.fillStyle=`rgba(190,200,215,${0.20*(1-p)*fade})`;
-   ctx.beginPath();ctx.ellipse(x+Math.sin(t*0.9+i*2.2)*7*p,y-72-p*46,5+p*9,(5+p*9)*0.62,0,0,7);ctx.fill();}
+   ctx.beginPath();ctx.ellipse(x+Math.sin(t*0.9+i*2.2)*5*p,y-34-p*30,3.5+p*6,(3.5+p*6)*0.62,0,0,7);ctx.fill();}
   // rising sparks
   ctx.fillStyle="#ffcf7a";
   for(let i=0;i<6;i++){const p=((t*0.35+i/6)%1);
    ctx.globalAlpha=(1-p)*0.9*fade;
-   ctx.beginPath();ctx.arc(x+Math.sin(t*3+i*2.4)*10*p,y-30-p*52,1.8,0,7);ctx.fill();}
+   ctx.beginPath();ctx.arc(x+Math.sin(t*3+i*2.4)*7*p,y-16-p*30,1.5,0,7);ctx.fill();}
   ctx.globalAlpha=1;});}
 
 /* Lakeside swimming + weather life (nick Dec 19): hot days only
