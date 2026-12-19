@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.54";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.55";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -180,7 +180,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.54";
+const W=420,H=760,VERSION="1.36.55";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -4452,8 +4452,7 @@ const OUT_PIECES={
 const OUT_LABELS=new Set(Object.values(OUT_PIECES).flatMap(o=>Object.keys(o)));
 const PAW_DEFAULT=[177,646,66,66]; // bottom-center above Town pills
 const furnRoomOk=room=>room!=="ar"&&!!ROOMS[room];
-const furnLabelName=l=>l.startsWith("doorslab:")?"🚪 "+doorLabel(l.slice(9))+" door"
- :l.startsWith("door:")?"🚪 "+doorLabel(l.slice(5))+" door/sign"
+const furnLabelName=l=>l.startsWith("door:")?"🚪 "+doorLabel(l.slice(5))+" door/arrow"
  :l.startsWith("sign:")?"🪧 "+doorLabel(l.slice(5))+" sign"
  :l==="paw button"?"🐾 paw button":l;
 const SIGN_PIECES={town:["shop","friend-mochi","friend-clover","friend-pip","friend-bramble"],
@@ -4468,13 +4467,17 @@ function signDefaultRect(room,next){
   return[53,566,92,22];
  if(room==="southpark"&&next==="comkitchen")return[124,282,172,24];
  return null;}
+/* Legacy side door-slab geometry (pre-v1.36.55): slabs are gone —
+   every non-building exit is a directional arrow now (nick Dec 18,
+   circled the brown slab). Kept only so a slab placement saved in
+   Move mode carries over to its arrow by the same offset. */
 function doorSlabDefaultRect(room,next){
  const pt=DOOR_POINTS[room]?.[next];if(!pt)return null;
  const[dx,dy]=pt;
- if(dy>=700)return null; // bottom exits are downward arrows only (nick Dec 18)
- if(room==="town")return next==="easttown"?[W-24,dy-28,24,56]:null; // Bank Row side door; building doors are the door: piece
- if(room==="southpark")return null; // building door is the door: piece
- if(room==="route1"&&next==="greenhouse")return null; // greenhouse door is baked into the new building
+ if(dy>=700)return null;
+ if(room==="town")return next==="easttown"?[W-24,dy-28,24,56]:null;
+ if(room==="southpark")return null;
+ if(room==="route1"&&next==="greenhouse")return null;
  if(room==="easttown"&&(next==="bank"||next==="friend-penny"))return null;
  if(room==="libraryrow"&&(next==="library"||next==="friend-juniper"))return null;
  return[dx<100?0:W-24,dy-28,24,56];}
@@ -4488,7 +4491,6 @@ function furnDefault(room,label){
  if(label==="birthday table")return[...BDAY_TABLE];
  if(label==="party trash bin")return[...BDAY_BIN];
  if(label==="paw button")return[...PAW_DEFAULT];
- if(label.startsWith("doorslab:"))return doorSlabDefaultRect(room,label.slice(9));
  if(label.startsWith("sign:"))return signDefaultRect(room,label.slice(5));
  if(label.startsWith("door:"))return doorDefaultRect(room,label.slice(5));
  if(OUT_PIECES[room]?.[label])return[...OUT_PIECES[room][label]];
@@ -4597,9 +4599,7 @@ function furnPieces(room){
  for(const l of [...Object.keys(bushPieces(room)),...Object.keys(wallPieces(room))])
   if(!labels.includes(l))labels.push(l);
  for(const next of Object.keys(DOOR_POINTS[room]||{})){
-  const _dr=doorDefaultRect(room,next);
-  if(_dr&&(_dr[3]>40||(DOOR_POINTS[room][next]?.[1]||0)>=700))labels.push("door:"+next); // building doors + bottom exit arrows move; no nav pills
-  if(doorSlabDefaultRect(room,next))labels.push("doorslab:"+next);}
+  if(doorDefaultRect(room,next))labels.push("door:"+next);} // building doors + exit arrows move; no nav pills, no slabs
  for(const next of SIGN_PIECES[room]||[])labels.push("sign:"+next);
  labels.push("paw button");
  const treeUp=(()=>{try{return xmasTreeUp()&&!!XMAS_TREE_SPOT[room];}
@@ -4790,11 +4790,11 @@ function walkOutOfFurniture(room){
 let furnTapCycle=null;
 function furnHits(p){
  return furnPieces(viewRoom)
-  .filter(({label,rect})=>{const pad=/^(door:|doorslab:|sign:)/.test(label)?14:4;
+  .filter(({label,rect})=>{const pad=/^(door:|sign:)/.test(label)?14:4;
    return p.x>=rect[0]-pad&&p.x<=rect[0]+rect[2]+pad
    &&p.y>=rect[1]-pad&&p.y<=rect[1]+rect[3]+pad;})
   .sort((a,b)=>{
-   const pr=l=>l==="paw button"?0:/^(door:|doorslab:|sign:)/.test(l)?1
+   const pr=l=>l==="paw button"?0:/^(door:|sign:)/.test(l)?1
     :isSeatLabel(viewRoom,l)||/sleeping spot/.test(l)?3:2;
    return pr(a.label)-pr(b.label)
     ||a.rect[2]*a.rect[3]-b.rect[2]*b.rect[3]});}
@@ -5593,6 +5593,7 @@ function doorDefaultRect(room,next){
   if(next==="easttown")return[28,480,84,24];
   if(next==="library")return[180,258,60,94];
   if(next==="friend-juniper")return[73,608,52,78];
+  if(next==="route1")return[W-24,464,24,56]; // exact old side-slab tap rect; arrow visual clamps on-screen
   return null;}
  if(room==="southpark"&&next==="comkitchen")return[187,362,46,78];
  if(room==="route1"&&next==="greenhouse")return[187,300,46,86]; // baked door, centered on path
@@ -5606,31 +5607,59 @@ function doorRect(room,next){
  if(furnDrag&&furnDrag.room===room&&furnDrag.label==="door:"+next)
   return[furnDrag.x,furnDrag.y,d[2],d[3]];
  const p=furnPos()[room]?.["door:"+next];
- return Array.isArray(p)?[p[0],p[1],d[2],d[3]]:d;}
+ if(Array.isArray(p))return[p[0],p[1],d[2],d[3]];
+ /* a side slab moved in Move mode before v1.36.55: its arrow
+    inherits the same offset from the exit's tap rect */
+ const sp=furnPos()[room]?.["doorslab:"+next],sd=doorSlabDefaultRect(room,next);
+ if(Array.isArray(sp)&&sd)return[d[0]+sp[0]-sd[0],d[1]+sp[1]-sd[1],d[2],d[3]];
+ return d;}
 function doorPillRect(next,dx,dy,room){
  if(room)return doorRect(room,next);
  const w=clamp([...doorLabel(next)].length*6+22,62,124);
  if(dy>=700)return[clamp(dx-w/2,4,W-w-4),716,w,32];
  return dx<100?[28,dy-12,w,24]:[W-28-w,dy-12,w,24];}
 function doorPoint(room,next){return DOOR_POINTS[room]?.[next]||[210,716];}
-/* Bottom pill exits are downward arrows only (nick Dec 18): no pill
-   shape, no label text. The arrow sits centred on the exit's existing
-   tap rect (doorRect, unchanged size/place, movable in Move mode);
-   side exits keep their door slabs, building doors stay baked. */
-const isBottomExit=(room,next)=>(DOOR_POINTS[room]?.[next]?.[1]||0)>=700;
-function drawDownArrow(rect){
- const cx=rect[0]+rect[2]/2;
- let cy=rect[1]+rect[3]/2+Math.sin(performance.now()/420+cx*0.05)*1.6; // gentle bob
- /* Outdoor camera shifts the world down 26-42px and crops the bottom:
-    keep the whole arrow on screen, pointing down at its exit; the tap
-    rect itself never moves or resizes. */
- if(typeof camPan!=="undefined"&&camPan.z)cy=Math.min(cy,(H-14-camPan.y)/camPan.z);
+/* Every non-building exit is a directional arrow only (nick
+   Dec 18): bottom exits point down, left-edge exits point left,
+   right-edge exits point right, top exits would point up. No pill
+   shape, no label text, no side door slabs (he circled/X'd the
+   brown slab). The arrow sits centred on the exit's existing tap
+   rect (doorRect, unchanged size/place, movable in Move mode);
+   building baked doors stay exactly as drawn on their buildings. */
+const BUILDING_DOORS=new Set(["town:shop","town:friend-mochi",
+ "town:friend-clover","town:friend-pip","town:friend-bramble",
+ "easttown:bank","easttown:friend-penny","libraryrow:library",
+ "libraryrow:friend-juniper","southpark:comkitchen",
+ "route1:greenhouse"]);
+const isBuildingDoor=(room,next)=>BUILDING_DOORS.has(room+":"+next);
+function exitDir(room,next){
+ const pt=DOOR_POINTS[room]?.[next];if(!pt)return"down";
+ const[dx,dy]=pt;
+ if(dy>=700)return"down";
+ if(dx<100)return"left";
+ if(dx>W-100)return"right";
+ return dy<380?"up":"down";}
+function drawExitArrow(rect,dir){
+ const V={down:[0,1],up:[0,-1],left:[-1,0],right:[1,0]}[dir]||[0,1];
+ let cx=rect[0]+rect[2]/2,cy=rect[1]+rect[3]/2;
+ const bob=Math.sin(performance.now()/420+(cx+cy)*0.05)*1.6; // gentle bob along travel direction
+ cx+=V[0]*bob;cy+=V[1]*bob;
+ /* Keep the whole arrow on screen (outdoor camera shifts/crops the
+    world); only the visual clamps — the tap rect never moves. */
+ const z=(typeof camPan!=="undefined"&&camPan.z)?camPan.z:1;
+ const px=(typeof camPan!=="undefined")?camPan.x:0;
+ const py=(typeof camPan!=="undefined")?camPan.y:0;
+ cx=clamp(cx,-px/z+17,(W-px)/z-17);
+ cy=clamp(cy,-py/z+17,(H-py)/z-17);
+ const T=(x,y)=>dir==="left"?[cx-y,cy+x]:dir==="right"?[cx+y,cy-x]
+  :dir==="up"?[cx+x,cy-y]:[cx+x,cy+y];
  ctx.save();
  ctx.shadowColor="#00000088";ctx.shadowBlur=5;ctx.shadowOffsetY=2;
- ctx.beginPath(); // one bold downward arrow: shaft + head, no pill, no label
- ctx.moveTo(cx-5,cy-13);ctx.lineTo(cx+5,cy-13);ctx.lineTo(cx+5,cy+1);
- ctx.lineTo(cx+14,cy+1);ctx.lineTo(cx,cy+15);ctx.lineTo(cx-14,cy+1);
- ctx.lineTo(cx-5,cy+1);ctx.closePath();
+ ctx.beginPath(); // one bold arrow: shaft + head, no pill, no label
+ const pts=[[-5,-13],[5,-13],[5,1],[14,1],[0,15],[-14,1],[-5,1]];
+ pts.forEach(([x,y],i)=>{const[a,b]=T(x,y);
+  if(i)ctx.lineTo(a,b);else ctx.moveTo(a,b);});
+ ctx.closePath();
  ctx.fillStyle="#ffd94d";ctx.fill();
  ctx.shadowColor="transparent";
  ctx.lineWidth=2.4;ctx.lineJoin="round";ctx.strokeStyle="#5a3a10";ctx.stroke();
@@ -9691,46 +9720,17 @@ function drawRoom(){
  // after the actors, so lamps/fireplace/sun wash over everyone
  try{drawEventDecor(r);}catch(e){}
 }
-/* Exits drawn after depth decor so trees/lamps never bury a side
-   door or bottom arrow; lighting still washes over them at night. */
+/* Exits drawn after depth decor so trees/lamps never bury an
+   arrow; lighting still washes over them at night. */
 function drawExits(r){
- // exits to neighbouring rooms: bottom pill exits are downward
- // arrows only, side exits are door slabs, building doors are baked
- // into their buildings; the door in use swings open (nick Dec 18)
- if(DOOR_POINTS[r])for(const[next,[dx,dy]]of Object.entries(DOOR_POINTS[r])){
-   const open=doorIsOpen(r,next)||doorIsOpen(next,r);
-   if(r==="easttown"&&(next==="bank"||next==="friend-penny"))continue; // real building doors already drawn; no duplicate edge door (you)
-   if(r==="libraryrow"&&(next==="library"||next==="friend-juniper"))continue; // real building doors already drawn
-   if(r==="southpark"&&next==="comkitchen")continue; // real building door drawn on the kitchen
-   if(r==="route1"&&next==="greenhouse")continue; // real baked greenhouse door drawn on the building
-   if(r==="libraryrow"&&next==="easttown"){ // smaller Bank Row door, label beside it
-     if(!furnGone(r,"doorslab:"+next)){const[sox,soy]=furnOff(r,"doorslab:"+next);
-     ctx.save();ctx.translate(sox,soy);
-     rr(0,dy-28,24,56,7,open?"#241a12":"#8a5a33");
-     if(open)rr(15,dy-24,12,48,5,"#a9744f");
-     else{ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(17,dy,3,0,7);ctx.fill();}
-     ctx.restore();}
-continue;}
-   if(r==="easttown"&&next==="town"){ // smaller town door, label down beside it (you)
-     if(!furnGone(r,"doorslab:"+next)){const[sox,soy]=furnOff(r,"doorslab:"+next);
-     ctx.save();ctx.translate(sox,soy);
-     rr(0,dy-28,24,56,7,open?"#241a12":"#8a5a33");
-     if(open)rr(15,dy-24,12,48,5,"#a9744f");
-     else{ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(17,dy,3,0,7);ctx.fill();}
-     ctx.restore();}
-continue;}
+ // every non-building exit (areas, rooms, backyard gardens) is a
+ // gold arrow pointing in its travel direction; building doors are
+ // baked into their buildings and drawn there (nick Dec 18)
+ if(DOOR_POINTS[r])for(const next of Object.keys(DOOR_POINTS[r])){
+   if(isBuildingDoor(r,next))continue;
    const dr2=doorRect(r,next);
-   if(dy>=700){if(dr2)drawDownArrow(dr2);continue;} // bottom exit: arrow only, on its existing tap rect
-   if(dr2&&dr2[3]>40)continue; // building door already drawn on the building
-   if(!furnGone(r,"doorslab:"+next)){const sideX=dx<100?0:W-24; // small side door slab, Bank Row size
-     const[sox,soy]=furnOff(r,"doorslab:"+next);
-     ctx.save();ctx.translate(sox,soy);
-     rr(sideX,dy-28,24,56,7,open?"#241a12":"#8a5a33");
-     if(open)rr(sideX+(dx<100?15:-3),dy-24,12,48,5,"#a9744f");
-     else{ctx.fillStyle="#ffd98a";ctx.beginPath();ctx.arc(sideX+(dx<100?17:7),dy,3,0,7);ctx.fill();}
-     ctx.restore();}
-} /* no nav label pills: bottom arrows + side/building doors + paw menu */
-}
+   if(dr2)drawExitArrow(dr2,exitDir(r,next));}
+} /* no nav label pills, no side slabs: arrows + building doors + paw menu */
 function growth(p,at=now()){const pl=plantById(p.id);if(!pl)return 0;
  const days=(at-p.plantedAt)/864e5-(p.dryPenalty||0);return clamp(days/pl.days,0,1);}
 // 0 seeds on the soil -> 1 sprout -> 2 young plant -> 3 mature, stepping
@@ -17093,10 +17093,12 @@ cv.addEventListener("pointerdown",e=>{
  if(DOOR_POINTS[viewRoom])
    for(const next of Object.keys(DOOR_POINTS[viewRoom])){
      const dr=doorRect(viewRoom,next);
-     const sr=furnRect(viewRoom,"doorslab:"+next,true);
+     /* tap union unchanged from the slab era: the old edge strip
+        still taps through, following the arrow if it was moved */
+     const sd=doorSlabDefaultRect(viewRoom,next),dd=doorDefaultRect(viewRoom,next);
+     const sr=(dr&&sd&&dd)?[sd[0]+dr[0]-dd[0],sd[1]+dr[1]-dd[1],sd[2],sd[3]]:null;
      const hit=(dr&&p.x>=dr[0]&&p.x<=dr[0]+dr[2]&&p.y>=dr[1]&&p.y<=dr[1]+dr[3])
-        ||(sr&&!furnGone(viewRoom,"doorslab:"+next)
-           &&p.x>=sr[0]&&p.x<=sr[0]+sr[2]&&p.y>=sr[1]&&p.y<=sr[1]+sr[3]);
+        ||(sr&&p.x>=sr[0]&&p.x<=sr[0]+sr[2]&&p.y>=sr[1]&&p.y<=sr[1]+sr[3]);
      if(hit){browseRoom(next);return;}}
  // tap furniture / buildings (exact drawn rects): info + camera only.
  // Town buildings take nick's camera inside, even while Chu sleeps.
