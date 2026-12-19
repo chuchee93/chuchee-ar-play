@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.06";
+const W=420,H=760,VERSION="1.37.07";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -1051,7 +1051,10 @@ function pickCampfireSpot(){
  const dist=(r1,r2)=>{const A=CAMP_ROOM_POS[r1]||[0,0],B=CAMP_ROOM_POS[r2]||[0,0];
   return Math.hypot(A[0]-B[0],A[1]-B[1]);};
  let best=null,bestScore=1e9;
+ const onPath=(r,x,y)=>(x>165&&x<255&&y>330)
+  ||(["town","easttown","libraryrow"].includes(r)&&y>390&&y<510);
  for(const[r,x,y]of ok){let score=Math.random()*0.3;
+  if(onPath(r,x,y))score+=r==="town"?0.15:1.2; // grass first; town path ok
   for(const an of anchors){score+=dist(r,an.room)*an.w*2;
    if(an.room===r&&an.x!=null)score+=Math.hypot(x-an.x,y-an.y)/220;}
   if(score<bestScore){bestScore=score;best={room:r,x,y};}}
@@ -1133,7 +1136,7 @@ function campfireTick(dt){
  // cold-smart (nick): remembered freezes / villagers cold right now
  // mean somebody builds it — no lazy dice, no freeze-warm cycles
  const coldNow=ALL_IDS.filter(id=>isConscious(id)
-  &&isOutdoorRoom(actorOf(id).room)&&bodyTempOf(id)<=66);
+  &&isOutdoorRoom(actorOf(id).room)&&bodyTempOf(id)<=65);
  const remembered=ALL_IDS.some(id=>(coldMem(id).today||0)>=1);
  if(!remembered&&coldNow.length<2&&amb>=45)return;
  const cand=ALL_IDS.filter(id=>craftFree(id)&&isConscious(id)
@@ -1424,17 +1427,23 @@ function bodyTempTick(dt){
  if(now()<tempActAt||isBedtime()||isWindDown())return;
  tempActAt=now()+rnd(3,6)*60e3;
  const cand=ALL_IDS.filter(id=>craftFree(id)&&!actorOf(id).swim
-  &&(bodyTempOf(id)<=63||bodyTempOf(id)>=84));
+  &&(bodyTempOf(id)<=65||bodyTempOf(id)>=84));
  if(!cand.length)return;
- const id=pick(cand),a=actorOf(id),t=bodyTempOf(id);
- if(t<=63){ // seek warmth: shared campfire if lit, else home
+ const id=cand.sort((x,y)=>bodyTempOf(x)-bodyTempOf(y))[0],
+  a=actorOf(id),t=bodyTempOf(id);
+ if(t<=65){ // at ~65 head for warmth BEFORE freezing at 63 (nick)
+  const amb=WX.temp!=null?WX.temp:72,h=etParts().hour;
+  if(!campfireLit()&&amb<52&&h>=8&&h<21&&!isRaining()&&!isStorm()
+    &&isOutdoorRoom(a.room)&&!a.campfireBuild){
+   // no campfire nearby: build one instead of freeze-warm cycling
+   if(startCampfireBuild(id))return;}
   craftReserve(id,14);
   if(campfireLit()){craftGo(id,S.campfire.room,campfireRingSpot(id),"warming up at the campfire");
    a.coffeeUntil=now()+10*60e3;
    charSay(id,pick(["Brr… to the campfire! 🔥","Cold paws — campfire time! 🥶🔥"]),3.4);
    logAct(id,"warm-up",MEM_NAMES[id]+" felt cold ("+Math.round(t)+"°F) and warmed up at the campfire 🔥",720);
   }else{
-  noteFreeze(id,a.room); // remembered freeze episode
+  if(t<=63)noteFreeze(id,a.room); // remembered freeze episode
   craftGo(id,homeRoomOf(id),[210,470],"warming up by the fireplace");
   a.coffeeUntil=now()+10*60e3;
   charSay(id,pick(["Brr… fireplace and cocoa time 🥶☕","So cold — warming up inside! 🔥","Cold paws! Hot drink, please ☕"]),3.4);
