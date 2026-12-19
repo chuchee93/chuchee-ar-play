@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.36.90";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.36.91";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -197,7 +197,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.36.90";
+const W=420,H=760,VERSION="1.36.91";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -11012,11 +11012,20 @@ function updateCamera(){
 /* Tree/bush sway only when real wind is 10 mph or more
    (nick, Dec 19; replaces the 5 mph rule): below that — or
    before weather loads — trees and bushes stand completely
-   still. Amplitude grows with wind above 10. WX.wind is
-   real mph from Open-Meteo. */
-const gbaSway=(x,amp=1)=>(WX.wind||0)<10?0
-  :Math.sin(performance.now()/620+x*0.045)
-  *(0.7+Math.min(4,((WX.wind||0)-10)*0.28))*amp;
+   still. Intensity is set by the actual mph, continuously:
+   amplitude 1.0px at 10 mph, +0.30px per mph (4.0 at 20,
+   7.0 at 30), capped at 7.5px so nothing distorts; sway
+   speed 0.65x at 10 mph, +0.055x per mph (1.20x at 20,
+   1.75x at 30), capped at 2.0x. Phase is integrated over
+   time so a wind change never makes the sway jump.
+   WX.wind is real mph from Open-Meteo. */
+let swayPhase=0,swayLast=performance.now();
+function gbaSway(x,amp=1){const w=WX.wind||0,t=performance.now();
+ if(w<10){swayLast=t;return 0;}
+ const over=w-10,dt=Math.min(100,t-swayLast);swayLast=t;
+ swayPhase+=dt/620*(0.65+Math.min(1.35,over*0.055));
+ return Math.sin(swayPhase+x*0.045)
+  *Math.min(7.5,1+over*0.30)*amp;}
 function gbaAsset(name,cx,baseY,w,sway=0){const im=IMG[name];if(!im)return false;
  const h=w*im.naturalHeight/im.naturalWidth,sw=sway?gbaSway(cx,sway):0;
  ctx.save();ctx.translate(cx+sw,baseY);if(sway)ctx.rotate(sw*0.004);
