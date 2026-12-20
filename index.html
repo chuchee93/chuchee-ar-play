@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.37.00";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.37.67";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.66";
+const W=420,H=760,VERSION="1.37.67";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -756,7 +756,8 @@ const CRAFT_MATS={
  clay:{name:"Clay",icon:"🧱",price:7},ribbon:{name:"Ribbon",icon:"🎀",price:5},
  paper:{name:"Craft Paper",icon:"📄",price:4},wax:{name:"Beeswax",icon:"🍯",price:9},
  cloth:{name:"Cloth",icon:"🧵",price:10},honey:{name:"Honey (wax)",icon:"🍯",price:0},
- silverore:{name:"Silver Ore",icon:"🪨",price:0}}; // mined in the Silver Cave only, never shop-bought (nick Dec 20)
+ silverore:{name:"Silver Ore",icon:"🪨",price:0}, // mined in the Silver Cave only, never shop-bought (nick Dec 20)
+ coal:{name:"Coal",icon:"⚫",price:0}}; // mined from the cave back-wall deposits, never shop-bought (nick Dec 20)
 const CRAFTS=[
  {id:"kite",name:"Rainbow Kite",icon:"🪁",mats:{wood:2,paper:2,ribbon:1},sell:46,kind:"use",desc:"Fly it in the park on a windy day — tails streaming!"},
  {id:"scarf",name:"Knitted Scarf",icon:"🧣",mats:{yarn:3},sell:34,kind:"wear",desc:"Knitted from yarn — spun from their own cotton, or Paw Shop twine when freezing. Worn all winter!"},
@@ -795,7 +796,12 @@ const CRAFTS=[
     then sold at the Town Sell Stall for extra coin. */
  {id:"silverring",name:"Silver Ring",icon:"💍",mats:{silverore:2,wood:1},sell:120,kind:"hold",forge:true,hours:1,desc:"Forged silver ring — 2 silver ore + 1 wood, 1 hour at the forge."},
  {id:"silverbracelet",name:"Silver Bracelet",icon:"⛓️",mats:{silverore:3,wood:1,yarn:1},sell:160,kind:"hold",forge:true,hours:1.5,desc:"Forged silver bracelet — 3 silver ore + 1 wood + 1 twine, 1.5 hours at the forge."},
- {id:"silverpendant",name:"Silver Pendant",icon:"📿",mats:{silverore:4,wood:2,ribbon:1},sell:200,kind:"hold",forge:true,hours:2,desc:"Forged silver pendant — 4 silver ore + 2 wood + 1 ribbon, 2 hours at the forge."}];
+ {id:"silverpendant",name:"Silver Pendant",icon:"📿",mats:{silverore:4,wood:2,ribbon:1},sell:200,kind:"hold",forge:true,hours:2,desc:"Forged silver pendant — 4 silver ore + 2 wood + 1 ribbon, 2 hours at the forge."},
+ /* Torch (nick Dec 20, approved card): 1 wood + 1 twine + 1 cave
+    coal, crafted at Pip's stall like the umbrella. Lit at dusk/
+    night outdoors and in the Silver Cave; pull out -> light ->
+    hold -> put away, then back to the default sprite. */
+ {id:"torch",name:"Torch",icon:"🔥",mats:{wood:1,yarn:1,coal:1},sell:34,kind:"use",cloth:true,desc:"Wood, twine and cave coal. Lit on dark paths and in the Silver Cave."}];
 const craftById=id=>CRAFTS.find(c=>c.id===id);
 const craftInSeason=c=>!c.seasons||c.seasons.includes(season());
 const CRAFT_SIGNATURE={
@@ -2465,10 +2471,12 @@ function clothWant(id,item,why){
  const urgent=clothUrgentWarm(id,item);
  if(isConscious(id))charSay(id,"I want to craft a "+cr.name+"! "+cr.icon
   +(urgent?" Paw Shop twine/cloth first — too cold to wait on cotton! 🧶🧵"
+   :item==="torch"?" Wood, twine and cave coal! 🪵⚫🔥"
    :" Cotton, cloth… let's go 🧵"),3.6);
  logAct(id,"cloth-want",MEM_NAMES[id]+" wants to craft a "+cr.name+" "+cr.icon
   +(why?" ("+why+")":"")
   +(urgent?" — freezing, so Paw Shop cloth/twine first, no waiting on cotton 🧶🧵"
+   :item==="torch"?" — wood from Northwood, twine, coal from the Silver Cave 🪵⚫"
    :" — cotton to grow, cloth to weave 🧵☁️"),720);
  return true;}
 function clothCottonNeeded(){
@@ -2583,6 +2591,19 @@ function clothAssess(job){
   charSay(who,season()==="spring"?"Hives aren't full yet… 🍯🐝"
    :"Honey only comes in spring… my umbrella waits 🍯🌸",3.6);
   clothEndJob();return true;}
+ // 2b) cave coal (torch): convert mined coal, else walk to the
+ // Silver Cave back-wall deposits and mine one (real stock)
+ if((cr.mats.coal||0)>(c.mat.coal||0)){
+  if(totalCount(who,"produce","coal")>=1){
+   consumeItem(who,"produce","coal",1);c.mat.coal=(c.mat.coal||0)+1;
+   charSay(who,"Cave coal for my torch ⚫🔥",3.4);save();
+   return clothAssess(job);}
+  const node=typeof ripeNodes==="function"?ripeNodes("coal")[0]:null;
+  if(node){job.stage="coal";job.node=node.id;job.stageAt=now();
+   craftGo(who,node.room,forageSpot(node),"mine cave coal");
+   charSay(who,"To the Silver Cave for coal ⚫⛏️",3.4);return true;}
+  charSay(who,"The cave coal is picked clean… it regrows ⚫",3.6);
+  clothEndJob();return true;}
  // 3) wood from Northwood
  if((cr.mats.wood||0)>(c.mat.wood||0)){
   const need=cr.mats.wood-(c.mat.wood||0);job.stage="wood";
@@ -2590,7 +2611,7 @@ function clothAssess(job){
   clothEndJob();return true;}
  // 4) small bought bits (ribbon) at Paw Shop — shortfall only
  const buyMissing=Object.entries(cr.mats)
-  .filter(([m,n])=>!["cloth","honey","wood","cotton","yarn"].includes(m)&&(c.mat[m]||0)<n)
+  .filter(([m,n])=>!["cloth","honey","wood","cotton","yarn","coal"].includes(m)&&(c.mat[m]||0)<n)
   .map(([m,n])=>[m,n-(c.mat[m]||0)]);
  if(buyMissing.length){
   const cost=buyMissing.reduce((t,[m,n])=>t+CRAFT_MATS[m].price*n,0);
@@ -2631,7 +2652,8 @@ function clothFinish(job){
  hearts(actorPos(who).x,actorPos(who).y-110,7,cr.icon,"town");
  logAct(who,"cloth-"+item,MEM_NAMES[who]+" crafted a "+cr.name+" "+cr.icon
   +" at Pip's craft stall — "
-  +(job.boughtMats?"Paw Shop cloth/twine bought while freezing, no waiting on cotton 🧶🧵"
+  +(item==="torch"?"Northwood wood, twine and coal mined in the Silver Cave 🪵⚫🔥"
+   :job.boughtMats?"Paw Shop cloth/twine bought while freezing, no waiting on cotton 🧶🧵"
    :"cotton they grew, woven into cloth 🧵☁️"),720);
  save();updateHUD();clothEndJob();}
 function clothTick(dt){
@@ -2663,6 +2685,15 @@ function clothTick(dt){
     if(cur===need)continue;
     if(cur&&["umbrella","bandage"].includes(cur))continue;
     clothWant(id,need,"keeps freezing — warm clothes first");}}}
+ // torch want (nick Dec 20): as the light fades, a villager with
+ // no torch decides they need one — one at a time, never overriding
+ // a want already in progress (warm clothes still come first)
+ if(Math.random()<dt/240&&!isBedtime()){
+  const L=typeof lightState==="function"?lightState():null;
+  if(L&&(L.alt<16||L.lampsOn)){
+   const cand=ALL_IDS.filter(id=>isConscious(id)&&!clothOwns(id,"torch")
+     &&!clothWantOf(id));
+   if(cand.length)clothWant(pick(cand),"torch","dark paths and the cave");}}
  // ambient motivation, occasional: a useful cloth thing they lack
  if(Math.random()<dt/900&&!isBedtime()&&!isWindDown()){
   const cand=[];
@@ -2795,6 +2826,18 @@ function clothTick(dt){
     charSay(who,"Honey! Thank you, bees 🍯🐝",3.6);
     logAct(who,"honey",MEM_NAMES[who]+" collected honey 🍯 for umbrella wax ☂️",360);}
    save();job.stage="assess";clothAssess(job);return;}
+  if(job.stage==="coal"){
+   const node=FORAGE_NODES.find(n=>n.id===job.node);
+   if(!node||!arrived(node.room,forageSpot(node)))return;
+   a.face="back";a.mining=true;
+   if(!job.mineUntil){job.mineUntil=now()+6000;return;}
+   if(now()<job.mineUntil)return;
+   a.mining=false;
+   const got=pickForage(node);
+   if(got){addCarried(who,"produce","coal",1);
+    charSay(who,"Coal! Torch fuel ⚫🔥",3.6);
+    logAct(who,"coal",MEM_NAMES[who]+" mined coal ⚫ in the Silver Cave for a torch 🔥",360);}
+   save();job.stage="assess";clothAssess(job);return;}
   if(job.stage==="buy"){
    if(!arrived("shop",ROOMS.shop.spots.counter,64))return;
    if(craftCoinsOf(who)<job.cost||!bizOpen("shop")){clothEndJob();return;}
@@ -2886,6 +2929,63 @@ function clothTick(dt){
  if(wanters.length&&(Math.random()<0.8
    ||["scarf","mittens"].includes(clothWantOf(wanters[0]))))
   startClothJob(wanters[0]);}
+/* ===== Torch carry (nick Dec 20, approved v5/v6 card) =====
+   Every Pawhaven villager crafts their own torch (wood + twine +
+   cave coal). When it gets dark outdoors — or in the Silver Cave
+   at any hour — they pull it out, light it, hold it low at the
+   waist, and put it away when the light comes back or their paws
+   are needed elsewhere, then return to the exact default sprite.
+   Front: torch over the body. Back: torch behind the body, flame
+   peeking past the shoulder. Sides: gripped in the paw. Sprites
+   are the approved card cells, extracted with full padding. */
+const TORCH_PULL_MS=750,TORCH_LIGHT_MS=850,TORCH_AWAY_MS=750;
+const torchOwns=id=>(craftState(id).items.torch||0)>0;
+function torchDark(){const L=lightState();return L.alt<6||L.lampsOn;}
+function torchDesired(id,a){
+ if(!a||!torchOwns(id)||!isConscious(id))return false;
+ if(a.room==="silvercave")return true; // cave is dark at any hour
+ if(a.room==="ar")return torchDark(); // real room dark = torch out
+ if(!isOutdoorRoom(a.room)||!torchDark())return false;
+ if(a.swim||a.fishing||a.kiteFly||a.tvSit||a.cakeFrame!=null
+   ||a.bandFrame!=null||a.eventSprite)return false;
+ if(a.cuddlePair&&a.cuddlePair.active)return false;
+ if(a.cookUntil>now()||a.eatUntil>now()||a.bathUntil>now()
+   ||a.couchUntil>now()||a.readUntil>now()||a.toiletUntil>now())return false;
+ if(a.digging||a.chopping||a.mining||a.craftPose||a.greenhousePose)
+   return false; // both paws on the tool: torch put away
+ if(a.carryBag||a.carryBasket||a.heldFood||a.carryBall)return false;
+ if(a.anim&&now()<a.animUntil&&a.anim==="sit")return false;
+ if(id==="chu"&&chu.pose&&chu.pose!=="wave")return false;
+ return true;}
+let torchTickT=0;
+function torchTick(dt){
+ torchTickT+=dt;if(torchTickT<0.25)return;torchTickT=0;
+ for(const id of ALL_IDS){const a=actorOf(id);if(!a)continue;
+  const want=torchDesired(id,a),ph=a.torchPhase||null;
+  if(want&&!ph){a.torchPhase="pull";a.torchAt=now();
+   if(a.torchSaidDay!==etDay()&&Math.random()<0.5){a.torchSaidDay=etDay();
+    charSay(id,pick(["Getting dark — torch out 🔥","Torch time 🔥✨",
+     "Light the way 🔥"]),3.2);}}
+  else if(want&&ph==="pull"&&now()-a.torchAt>=TORCH_PULL_MS){
+   a.torchPhase="light";a.torchAt=now();}
+  else if(want&&ph==="light"&&now()-a.torchAt>=TORCH_LIGHT_MS){
+   a.torchPhase="hold";a.torchAt=now();}
+  else if(!want&&(ph==="hold"||ph==="light"||ph==="pull")){
+   a.torchPhase="away";a.torchAt=now();}
+  else if(ph==="away"&&now()-a.torchAt>=TORCH_AWAY_MS){
+   a.torchPhase=null;if(want){a.torchPhase="pull";a.torchAt=now();}}}}
+function torchSpriteFor(id,a){
+ const ph=a&&a.torchPhase;if(!ph)return null;
+ let name;
+ if(ph==="hold"){
+  const f=a.face||"front";
+  const d=["se","sw"].includes(f)?"front":["ne","nw"].includes(f)?"back":f;
+  name="gba-"+id+"-torch-"+d;}
+ else name="gba-"+id+"-torch-"+ph; // pull / light / away
+ if(!IMG[name])return null; // art not loaded: default sprite, never invisible
+ const walking=a.path&&a.path.length;
+ return{name,sy:walking?1+Math.sin((a.step||0)*Math.PI)*0.012:1,
+  rot:ph==="hold"?Math.sin(performance.now()/900+id.length)*0.008:0};}
 /* cloth art: detailed patterns, deep saturation, no clipping —
    checker / stripes / dots / quilt with stitch lines + scallops */
 function drawClothPattern(x,y,w,h,col,pattern){
@@ -5796,7 +5896,7 @@ function drawGhCrewOne(id){
  if(!c||!st||st.room!==viewRoom||st.ghVisible===false)return;
  const ns=ACTOR_SCALE;
  ctx.globalAlpha=(st.doorFade??1)*(st.ghAlpha==null?1:st.ghAlpha);
- if(!st.sleeping)drawActorShadow(st.x,st.y,16*ns,0);
+ if(!st.sleeping)drawActorShadow(st.x,st.y,16*ns,0,id);
  let pose=st.ghPose||"idle";
  if(st.sleeping)pose="sleep";
  else if(Date.now()<(st.ghWaveUntil||0)&&!st.ghWalking)pose="wave";
@@ -7109,7 +7209,7 @@ let _loadedSprites=0;
    (unchanged sprites keep their cache). */
 const ASSET_BUST={"gba-pond-frozen":"1.36.26","gba-grass":"1.36.25","gba-grass-spring":"1.37.16","gba-grass-summer":"1.37.16","gba-grass-fall":"1.37.16","gba-grass-winter":"1.37.16","gba-grass-snow":"1.37.10","gba-dirt":"1.36.25","gba-beehive":"1.36.24","gba-beehive-stopped":"1.36.24","gba-tree-spring":"1.37.12","gba-tree-summer":"1.37.12","gba-tree-fall":"1.37.12","gba-tree-winter":"1.37.12","gba-tree-snow":"1.37.12","gba-tree-big":"1.37.12","gba-tree":"1.37.12","gba-appletree-spring":"1.37.12","gba-appletree-summer":"1.37.12","gba-appletree-fall":"1.37.12","gba-appletree-winter":"1.37.12","gba-appletree-snow":"1.37.12","gh-tree-pine-spring":"1.36.24","gh-tree-pine-winter":"1.36.24","gba-berrybush-spring":"1.37.11","gba-berrybush-summer":"1.37.11","gba-berrybush-fall":"1.37.11","gba-berrybush-winter":"1.37.11","gba-flowerbush-spring":"1.37.11","gba-flowerbush-fall":"1.37.11","gba-flowerbush-winter":"1.37.11","gba-berrybush-snow":"1.37.11","gba-flowerbush-snow":"1.37.11","gba-flowerbush-summer":"1.37.11","gba-bench":"1.36.22","int-living-sofa":"1.36.09","int-living-armchair":"1.36.09","int-library-nook-armchair":"1.37.50","int-library-nook-armchair-r":"1.37.50","int-library-nook-armchair-b":"1.37.50","int-library-nook-armchair-l":"1.37.50","int-library-nook-bookshelf":"1.37.50","int-library-counter":"1.37.51","int-greenhouse-seed-shelf":"1.37.53","int-greenhouse-potting-bench":"1.37.52","int-kitchen-long-table":"1.37.57","int-kitchen-long-table-near-chairs":"1.37.57","gba-forge-building":"1.37.65","int-forge-anvil":"1.37.65","gba-mountain-canyon":"1.37.63","gba-coal-deposit":"1.37.64","gba-house-purple":"1.36.09","gba-bandstand":"1.36.72","int-living-sofa-r":"1.35.74","int-living-sofa-b":"1.35.74","int-living-sofa-l":"1.35.74","int-living-fireplace":"1.35.74","int-living-fireplace-r":"1.35.74","int-living-fireplace-b":"1.35.74","int-living-fireplace-l":"1.35.74","int-living-bookshelf":"1.35.74","int-living-bookshelf-r":"1.35.74","int-living-bookshelf-b":"1.35.74","int-living-bookshelf-l":"1.35.74","int-living-armchair-r":"1.35.74","int-living-armchair-b":"1.35.74","int-living-armchair-l":"1.35.74","int-bath-bathtub":"1.35.74","int-bath-bathtub-r":"1.35.74","int-bath-bathtub-b":"1.35.74","int-bath-bathtub-l":"1.35.74","int-living-coffee-table":"1.35.74","int-living-coffee-table-r":"1.35.74","int-living-coffee-table-b":"1.35.74","int-living-coffee-table-l":"1.35.74","int-kitchen-pantry-hutch":"1.35.74","int-kitchen-pantry-hutch-r":"1.35.74","int-kitchen-pantry-hutch-b":"1.35.74","int-kitchen-pantry-hutch-l":"1.35.74","int-kitchen-chair-front":"1.35.74","int-kitchen-chair-front-r":"1.35.74","int-kitchen-chair-front-b":"1.35.74","int-kitchen-chair-front-l":"1.35.74","int-kitchen-chair-side":"1.35.74","int-kitchen-chair-side-r":"1.35.74","int-kitchen-chair-side-b":"1.35.74","int-kitchen-chair-side-l":"1.35.74","int-bedroom-bed":"1.35.74","int-bedroom-bed-r":"1.35.74","int-bedroom-bed-b":"1.35.74","int-bedroom-bed-l":"1.35.74","int-bedroom-vanity":"1.35.74","int-bedroom-vanity-r":"1.35.74","int-bedroom-vanity-b":"1.35.74","int-bedroom-vanity-l":"1.35.74","int-bedroom-wardrobe":"1.35.74","int-bedroom-wardrobe-r":"1.35.74","int-bedroom-wardrobe-b":"1.35.74","int-bedroom-wardrobe-l":"1.35.74","int-bedroom-bookshelf":"1.35.74","int-bedroom-bookshelf-r":"1.35.74","int-bedroom-bookshelf-b":"1.35.74","int-bedroom-bookshelf-l":"1.35.74","int-living-side-table-teapot":"1.35.74","int-living-side-table-teapot-r":"1.35.74","int-living-side-table-teapot-b":"1.35.74","int-living-side-table-teapot-l":"1.35.74","int-kitchen-sideboard":"1.35.74","int-kitchen-sideboard-r":"1.35.74","int-kitchen-sideboard-b":"1.35.74","int-kitchen-sideboard-l":"1.35.74","int-living-toy-crate":"1.35.74","int-living-toy-crate-r":"1.35.74","int-living-toy-crate-b":"1.35.74","int-living-toy-crate-l":"1.35.74","int-bath-vanity-sink":"1.35.74","int-bath-vanity-sink-r":"1.35.74","int-bath-vanity-sink-b":"1.35.74","int-bath-vanity-sink-l":"1.35.74","int-kitchen-dining-table":"1.35.74","int-kitchen-dining-table-r":"1.35.74","int-kitchen-dining-table-b":"1.35.74","int-kitchen-dining-table-l":"1.35.74","dir-nw":"1.35.14","gh-depot-truck-stop":"1.36.61","truck-north":"1.36.61","truck-south":"1.36.61","truck-west":"1.36.61","truck-east":"1.36.61"}; // restored Dec 18: v1.36.35 deleted this declaration, ReferenceError killed startup ("Taking too long")
 for(const _id of["chu","mochi","clover","pip","bramble","penny","juniper"])for(const _d of["front","back","left","right","se","sw","ne","nw"])for(const _s of["","-w1","-w2"])ASSET_BUST["gba-"+_id+"-"+_d+_s]="1.36.36"; // high-res directional standard (nick Dec 17)
-const assetURL=name=>"assets/"+name+".png"+(/^gba-(chu|mochi|clover|pip|bramble|penny|juniper)-sleep(-2)?$/.test(name)?"?v=1.37.49":/^gba-cuddle-/.test(name)?"?v=1.37.43":/^gba-(chu|mochi|clover|pip|bramble|penny|juniper)-/.test(name)?"?v=1.37.45":/-(bench-sit|chair-sit|couch-sit|seated-read|seated-eat|cozy|cuddle|tv-seated)(-2)?$/.test(name)?"?v=1.37.30":/-fish-(front|back)$/.test(name)||/^gba-juniper-back(-w1)?$/.test(name)?"?v=1.37.27":/^(gba-(tree|appletree|berrybush|flowerbush|bush|grass)|int-garden-(fence-bush|tree)|gh-tree-pine)/.test(name)?"?v=1.37.13":/-swim/.test(name)?"?v=1.36.85":/^gba-campfire-/.test(name)?"?v=1.37.24":/-sleep(-2)?$/.test(name)?"?v=1.36.78":/^greenhaven\//.test(name)?"?v=1.36.61":/^gba-chu-(front|back|left|right|se|sw|ne|nw)(-w[12])?$/.test(name)?"?v=1.36.36":/^gba-chu-/.test(name)?"?v=1.36.41":/^gba-(mochi|clover|pip|bramble|penny|juniper)-/.test(name)?"?v=1.36.45":ASSET_BUST[name]?"?v="+ASSET_BUST[name]:""); // other villagers deep-saturated to their action standard incl. front/directional (nick Dec 18, Juniper screenshots); Chu skipped, keeps her busts
+const assetURL=name=>"assets/"+name+".png"+(/-torch-(pull|light|away|front|back|left|right)$/.test(name)?"?v=1.37.67":/^gba-(chu|mochi|clover|pip|bramble|penny|juniper)-sleep(-2)?$/.test(name)?"?v=1.37.49":/^gba-cuddle-/.test(name)?"?v=1.37.43":/^gba-(chu|mochi|clover|pip|bramble|penny|juniper)-/.test(name)?"?v=1.37.45":/-(bench-sit|chair-sit|couch-sit|seated-read|seated-eat|cozy|cuddle|tv-seated)(-2)?$/.test(name)?"?v=1.37.30":/-fish-(front|back)$/.test(name)||/^gba-juniper-back(-w1)?$/.test(name)?"?v=1.37.27":/^(gba-(tree|appletree|berrybush|flowerbush|bush|grass)|int-garden-(fence-bush|tree)|gh-tree-pine)/.test(name)?"?v=1.37.13":/-swim/.test(name)?"?v=1.36.85":/^gba-campfire-/.test(name)?"?v=1.37.24":/-sleep(-2)?$/.test(name)?"?v=1.36.78":/^greenhaven\//.test(name)?"?v=1.36.61":/^gba-chu-(front|back|left|right|se|sw|ne|nw)(-w[12])?$/.test(name)?"?v=1.36.36":/^gba-chu-/.test(name)?"?v=1.36.41":/^gba-(mochi|clover|pip|bramble|penny|juniper)-/.test(name)?"?v=1.36.45":ASSET_BUST[name]?"?v="+ASSET_BUST[name]:""); // other villagers deep-saturated to their action standard incl. front/directional (nick Dec 18, Juniper screenshots); Chu skipped, keeps her busts
 /* Gold coin (nick Dec 17): the coin emoji renders silver on iOS — every
    coin shown is this gold paw coin instead, DOM and canvas alike. */
 const coinImgHTML=n=>'<img class="coinIco" src="assets/'+coinIconFor(n)+'-coin.png?v=1.36.00" alt="C">';
@@ -7175,6 +7275,7 @@ const SPRITES=["gba-forge-building","gba-mountain-canyon","gba-mountain-cave","i
  /* GBA chibi action set (nick Dec 17): every action pose for Chu + all
     villagers, wired in currentSprite/npcSprite/actionPose below. */
  ...ALL_IDS.flatMap(id=>["swim","swim-2","swim-back","swim-left"].map(a=>"gba-"+id+"-"+a)), // Lakeside swimming set (nick Dec 19)
+ ...ALL_IDS.flatMap(id=>["torch-pull","torch-light","torch-away","torch-front","torch-back","torch-left","torch-right"].map(a=>"gba-"+id+"-"+a)), // approved torch set (nick Dec 20)
  ...ALL_IDS.flatMap(id=>["fish-bait","fish-cast","fish-bite","fish-struggle","fish-pull","fish-pocket","fish-front","fish-back"].map(a=>"gba-"+id+"-"+a)), // 4-direction fishing (nick Dec 19): front/back redrawn in-sprite, original rods
  ...ALL_IDS.flatMap(id=>["band","bath","bench-sit","blink","chair-sit","cheer","cook","couch-sit","cozy","craft","cuddle","dig","eat","fishing","garden-water","harvest","hop","kite","read","seated-read","seated-eat","scared","shop","sleep","talk","tv-seated","fetch"].map(a=>"gba-"+id+"-"+a)),
  ...ALL_IDS.flatMap(id=>["band","bath","cheer","cook","craft","dig","eat","fishing","garden-water","hop","kite","scared","shop","sleep","talk","tv-seated"].map(a=>"gba-"+id+"-"+a+"-2")), // shop-2 = coin held up paying, alternates with bag frame for every villager (nick Dec 19)
@@ -8508,6 +8609,7 @@ function npcSprite(npc,st){
    if(now()<st.talkUntil&&frontishFace(st.face))return gbaAct(id,"talk",6);
    return gbaDir(id,st);}
  if(st.swim&&(st.swim.phase==="in"||st.swim.phase==="out"))return swimSpriteFor(st,id);
+ const tsp=torchSpriteFor(id,st);if(tsp)return tsp; // lit torch (nick Dec 20)
  if(st.path.length)return gbaDir(id,st); // 8-dir walk, every room
  if(st.cuddlePair&&st.cuddlePair.active)return st.cuddlePair.leader===id?{name:cuddleSpriteName(id,st.cuddlePair.partner,st.cuddlePair.kind)}:{name:"__cuddle_hidden"};
  if(st.cookUntil>now())return gbaAct(id,"cook",2.2);
@@ -11273,16 +11375,74 @@ function drawLightPool(x,y,rx,rgb,alpha){ // flattened pool on the ground
  ctx.restore();ctx.globalAlpha=1;}
 const flicker=(seed=0)=>{const t=performance.now()/1000;
  return .84+.10*Math.sin(t*11+seed*7)+.06*Math.sin(t*23+seed*13);};
-/* cast shadow for an actor: direction/length follow the real sun;
-   at night it collapses to a soft contact shadow */
-function drawActorShadow(x,y,w,lift=0){
+/* ===== Option B lighting (nick Dec 20) =====
+   Dynamic light pools with soft falloff + shadows cast AWAY from
+   lights at night; daytime shadows follow the real sun position.
+   One shared light list per room: lit torches, the campfire, cave
+   lanterns, the forge hearth. Memoized briefly — pools and every
+   actor/object shadow read the same list, no per-frame churn. */
+let _lightsCache={key:"",list:[]};
+function collectLights(room){
+ const key=room+"|"+Math.floor(performance.now()/60);
+ if(_lightsCache.key===key)return _lightsCache.list;
+ const list=[];
+ for(const id of ALL_IDS){const a=actorOf(id);
+  if(!a||a.room!==room)continue;
+  if(a.torchPhase==="hold"||a.torchPhase==="light"){
+   const f=a.face||"front";
+   const hx=a.x+(f==="right"?26:-24),hy=a.y-62;
+   list.push({x:hx,y:hy,r:118,rgb:"255,166,66",a:.52,seed:id.length*3.1,
+    poolY:a.y+8,owner:id});}}
+ if(typeof campfireLit==="function"&&campfireLit()
+   &&S.campfire.room===room)
+  list.push({x:S.campfire.x,y:S.campfire.y-16,r:132,rgb:"255,150,60",
+   a:.5,seed:5.7,poolY:S.campfire.y+10});
+ if(room==="silvercave"&&typeof furnRect==="function")
+  for(const ll of["cave lantern 1","cave lantern 2"]){
+   const r=furnRect(room,ll);
+   if(r)list.push({x:r[0]+r[2]/2,y:r[1]+16,r:104,rgb:"255,196,110",
+    a:.46,seed:ll.length,poolY:r[1]+r[3]+8});}
+ if(room==="forge"&&typeof furnRect==="function"){
+  const hr=furnRect("forge","forge hearth");
+  if(hr)list.push({x:hr[0]+hr[2]/2,y:hr[1]+70,
+   r:S.silverJob&&S.silverJob.stage==="forging"?240:160,
+   rgb:"255,150,60",a:.34,seed:2.3,poolY:hr[1]+hr[3]+16});}
+ _lightsCache={key,list:list.slice(0,12)};
+ return _lightsCache.list;}
+/* nearest dynamic light to a point, with falloff strength 0..1 */
+function nearestLight(room,x,y,skipOwner){
+ let best=null,bd=1e9;
+ for(const lt of collectLights(room)){
+  if(skipOwner&&lt.owner===skipOwner)continue;
+  const d=Math.hypot(x-lt.x,y-(lt.poolY??lt.y));
+  if(d<lt.r*1.25&&d<bd){bd=d;best=lt;}}
+ if(!best)return null;
+ return{lt:best,d:bd,k:clamp(1-bd/(best.r*1.25),0,1)};}
+/* cast shadow for an actor: by day direction/length follow the
+   real sun; at night (or in the cave) the shadow falls away from
+   the nearest light — torch, campfire, lantern, hearth. The
+   bearer's own torch counts too: held to one side, so their
+   shadow falls short to the other. */
+function drawActorShadow(x,y,w,lift=0,id){
  const L=lightState();
- const dx=L.shadowDx*(w/42),len=1+L.shadowLen*.55;
+ const room=id?(actorOf(id)||{}).room
+   :(typeof viewRoom!=="undefined"?viewRoom:null);
+ let dx=L.shadowDx*(w/42),len=1+L.shadowLen*.55;
+ let alpha=L.alt>0?.20+.16*L.sunI:.20;
+ const nl=room&&room!=="ar"?nearestLight(room,x,y):null;
+ if(nl&&(L.alt<8||room==="silvercave"||room==="forge")){
+  const vx=x-nl.lt.x,vy=(y+6)-(nl.lt.poolY??nl.lt.y);
+  const m=Math.max(1,Math.hypot(vx,vy));
+  const reach=(14+46*nl.k)*(w/20);
+  const dayMix=clamp(L.daylight,0,1)*.55; // dusk: sun + light share
+  dx=dx*dayMix+(vx/m)*reach*(1-dayMix);
+  len=Math.max(len*(0.4+0.6*dayMix),1+nl.k*1.1*(1-dayMix));
+  alpha=Math.max(alpha,.16+.20*nl.k);}
  ctx.save();ctx.translate(x+dx*.5,y+6);
- ctx.rotate(clamp(dx,-40,40)*0.004);
+ ctx.rotate(clamp(dx,-46,46)*0.004);
  ctx.beginPath();
  ctx.ellipse(0,0,Math.max(14,(w-lift*.45))*len*.72,9,0,0,7);
- ctx.fillStyle=`rgba(20,16,40,${L.alt>0?.20+.16*L.sunI:.20})`;
+ ctx.fillStyle=`rgba(20,16,40,${clamp(alpha,0,.42)})`;
  ctx.fill();ctx.restore();}
 /* ---------- detailed furniture (nick's circled objects) ----------
    Shaded, textured, 3D-ish canvas art: wood grain, fabric folds,
@@ -11294,8 +11454,23 @@ function vgrad(y,h,c1,c2){
  if(!_gradCache[key]){const g=ctx.createLinearGradient(0,y,0,y+h);
    g.addColorStop(0,c1);g.addColorStop(1,c2);_gradCache[key]=g;}
  return _gradCache[key];}
-function groundShadow(x,y,rx){ctx.beginPath();
- ctx.ellipse(x,y,rx,rx*.16,0,0,7);ctx.fillStyle="rgba(30,18,8,.28)";ctx.fill();}
+function groundShadow(x,y,rx){
+ /* Option B: object shadows are dynamic too — slanted by the real
+    sun outdoors by day, cast away from the nearest light at night */
+ let ox=0,stretch=1,alpha=.28;
+ try{const L=lightState(),room=typeof viewRoom!=="undefined"?viewRoom:null;
+  if(room&&isOutdoorRoom(room)&&L.alt>0){
+   ox=L.shadowDx*(rx/42)*.55;stretch=1+L.shadowLen*.28;
+   alpha=.20+.14*L.sunI;}
+  else if(room&&room!=="ar"){
+   const nl=nearestLight(room,x,y);
+   if(nl&&(L.alt<8||room==="silvercave"||room==="forge")){
+    const vx=x-nl.lt.x,m=Math.max(1,Math.abs(vx));
+    ox=(vx/m)*rx*.5*nl.k;stretch=1+nl.k*.5;alpha=.20+.14*nl.k;}}
+ }catch(e){}
+ ctx.beginPath();
+ ctx.ellipse(x+ox,y,rx*stretch,rx*.16,0,0,7);
+ ctx.fillStyle=`rgba(30,18,8,${clamp(alpha,0,.4)})`;ctx.fill();}
 /* ---------- real-colored decor (nick, Dec 14) ----------
    The 🪴/🕯️ emoji rendered as flat brown silhouettes on iOS canvas
    — fake-looking. These are drawn properly instead: green shaded
@@ -11563,7 +11738,13 @@ function drawLightingOverlay(room){
  const outdoor=isOutdoorRoom(room);
  // ambient: real-sun daylight, weather dimming, golden warmth
  if(indoor){
-   const dark=(1-L.daylight)*.34+(1-L.weatherDim)*.10;
+   /* Option B (nick Dec 20): extra darkness mainly at night.
+      Forge + Silver Cave keep a constant moderate ambient at any
+      hour — underground/stone, but NOT Option C heavy darkness:
+      torch and lantern pools read without the cave going black. */
+   const dark=(room==="silvercave"||room==="forge")
+     ?Math.max(.34,(1-L.daylight)*.44)+(1-L.weatherDim)*.06
+     :(1-L.daylight)*.42+(1-L.weatherDim)*.10;
    if(dark>0.02){ctx.fillStyle=`rgba(16,24,58,${dark})`;ctx.fillRect(0,0,W,H);}
    if(L.warm>.25&&L.alt>-4){ctx.fillStyle=`rgba(255,150,70,${(L.warm-.25)*.16*L.weatherDim})`;
      ctx.fillRect(0,0,W,H);}
@@ -11586,7 +11767,7 @@ function drawLightingOverlay(room){
        // bright pool where the shaft lands
        drawLightPool(210+dx,150+len,86,"255,224,150",a*.8);}}
  }else if(outdoor){
-   const dark=(1-L.daylight)*.42+(1-L.weatherDim)*.13;
+   const dark=(1-L.daylight)*.56+(1-L.weatherDim)*.13; // Option B night
    /* extended past the world rect so the sky band above the shifted
       outdoor world gets the same ambient tint — no seam (Dec 17) */
    if(dark>0.02){ctx.fillStyle=`rgba(12,20,52,${dark})`;ctx.fillRect(-12,-64,W+24,H+64);}
@@ -11595,7 +11776,15 @@ function drawLightingOverlay(room){
    if(L.alt>2&&L.weatherDim>.8) // clear-day sun wash from the sun's side
      drawGlow(L.sunX,60,300,"255,236,170",.16*L.sunI);
  }
- if(!L.lampsOn&&!(room==="living"&&fireplaceLit()))return;
+ const dynLights=collectLights(room);
+ if(!L.lampsOn&&!dynLights.length
+   &&!(room==="living"&&fireplaceLit()))return;
+ /* dynamic pools (Option B): torches, campfire, cave lanterns,
+    forge hearth — soft falloff, gentle flicker, every room */
+ for(const lt of dynLights){
+  const fl2=flicker(lt.seed||1);
+  drawGlow(lt.x,lt.y,lt.r*fl2,lt.rgb,lt.a*fl2);
+  drawLightPool(lt.x,lt.poolY??lt.y+52,lt.r*.66,lt.rgb,lt.a*.62*fl2);}
  const fl=flicker(1);
  const lamp=(x,y,r=104,a=.5,poolDy=64)=>{drawGlow(x,y,r,"255,205,110",a);
    drawLightPool(x,y+poolDy,r*.62,"255,214,130",a*.55);};
@@ -14167,6 +14356,7 @@ function currentSprite(){
  if(chu.pose==="fetchgrab")return{name:"gba-chu-fetch"}; // bend + grab ball with paws (nick Dec 17)
  if(chu.carryBall&&IMG["gba-chu-fetch-2"])return{name:"gba-chu-fetch-2"}; // ball carried in mouth
  if(chu.swim&&(chu.swim.phase==="in"||chu.swim.phase==="out"))return swimSpriteFor(chu,"chu");
+ const ctp=torchSpriteFor("chu",chu);if(ctp)return ctp; // lit torch (nick Dec 20)
  if(chu.path.length)return gbaDir("chu",chu); // 8-dir walk, every room
  if(chu.cuddlePair&&chu.cuddlePair.active)return chu.cuddlePair.leader==="chu"?{name:cuddleSpriteName("chu",chu.cuddlePair.partner,chu.cuddlePair.kind)}:{name:"__cuddle_hidden"};
  if(chu.pose==="cook")return gbaAct("chu","cook",2.2);
@@ -14696,7 +14886,7 @@ function drawChu(){
  // shadow anchored under her feet; shrinks when airborne, widens when laying
  const shW=(chu.pose==="lay"||chu.pose==="sleep"?26:16)*AS;
  if(chu.swim&&(chu.swim.phase==="in"||chu.swim.phase==="out"))drawSwimRipples(chu.x,chu.y,now()<chu.swim.splashUntil);
- else if(!S.sleeping)drawActorShadow(chu.x,chu.y,shW,lift*AS); // in bed: no floor shadow
+ else if(!S.sleeping)drawActorShadow(chu.x,chu.y,shW,lift*AS,"chu"); // in bed: no floor shadow
  if(chu.tvSit)drawTvSeated("chu",chu.x,chu.y-lift*AS,
    !!(tvGame&&(tvGame.turn===0?tvGame.host:tvGame.partner)==="chu"),AS);
  else if(name==="__cuddle_hidden"){}
@@ -14754,7 +14944,7 @@ function drawNPCs(){
    // AR guests likewise always render fully over everything (nick).
    ctx.globalAlpha=st.doorFade??1; // stepping through a door
    if(st.swim&&(st.swim.phase==="in"||st.swim.phase==="out"))drawSwimRipples(st.x,st.y,now()<st.swim.splashUntil);
-   else if(!npcAsleep(npc.id))drawActorShadow(st.x,st.y,16*ns,lift);
+   else if(!npcAsleep(npc.id))drawActorShadow(st.x,st.y,16*ns,lift,npc.id);
    // villager 8-direction sprite, same canvas/feet anchor/scale as Chuchee.
    // Walking: grounded step cycle - alternating squash + slight tilt around
    // the feet anchor, feet never leave the ground. Idle: planted still.
@@ -22120,7 +22310,7 @@ function frameBody(t){
  if(chu.path.length&&!S.sleeping)sfx("step",chu.room);
  stepPhysics(dt);stepBall(dt);
  travelTick(chu,dt,true);ghCrewTick(dt);
- bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);villagerCareTick(dt);shoppingTick(dt);struggleEarnTick(dt);readingTick(dt);moonTick(dt);skyChatterTick(dt);meteorGatherTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);stormBehaviorTick();fishingTick();xmasTick(dt);eventsTick(dt);bandTick(dt);storyTick(dt);tvTick(dt);lateNightTick(dt);craftTick(dt);woodTick();silverTick(dt);campfireTick(dt);clothTick(dt);durabilityTick(dt);sickTick(dt);swimTick(dt);bodyTempTick(dt);kiteTick(dt);craftPlayTick(dt);comMealTick(dt);cuddleTick(dt);cgTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);ghTick(dt);
+ bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);villagerCareTick(dt);shoppingTick(dt);struggleEarnTick(dt);readingTick(dt);moonTick(dt);skyChatterTick(dt);meteorGatherTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);stormBehaviorTick();fishingTick();xmasTick(dt);eventsTick(dt);bandTick(dt);storyTick(dt);tvTick(dt);lateNightTick(dt);craftTick(dt);woodTick();silverTick(dt);campfireTick(dt);clothTick(dt);torchTick(dt);durabilityTick(dt);sickTick(dt);swimTick(dt);bodyTempTick(dt);kiteTick(dt);craftPlayTick(dt);comMealTick(dt);cuddleTick(dt);cgTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);ghTick(dt);
  decayT+=dt;if(decayT>20){decayT=0;applyDecay();stormRoll();}
  hudT+=dt;if(hudT>2){hudT=0;updateHUD();checkMatureCrops();}
  xrTick(dt);arGuestsTick(dt); // tracked AR + guests (desires/play/fetch)
