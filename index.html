@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.57";
+const W=420,H=760,VERSION="1.37.58";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -3309,13 +3309,10 @@ function drawComKitchen(){
   const[sx,sy]=fp("comkitchen","stove counter",140,288);
   drawStoveCounter(sx,sy,150,72,!!(comMeal&&comMeal.stage==="cook"));}
  drawPrepItems("comkitchen");
- // pendant lights over the long table, attached to the table piece
+ // pendant lights over the long table: own Move pieces (nick Dec 20)
+ for(const l of["pendant light 1","pendant light 2","pendant light 3"])
+  drawPendant("comkitchen",l);
  if(!furnGone("comkitchen","table")){
-  for(const px of[130,210,290]){const[lx,ly]=fp("comkitchen","table",px,330);
-   ctx.strokeStyle="#5a4632";ctx.lineWidth=2.4;ctx.beginPath();ctx.moveTo(lx,ly-130);ctx.lineTo(lx,ly+18);ctx.stroke();
-   if(!intDraw("int-kitchen-pendant-lamp",lx-24,ly+16,48,72)){
-    ctx.beginPath();ctx.moveTo(lx-21,ly+86);ctx.lineTo(lx+21,ly+86);ctx.lineTo(lx+10,ly+62);ctx.lineTo(lx-10,ly+62);ctx.closePath();ctx.fillStyle="#f5b95e";ctx.fill();}
-   if(lampsOn()){ctx.beginPath();ctx.ellipse(lx,ly+88,20,4.5,0,0,7);ctx.fillStyle="#fff6d8aa";ctx.fill();}}
   const[tx,ty]=fp("comkitchen","table",46,470);
   depthObj(ty+64,()=>{groundShadow(tx+164,ty+122,190);
    if(!intDraw("int-kitchen-long-table",tx-16,ty-73,360,190))
@@ -6909,13 +6906,13 @@ const XMAS_TREE_SPOT={living:[205,652],
 /* ---------- rooms & colliders ---------- */
 // collider: [x,y,w,h,label]
 const ROOMS={
- living:{indoor:true,colliders:[[30,282,180,88,"couch"],[300,250,90,120,"bookshelf"],[20,520,70,50,"coffee table"],[143,500,134,126,"fireplace"] /* incl. mantel shelf + decor: nobody stands on the mantel (you, Dec 13) */,[382,592,18,52,"floor lamp"],[38,622,92,36,"dog bed"],[338,610,44,44,"flower pot"],[245,382,120,82,"TV console"]],
+ living:{indoor:true,colliders:[[30,282,180,88,"couch"],[300,250,90,120,"bookshelf"],[20,520,70,50,"coffee table"],[143,500,134,126,"fireplace"] /* incl. mantel shelf + decor: nobody stands on the mantel (you, Dec 13) */,[382,592,38,52,"floor lamp"],[38,622,92,36,"dog bed"],[338,610,44,44,"flower pot"],[245,382,120,82,"TV console"]],
    spots:{couch:[120,388],read:[345,400],flower:[250,645],window:[252,300]}},
  kitchen:{indoor:true,colliders:[[20,240,90,150,"fridge"],[150,288,140,72,"stove counter"],[300,480,90,70,"table"],[38,569,84,32,"food bowl"]],
    spots:{fridge:[132,420],table:[345,580],bowl:[142,592],oven:[220,398]}},
  bathroom:{indoor:true,colliders:[[30,282,170,90,"tub"],[314,292,62,92,"toilet"],[300,480,90,60,"sink"]],
    spots:{tub:[115,395],toilet:[345,410],sink:[345,565]}},
- bedroom:{indoor:true,colliders:[[40,300,190,110,"bed"],[320,280,70,90,"dresser"],[333,540,32,52,"floor lamp"],[246,458,32,24,"slippers"]],
+ bedroom:{indoor:true,colliders:[[40,300,190,110,"bed"],[320,280,70,90,"dresser"],[333,540,38,52,"floor lamp"],[246,458,32,24,"slippers"]],
    spots:{bed:[135,440],lamp:[300,600]}},
  garden:{indoor:false,colliders:[[0,672,56,32,"bush"],[364,672,56,32,"bush"],[40,252,10,38,"tree trunk"],[370,250,12,48,"tree trunk"],[0,300,178,14,"fence"],[242,300,178,14,"fence"],[110,352,36,44,"scarecrow"],[304,586,28,84,"garden lantern"],[84,700,36,16,"flower bed"],[160,700,70,16,"flower bed"],[270,700,66,16,"flower bed"]],spots:{gate:[210,680]}},
  town:{indoor:false,colliders:[[2,195,128,150,"shop"],[146,195,128,150,"mochi house"],[290,195,128,150,"clover house"],[8,532,128,150,"pip house"],[284,532,128,150,"bramble house"],
@@ -6951,7 +6948,7 @@ const ROOMS={
    [16,420,64,120,"bookshelf"],[340,420,64,120,"bookshelf 2"],
    [104,470,80,52,"reading table"],[236,470,80,52,"reading table 2"],
    [34,566,30,40,"plant"],[356,566,30,40,"plant 2"], // corner armchairs are decor (no collider) so the nook stays reachable
-   [176,540,68,40,"nook bookshelf"],[196,592,28,48,"nook lamp"],
+   [176,540,68,40,"nook bookshelf"],[196,592,36,56,"nook lamp"],
    [116,600,64,56,"nook armchair"],[240,600,64,56,"nook armchair 2"]],
    spots:{counter:[210,425],read:[144,548]}},
  park:{indoor:false,colliders:[[63,330,14,58,"tree-1"],[343,330,14,58,"tree-2"],[158,558,104,37,"bench"],[279,601,112,68,"pond"],
@@ -7043,7 +7040,7 @@ for(const n of NPCS){
    spots:{fridge:[132,420],oven:[220,430],table:[210,590],counter:[220,430]}};
  ROOMS[friendSub(n.id,"bath")]={indoor:true,colliders:[[30,282,170,90,"tub"],[314,292,62,92,"toilet"],[300,480,90,60,"sink"]],
    spots:{tub:[115,395],toilet:[345,410],sink:[345,565]}};
- ROOMS[friendSub(n.id,"bed")]={indoor:true,colliders:[[35,330,190,100,"bed"],[320,280,70,90,"dresser"],[333,540,32,52,"floor lamp"]],
+ ROOMS[friendSub(n.id,"bed")]={indoor:true,colliders:[[35,330,190,100,"bed"],[320,280,70,90,"dresser"],[333,540,38,52,"floor lamp"]],
    spots:{bed:[130,480],sleep:[157,357],lamp:[300,600]}};
  ROOMS[friendSub(n.id,"grow")]={indoor:false,colliders:[[24,250,372,34,"seed shelf"],[0,300,412,12,"fence"]],
    spots:{plots:[210,455],shelf:[210,330]}};
@@ -7119,6 +7116,32 @@ function seatParent(room,label){
  if(/^(table seat|chair seat)/.test(label))return"table";
  return null;}
 const isSeatLabel=(room,label)=>!!seatSpots(room)[label];
+/* Light fixtures under total Move control (nick Dec 20): pendants,
+   reading lamps and the vanity light are their own pieces — drag,
+   rotate, delete, restore — riding their table/sink when that
+   moves, exactly like seat spots ride their furniture. */
+function lightParent(room,label){
+ if(/^pendant light/.test(label))return"table";
+ if(label==="reading lamp 1")return"reading table";
+ if(label==="reading lamp 2")return"reading table 2";
+ if(label==="vanity light")return"sink";
+ return null;}
+function drawPendant(room,label){
+ if(furnGone(room,label))return;
+ const r=furnRect(room,label);if(!r)return;
+ const[x,y,w,h]=r,dir=furnDir(room,label);
+ ctx.save();
+ if(dir){ctx.translate(x+w/2,y+h/2);ctx.rotate(dir*Math.PI/2);
+  ctx.translate(-(x+w/2),-(y+h/2));}
+ ctx.strokeStyle="#5a4632";ctx.lineWidth=2.4;
+ ctx.beginPath();ctx.moveTo(x+w/2,y);ctx.lineTo(x+w/2,y+h-54);ctx.stroke();
+ if(!intDraw("int-kitchen-pendant-lamp",x,y+h-(w===48?72:78),w,w===48?72:78)){
+  ctx.beginPath();ctx.moveTo(x+3,y+h-6);ctx.lineTo(x+w-3,y+h-6);
+  ctx.lineTo(x+w-13,y+h-32);ctx.lineTo(x+13,y+h-32);ctx.closePath();
+  ctx.fillStyle="#f5b95e";ctx.fill();}
+ if(lampsOn()){ctx.beginPath();ctx.ellipse(x+w/2,y+h+2,20,4.5,0,0,7);
+  ctx.fillStyle="#fff6d8aa";ctx.fill();}
+ ctx.restore();}
 function seatAdj(room,label,pt,baseFace="front"){
  const[ox,oy]=furnOff(room,label),dir=furnDir(room,label);
  const bi=Math.max(0,SEAT_FACES.indexOf(baseFace));
@@ -7150,23 +7173,25 @@ function extraPieces(room){
  if(room==="living")return{armchair:[318,586,86,84],"side table":[252,612,62,60],
   "toy crate":[96,606,66,58],"log basket":[164,612,64,54],"potted plant":[14,600,48,72]};
  if(room==="kitchen")return{hutch:[18,566,70,114],sideboard:[300,600,104,76],
-  "coat stand":[238,596,58,84]};
- if(room==="bathroom")return{"laundry basket":[18,604,72,70],
+  "coat stand":[238,596,58,84],"pendant light":[319,200,52,230]};
+ if(room==="bathroom")return{"vanity light":[316,352,58,10],"laundry basket":[18,604,72,70],
   "towel stool":[104,612,58,64],"potted flowers":[330,606,58,66]};
  if(room==="bedroom")return{wardrobe:[18,548,72,128],
   nightstand:[244,592,64,82],"dog bed 2":[104,618,88,60],
   "sleeping spot":[112,292,90,70]}; // grabbable in Move mode: nick adjusts Chu's sleeper place
  if(room==="shop")return{sideboard:[22,596,112,80],armchair:[322,590,84,86]};
  if(room==="bank")return{sideboard:[128,606,164,72]};
- if(room==="library")return{armchair:[22,590,82,84],"armchair 2":[316,590,82,84]};
+ if(room==="library")return{armchair:[22,590,82,84],"armchair 2":[316,590,82,84],
+  "reading lamp 1":[130,434,28,36],"reading lamp 2":[262,434,28,36]};
  if(room==="comkitchen")return{hutch:[316,238,80,124],sideboard:[18,600,118,82],
-  "pet bowls":[300,630,84,48]};
+  "pet bowls":[300,630,84,48],"pendant light 1":[106,200,48,218],
+  "pendant light 2":[186,200,48,218],"pendant light 3":[266,200,48,218]};
  if(room==="garden")return{"garden tree 1":[330,238,92,124],
   "garden tree 2":[0,244,80,112],birdbath:[322,640,64,84],pond:[14,664,104,62],
   "watering can":[250,682,76,46]};
  if(sub==="kitchen")return{hutch:[330,560,72,118],"pet bowls":[22,618,78,48],
-  stool:[292,624,52,42]};
- if(sub==="bath")return{"laundry basket":[18,604,72,70],
+  stool:[292,624,52,42],"pendant light":[184,200,52,230]};
+ if(sub==="bath")return{"vanity light":[316,352,58,10],"laundry basket":[18,604,72,70],
   "plant stand":[338,588,58,88],"trash bin":[108,624,44,52]};
  if(sub==="bed")return{nightstand:[238,588,66,84],"dog bed 2":[26,610,88,62],
   "bookshelf decor":[330,560,64,112],
@@ -7281,21 +7306,21 @@ function dirAsset(name){
    Area door pills and the paw button are pieces too (below). */
 const OUT_PIECES={
  town:{pond:[235,669,154,87],"craft stall":[148,626,84,40],bench:[133,662,104,34],mailbox:[21,660,30,40],
-  "lamp-1":[26,384,10,20],"lamp-2":[384,384,10,20],"lamp-3":[26,488,10,20],"lamp-4":[384,488,10,20],
+  "lamp-1":[26,384,26,74],"lamp-2":[384,384,26,74],"lamp-3":[26,488,26,74],"lamp-4":[384,488,26,74],
   "tree-1":[136,288,10,32],"tree-2":[280,288,10,32]},
- easttown:{"sell stall":[234,574,96,62],"lamp-1":[26,488,10,20],"lamp-2":[384,488,10,20],
+ easttown:{"sell stall":[234,574,96,62],"lamp-1":[26,488,26,74],"lamp-2":[384,488,26,74],
   "coin sign":[356,606,34,44],"tree-1":[36,268,10,32],"tree-2":[374,268,10,32]},
- libraryrow:{bench:[230,640,120,34],"lamp-1":[26,488,10,20],"lamp-2":[384,488,10,20],
+ libraryrow:{bench:[230,640,120,34],"lamp-1":[26,488,26,74],"lamp-2":[384,488,26,74],
   "book sign":[356,606,34,44],"tree-1":[36,268,10,32],"tree-2":[374,268,10,32]},
- park:{bench:[158,558,104,37],"lamp-1":[43,514,10,60],"lamp-2":[367,514,10,60],
+ park:{bench:[158,558,104,37],"lamp-1":[43,514,26,64],"lamp-2":[367,514,26,64],
   "park sign":[60,540,84,58],"picnic blanket":[52,624,92,58],"picnic basket":[84,638,28,28],
   "tree-1":[63,330,14,58],"tree-2":[343,330,14,58]},
  southpark:{"bench-1":[52,596,88,30],"bench-2":[280,596,88,30],
-  "lamp-1":[26,488,10,20],"lamp-2":[384,488,10,20],
+  "lamp-1":[26,488,26,74],"lamp-2":[384,488,26,74],
   "tree-1":[40,300,24,40],"tree-2":[356,300,24,40],
   "flower-bed-1":[83,464,90,18],"flower-bed-2":[273,464,90,18]},
  route1:{"bench-1":[52,640,88,30],"bench-2":[280,640,88,30],
-  "lamp-1":[26,488,10,20],"lamp-2":[384,488,10,20],
+  "lamp-1":[26,488,26,74],"lamp-2":[384,488,26,74],
   "tree-1":[40,300,24,40],"tree-2":[356,300,24,40]},
  garden:{scarecrow:[110,352,36,44],"garden lantern":[304,586,28,84]}};
 const OUT_LABELS=new Set(Object.values(OUT_PIECES).flatMap(o=>Object.keys(o)));
@@ -7365,11 +7390,11 @@ function furnRect(room,label,ignoreDrag){
  if(furnGone(room,label))return null; // deleted: no rect, no collider
  const p=label==="paw button"?furnPos()._ui?.["paw button"]:furnPos()[room]?.[label];
  const saved=Array.isArray(p)&&isFinite(p[0])&&isFinite(p[1]);
- if(isSeatLabel(room,label)){
-  // saved seat pos is stored WITHOUT the parent offset (see
-  // furnPointerUp), so the seat rides its furniture wherever it goes
+ if(isSeatLabel(room,label)||lightParent(room,label)){
+  // saved seat/light pos is stored WITHOUT the parent offset (see
+  // furnPointerUp), so it rides its furniture wherever it goes
   const own=saved?[p[0]-d[0],p[1]-d[1]]:[0,0];
-  const par=seatParent(room,label);
+  const par=isSeatLabel(room,label)?seatParent(room,label):lightParent(room,label);
   const[px,py]=par?furnOff(room,par,ignoreDrag):[0,0];
   return[d[0]+own[0]+px,d[1]+own[1]+py,d[2],d[3]];}
  return saved?[p[0],p[1],d[2],d[3]]:d;}
@@ -7700,7 +7725,7 @@ function furnPointerUp(p){
   // seat spots store their own adjustment only — parent offset is
   // added back live by furnRect, so they follow their furniture
   let sx=x,sy=y;
-  if(isSeatLabel(room,label)){const par=seatParent(room,label);
+  {const par=isSeatLabel(room,label)?seatParent(room,label):lightParent(room,label);
    if(par){const[px,py]=furnOff(room,par,true);sx-=px;sy-=py;}}
   if(sx===d[0]&&sy===d[1]&&!dir)delete store[label];
   else store[label]=dir?[sx,sy,dir]:[sx,sy];
@@ -11246,22 +11271,22 @@ function drawLightingOverlay(room){
  }else if(room==="kitchen"){
    if(chu.bakingUntil>now()){const o=at("stove counter",220,326);
      if(o)drawGlow(o[0],o[1],86*fl,"255,150,50",.5*fl);} // oven
-   if(L.lampsOn){const pd=at("table",345,430); // pendant hangs over the table
-     if(pd)lamp(pd[0],pd[1],100,.42);}
+   if(L.lampsOn&&!furnGone(room,"pendant light")){
+     const pr=furnRect(room,"pendant light");lamp(pr[0]+26,pr[1]+pr[3],100,.42);}
  }else if(room==="bathroom"){
-   if(L.lampsOn){const v=at("sink",345,360); // vanity light rides the sink
-     if(v)lamp(v[0],v[1],96,.44);}
+   if(L.lampsOn&&!furnGone(room,"vanity light")){
+     const vr=furnRect(room,"vanity light");lamp(vr[0]+29,vr[1]+8,96,.44);}
  }else if(room==="shop"){
    if(L.lampsOn)lamp(210,300,150,.46);
  }else if(isFriendRoom(room)){
    drawPlacedCraftGlow(room);
    if(L.lampsOn){const sub=friendSubOf(room);
-     if(sub==="bath"){const v=at("sink",345,360);
-       if(v)lamp(v[0],v[1],96,.44);}
+     if(sub==="bath"&&!furnGone(room,"vanity light")){
+       const vr=furnRect(room,"vanity light");lamp(vr[0]+29,vr[1]+8,96,.44);}
      else if(sub==="bed"){const l=at("floor lamp",349,517);
        if(l)lamp(l[0],l[1],112,.52,71);}
-     else if(sub==="kitchen"){const pd=at("table",210,430);
-       if(pd)lamp(pd[0],pd[1],110,.46);}
+     else if(sub==="kitchen"&&!furnGone(room,"pendant light")){
+       const pr=furnRect(room,"pendant light");lamp(pr[0]+26,pr[1]+pr[3],110,.46);}
      else if(sub==="grow")lamp(210,300,150,.30); // backyard lantern glow
      else{const fid=friendIdOf(room);
        const cl=fid==="penny"?"ledger desk":fid==="juniper"?"library desk":"shop counter";
@@ -11285,7 +11310,10 @@ function drawLightingOverlay(room){
    for(const wx of[120,210,300])drawGlow(wx,330,52,"255,205,120",.42);
    for(const wx of[49,149])drawGlow(wx,614,40,"255,205,120",.38); // Penny's / Juniper's windows
  }else if(room==="library"){
-   if(L.lampsOn){lamp(210,300,170,.5);lamp(144,440,90,.4);lamp(276,440,90,.4);
+   if(L.lampsOn){lamp(210,300,170,.5);
+    for(const ll of["reading lamp 1","reading lamp 2"])
+     if(!furnGone("library",ll)){const lr=furnRect("library",ll);
+      lamp(lr[0]+14,lr[1]+12,90,.4);}
     if(!furnGone("library","nook lamp")){
      const[nx,ny]=fp("library","nook lamp",210,596);lamp(nx,ny,96,.52);}}
  }else if(room==="bank"){
@@ -11299,8 +11327,9 @@ function drawLightingOverlay(room){
    for(const wx of[111,309])drawGlow(wx,345,46,"255,205,120",.4);
    lamp(210,400,70,.42*fl); // kitchen door lantern
  }else if(room==="comkitchen"){
-   if(L.lampsOn){for(const px of[130,210,290]){
-     const pd=at("table",px,416);if(pd)lamp(pd[0],pd[1],96,.44);}}
+   if(L.lampsOn){for(const ll of["pendant light 1","pendant light 2","pendant light 3"])
+     if(!furnGone("comkitchen",ll)){const pr=furnRect("comkitchen",ll);
+      lamp(pr[0]+24,pr[1]+pr[3]-2,96,.44);}}
    if(typeof comMeal!=="undefined"&&comMeal&&comMeal.stage==="cook"){
      const o=at("stove counter",215,326);
      if(o)drawGlow(o[0],o[1],86*fl,"255,150,50",.5*fl);}
@@ -12786,6 +12815,7 @@ function drawRoom(){
      decorPiece(r,"hutch","int-kitchen-pantry-hutch",330,560,72,118);
      decorPiece(r,"pet bowls","int-kitchen-pet-bowls",22,618,78,48);
      decorPiece(r,"stool","int-kitchen-stool",292,624,52,42);
+     drawPendant(r,"pendant light");
      if(!furnGone(r,"table")){const[tx,ty]=fp(r,"table",145,455);drawKitchenTable(tx,ty,130,62);}
      }
    else if(sub==="bath"){wallRoom("#cfeef5","#a8d4e0");
@@ -12862,13 +12892,7 @@ function drawRoom(){
    // stove + counter with oven (glows while baking)
    const baking=chu.bakingUntil>now();
    if(!furnGone(r,"stove counter")){const[sx,sy]=fp(r,"stove counter",150,288);drawStoveCounter(sx,sy,140,72,baking);}
-   // pendant lamp over the table, lit at dusk/night
-   if(!furnGone(r,"table")){const[px,py]=fp(r,"table",345,330); // pendant lamp hangs over the table, wherever it sits
-   ctx.strokeStyle="#5a4632";ctx.lineWidth=2.6;
-   ctx.beginPath();ctx.moveTo(px,py-130);ctx.lineTo(px,py+24);ctx.stroke();
-   if(!intDraw("int-kitchen-pendant-lamp",px-26,py+22,52,78)){
-    ctx.beginPath();ctx.moveTo(px-23,py+94);ctx.lineTo(px+23,py+94);ctx.lineTo(px+11,py+68);ctx.lineTo(px-11,py+68);ctx.closePath();ctx.fillStyle="#f5b95e";ctx.fill();}
-   if(lampsOn()){ctx.beginPath();ctx.ellipse(px,py+100,22,5,0,0,7);ctx.fillStyle="#fff6d8aa";ctx.fill();}}
+   drawPendant(r,"pendant light"); // own Move piece, rides the table
    if(!furnGone(r,"table")){const[tx,ty]=fp(r,"table",300,480);drawKitchenTable(tx,ty,90,70);}
    intDraw("int-kitchen-round-rug",120,548,220,98);
    decorPiece(r,"hutch","int-kitchen-pantry-hutch",18,566,70,114);
@@ -13080,15 +13104,21 @@ function drawRoom(){
        ctx.moveTo(tx+12,483+i*5);ctx.lineTo(tx+22,483+i*5);
        ctx.moveTo(tx+28,483+i*5);ctx.lineTo(tx+38,483+i*5);ctx.stroke();}
      ctx.font="18px serif";ctx.fillText("📚",tx+62,492);ctx.fillText("☕",tx+62,512);
-     // reading lamp, lit at dusk/night
-     const lit=lampsOn();
-     ctx.strokeStyle="#3a4452";ctx.lineWidth=3;
-     ctx.beginPath();ctx.moveTo(tx+40,470);ctx.lineTo(tx+40,448);ctx.stroke();
-     ctx.beginPath();ctx.moveTo(tx+26,448);ctx.lineTo(tx+54,448);
-     ctx.lineTo(tx+47,434);ctx.lineTo(tx+33,434);ctx.closePath();
-     ctx.fillStyle=lit?"#ffe6a3":"#cfdde8";ctx.fill();
-     ctx.strokeStyle="#3a4452";ctx.lineWidth=1.8;ctx.stroke();
-     if(lit)drawGlow(tx+40,446,52,"255,214,130",.4);ctx.restore();});}
+     ctx.restore();});
+    // reading lamp: own Move piece riding its table (nick Dec 20)
+    const ll=tl==="reading table"?"reading lamp 1":"reading lamp 2";
+    if(!furnGone(r,ll)){const lr=furnRect(r,ll),dir=furnDir(r,ll);
+     depthObj(lr[1]+lr[3]+52,()=>{ctx.save();
+      if(dir){ctx.translate(lr[0]+14,lr[1]+18);ctx.rotate(dir*Math.PI/2);
+       ctx.translate(-(lr[0]+14),-(lr[1]+18));}
+      const lit=lampsOn();
+      ctx.strokeStyle="#3a4452";ctx.lineWidth=3;
+      ctx.beginPath();ctx.moveTo(lr[0]+14,lr[1]+36);ctx.lineTo(lr[0]+14,lr[1]+14);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(lr[0],lr[1]+14);ctx.lineTo(lr[0]+28,lr[1]+14);
+      ctx.lineTo(lr[0]+21,lr[1]);ctx.lineTo(lr[0]+7,lr[1]);ctx.closePath();
+      ctx.fillStyle=lit?"#ffe6a3":"#cfdde8";ctx.fill();
+      ctx.strokeStyle="#3a4452";ctx.lineWidth=1.8;ctx.stroke();
+      if(lit)drawGlow(lr[0]+14,lr[1]+12,52,"255,214,130",.4);ctx.restore();});}}
    // reading nook (Mochi's wish): rug, low bookshelf, lamp, armchairs
    {const[rax,ray]=furnOff("library","nook armchair");
     const[rbx,rby]=furnOff("library","nook armchair 2");
@@ -13234,10 +13264,15 @@ function drawRoom(){
       ctx.fillStyle="#bfe9ff55";ctx.fillRect(140,238,160,50);
       ctx.font="20px serif";ctx.fillText("🍳",168,262);ctx.fillText("🥄",210,262);ctx.fillText("🔪",252,262);});}
    if(r==="bathroom"||friendSubOf(r)==="bath"){ // mirror + vanity light aligned over the sink basin, at head height (nick Dec 17)
+     if(!furnGone(r,"vanity light")){const vr=furnRect(r,"vanity light"),dir=furnDir(r,"vanity light");
+      ctx.save();
+      if(dir){ctx.translate(vr[0]+29,vr[1]+5);ctx.rotate(dir*Math.PI/2);
+       ctx.translate(-(vr[0]+29),-(vr[1]+5));}
+      rr(vr[0]+2,vr[1],54,10,5,"#3a4452");
+      for(let i=0;i<3;i++){ctx.beginPath();ctx.arc(vr[0]+14+i*15,vr[1]+5,4.4,0,7);
+        ctx.fillStyle=lampsOn()?"#ffe6a3":"#cfdde8";ctx.fill();}
+      ctx.restore();}
      if(!furnGone(r,"sink")){const[mx,my]=fp(r,"sink",316,352);
-     rr(mx+2,my,54,10,5,"#3a4452");
-     for(let i=0;i<3;i++){ctx.beginPath();ctx.arc(mx+14+i*15,my+5,4.4,0,7);
-       ctx.fillStyle=lampsOn()?"#ffe6a3":"#cfdde8";ctx.fill();}
      rr(mx,my+12,58,76,26,"#bfe9ff");ctx.strokeStyle="#8a5a33";ctx.lineWidth=4;
      ctx.beginPath();ctx.roundRect(mx,my+12,58,76,26);ctx.stroke();
      ctx.fillStyle="#ffffff88";ctx.beginPath();ctx.ellipse(mx+20,my+38,10,20,-.5,0,7);ctx.fill();}
