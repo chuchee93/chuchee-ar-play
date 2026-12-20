@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.51";
+const W=420,H=760,VERSION="1.37.52";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -859,7 +859,7 @@ function craftUnlockCheck(id){ // gathering all materials unlocks, like recipes
  if(changed)save();return changed;}
 const craftCoinsOf=id=>id==="chu"?S.coins:S.villagers[id].coins;
 const CRAFT_STALL={x:148,y:626,w:84,h:40,spot:[252,656],pipSpot:[190,704]};
-const COM_SEATS=[[110,452],[210,452],[310,452],[110,578],[210,578],[310,578],[62,520],[358,520]];
+const COM_SEATS=[[110,452],[210,452],[310,452],[90,578],[170,578],[250,578],[330,578]]; // 7 seats, one per villager (nick Dec 19)
 let craftJob=null,comMeal=null,kiteFly=null,craftCheckT=18,comCheckT=35,wishFlipDone=false;
 function craftFree(id){
  if(typeof isSick==="function"&&isSick(id))return false; // sick: rest
@@ -2799,16 +2799,33 @@ function startComMeal(force,opts={}){
  const coldRain=(WX.temp!=null&&WX.temp<=45)||isRaining();
  if(!force&&!((h>=11&&h<=13.5)||(h>=16.5&&h<=19)))return false;
  if(!force&&!coldRain&&Math.random()<0.55)return false; // cold/rainy preference
- const free=ALL_IDS.filter(craftFree);
+ /* Gathering (nick Dec 19): ALL seven villagers are invited to
+    celebrate and eat together at the long table — one seat each.
+    Only sleepers, the sick, on-duty shopkeepers and anyone mid
+    warm-trip are excused; everyone else puts down what they were
+    doing (cuddle/couch/fishing end cleanly, bait refunded). */
+ const free=ALL_IDS.filter(id=>isConscious(id)
+  &&!(typeof isSick==="function"&&isSick(id))&&!onDuty(id)
+  &&!actorOf(id)?.warmTrip&&actorOf(id)?.room!=="ar"
+  &&!(craftJob&&craftJob.who===id));
  if(free.length<2)return false;
  const host=opts.host&&free.includes(opts.host)?opts.host
   :(free.includes("mochi")?"mochi":pick(free)); // Mochi is the heart of it
- const guests=(opts.guests||free.filter(id=>id!==host)).slice(0,3);
+ const guests=(opts.guests||free.filter(id=>id!==host)).slice(0,6);
  if(!guests.length)return false;
  const ids=[host,...guests];
- comMeal={host,guests,ids,stage:"gather",stageAt:now(),nextAt:0,
+ const occasion=opts.occasion||(h>=16?"Town Dinner":"Town Lunch");
+ comMeal={host,guests,ids,occasion,stage:"gather",stageAt:now(),nextAt:0,
   dish:pick(RECIPES.filter(r=>recipeInSeason(r))),spoken:[],brought:{}};
- ids.forEach(id=>craftReserve(id,12));
+ ids.forEach(id=>{const a=actorOf(id);
+  if(a.cuddlePair&&typeof clearCuddlePair==="function")clearCuddlePair(id);
+  a.couchUntil=0;a.couchKind=null;a.couchPartner=null;
+  if(a.fishing)endFishing(id);
+  a.seatLabel=null;a.seatBase=null;a.craftPose=null;a.eventSprite=null;
+  craftReserve(id,14);});
+ toast("🍽️ "+occasion+" gathering — everyone to the Community Kitchen long table!");
+ log("🍽️ "+occasion+": "+ids.map(id=>MEM_NAMES[id]).join(", ")
+  +" gathered to celebrate and eat together at the long table",ids);
  // everyone brings an ingredient from their own fridge/carried stock
  for(const id of ids){
   let brought=null;
@@ -2822,7 +2839,7 @@ function startComMeal(force,opts={}){
   comMeal.brought[id]=brought;
   const a=actorOf(id);a.heldFood=brought?itemMeta(brought.kind,brought.id):null;
   craftGo(id,"comkitchen",seatAdj("comkitchen","chair seat "+(ids.indexOf(id)+1),COM_SEATS[ids.indexOf(id)],ids.indexOf(id)<3?"front":"back").pt,"community kitchen");}
- charSay(host,"Community kitchen time — bring something yummy! 🍲",4);
+ charSay(host,occasion+" at the long table — everyone bring something yummy! 🍲",4.2);
  save();return true;}
 function comMealTick(dt){
  if(comMeal){
@@ -2865,9 +2882,30 @@ function comMealTick(dt){
    fridgeAdd("community","products",m.dish.id,1);
    m.ids.forEach((id,i)=>{const a=actorOf(id);
     seatAnchor(a,"comkitchen","chair seat "+(i+1),COM_SEATS[i],i<3?"front":"back",null);
+    if(id==="chu")setPose("wave",3);else npcAnim(a,"cheer",3);});
+   charSay(m.host,"Dinner is served — "+m.dish.name+"! "+m.dish.icon,4);
+   try{stinger("festival","comkitchen");}catch(e){}
+   m.ids.forEach((id,i)=>{const[x,y]=COM_SEATS[i];
+    hearts(x,y-96,5,i%2?"🎉":"💗","comkitchen");
+    if(id==="chu")gainHappy(4);
+    else{const v=ensureVillagerNeeds(S.villagers[id]);
+     v.happiness=clamp(v.happiness+4,0,100);}});
+   const cheers=["Cheers, everyone! 🥂💗","To Pawhaven! 🍽️💙",
+    "Best table in town! 🎉","Celebrate first, seconds after! 🍲🎉",
+    "Everyone's here — my favourite! 💗","To good food and best friends! 🥂",
+    "Hooray for "+(m.occasion||"dinner")+"! 🎉"];
+   m.ids.forEach((id,i)=>setTimeout(()=>{if(comMeal===m&&isConscious(id))
+    charSay(id,cheers[i%cheers.length],3.4);},900+i*1100));
+   log("🎉 "+m.ids.map(id=>MEM_NAMES[id]).join(", ")+" celebrated "
+    +(m.occasion||"dinner")+" together at the long table before eating",m.ids);
+   m.stage="celebrate";m.stageAt=now();m.nextAt=now()+9000;save();return;}
+  if(m.stage==="celebrate"){
+   if(now()<m.nextAt)return;
+   m.ids.forEach((id,i)=>{const a=actorOf(id);
+    seatAnchor(a,"comkitchen","chair seat "+(i+1),COM_SEATS[i],i<3?"front":"back",null);
     a.eatUntil=now()+12000;a.eatStart=now();
     if(id==="chu")setPose("eatmeal",12);});
-   charSay(m.host,"Dinner is served — "+m.dish.name+"! "+m.dish.icon,4);
+   charSay(m.host,"Dig in, everyone! "+m.dish.icon,3.6);
    hearts(210,470,10,m.dish.icon,"comkitchen");
    m.stage="eat";m.stageAt=now();m.nextAt=now()+13000;save();return;}
   if(m.stage==="eat"){
@@ -3208,17 +3246,11 @@ function drawGreenhouse(){
    ctx.fillStyle=lampsOn()?"#fff3b0":"#e8f4dc";
    ctx.beginPath();ctx.ellipse(lx,336,22,5,0,0,7);ctx.fill();}
  // seed shelf (left) with saved-seed jars
- depthObj(360,()=>{rr(16,250,96,110,6,"#6e4525");
-   for(let r2=0;r2<3;r2++){rr(22,282+r2*30,84,6,3,"#a9744f");
-     ctx.font="17px serif";ctx.textAlign="center";
-     for(let j=0;j<3;j++)ctx.fillText(["🫙","🌱","🫘"][(r2+j)%3],40+j*28,280+r2*30);}
-   ctx.font="19px serif";ctx.fillText("🌱",64,246);ctx.textAlign="left";});
+ depthObj(360,()=>{if(intDraw("int-greenhouse-seed-shelf",12,236,104,124))return;
+   rr(16,250,96,110,6,"#6e4525");});
  // potting bench (right)
- depthObj(360,()=>{rr(308,300,96,60,6,"#8a5a33");
-   rr(302,288,108,16,6,"#a9744f");
-   ctx.font="20px serif";ctx.textAlign="center";
-   ctx.fillText("🪴",336,288);ctx.fillText("🧤",376,288);
-   ctx.font="17px serif";ctx.fillText("🪣",356,338);ctx.textAlign="left";});
+ depthObj(360,()=>{if(intDraw("int-greenhouse-potting-bench",302,272,108,88))return;
+   rr(308,300,96,60,6,"#8a5a33");rr(302,288,108,16,6,"#a9744f");});
  // compost bin + watering cans
  depthObj(674,()=>{rr(16,620,84,54,8,"#5a4632");
    ctx.font="22px serif";ctx.textAlign="center";
@@ -3284,9 +3316,11 @@ function drawComKitchen(){
    if(!intDraw("int-kitchen-pendant-lamp",lx-24,ly+16,48,72)){
     ctx.beginPath();ctx.moveTo(lx-21,ly+86);ctx.lineTo(lx+21,ly+86);ctx.lineTo(lx+10,ly+62);ctx.lineTo(lx-10,ly+62);ctx.closePath();ctx.fillStyle="#f5b95e";ctx.fill();}
    if(lampsOn()){ctx.beginPath();ctx.ellipse(lx,ly+88,20,4.5,0,0,7);ctx.fillStyle="#fff6d8aa";ctx.fill();}}
-  const[tx,ty]=fp("comkitchen","table",70,470);
-  depthObj(ty+64,()=>drawKitchenTable(tx,ty,280,64));}
- if(comMeal&&(comMeal.stage==="cook"||comMeal.stage==="eat")){
+  const[tx,ty]=fp("comkitchen","table",46,470);
+  depthObj(ty+64,()=>{groundShadow(tx+164,ty+122,190);
+   if(!intDraw("int-kitchen-long-table",tx-16,ty-73,360,190))
+    drawKitchenTable(tx,ty,328,64);});}
+ if(comMeal&&["cook","celebrate","eat"].includes(comMeal.stage)){
   ctx.font="24px serif";
   ctx.fillText(comMeal.dish.icon,210,500);drawSteam(210,478);}}
 /* ---------- drawing: craft stall + craft sprites ---------- */
@@ -3528,7 +3562,7 @@ function drawPlacedCrafts(room){
  if(room==="town"&&ALL_IDS.some(id=>clothPlaced(id,"flags")))
   drawFestivalFlags();
  if(room==="comkitchen"&&ALL_IDS.some(id=>clothPlaced(id,"tablecloth")))
-  depthObj(540,()=>drawClothPattern(78,462,264,58,"#e8452c","checker"));
+  depthObj(535,()=>drawClothPattern(58,486,304,24,"#e8452c","checker")); // runner between the place settings
  /* curtains drawn in the interior pass (unique per villager, nick-approved design) */
  {const owner=ALL_IDS.find(id=>clothPlaced(id,"bedblanket")
     &&(homeRoomOf(id)===room||(id==="chu"&&room==="bedroom")));
@@ -6769,7 +6803,7 @@ let _loadedSprites=0;
    name, add/update its entry here with the new version so phones fetch the
    fresh art in place -- no re-adding the web app, no full re-download
    (unchanged sprites keep their cache). */
-const ASSET_BUST={"gba-pond-frozen":"1.36.26","gba-grass":"1.36.25","gba-grass-spring":"1.37.16","gba-grass-summer":"1.37.16","gba-grass-fall":"1.37.16","gba-grass-winter":"1.37.16","gba-grass-snow":"1.37.10","gba-dirt":"1.36.25","gba-beehive":"1.36.24","gba-beehive-stopped":"1.36.24","gba-tree-spring":"1.37.12","gba-tree-summer":"1.37.12","gba-tree-fall":"1.37.12","gba-tree-winter":"1.37.12","gba-tree-snow":"1.37.12","gba-tree-big":"1.37.12","gba-tree":"1.37.12","gba-appletree-spring":"1.37.12","gba-appletree-summer":"1.37.12","gba-appletree-fall":"1.37.12","gba-appletree-winter":"1.37.12","gba-appletree-snow":"1.37.12","gh-tree-pine-spring":"1.36.24","gh-tree-pine-winter":"1.36.24","gba-berrybush-spring":"1.37.11","gba-berrybush-summer":"1.37.11","gba-berrybush-fall":"1.37.11","gba-berrybush-winter":"1.37.11","gba-flowerbush-spring":"1.37.11","gba-flowerbush-fall":"1.37.11","gba-flowerbush-winter":"1.37.11","gba-berrybush-snow":"1.37.11","gba-flowerbush-snow":"1.37.11","gba-flowerbush-summer":"1.37.11","gba-bench":"1.36.22","int-living-sofa":"1.36.09","int-living-armchair":"1.36.09","int-library-nook-armchair":"1.37.50","int-library-nook-armchair-r":"1.37.50","int-library-nook-armchair-b":"1.37.50","int-library-nook-armchair-l":"1.37.50","int-library-nook-bookshelf":"1.37.50","int-library-counter":"1.37.51","gba-house-purple":"1.36.09","gba-bandstand":"1.36.72","int-living-sofa-r":"1.35.74","int-living-sofa-b":"1.35.74","int-living-sofa-l":"1.35.74","int-living-fireplace":"1.35.74","int-living-fireplace-r":"1.35.74","int-living-fireplace-b":"1.35.74","int-living-fireplace-l":"1.35.74","int-living-bookshelf":"1.35.74","int-living-bookshelf-r":"1.35.74","int-living-bookshelf-b":"1.35.74","int-living-bookshelf-l":"1.35.74","int-living-armchair-r":"1.35.74","int-living-armchair-b":"1.35.74","int-living-armchair-l":"1.35.74","int-bath-bathtub":"1.35.74","int-bath-bathtub-r":"1.35.74","int-bath-bathtub-b":"1.35.74","int-bath-bathtub-l":"1.35.74","int-living-coffee-table":"1.35.74","int-living-coffee-table-r":"1.35.74","int-living-coffee-table-b":"1.35.74","int-living-coffee-table-l":"1.35.74","int-kitchen-pantry-hutch":"1.35.74","int-kitchen-pantry-hutch-r":"1.35.74","int-kitchen-pantry-hutch-b":"1.35.74","int-kitchen-pantry-hutch-l":"1.35.74","int-kitchen-chair-front":"1.35.74","int-kitchen-chair-front-r":"1.35.74","int-kitchen-chair-front-b":"1.35.74","int-kitchen-chair-front-l":"1.35.74","int-kitchen-chair-side":"1.35.74","int-kitchen-chair-side-r":"1.35.74","int-kitchen-chair-side-b":"1.35.74","int-kitchen-chair-side-l":"1.35.74","int-bedroom-bed":"1.35.74","int-bedroom-bed-r":"1.35.74","int-bedroom-bed-b":"1.35.74","int-bedroom-bed-l":"1.35.74","int-bedroom-vanity":"1.35.74","int-bedroom-vanity-r":"1.35.74","int-bedroom-vanity-b":"1.35.74","int-bedroom-vanity-l":"1.35.74","int-bedroom-wardrobe":"1.35.74","int-bedroom-wardrobe-r":"1.35.74","int-bedroom-wardrobe-b":"1.35.74","int-bedroom-wardrobe-l":"1.35.74","int-bedroom-bookshelf":"1.35.74","int-bedroom-bookshelf-r":"1.35.74","int-bedroom-bookshelf-b":"1.35.74","int-bedroom-bookshelf-l":"1.35.74","int-living-side-table-teapot":"1.35.74","int-living-side-table-teapot-r":"1.35.74","int-living-side-table-teapot-b":"1.35.74","int-living-side-table-teapot-l":"1.35.74","int-kitchen-sideboard":"1.35.74","int-kitchen-sideboard-r":"1.35.74","int-kitchen-sideboard-b":"1.35.74","int-kitchen-sideboard-l":"1.35.74","int-living-toy-crate":"1.35.74","int-living-toy-crate-r":"1.35.74","int-living-toy-crate-b":"1.35.74","int-living-toy-crate-l":"1.35.74","int-bath-vanity-sink":"1.35.74","int-bath-vanity-sink-r":"1.35.74","int-bath-vanity-sink-b":"1.35.74","int-bath-vanity-sink-l":"1.35.74","int-kitchen-dining-table":"1.35.74","int-kitchen-dining-table-r":"1.35.74","int-kitchen-dining-table-b":"1.35.74","int-kitchen-dining-table-l":"1.35.74","dir-nw":"1.35.14","gh-depot-truck-stop":"1.36.61","truck-north":"1.36.61","truck-south":"1.36.61","truck-west":"1.36.61","truck-east":"1.36.61"}; // restored Dec 18: v1.36.35 deleted this declaration, ReferenceError killed startup ("Taking too long")
+const ASSET_BUST={"gba-pond-frozen":"1.36.26","gba-grass":"1.36.25","gba-grass-spring":"1.37.16","gba-grass-summer":"1.37.16","gba-grass-fall":"1.37.16","gba-grass-winter":"1.37.16","gba-grass-snow":"1.37.10","gba-dirt":"1.36.25","gba-beehive":"1.36.24","gba-beehive-stopped":"1.36.24","gba-tree-spring":"1.37.12","gba-tree-summer":"1.37.12","gba-tree-fall":"1.37.12","gba-tree-winter":"1.37.12","gba-tree-snow":"1.37.12","gba-tree-big":"1.37.12","gba-tree":"1.37.12","gba-appletree-spring":"1.37.12","gba-appletree-summer":"1.37.12","gba-appletree-fall":"1.37.12","gba-appletree-winter":"1.37.12","gba-appletree-snow":"1.37.12","gh-tree-pine-spring":"1.36.24","gh-tree-pine-winter":"1.36.24","gba-berrybush-spring":"1.37.11","gba-berrybush-summer":"1.37.11","gba-berrybush-fall":"1.37.11","gba-berrybush-winter":"1.37.11","gba-flowerbush-spring":"1.37.11","gba-flowerbush-fall":"1.37.11","gba-flowerbush-winter":"1.37.11","gba-berrybush-snow":"1.37.11","gba-flowerbush-snow":"1.37.11","gba-flowerbush-summer":"1.37.11","gba-bench":"1.36.22","int-living-sofa":"1.36.09","int-living-armchair":"1.36.09","int-library-nook-armchair":"1.37.50","int-library-nook-armchair-r":"1.37.50","int-library-nook-armchair-b":"1.37.50","int-library-nook-armchair-l":"1.37.50","int-library-nook-bookshelf":"1.37.50","int-library-counter":"1.37.51","int-greenhouse-seed-shelf":"1.37.52","int-greenhouse-potting-bench":"1.37.52","int-kitchen-long-table":"1.37.52","gba-house-purple":"1.36.09","gba-bandstand":"1.36.72","int-living-sofa-r":"1.35.74","int-living-sofa-b":"1.35.74","int-living-sofa-l":"1.35.74","int-living-fireplace":"1.35.74","int-living-fireplace-r":"1.35.74","int-living-fireplace-b":"1.35.74","int-living-fireplace-l":"1.35.74","int-living-bookshelf":"1.35.74","int-living-bookshelf-r":"1.35.74","int-living-bookshelf-b":"1.35.74","int-living-bookshelf-l":"1.35.74","int-living-armchair-r":"1.35.74","int-living-armchair-b":"1.35.74","int-living-armchair-l":"1.35.74","int-bath-bathtub":"1.35.74","int-bath-bathtub-r":"1.35.74","int-bath-bathtub-b":"1.35.74","int-bath-bathtub-l":"1.35.74","int-living-coffee-table":"1.35.74","int-living-coffee-table-r":"1.35.74","int-living-coffee-table-b":"1.35.74","int-living-coffee-table-l":"1.35.74","int-kitchen-pantry-hutch":"1.35.74","int-kitchen-pantry-hutch-r":"1.35.74","int-kitchen-pantry-hutch-b":"1.35.74","int-kitchen-pantry-hutch-l":"1.35.74","int-kitchen-chair-front":"1.35.74","int-kitchen-chair-front-r":"1.35.74","int-kitchen-chair-front-b":"1.35.74","int-kitchen-chair-front-l":"1.35.74","int-kitchen-chair-side":"1.35.74","int-kitchen-chair-side-r":"1.35.74","int-kitchen-chair-side-b":"1.35.74","int-kitchen-chair-side-l":"1.35.74","int-bedroom-bed":"1.35.74","int-bedroom-bed-r":"1.35.74","int-bedroom-bed-b":"1.35.74","int-bedroom-bed-l":"1.35.74","int-bedroom-vanity":"1.35.74","int-bedroom-vanity-r":"1.35.74","int-bedroom-vanity-b":"1.35.74","int-bedroom-vanity-l":"1.35.74","int-bedroom-wardrobe":"1.35.74","int-bedroom-wardrobe-r":"1.35.74","int-bedroom-wardrobe-b":"1.35.74","int-bedroom-wardrobe-l":"1.35.74","int-bedroom-bookshelf":"1.35.74","int-bedroom-bookshelf-r":"1.35.74","int-bedroom-bookshelf-b":"1.35.74","int-bedroom-bookshelf-l":"1.35.74","int-living-side-table-teapot":"1.35.74","int-living-side-table-teapot-r":"1.35.74","int-living-side-table-teapot-b":"1.35.74","int-living-side-table-teapot-l":"1.35.74","int-kitchen-sideboard":"1.35.74","int-kitchen-sideboard-r":"1.35.74","int-kitchen-sideboard-b":"1.35.74","int-kitchen-sideboard-l":"1.35.74","int-living-toy-crate":"1.35.74","int-living-toy-crate-r":"1.35.74","int-living-toy-crate-b":"1.35.74","int-living-toy-crate-l":"1.35.74","int-bath-vanity-sink":"1.35.74","int-bath-vanity-sink-r":"1.35.74","int-bath-vanity-sink-b":"1.35.74","int-bath-vanity-sink-l":"1.35.74","int-kitchen-dining-table":"1.35.74","int-kitchen-dining-table-r":"1.35.74","int-kitchen-dining-table-b":"1.35.74","int-kitchen-dining-table-l":"1.35.74","dir-nw":"1.35.14","gh-depot-truck-stop":"1.36.61","truck-north":"1.36.61","truck-south":"1.36.61","truck-west":"1.36.61","truck-east":"1.36.61"}; // restored Dec 18: v1.36.35 deleted this declaration, ReferenceError killed startup ("Taking too long")
 for(const _id of["chu","mochi","clover","pip","bramble","penny","juniper"])for(const _d of["front","back","left","right","se","sw","ne","nw"])for(const _s of["","-w1","-w2"])ASSET_BUST["gba-"+_id+"-"+_d+_s]="1.36.36"; // high-res directional standard (nick Dec 17)
 const assetURL=name=>"assets/"+name+".png"+(/^gba-(chu|mochi|clover|pip|bramble|penny|juniper)-sleep(-2)?$/.test(name)?"?v=1.37.49":/^gba-cuddle-/.test(name)?"?v=1.37.43":/^gba-(chu|mochi|clover|pip|bramble|penny|juniper)-/.test(name)?"?v=1.37.45":/-(bench-sit|chair-sit|couch-sit|seated-read|seated-eat|cozy|cuddle|tv-seated)(-2)?$/.test(name)?"?v=1.37.30":/-fish-(front|back)$/.test(name)||/^gba-juniper-back(-w1)?$/.test(name)?"?v=1.37.27":/^(gba-(tree|appletree|berrybush|flowerbush|bush|grass)|int-garden-(fence-bush|tree)|gh-tree-pine)/.test(name)?"?v=1.37.13":/-swim/.test(name)?"?v=1.36.85":/^gba-campfire-/.test(name)?"?v=1.37.24":/-sleep(-2)?$/.test(name)?"?v=1.36.78":/^greenhaven\//.test(name)?"?v=1.36.61":/^gba-chu-(front|back|left|right|se|sw|ne|nw)(-w[12])?$/.test(name)?"?v=1.36.36":/^gba-chu-/.test(name)?"?v=1.36.41":/^gba-(mochi|clover|pip|bramble|penny|juniper)-/.test(name)?"?v=1.36.45":ASSET_BUST[name]?"?v="+ASSET_BUST[name]:""); // other villagers deep-saturated to their action standard incl. front/directional (nick Dec 18, Juniper screenshots); Chu skipped, keeps her busts
 /* Gold coin (nick Dec 17): the coin emoji renders silver on iOS — every
@@ -6842,7 +6876,7 @@ const SPRITES=["gba-campfire-0","gba-campfire-1","gba-campfire-2","gba-campfire-
  ...ALL_IDS.flatMap(id=>["band","bath","cheer","cook","craft","dig","eat","fishing","garden-water","hop","kite","scared","shop","sleep","talk","tv-seated"].map(a=>"gba-"+id+"-"+a+"-2")), // shop-2 = coin held up paying, alternates with bag frame for every villager (nick Dec 19)
  ...["couch-sit","cozy","cuddle","harvest"].map(a=>"gba-mochi-"+a+"-2"),
  ...["cozy","cuddle"].map(a=>"gba-penny-"+a+"-2"),"gba-chu-fetch-2",
- ...["int-bath-arched-door-doormat","int-bath-bathtub","int-bath-hanging-ivy","int-bath-hooks-towel","int-bath-laundry-basket","int-bath-mosaic-floor-tile","int-bath-paw-bath-rug","int-bath-paw-picture","int-bath-potted-flowers","int-bath-potted-plant-stand","int-bath-tiled-wall-panel","int-bath-toilet","int-bath-towel-bar","int-bath-towel-rack","int-bath-towel-stool","int-bath-trash-bin","int-bath-vanity-sink","int-bath-wall-sconce","int-bath-window","int-bath-window-plant","int-bedroom-backpack","int-bedroom-bed","int-bedroom-bookshelf","int-bedroom-dog-bed","int-bedroom-night-window","int-bedroom-nightstand-lamp","int-bedroom-oval-rug","int-bedroom-slippers","int-bedroom-vanity","int-bedroom-wall-panel","int-bedroom-wardrobe","int-bedroom-wood-floor-tile","int-garden-birdbath","int-garden-carrot-bed","int-garden-fence-bush","int-garden-fence-bush-r","int-garden-fence-bush-b","int-garden-fence-bush-l","int-garden-flower-box","int-garden-grass-tile","int-garden-house-door-doormat","int-garden-lamp-post","int-garden-lettuce-bed","int-garden-pond","int-garden-scarecrow","int-garden-stone-path-tile","int-garden-tomato-bed","int-garden-tree","int-garden-wall-lantern","int-garden-watering-can-flowers","int-kitchen-aprons","int-kitchen-basket-coat-stand","int-kitchen-chair-front","int-kitchen-chair-side","int-kitchen-checker-floor-tile","int-kitchen-dining-table","int-kitchen-door-doormat","int-kitchen-fridge","int-kitchen-pantry-hutch","int-kitchen-paw-picture","int-kitchen-pendant-lamp","int-kitchen-pet-bowls","int-kitchen-potted-plant","int-kitchen-prep-counter","int-kitchen-round-rug","int-kitchen-sideboard","int-kitchen-sink-counter","int-kitchen-stool","int-kitchen-stove","int-kitchen-wall-panel","int-kitchen-wall-shelf","int-kitchen-window","int-living-armchair","int-library-nook-armchair","int-library-nook-armchair-r","int-library-nook-armchair-b","int-library-nook-armchair-l","int-library-nook-bookshelf","int-library-counter","int-living-bookshelf","int-living-christmas-tree-gifts","int-living-coffee-table","int-living-dog-bed","int-living-door-doormat","int-living-fireplace","int-living-floor-lamp","int-living-hanging-ivy","int-living-log-basket-tools","int-living-paw-picture","int-living-paw-rug","int-living-potted-plant","int-living-side-table-teapot","int-living-sofa","int-living-toy-crate","int-living-tv-stand-console","int-living-wall-panel","int-living-window-curtain","int-living-wood-floor-tile","int-living-sofa-r","int-living-sofa-b","int-living-sofa-l","int-living-fireplace-r","int-living-fireplace-b","int-living-fireplace-l","int-living-bookshelf-r","int-living-bookshelf-b","int-living-bookshelf-l","int-living-armchair-r","int-living-armchair-b","int-living-armchair-l","int-bath-bathtub-r","int-bath-bathtub-b","int-bath-bathtub-l","int-living-coffee-table-r","int-living-coffee-table-b","int-living-coffee-table-l","int-kitchen-pantry-hutch-r","int-kitchen-pantry-hutch-b","int-kitchen-pantry-hutch-l","int-kitchen-chair-front-r","int-kitchen-chair-front-b","int-kitchen-chair-front-l","int-kitchen-chair-side-r","int-kitchen-chair-side-b","int-kitchen-chair-side-l","int-bedroom-bed-r","int-bedroom-bed-b","int-bedroom-bed-l","int-bedroom-vanity-r","int-bedroom-vanity-b","int-bedroom-vanity-l","int-bedroom-wardrobe-r","int-bedroom-wardrobe-b","int-bedroom-wardrobe-l","int-bedroom-bookshelf-r","int-bedroom-bookshelf-b","int-bedroom-bookshelf-l","int-living-side-table-teapot-r","int-living-side-table-teapot-b","int-living-side-table-teapot-l","int-kitchen-sideboard-r","int-kitchen-sideboard-b","int-kitchen-sideboard-l","int-living-toy-crate-r","int-living-toy-crate-b","int-living-toy-crate-l","int-bath-vanity-sink-r","int-bath-vanity-sink-b","int-bath-vanity-sink-l","int-kitchen-dining-table-r","int-kitchen-dining-table-b","int-kitchen-dining-table-l"]]; // GBA interiors/backyard set (nick Dec 17)
+ ...["int-bath-arched-door-doormat","int-bath-bathtub","int-bath-hanging-ivy","int-bath-hooks-towel","int-bath-laundry-basket","int-bath-mosaic-floor-tile","int-bath-paw-bath-rug","int-bath-paw-picture","int-bath-potted-flowers","int-bath-potted-plant-stand","int-bath-tiled-wall-panel","int-bath-toilet","int-bath-towel-bar","int-bath-towel-rack","int-bath-towel-stool","int-bath-trash-bin","int-bath-vanity-sink","int-bath-wall-sconce","int-bath-window","int-bath-window-plant","int-bedroom-backpack","int-bedroom-bed","int-bedroom-bookshelf","int-bedroom-dog-bed","int-bedroom-night-window","int-bedroom-nightstand-lamp","int-bedroom-oval-rug","int-bedroom-slippers","int-bedroom-vanity","int-bedroom-wall-panel","int-bedroom-wardrobe","int-bedroom-wood-floor-tile","int-garden-birdbath","int-garden-carrot-bed","int-garden-fence-bush","int-garden-fence-bush-r","int-garden-fence-bush-b","int-garden-fence-bush-l","int-garden-flower-box","int-garden-grass-tile","int-garden-house-door-doormat","int-garden-lamp-post","int-garden-lettuce-bed","int-garden-pond","int-garden-scarecrow","int-garden-stone-path-tile","int-garden-tomato-bed","int-garden-tree","int-garden-wall-lantern","int-garden-watering-can-flowers","int-kitchen-aprons","int-kitchen-basket-coat-stand","int-kitchen-chair-front","int-kitchen-chair-side","int-kitchen-checker-floor-tile","int-kitchen-dining-table","int-kitchen-door-doormat","int-kitchen-fridge","int-kitchen-pantry-hutch","int-kitchen-paw-picture","int-kitchen-pendant-lamp","int-kitchen-pet-bowls","int-kitchen-potted-plant","int-kitchen-prep-counter","int-kitchen-round-rug","int-kitchen-sideboard","int-kitchen-sink-counter","int-kitchen-stool","int-kitchen-stove","int-kitchen-wall-panel","int-kitchen-wall-shelf","int-kitchen-window","int-living-armchair","int-library-nook-armchair","int-library-nook-armchair-r","int-library-nook-armchair-b","int-library-nook-armchair-l","int-library-nook-bookshelf","int-library-counter","int-greenhouse-seed-shelf","int-greenhouse-potting-bench","int-kitchen-long-table","int-living-bookshelf","int-living-christmas-tree-gifts","int-living-coffee-table","int-living-dog-bed","int-living-door-doormat","int-living-fireplace","int-living-floor-lamp","int-living-hanging-ivy","int-living-log-basket-tools","int-living-paw-picture","int-living-paw-rug","int-living-potted-plant","int-living-side-table-teapot","int-living-sofa","int-living-toy-crate","int-living-tv-stand-console","int-living-wall-panel","int-living-window-curtain","int-living-wood-floor-tile","int-living-sofa-r","int-living-sofa-b","int-living-sofa-l","int-living-fireplace-r","int-living-fireplace-b","int-living-fireplace-l","int-living-bookshelf-r","int-living-bookshelf-b","int-living-bookshelf-l","int-living-armchair-r","int-living-armchair-b","int-living-armchair-l","int-bath-bathtub-r","int-bath-bathtub-b","int-bath-bathtub-l","int-living-coffee-table-r","int-living-coffee-table-b","int-living-coffee-table-l","int-kitchen-pantry-hutch-r","int-kitchen-pantry-hutch-b","int-kitchen-pantry-hutch-l","int-kitchen-chair-front-r","int-kitchen-chair-front-b","int-kitchen-chair-front-l","int-kitchen-chair-side-r","int-kitchen-chair-side-b","int-kitchen-chair-side-l","int-bedroom-bed-r","int-bedroom-bed-b","int-bedroom-bed-l","int-bedroom-vanity-r","int-bedroom-vanity-b","int-bedroom-vanity-l","int-bedroom-wardrobe-r","int-bedroom-wardrobe-b","int-bedroom-wardrobe-l","int-bedroom-bookshelf-r","int-bedroom-bookshelf-b","int-bedroom-bookshelf-l","int-living-side-table-teapot-r","int-living-side-table-teapot-b","int-living-side-table-teapot-l","int-kitchen-sideboard-r","int-kitchen-sideboard-b","int-kitchen-sideboard-l","int-living-toy-crate-r","int-living-toy-crate-b","int-living-toy-crate-l","int-bath-vanity-sink-r","int-bath-vanity-sink-b","int-bath-vanity-sink-l","int-kitchen-dining-table-r","int-kitchen-dining-table-b","int-kitchen-dining-table-l"]]; // GBA interiors/backyard set (nick Dec 17)
 /* Birthdays (nick, Dec 12): Chu Dec 12, Mochi Mar 14, Clover Apr 4,
    Pip Jun 21, Bramble Oct 2. Single source for calendar + events +
    the temporary birthday table. */
@@ -6941,7 +6975,7 @@ const ROOMS={
  "friend-juniper":{indoor:true,colliders:[[30,282,180,88,"couch"],[252,288,140,66,"library desk"],[18,536,80,104,"bookshelf"],[245,382,120,82,"TV console"]],spots:{couch:[120,388],counter:[322,420]}},
  southpark:{indoor:false,colliders:[[83,274,280,190,"community kitchen"],[40,300,24,40,"tree-1"],[356,300,24,40,"tree-2"],[83,464,90,18,"flower-bed-1"],[273,464,90,18,"flower-bed-2"],[52,596,88,30,"bench-1"],[280,596,88,30,"bench-2"],[26,488,10,20,"lamp-1"],[384,488,10,20,"lamp-2"]],
    spots:{door:[210,494],grass:[210,600]}},
- comkitchen:{indoor:true,colliders:[[20,240,90,150,"fridge"],[140,288,150,72,"stove counter"],[70,470,280,64,"table"],[316,250,74,110,"shelf"]],
+ comkitchen:{indoor:true,colliders:[[20,240,90,150,"fridge"],[140,288,150,72,"stove counter"],[46,470,328,64,"table"],[316,250,74,110,"shelf"]],
    spots:{fridge:[132,420],oven:[215,420],table:[210,578]}},
  greenhouse:{indoor:true,colliders:[[16,250,96,110,"seed shelf"],[308,250,96,110,"potting bench"],[16,620,84,54,"compost bin"],[320,620,84,54,"watering cans"]],
    spots:{door:[210,680],plots:[210,505]}},
@@ -7050,7 +7084,7 @@ function seatSpots(room){
  if(room==="route1")return{"bench seat 1":[96,660],"bench seat 2":[324,660]};
  if(room==="bank")return{"bench seat":[210,640]};
  if(room==="comkitchen")return Object.fromEntries(
-  [[110,452],[210,452],[310,452],[110,578],[210,578],[310,578],[62,520],[358,520]]
+  [[110,452],[210,452],[310,452],[90,578],[170,578],[250,578],[330,578]]
   .map((pt,i)=>["chair seat "+(i+1),pt]));
  if(room==="kitchen")return{"table seat 1":[300,605],"table seat 2":[388,605]};
  if(friendSubOf(room)==="kitchen")return{"table seat 1":[138,600],"table seat 2":[282,600]};
@@ -17701,6 +17735,10 @@ function startEvent(ev){
    log(ev.icon+" "+ev.name+" keepsake: "+ev.reward.itemName+" · +🪙"+ev.reward.coins,ALL_IDS);
    toast(ev.icon+" "+ev.name+"! Keepsake: "+ev.reward.itemName);
    save();updateHUD();},20000);
+ // gathering meal: after celebrating, everyone eats together at
+ // the Community Kitchen long table (nick Dec 19)
+ setTimeout(()=>{if(eventActiveNow(ev))
+   startComMeal(true,{occasion:ev.name});},50000);
  // clear event sprites when the window closes
  const clearMs=Math.max(60000,(ev.window[1]-(etParts().hour+etParts().minute/60))*3600e3);
  setTimeout(()=>{chu.eventSprite=null;
@@ -17822,7 +17860,9 @@ function endBirthdayParty(){
    if(g.id!=="chu"){a.partyUntil=0;a.visitUntil=Math.min(a.visitUntil||0,now());}}
  if(eventGathered===bp.key)eventGathered=null;
  log("🎂 "+CHARNAME[bp.host]+"'s birthday party wound down — what a day! 🎈",bp.guests.map(g=>g.id));
- toast("🎂 Party's over — happy birthday, "+CHARNAME[bp.host]+"! 🎈");}
+ toast("🎂 Party's over — happy birthday, "+CHARNAME[bp.host]+"! 🎈");
+ if(!isBedtime())setTimeout(()=>startComMeal(true,
+  {occasion:CHARNAME[bp.host]+"'s birthday dinner",host:bp.host}),6000);}
 function partyTick(dt){
  const bp=birthdayParty;if(!bp)return;
  if(now()>=bp.endMs||isBedtime()){endBirthdayParty();return;}
