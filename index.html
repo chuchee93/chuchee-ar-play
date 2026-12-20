@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.62";
+const W=420,H=760,VERSION="1.37.63";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -268,6 +268,7 @@ const FORAGE=[
 {id:"wildberry",name:"Wild Berries",icon:"🫐",sell:18,seasons:["summer","fall"],kind:"forage"},
 {id:"apple",name:"Apple",icon:"🍎",sell:16,seasons:["fall"],kind:"forage"},
 {id:"honey",name:"Honey",icon:"🍯",sell:30,seasons:["spring"],kind:"forage"},
+{id:"mushroom",name:"Mountain Mushrooms",icon:"🍄",sell:22,seasons:["spring","summer","fall"],kind:"forage"},
 {id:"coffeebeans",name:"Coffee Beans",icon:"🫘",sell:6,seasons:["spring","summer","fall","winter"],kind:"forage"}];
 const plantById=id=>ALLPLANTS.find(p=>p.id===id)||FORAGE.find(p=>p.id===id)||fishMeta(id);
 /* FISH/fishById are declared later (fishing section); fridge migration
@@ -3888,7 +3889,17 @@ const FORAGE_NODES=[
  {id:"town-apple",kind:"apple",room:"town",x:140,y:322,max:3,spot:[140,366]},
  {id:"park-hive1",kind:"honey",room:"southpark",x:64,y:352,max:2,spot:[96,420]},
  {id:"park-hive2",kind:"honey",room:"southpark",x:356,y:352,max:2,spot:[324,420]},
- {id:"garden-hive",kind:"honey",room:"garden",x:370,y:320,max:2,spot:[360,374]}];
+ {id:"garden-hive",kind:"honey",room:"garden",x:370,y:320,max:2,spot:[360,374]},
+ /* Mountains south forest (nick Dec 20 "go crazy"): berry bushes +
+    mushroom patches, every bush spaced clear of the others and of
+    the flower bushes (70/350,520 + 52/368,640) — no overlap. */
+ {id:"mount-bush1",kind:"wildberry",room:"mountains",x:118,y:600,max:3,spot:[162,612]},
+ {id:"mount-bush2",kind:"wildberry",room:"mountains",x:302,y:600,max:3,spot:[258,612]},
+ {id:"mount-bush3",kind:"wildberry",room:"mountains",x:110,y:712,max:3,spot:[154,712]},
+ {id:"mount-bush4",kind:"wildberry",room:"mountains",x:310,y:712,max:3,spot:[266,712]},
+ {id:"mount-shroom1",kind:"mushroom",room:"mountains",x:182,y:600,max:3,spot:[182,640]},
+ {id:"mount-shroom2",kind:"mushroom",room:"mountains",x:238,y:600,max:3,spot:[238,640]},
+ {id:"mount-shroom3",kind:"mushroom",room:"mountains",x:210,y:716,max:3,spot:[210,752]}];
 /* Hive homes (nick Dec 17): a few fixed, easily accessible
    foreground trees only - South Park's two front trees and
    garden tree 1 - and they live there forever. Never background
@@ -7088,7 +7099,7 @@ let _loadedSprites=0;
    name, add/update its entry here with the new version so phones fetch the
    fresh art in place -- no re-adding the web app, no full re-download
    (unchanged sprites keep their cache). */
-const ASSET_BUST={"gba-pond-frozen":"1.36.26","gba-grass":"1.36.25","gba-grass-spring":"1.37.16","gba-grass-summer":"1.37.16","gba-grass-fall":"1.37.16","gba-grass-winter":"1.37.16","gba-grass-snow":"1.37.10","gba-dirt":"1.36.25","gba-beehive":"1.36.24","gba-beehive-stopped":"1.36.24","gba-tree-spring":"1.37.12","gba-tree-summer":"1.37.12","gba-tree-fall":"1.37.12","gba-tree-winter":"1.37.12","gba-tree-snow":"1.37.12","gba-tree-big":"1.37.12","gba-tree":"1.37.12","gba-appletree-spring":"1.37.12","gba-appletree-summer":"1.37.12","gba-appletree-fall":"1.37.12","gba-appletree-winter":"1.37.12","gba-appletree-snow":"1.37.12","gh-tree-pine-spring":"1.36.24","gh-tree-pine-winter":"1.36.24","gba-berrybush-spring":"1.37.11","gba-berrybush-summer":"1.37.11","gba-berrybush-fall":"1.37.11","gba-berrybush-winter":"1.37.11","gba-flowerbush-spring":"1.37.11","gba-flowerbush-fall":"1.37.11","gba-flowerbush-winter":"1.37.11","gba-berrybush-snow":"1.37.11","gba-flowerbush-snow":"1.37.11","gba-flowerbush-summer":"1.37.11","gba-bench":"1.36.22","int-living-sofa":"1.36.09","int-living-armchair":"1.36.09","int-library-nook-armchair":"1.37.50","int-library-nook-armchair-r":"1.37.50","int-library-nook-armchair-b":"1.37.50","int-library-nook-armchair-l":"1.37.50","int-library-nook-bookshelf":"1.37.50","int-library-counter":"1.37.51","int-greenhouse-seed-shelf":"1.37.53","int-greenhouse-potting-bench":"1.37.52","int-kitchen-long-table":"1.37.57","int-kitchen-long-table-near-chairs":"1.37.57","gba-forge-building":"1.37.62","gba-house-purple":"1.36.09","gba-bandstand":"1.36.72","int-living-sofa-r":"1.35.74","int-living-sofa-b":"1.35.74","int-living-sofa-l":"1.35.74","int-living-fireplace":"1.35.74","int-living-fireplace-r":"1.35.74","int-living-fireplace-b":"1.35.74","int-living-fireplace-l":"1.35.74","int-living-bookshelf":"1.35.74","int-living-bookshelf-r":"1.35.74","int-living-bookshelf-b":"1.35.74","int-living-bookshelf-l":"1.35.74","int-living-armchair-r":"1.35.74","int-living-armchair-b":"1.35.74","int-living-armchair-l":"1.35.74","int-bath-bathtub":"1.35.74","int-bath-bathtub-r":"1.35.74","int-bath-bathtub-b":"1.35.74","int-bath-bathtub-l":"1.35.74","int-living-coffee-table":"1.35.74","int-living-coffee-table-r":"1.35.74","int-living-coffee-table-b":"1.35.74","int-living-coffee-table-l":"1.35.74","int-kitchen-pantry-hutch":"1.35.74","int-kitchen-pantry-hutch-r":"1.35.74","int-kitchen-pantry-hutch-b":"1.35.74","int-kitchen-pantry-hutch-l":"1.35.74","int-kitchen-chair-front":"1.35.74","int-kitchen-chair-front-r":"1.35.74","int-kitchen-chair-front-b":"1.35.74","int-kitchen-chair-front-l":"1.35.74","int-kitchen-chair-side":"1.35.74","int-kitchen-chair-side-r":"1.35.74","int-kitchen-chair-side-b":"1.35.74","int-kitchen-chair-side-l":"1.35.74","int-bedroom-bed":"1.35.74","int-bedroom-bed-r":"1.35.74","int-bedroom-bed-b":"1.35.74","int-bedroom-bed-l":"1.35.74","int-bedroom-vanity":"1.35.74","int-bedroom-vanity-r":"1.35.74","int-bedroom-vanity-b":"1.35.74","int-bedroom-vanity-l":"1.35.74","int-bedroom-wardrobe":"1.35.74","int-bedroom-wardrobe-r":"1.35.74","int-bedroom-wardrobe-b":"1.35.74","int-bedroom-wardrobe-l":"1.35.74","int-bedroom-bookshelf":"1.35.74","int-bedroom-bookshelf-r":"1.35.74","int-bedroom-bookshelf-b":"1.35.74","int-bedroom-bookshelf-l":"1.35.74","int-living-side-table-teapot":"1.35.74","int-living-side-table-teapot-r":"1.35.74","int-living-side-table-teapot-b":"1.35.74","int-living-side-table-teapot-l":"1.35.74","int-kitchen-sideboard":"1.35.74","int-kitchen-sideboard-r":"1.35.74","int-kitchen-sideboard-b":"1.35.74","int-kitchen-sideboard-l":"1.35.74","int-living-toy-crate":"1.35.74","int-living-toy-crate-r":"1.35.74","int-living-toy-crate-b":"1.35.74","int-living-toy-crate-l":"1.35.74","int-bath-vanity-sink":"1.35.74","int-bath-vanity-sink-r":"1.35.74","int-bath-vanity-sink-b":"1.35.74","int-bath-vanity-sink-l":"1.35.74","int-kitchen-dining-table":"1.35.74","int-kitchen-dining-table-r":"1.35.74","int-kitchen-dining-table-b":"1.35.74","int-kitchen-dining-table-l":"1.35.74","dir-nw":"1.35.14","gh-depot-truck-stop":"1.36.61","truck-north":"1.36.61","truck-south":"1.36.61","truck-west":"1.36.61","truck-east":"1.36.61"}; // restored Dec 18: v1.36.35 deleted this declaration, ReferenceError killed startup ("Taking too long")
+const ASSET_BUST={"gba-pond-frozen":"1.36.26","gba-grass":"1.36.25","gba-grass-spring":"1.37.16","gba-grass-summer":"1.37.16","gba-grass-fall":"1.37.16","gba-grass-winter":"1.37.16","gba-grass-snow":"1.37.10","gba-dirt":"1.36.25","gba-beehive":"1.36.24","gba-beehive-stopped":"1.36.24","gba-tree-spring":"1.37.12","gba-tree-summer":"1.37.12","gba-tree-fall":"1.37.12","gba-tree-winter":"1.37.12","gba-tree-snow":"1.37.12","gba-tree-big":"1.37.12","gba-tree":"1.37.12","gba-appletree-spring":"1.37.12","gba-appletree-summer":"1.37.12","gba-appletree-fall":"1.37.12","gba-appletree-winter":"1.37.12","gba-appletree-snow":"1.37.12","gh-tree-pine-spring":"1.36.24","gh-tree-pine-winter":"1.36.24","gba-berrybush-spring":"1.37.11","gba-berrybush-summer":"1.37.11","gba-berrybush-fall":"1.37.11","gba-berrybush-winter":"1.37.11","gba-flowerbush-spring":"1.37.11","gba-flowerbush-fall":"1.37.11","gba-flowerbush-winter":"1.37.11","gba-berrybush-snow":"1.37.11","gba-flowerbush-snow":"1.37.11","gba-flowerbush-summer":"1.37.11","gba-bench":"1.36.22","int-living-sofa":"1.36.09","int-living-armchair":"1.36.09","int-library-nook-armchair":"1.37.50","int-library-nook-armchair-r":"1.37.50","int-library-nook-armchair-b":"1.37.50","int-library-nook-armchair-l":"1.37.50","int-library-nook-bookshelf":"1.37.50","int-library-counter":"1.37.51","int-greenhouse-seed-shelf":"1.37.53","int-greenhouse-potting-bench":"1.37.52","int-kitchen-long-table":"1.37.57","int-kitchen-long-table-near-chairs":"1.37.57","gba-forge-building":"1.37.62","gba-mountain-canyon":"1.37.63","gba-house-purple":"1.36.09","gba-bandstand":"1.36.72","int-living-sofa-r":"1.35.74","int-living-sofa-b":"1.35.74","int-living-sofa-l":"1.35.74","int-living-fireplace":"1.35.74","int-living-fireplace-r":"1.35.74","int-living-fireplace-b":"1.35.74","int-living-fireplace-l":"1.35.74","int-living-bookshelf":"1.35.74","int-living-bookshelf-r":"1.35.74","int-living-bookshelf-b":"1.35.74","int-living-bookshelf-l":"1.35.74","int-living-armchair-r":"1.35.74","int-living-armchair-b":"1.35.74","int-living-armchair-l":"1.35.74","int-bath-bathtub":"1.35.74","int-bath-bathtub-r":"1.35.74","int-bath-bathtub-b":"1.35.74","int-bath-bathtub-l":"1.35.74","int-living-coffee-table":"1.35.74","int-living-coffee-table-r":"1.35.74","int-living-coffee-table-b":"1.35.74","int-living-coffee-table-l":"1.35.74","int-kitchen-pantry-hutch":"1.35.74","int-kitchen-pantry-hutch-r":"1.35.74","int-kitchen-pantry-hutch-b":"1.35.74","int-kitchen-pantry-hutch-l":"1.35.74","int-kitchen-chair-front":"1.35.74","int-kitchen-chair-front-r":"1.35.74","int-kitchen-chair-front-b":"1.35.74","int-kitchen-chair-front-l":"1.35.74","int-kitchen-chair-side":"1.35.74","int-kitchen-chair-side-r":"1.35.74","int-kitchen-chair-side-b":"1.35.74","int-kitchen-chair-side-l":"1.35.74","int-bedroom-bed":"1.35.74","int-bedroom-bed-r":"1.35.74","int-bedroom-bed-b":"1.35.74","int-bedroom-bed-l":"1.35.74","int-bedroom-vanity":"1.35.74","int-bedroom-vanity-r":"1.35.74","int-bedroom-vanity-b":"1.35.74","int-bedroom-vanity-l":"1.35.74","int-bedroom-wardrobe":"1.35.74","int-bedroom-wardrobe-r":"1.35.74","int-bedroom-wardrobe-b":"1.35.74","int-bedroom-wardrobe-l":"1.35.74","int-bedroom-bookshelf":"1.35.74","int-bedroom-bookshelf-r":"1.35.74","int-bedroom-bookshelf-b":"1.35.74","int-bedroom-bookshelf-l":"1.35.74","int-living-side-table-teapot":"1.35.74","int-living-side-table-teapot-r":"1.35.74","int-living-side-table-teapot-b":"1.35.74","int-living-side-table-teapot-l":"1.35.74","int-kitchen-sideboard":"1.35.74","int-kitchen-sideboard-r":"1.35.74","int-kitchen-sideboard-b":"1.35.74","int-kitchen-sideboard-l":"1.35.74","int-living-toy-crate":"1.35.74","int-living-toy-crate-r":"1.35.74","int-living-toy-crate-b":"1.35.74","int-living-toy-crate-l":"1.35.74","int-bath-vanity-sink":"1.35.74","int-bath-vanity-sink-r":"1.35.74","int-bath-vanity-sink-b":"1.35.74","int-bath-vanity-sink-l":"1.35.74","int-kitchen-dining-table":"1.35.74","int-kitchen-dining-table-r":"1.35.74","int-kitchen-dining-table-b":"1.35.74","int-kitchen-dining-table-l":"1.35.74","dir-nw":"1.35.14","gh-depot-truck-stop":"1.36.61","truck-north":"1.36.61","truck-south":"1.36.61","truck-west":"1.36.61","truck-east":"1.36.61"}; // restored Dec 18: v1.36.35 deleted this declaration, ReferenceError killed startup ("Taking too long")
 for(const _id of["chu","mochi","clover","pip","bramble","penny","juniper"])for(const _d of["front","back","left","right","se","sw","ne","nw"])for(const _s of["","-w1","-w2"])ASSET_BUST["gba-"+_id+"-"+_d+_s]="1.36.36"; // high-res directional standard (nick Dec 17)
 const assetURL=name=>"assets/"+name+".png"+(/^gba-(chu|mochi|clover|pip|bramble|penny|juniper)-sleep(-2)?$/.test(name)?"?v=1.37.49":/^gba-cuddle-/.test(name)?"?v=1.37.43":/^gba-(chu|mochi|clover|pip|bramble|penny|juniper)-/.test(name)?"?v=1.37.45":/-(bench-sit|chair-sit|couch-sit|seated-read|seated-eat|cozy|cuddle|tv-seated)(-2)?$/.test(name)?"?v=1.37.30":/-fish-(front|back)$/.test(name)||/^gba-juniper-back(-w1)?$/.test(name)?"?v=1.37.27":/^(gba-(tree|appletree|berrybush|flowerbush|bush|grass)|int-garden-(fence-bush|tree)|gh-tree-pine)/.test(name)?"?v=1.37.13":/-swim/.test(name)?"?v=1.36.85":/^gba-campfire-/.test(name)?"?v=1.37.24":/-sleep(-2)?$/.test(name)?"?v=1.36.78":/^greenhaven\//.test(name)?"?v=1.36.61":/^gba-chu-(front|back|left|right|se|sw|ne|nw)(-w[12])?$/.test(name)?"?v=1.36.36":/^gba-chu-/.test(name)?"?v=1.36.41":/^gba-(mochi|clover|pip|bramble|penny|juniper)-/.test(name)?"?v=1.36.45":ASSET_BUST[name]?"?v="+ASSET_BUST[name]:""); // other villagers deep-saturated to their action standard incl. front/directional (nick Dec 18, Juniper screenshots); Chu skipped, keeps her busts
 /* Gold coin (nick Dec 17): the coin emoji renders silver on iOS — every
@@ -7135,7 +7146,7 @@ function loadImg(name,crit){return new Promise(res=>{const i=new Image();let don
  try{i.decoding="async";i.fetchPriority=crit?"high":"low";}catch(e){}
  i.src=assetURL(name);});}
 const EVENT_SPRITES=["flower","easter","firefly","picnic","berry","honey","harvest","halloween","feast","newyear","birthday","market"];
-const SPRITES=["gba-forge-building","gba-mountain-cave","int-forge-hearth","int-forge-anvil","gba-silver-deposit","gba-silver-deposit-empty","gba-campfire-0","gba-campfire-1","gba-campfire-2","gba-campfire-3","gba-bandstand", // legacy dir/face/walk/npc/chu sprite sets removed from preload Dec 18: only the one-size high-res gba set loads, no old sprite can appear
+const SPRITES=["gba-forge-building","gba-mountain-canyon","gba-mountain-cave","int-forge-hearth","int-forge-anvil","gba-silver-deposit","gba-silver-deposit-empty","gba-campfire-0","gba-campfire-1","gba-campfire-2","gba-campfire-3","gba-bandstand", // legacy dir/face/walk/npc/chu sprite sets removed from preload Dec 18: only the one-size high-res gba set loads, no old sprite can appear
  ...ALLPLANTS.flatMap(pl=>[0,1,2,3].map(st=>"crop-"+pl.id+"-"+st)),
  ...ALL_IDS.flatMap(id=>Array.from({length:8},(_,i)=>"gba-"+id+"-cake-"+i)), // high-res cake set (nick Dec 17)
  ...ALL_IDS.flatMap(id=>Array.from({length:6},(_,i)=>"gba-"+id+"-snow-"+i)), // high-res snow set
@@ -7301,8 +7312,11 @@ const ROOMS={
   spots:{anvil:[210,552],door:[210,680]}},
  /* Mountains (nick Dec 20): west end of the path, big rock face
     with the cave mouth centre-north, set back off the path. */
- mountains:{indoor:false,colliders:[[60,200,300,170,"mountain face"],
-   [40,560,24,40,"tree-1"],[356,560,24,40,"tree-2"]],
+ mountains:{indoor:false,colliders:[[0,120,420,266,"canyon walls"],
+   [40,560,24,40,"tree-1"],[356,560,24,40,"tree-2"],
+   [24,526,24,40,"pine-1"],[372,526,24,40,"pine-2"],
+   [96,686,24,40,"pine-3"],[300,686,24,40,"pine-4"],
+],
   spots:{street:[210,492],grass:[110,620],cave:[210,408]}},
  /* Silver Cave: dark rock interior, four silver deposits with
     real stock; warm + sheltered (indoor for temperature). */
@@ -8892,7 +8906,7 @@ function doorDefaultRect(room,next){
  if(room==="southpark"&&next==="comkitchen")return[187,362,46,78];
  if(room==="route1"&&next==="greenhouse")return[187,300,46,86]; // baked door, centered on path
  if(room==="forgeclearing"&&next==="forge")return[187,320,46,78]; // baked forge door, south face on the path
- if(room==="mountains"&&next==="silvercave")return[182,330,56,84]; // cave mouth itself is the door
+ if(room==="mountains"&&next==="silvercave")return[176,266,68,142]; // cave mouth itself is the door (canyon walls)
  if(room==="route1"&&next==="town")return[4,418,56,40]; // west back to Town
  if(room==="route2"&&next==="libraryrow")return[160,276,100,32]; // north end of dirt road
  if(room==="greenhaven"&&next==="route2")return[160,296,100,32]; // north back via Route 2
@@ -12043,9 +12057,13 @@ function berryBush(x,y,node){const sea=season();
  const cols=sea==="winter"?["#6d5d4a","#7d6d55","#5d5040"]:
    sea==="fall"?["#b86a35","#cf8438","#9c5527"]:sea==="spring"?["#1f8f3e","#2fae4a","#177a30"]:["#4a8f4e","#5da35a","#3d7a40"];
  const bushBase=bushSeasonAsset("gba-berrybush");
- const bushImg=IMG[node?bushAsset(node.room,berryBushLabel(node),bushBase):bushBase]
-   ||IMG[bushBase]||IMG["gba-flowerbush"];
- if(bushImg&&bushImg.complete&&bushImg.naturalWidth){ctx.drawImage(bushImg,x-34,y-38,68,56);}
+ const bushName=node?bushAsset(node.room,berryBushLabel(node),bushBase):bushBase;
+ const bushImg=IMG[bushName]||IMG[bushBase]||IMG["gba-flowerbush"];
+ if(bushImg&&bushImg.complete&&bushImg.naturalWidth){
+   /* wind sway like every other bush/tree (nick Dec 20): whole-bush
+      whip at real wind 10+ mph, still below that */
+   if(!gbaAsset(IMG[bushName]?bushName:bushBase,x,y+18,68,0.5))
+     ctx.drawImage(bushImg,x-34,y-38,68,56);}
  else for(const[dx,dy,r,c]of[[-16,2,19,0],[16,2,19,1],[0,-12,23,2],[-8,-4,17,1],[10,-6,16,0]]){
    ctx.fillStyle=cols[c];ctx.beginPath();ctx.arc(x+dx,y+dy,r,0,7);ctx.fill();}
  if(ripe){ // pickable berries sparkle gently
@@ -12631,6 +12649,7 @@ function gbaGround(paths=[],treelineGap=null){const sea=season();
  const cov=snowCoverAmt();if(cov>0&&!snowOnGround()){ctx.fillStyle=`rgba(238,246,253,${0.25+0.55*cov})`;ctx.fillRect(0,150,W,H-150);}
  for(const[x,y,w,h]of paths)if(!gbaPattern("gba-dirt",x,y,w,h,1.05)){ctx.fillStyle="#e8c88a";ctx.fillRect(x,y,w,h);}
  for(let x=-16;x<W+30;x+=46){ // background trees: seasonal, never hive homes
+  if(viewRoom==="mountains")break; // canyon walls: ALL trees behind the mountain removed (nick Dec 20)
   if(treelineGap&&x>treelineGap[0]&&x<treelineGap[1])continue; // clean gap where a road passes (nick Dec 19)
   gbaTree(x,198,0.92);}
  /* Greenhaven side trees deleted (nick Dec 19): every one overlapped
@@ -13010,8 +13029,27 @@ function pieceBox(room,label,icons){
   icons.forEach((ic,i)=>ctx.fillText(ic,
    r[0]+r[2]*(icons.length===1?0.5:0.28+0.44*i),r[1]+2));
   ctx.restore();});}
+/* Seasonal grass wind sway for the new areas (nick Dec 20): the
+   ground tile is already the seasonal detailed grass via gbaGround;
+   these blade tufts lean with the real wind (gbaSwayPx is 0 below
+   10 mph, grows with mph) in seasonal colours, never on the path. */
+function drawGrassSway(room){
+ const sea=season(),snow=snowOnGround();
+ const col=snow?"#cfe0ea":sea==="spring"?"#2f9e44":sea==="summer"?"#4a8f4e":
+   sea==="fall"?"#8a7a35":"#7f7642";
+ ctx.strokeStyle=col;ctx.lineWidth=2;ctx.lineCap="round";
+ for(let i=0;i<90;i++){const gx=10+srand(i*7+31)*400,
+   gy=room==="mountains"?502+srand(i*11+7)*248:232+srand(i*11+7)*516;
+  if(gy>380&&gy<496)continue; // never on the east-west path
+  if(room==="forgeclearing"&&gy<386&&gx>96&&gx<324)continue; // forge plot
+  if(room==="mountains"&&gy<496)continue; // canyon face, south grass only
+  const lean=gbaSwayPx(gx+i,0.55),h=9+srand(i*13)*7;
+  ctx.beginPath();
+  for(const dx of[-4,0,4]){ctx.moveTo(gx+dx,gy);
+   ctx.quadraticCurveTo(gx+dx+lean*0.4,gy-h*0.6,gx+dx*1.6+lean,gy-h);}
+  ctx.stroke();}}
 function drawForgeClearing(){
- drawSky("forgeclearing");gbaGround([[0,386,W,104],[178,340,64,150]]);
+ drawSky("forgeclearing");gbaGround([[0,386,W,104],[178,340,64,150]]);drawGrassSway("forgeclearing");
  depthObj(404,()=>{gbaAsset("gba-forge-building",210,404,312);}); // option A cozy stone (nick Dec 20): cobble apron, fence, quench barrels, lantern barrel
  depthObj(612,()=>gbaTree(64,612,1.05,"#2e7d46"));
  depthObj(612,()=>gbaTree(356,612,1.05,"#2e7d46"));
@@ -13028,10 +13066,50 @@ function drawForgeClearing(){
    ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.arc(x-r*0.55,y+r*0.25,r*0.7,0,7);ctx.arc(x+r*0.55,y+r*0.2,r*0.75,0,7);ctx.fill();}});
 }
 function drawMountains(){
- drawSky("mountains");gbaGround([[0,386,W,104],[178,356,64,134]]);
- depthObj(402,()=>{gbaAsset("gba-mountain-cave",210,402,352);});
- depthObj(620,()=>gbaTree(52,620,1.0,"#2e7d46"));
- depthObj(620,()=>gbaTree(368,620,1.0,"#2e7d46"));
+ drawSky("mountains");gbaGround([[0,386,W,104],[178,356,64,134]]);drawGrassSway("mountains");
+ /* Canyon Walls (nick Dec 20, option C): cliff walls curve in from
+    both edges to the cave mouth, NO trees behind the mountain
+    (treeline removed in gbaGround), and the pines on the mountain
+    are the game's own detailed seasonal pine asset, placed on the
+    ledges and at the cliff foot — none baked into the rock art. */
+ depthObj(402,()=>{gbaAsset("gba-mountain-canyon",210,402,440);});
+ const pine=season()==="winter"?"gh-tree-pine-winter":season()==="spring"?"gh-tree-pine-spring":"gh-tree-pine";
+ /* ledge pines depth over the canyon face (403), foot pines at base */
+ for(const[px,pb,pw]of[[54,176,46],[366,176,46],[72,284,54],[348,284,54]])
+  depthObj(403,()=>gbaAsset(pine,px,pb,pw,0.7));
+ for(const[px,pb,pw]of[[62,406,68],[358,406,68],[122,406,44],[298,406,44]])
+  depthObj(pb,()=>gbaAsset(pine,px,pb,pw,0.7));
+ /* South forest (nick Dec 20 "go crazy"): dense detailed pines +
+    seasonal trees, berry bushes and mushroom patches to forage.
+    Every bush spaced clear of every other bush — no overlap with
+    the flower bushes gbaGround already plants here. */
+ for(const[px,pb,pw]of[[36,566,62],[384,566,62],[108,726,72],[312,726,72]])
+  depthObj(pb,()=>{ctx.fillStyle="#0000002e";ctx.beginPath();
+   ctx.ellipse(px,pb+4,pw*0.42,7,0,0,7);ctx.fill();
+   gbaAsset(pine,px,pb+6,pw,0.7);});
+ depthObj(620,()=>gbaTree(52,620,1.0));
+ depthObj(620,()=>gbaTree(368,620,1.0));
+ for(const nd of FORAGE_NODES.filter(n=>n.room==="mountains"&&n.kind==="wildberry")){
+  const label=berryBushLabel(nd);if(furnGone("mountains",label))continue;
+  const[ox,oy]=furnOff("mountains",label);
+  depthObj(nd.y+16+oy,()=>berryBush(nd.x+ox,nd.y+oy,nd));}
+ for(const nd of FORAGE_NODES.filter(n=>n.room==="mountains"&&n.kind==="mushroom"))
+  depthObj(nd.y+14,()=>{const ripe=forageRipe(nd),n=forageState(nd).n;
+   ctx.fillStyle="#00000022";ctx.beginPath();
+   ctx.ellipse(nd.x,nd.y+12,26,7,0,0,7);ctx.fill();
+   const msw=gbaSwayPx(nd.x,0.35);
+   /* pixel mushrooms, not emoji (emoji font may not render) */
+   for(const[mx,my,ms]of[[-15,10,1],[13,12,0.9],[0,-3,0.75]]){
+    const cx=nd.x+mx+msw,cy=nd.y+my;
+    ctx.fillStyle="#f2e3c2";ctx.fillRect(cx-3*ms,cy-8*ms,6*ms,9*ms);
+    ctx.fillStyle="#c93b3b";ctx.beginPath();
+    ctx.arc(cx,cy-7*ms,11*ms,Math.PI,0);ctx.closePath();ctx.fill();
+    ctx.fillStyle="#fff3d6";
+    for(const[dx,dy]of[[-5,-12],[3,-15],[6,-9]])
+     {ctx.beginPath();ctx.arc(cx+dx*ms,cy+dy*ms,1.8*ms,0,7);ctx.fill();}}
+   if(ripe){ctx.globalAlpha=.55+.45*Math.sin(performance.now()/333+nd.x);
+    ctx.font="13px serif";ctx.textAlign="center";ctx.fillText("✨",nd.x,nd.y-26);ctx.globalAlpha=1;}
+   ctx.textAlign="left";});
  lampPost(140,520);lampPost(280,520);
 }
 function drawForge(){
@@ -19336,6 +19414,7 @@ function selfCare(){
    const node=pick(ripeNodes());
    if(node){const ing=plantById(node.kind);
      say(node.kind==="honey"?"The beehive looks full… honey time! 🍯🐝"
+       :node.kind==="mushroom"?"Mountain mushrooms! 🍄"
        :"The berry bushes are ripe! 🫐",3.4);
      busy(6);
      chuGo(node.room,forageSpot(node),()=>{
@@ -20748,7 +20827,7 @@ function npcLife(dt){
        const ing=plantById(node.kind);
        st.visitUntil=now()+90000;
        if(st.room===chu.room)npcSay(npc.id,
-         node.kind==="honey"?"Hive's full — collecting honey! 🍯":"Berry picking time! 🫐",3.2);
+         node.kind==="honey"?"Hive's full — collecting honey! 🍯":node.kind==="mushroom"?"Mushroom hunting! 🍄":"Berry picking time! 🫐",3.2);
        npcGo(npc,node.room,forageSpot(node),()=>{
          npcAnim(st,"flavor",2.6);
          setTimeout(()=>{const got=pickForage(node);
@@ -21626,7 +21705,7 @@ const TAPZONES={
  northwood:[{r:[0,230,420,500],info:true,fn:()=>toast("🌲 Northwood — dense woods, wood stock "+WOOD_NODES.reduce((t,n)=>t+woodNodeState(n).n,0)+" 🪵 villagers chop here; west path leads to the Forge Clearing 🔥")}],
  forgeclearing:[{r:[60,140,300,258],info:true,fn:()=>browseRoom("forge")}],
  forge:[{r:()=>furnRect("forge","forge hearth")||[60,120,300,250],info:true,fn:()=>toast(S.silverJob&&S.silverJob.stage==="paused"?"🌙 Forge banked for the night — "+MEM_NAMES[S.silverJob.who]+" finishes the "+craftById(S.silverJob.item).name+" tomorrow ("+Math.ceil((S.silverJob.remainingMs||0)/60000)+" min left)":S.silverJob&&S.silverJob.stage==="forging"?"🔥 "+MEM_NAMES[S.silverJob.who]+" is forging a "+craftById(S.silverJob.item).name+" — locked in until it's done":"🔥 The Forge — silver rings 💍 bracelets ⛓️ pendants 📿 forged here, 1–2 hours each")}],
- mountains:[{r:[34,110,352,292],info:true,fn:()=>browseRoom("silvercave")}],
+ mountains:[{r:[0,82,420,320],info:true,fn:()=>browseRoom("silvercave")}],
  silvercave:[{r:[0,230,420,500],info:true,fn:()=>toast("🪨 Silver Cave — silver deposits "+silverStockTotal()+" ore in the rock, regrows slowly; villagers mine here ⛏️")}],
  greenhouse:[{r:[16,250,96,110],info:true,fn:()=>toast("🌱 Seed bank — "+(Object.values(cgState().seedBank).reduce((t,n)=>t+n,0)||0)+" saved seeds for replanting")},
        {r:[308,250,96,110],info:true,fn:()=>toast("🪴 Potting bench — shared plots grow year-round, any season")},
