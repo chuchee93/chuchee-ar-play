@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.37.74";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.37.75";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.74";
+const W=420,H=760,VERSION="1.37.75";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -7410,7 +7410,7 @@ let _loadedSprites=0;
    (unchanged sprites keep their cache). */
 const ASSET_BUST={"gba-pond-frozen":"1.36.26","gba-grass":"1.36.25","gba-grass-spring":"1.37.16","gba-grass-summer":"1.37.16","gba-grass-fall":"1.37.16","gba-grass-winter":"1.37.16","gba-grass-snow":"1.37.10","gba-dirt":"1.36.25","gba-beehive":"1.36.24","gba-beehive-stopped":"1.36.24","gba-tree-spring":"1.37.12","gba-tree-summer":"1.37.12","gba-tree-fall":"1.37.12","gba-tree-winter":"1.37.12","gba-tree-snow":"1.37.12","gba-tree-big":"1.37.12","gba-tree":"1.37.12","gba-appletree-spring":"1.37.12","gba-appletree-summer":"1.37.12","gba-appletree-fall":"1.37.12","gba-appletree-winter":"1.37.12","gba-appletree-snow":"1.37.12","gh-tree-pine-spring":"1.36.24","gh-tree-pine-winter":"1.36.24","gba-berrybush-spring":"1.37.11","gba-berrybush-summer":"1.37.11","gba-berrybush-fall":"1.37.11","gba-berrybush-winter":"1.37.11","gba-flowerbush-spring":"1.37.11","gba-flowerbush-fall":"1.37.11","gba-flowerbush-winter":"1.37.11","gba-berrybush-snow":"1.37.11","gba-flowerbush-snow":"1.37.11","gba-flowerbush-summer":"1.37.11","gba-bench":"1.36.22","int-living-sofa":"1.36.09","int-living-armchair":"1.36.09","int-library-nook-armchair":"1.37.50","int-library-nook-armchair-r":"1.37.50","int-library-nook-armchair-b":"1.37.50","int-library-nook-armchair-l":"1.37.50","int-library-nook-bookshelf":"1.37.50","int-library-counter":"1.37.51","int-bank-counter":"1.37.70","int-bank-desk":"1.37.70","int-bank-vault":"1.37.70","int-gh-counter-inn":"1.37.72","int-gh-counter-shop":"1.37.72","int-gh-counter-market":"1.37.72","int-gh-shelf-inn-a":"1.37.72","int-gh-shelf-inn-b":"1.37.72","int-gh-shelf-shop-a":"1.37.72","int-gh-shelf-shop-b":"1.37.72","int-gh-crates-market-a":"1.37.72","int-gh-crates-market-b":"1.37.72","int-gh-crates-shop":"1.37.72","int-gh-crates-depot":"1.37.72","int-gh-bed-pink":"1.37.72","int-gh-bed-blue":"1.37.72","int-gh-bed-green":"1.37.72","int-gh-bed-orange":"1.37.72","int-gh-bed-steel":"1.37.72","int-gh-bed-rust":"1.37.72","int-gh-table-inn":"1.37.72","int-gh-table-shop":"1.37.72","int-gh-table-market":"1.37.72","int-gh-table-depot":"1.37.72","int-gh-workbench":"1.37.72","int-gh-toolboard":"1.37.72","int-gh-tires":"1.37.72","int-greenhouse-seed-shelf":"1.37.53","int-greenhouse-potting-bench":"1.37.52","int-kitchen-long-table":"1.37.57","int-kitchen-long-table-near-chairs":"1.37.57","gba-forge-building":"1.37.65","int-forge-anvil":"1.37.65","gba-mountain-canyon":"1.37.63","gba-coal-deposit":"1.37.64","gba-house-purple":"1.36.09","gba-bandstand":"1.36.72","int-living-sofa-r":"1.35.74","int-living-sofa-b":"1.35.74","int-living-sofa-l":"1.35.74","int-living-fireplace":"1.35.74","int-living-fireplace-r":"1.35.74","int-living-fireplace-b":"1.35.74","int-living-fireplace-l":"1.35.74","int-living-bookshelf":"1.35.74","int-living-bookshelf-r":"1.35.74","int-living-bookshelf-b":"1.35.74","int-living-bookshelf-l":"1.35.74","int-living-armchair-r":"1.35.74","int-living-armchair-b":"1.35.74","int-living-armchair-l":"1.35.74","int-bath-bathtub":"1.35.74","int-bath-bathtub-r":"1.35.74","int-bath-bathtub-b":"1.35.74","int-bath-bathtub-l":"1.35.74","int-living-coffee-table":"1.35.74","int-living-coffee-table-r":"1.35.74","int-living-coffee-table-b":"1.35.74","int-living-coffee-table-l":"1.35.74","int-kitchen-pantry-hutch":"1.35.74","int-kitchen-pantry-hutch-r":"1.35.74","int-kitchen-pantry-hutch-b":"1.35.74","int-kitchen-pantry-hutch-l":"1.35.74","int-kitchen-chair-front":"1.35.74","int-kitchen-chair-front-r":"1.35.74","int-kitchen-chair-front-b":"1.35.74","int-kitchen-chair-front-l":"1.35.74","int-kitchen-chair-side":"1.35.74","int-kitchen-chair-side-r":"1.35.74","int-kitchen-chair-side-b":"1.35.74","int-kitchen-chair-side-l":"1.35.74","int-bedroom-bed":"1.35.74","int-bedroom-bed-r":"1.35.74","int-bedroom-bed-b":"1.35.74","int-bedroom-bed-l":"1.35.74","int-bedroom-vanity":"1.35.74","int-bedroom-vanity-r":"1.35.74","int-bedroom-vanity-b":"1.35.74","int-bedroom-vanity-l":"1.35.74","int-bedroom-wardrobe":"1.35.74","int-bedroom-wardrobe-r":"1.35.74","int-bedroom-wardrobe-b":"1.35.74","int-bedroom-wardrobe-l":"1.35.74","int-bedroom-bookshelf":"1.35.74","int-bedroom-bookshelf-r":"1.35.74","int-bedroom-bookshelf-b":"1.35.74","int-bedroom-bookshelf-l":"1.35.74","int-living-side-table-teapot":"1.35.74","int-living-side-table-teapot-r":"1.35.74","int-living-side-table-teapot-b":"1.35.74","int-living-side-table-teapot-l":"1.35.74","int-kitchen-sideboard":"1.35.74","int-kitchen-sideboard-r":"1.35.74","int-kitchen-sideboard-b":"1.35.74","int-kitchen-sideboard-l":"1.35.74","int-living-toy-crate":"1.35.74","int-living-toy-crate-r":"1.35.74","int-living-toy-crate-b":"1.35.74","int-living-toy-crate-l":"1.35.74","int-bath-vanity-sink":"1.35.74","int-bath-vanity-sink-r":"1.35.74","int-bath-vanity-sink-b":"1.35.74","int-bath-vanity-sink-l":"1.35.74","int-kitchen-dining-table":"1.35.74","int-kitchen-dining-table-r":"1.35.74","int-kitchen-dining-table-b":"1.35.74","int-kitchen-dining-table-l":"1.35.74","dir-nw":"1.35.14","gh-depot-truck-stop":"1.36.61","truck-north":"1.36.61","truck-south":"1.36.61","truck-west":"1.36.61","truck-east":"1.36.61"}; // restored Dec 18: v1.36.35 deleted this declaration, ReferenceError killed startup ("Taking too long")
 for(const _id of["chu","mochi","clover","pip","bramble","penny","juniper"])for(const _d of["front","back","left","right","se","sw","ne","nw"])for(const _s of["","-w1","-w2"])ASSET_BUST["gba-"+_id+"-"+_d+_s]="1.36.36"; // high-res directional standard (nick Dec 17)
-const assetURL=name=>"assets/"+name+".png"+(/-torch-(pull|light|away|front|back|left|right)$/.test(name)?"?v=1.37.68":/^gba-(chu|mochi|clover|pip|bramble|penny|juniper)-sleep(-2)?$/.test(name)?"?v=1.37.49":/^gba-cuddle-/.test(name)?"?v=1.37.43":/^gba-(chu|mochi|clover|pip|bramble|penny|juniper)-/.test(name)?"?v=1.37.45":/-(bench-sit|chair-sit|couch-sit|seated-read|seated-eat|cozy|cuddle|tv-seated)(-2)?$/.test(name)?"?v=1.37.30":/-fish-(front|back)$/.test(name)||/^gba-juniper-back(-w1)?$/.test(name)?"?v=1.37.27":/^(gba-(tree|appletree|berrybush|flowerbush|bush|grass)|int-garden-(fence-bush|tree)|gh-tree-pine)/.test(name)?"?v=1.37.13":/-swim/.test(name)?"?v=1.36.85":/^gba-campfire-/.test(name)?"?v=1.37.24":/-sleep(-2)?$/.test(name)?"?v=1.36.78":/^greenhaven\//.test(name)?"?v=1.36.61":/^gba-chu-(front|back|left|right|se|sw|ne|nw)(-w[12])?$/.test(name)?"?v=1.36.36":/^gba-chu-/.test(name)?"?v=1.36.41":/^gba-(mochi|clover|pip|bramble|penny|juniper)-/.test(name)?"?v=1.36.45":ASSET_BUST[name]?"?v="+ASSET_BUST[name]:""); // other villagers deep-saturated to their action standard incl. front/directional (nick Dec 18, Juniper screenshots); Chu skipped, keeps her busts
+const assetURL=name=>"assets/"+name+".png"+(/^gba-juniper-(back-w1|back-w2|right-w2|se|ne-w1|talk|talk-2|garden-water|garden-water-2)$/.test(name)?"?v=1.37.75":/-torch-(pull|light|away|front|back|left|right)$/.test(name)?"?v=1.37.68":/^gba-(chu|mochi|clover|pip|bramble|penny|juniper)-sleep(-2)?$/.test(name)?"?v=1.37.49":/^gba-cuddle-/.test(name)?"?v=1.37.43":/^gba-(chu|mochi|clover|pip|bramble|penny|juniper)-/.test(name)?"?v=1.37.45":/-(bench-sit|chair-sit|couch-sit|seated-read|seated-eat|cozy|cuddle|tv-seated)(-2)?$/.test(name)?"?v=1.37.30":/-fish-(front|back)$/.test(name)||/^gba-juniper-back(-w1)?$/.test(name)?"?v=1.37.27":/^(gba-(tree|appletree|berrybush|flowerbush|bush|grass)|int-garden-(fence-bush|tree)|gh-tree-pine)/.test(name)?"?v=1.37.13":/-swim/.test(name)?"?v=1.36.85":/^gba-campfire-/.test(name)?"?v=1.37.24":/-sleep(-2)?$/.test(name)?"?v=1.36.78":/^greenhaven\//.test(name)?"?v=1.36.61":/^gba-chu-(front|back|left|right|se|sw|ne|nw)(-w[12])?$/.test(name)?"?v=1.36.36":/^gba-chu-/.test(name)?"?v=1.36.41":/^gba-(mochi|clover|pip|bramble|penny|juniper)-/.test(name)?"?v=1.36.45":ASSET_BUST[name]?"?v="+ASSET_BUST[name]:""); // other villagers deep-saturated to their action standard incl. front/directional (nick Dec 18, Juniper screenshots); Chu skipped, keeps her busts
 /* Gold coin (nick Dec 17): the coin emoji renders silver on iOS — every
    coin shown is this gold paw coin instead, DOM and canvas alike. */
 const coinImgHTML=n=>'<img class="coinIco" src="assets/'+coinIconFor(n)+'-coin.png?v=1.36.00" alt="C">';
@@ -15060,10 +15060,21 @@ function drawBasket(x,y,face,items,scale=1){
  if(items[1])ctx.fillText(items[1].icon,bx+6*scale,by-10*scale);}
 /* coffee mug fitted to the paw: rests at hand height, rises to the
    mouth on a sip cycle, steam curls off the top (nick, Dec 12) */
-function drawCoffeeMug(x,y,scale=1){
+function drawCoffeeMug(x,y,scale=1,face="front",spr=""){
+ /* Juniper frame check (nick, Dec 20): the hot-drink mug rendered over
+    her back/hair when facing away, floated beside a down arm in profile,
+    covered her face on every sip, and stayed out while watering/crafting
+    with busy paws. Mug now only shows on idle/walk/talk frames, never
+    from behind, sits at the paw on the facing side, and sips only
+    front-ish without covering the face. */
+ if(spr&&!/-(front|back|left|right|se|sw|ne|nw)(-w[12])?$/.test(spr)
+    &&!/-(talk|talk-2|cheer|cheer-2|blink|eat|eat-2)$/.test(spr))return;
+ if(face==="back"||face==="ne"||face==="nw")return; // mug is behind the body
  const t=performance.now()/1000;
- const sip=Math.max(0,Math.sin(t*2.6))**3; // periodic raise to mouth
- const mx=x+(15-13*sip)*scale,my=y-(22+11.4*sip)*scale; // paw -> mouth (mouth anchor y-33.4*scale, nick Dec 17)
+ const side=face==="left"?-1:1;
+ const sip=(face==="front"||face==="se"||face==="sw")
+   ?Math.max(0,Math.sin(t*2.6))**3:0; // periodic raise, front-ish only
+ const mx=x+side*(14-7*sip)*scale,my=y-(25+10*sip)*scale; // paw -> beside mouth
  /* steam: short soft translucent wisps, fade on sip, never white bars over face at AR scale (nick Dec 19) */
  ctx.strokeStyle="rgba(255,255,255,"+(0.34*(1-sip*0.85)).toFixed(3)+")";
  ctx.lineWidth=Math.max(1,1.1*scale);ctx.lineCap="round";
@@ -15071,7 +15082,7 @@ function drawCoffeeMug(x,y,scale=1){
    ctx.moveTo(mx+off*scale,my-11*scale);
    ctx.quadraticCurveTo(mx+(off+Math.sin(t*3+off)*2)*scale,my-15*scale,
      mx+off*scale,my-18*scale);ctx.stroke();}
- ctx.font=Math.round(16*scale)+"px serif";ctx.fillText("☕",mx,my);}
+ ctx.font=Math.round(11.5*scale)+"px serif";ctx.fillText("☕",mx,my);}
 /* toothbrush fitted to the paw: handle gripped at hand height, head at
    the mouth scrubbing side to side, foam builds, then spit + rinse */
 function drawToothbrush(x,y,scale,startedAt,basin){
@@ -15161,7 +15172,7 @@ function drawChu(){
    ctx.font="11px serif";ctx.fillText(chu.carryBag.icon,chu.x+20*AS,chu.y-45*AS-lift*AS);}
  if(chu.heldFood){ctx.font="16px serif";ctx.textAlign="center";
    ctx.fillText(chu.heldFood.icon,chu.x+16*AS,chu.y-33*AS-lift*AS);}
- if(chu.coffeeUntil>now())drawCoffeeMug(chu.x,chu.y-lift,AS);
+ if(chu.coffeeUntil>now())drawCoffeeMug(chu.x,chu.y-lift,AS,chu.face,name);
  if(chu.pose==="brush")drawToothbrush(chu.x,chu.y-lift,AS,chu.poseStart,sinkBasin(chu.room));
  if(chu.pose==="sleep"||S.sleeping){ctx.font="bold 17px sans-serif";ctx.fillStyle="#cfe6ff";
    const zz=Math.floor(t*1.2)%3;ctx.fillText("z".repeat(zz+1),chu.x+26*AS,chu.y-fh-2);}
@@ -15235,7 +15246,7 @@ function drawNPCs(){
    if(st.heldFood){ctx.font=Math.round(16*ns)+"px serif";
      ctx.textAlign="center";
      ctx.fillText(st.heldFood.icon,st.x+16*ns,st.y-33*ns-lift);}
-   if(st.coffeeUntil>now())drawCoffeeMug(st.x,st.y-lift,ns);
+   if(st.coffeeUntil>now())drawCoffeeMug(st.x,st.y-lift,ns,st.face,spr);
    if(st.brushUntil>now())drawToothbrush(st.x,st.y-lift,ns,st.brushStart,sinkBasin(st.room));
    if(st.carryBall&&spr!=="__cuddle_hidden"&&!spr.startsWith("gba-cuddle-")){ctx.font=Math.round(13*ns)+"px serif";ctx.textAlign="center";
      ctx.textBaseline="middle";ctx.fillText("🎾",st.x+11*ns,st.y-28*ns);}
