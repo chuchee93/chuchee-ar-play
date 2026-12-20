@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.43";
+const W=420,H=760,VERSION="1.37.44";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -20000,6 +20000,18 @@ function xrStop(){
 function exitAR(){xrStop();
  if(arStream){arStream.getTracks().forEach(t=>t.stop());arStream=null;}
  $("cam").style.display="none";followMode=false;updateARBar();}
+function leaveARMode(){
+ if(chu.room!=="ar"&&viewRoom!=="ar")return;
+ arBarOpen=false;clearTimeout(arBarTimer);
+ sendAllGuestsHome();exitAR();
+ if(chu.room==="ar"){endFishing("chu");cancelTravel(chu);
+   chu.room="living";S.room="living";chu.x=210;chu.y=560;
+   chu.path=[];chu.pose=null;chu.carryBall=false;}
+ if(ball&&ball.room==="ar")ball=null;
+ viewRoom="living";followTarget="chu";followChu=true;
+ try{refreshPawHeader();}catch(e){}
+ if(typeof camPan!=="undefined"){camSnap=true;updateCamera();}
+ updateARBar();updateHUD();save();toast("Left AR — back in Pawhaven 🏠");}
 function xrHitFloor(nx,ny){
  try{const hits=XR8.XrController.hitTest(nx,ny,["FEATURE_POINT"])||[];
   const good=hits.filter(h=>h.position&&h.distance>0.4&&h.distance<6);
@@ -20553,7 +20565,10 @@ function updateARBar(){
    const t=document.createElement("button");t.className="act ghost arToggle";
    t.textContent="📷 AR ▾";t.setAttribute("aria-label","Show AR controls");
    t.onclick=()=>{arBarOpen=true;updateARBar();arBarArmHide();};
-   bar.appendChild(t);return;}
+   bar.appendChild(t);
+   const leave=document.createElement("button");leave.className="act pink arToggle";
+   leave.textContent="✕ Leave AR";leave.setAttribute("aria-label","Leave AR mode");
+   leave.onclick=leaveARMode;bar.appendChild(leave);return;}
  arBarArmHide();
  const mk=(label,fn,cls="ghost")=>{const b=document.createElement("button");
    b.className="act "+cls;b.textContent=label;
@@ -20576,6 +20591,7 @@ function updateARBar(){
      if(!xrTryClimb(true))say(xr.obstacles.length?
        "Hmm, nothing climbable near me… 🐾":"I haven't spotted furniture yet — walk me around! 👀💙",3.4);});
  mk("📷 Photo",photoAR);
+ mk("✕ Leave AR",leaveARMode,"pink");
  const note=document.createElement("div");note.className="small";
  note.style.cssText="width:100%;background:#10233fb8;border-radius:10px;padding:4px 8px";
  note.textContent=xr.active
