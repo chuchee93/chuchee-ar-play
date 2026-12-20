@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.54";
+const W=420,H=760,VERSION="1.37.55";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -17673,8 +17673,8 @@ const EVENTS=[
   desc:"Costumes for all seven, trick-or-treating house to house, candy everywhere.",
   lines:["Trick or treat!! 🎃🍬","My costume is the cutest. Fight me. 💙","Candy haul status: legendary. 🍬"],
   reward:{coins:20,item:"candy-bucket",itemName:"🍬 Candy Bucket"}},
- {id:"feast",name:"Winter Feast",icon:"🍽️",date:[12,20],window:[16,20],room:"living",sprite:"feast",
-  desc:"One big table, everyone's best dish, cozy winter evening together.",
+ {id:"feast",name:"Winter Feast",icon:"🍽️",date:[12,20],window:[16,20],room:"comkitchen",sprite:"feast",
+  desc:"Everyone's best dish on the Community Kitchen long table, cozy winter evening together.",
   lines:["Winter Feast! I brought my best dish! 🍽️💙","Pass the pie, please and thank you! 🥧","Cozy food, cozy friends. ❄️💙"],
   reward:{coins:25,item:"feast-recipe",itemName:"📜 Feast Recipe Card"}},
  {id:"newyear",name:"New Year's Eve",icon:"🎆",date:[12,31],window:[20,24],room:"park",sprite:"newyear",lateNight:true,
@@ -17718,7 +17718,11 @@ const EVENT_SPOTS_BY_ROOM={
  park:[[52,560],[104,700],[168,640],[244,640],[316,700],[368,560],[210,585]],
  town:[[52,440],[118,492],[178,440],[244,492],[308,440],[368,492],[210,640]],
  garden:[[52,640],[116,640],[178,640],[244,640],[306,640],[368,640],[210,560]],
- living:[[52,460],[116,480],[178,480],[244,480],[306,460],[368,480],[368,620]]};
+ living:[[52,460],[116,480],[178,480],[244,480],[306,460],[368,480],[368,620]],
+ comkitchen:[[110,420],[210,420],[310,420],[90,578],[170,578],[250,578],[330,578]]};
+ // hall festivals gather at the long table (nick Dec 20): far side
+ // stands behind their chairs so chair backs don't swallow them,
+ // near side at their seats; the gathering meal seats everyone
 const EVENT_SPOTS_FRIEND=[[52,540],[116,560],[178,560],[244,560],[306,540],[368,560],[368,640]];
 let eventGathered=null,eventCheckT=0;
 function eventSpriteFor(id,ev){return"gba-"+id+"-event-"+ev.sprite;}
@@ -18070,8 +18074,10 @@ function drawEventDecor(room){
    ctx.fillText("🦇",120+Math.sin(t*1.4)*16,268);
    ctx.fillText("🦇",300+Math.cos(t*1.1)*16,246);
    ctx.font="22px serif";ctx.fillText("🍬🍭🍬",210,706);}
- else if(ev.id==="feast"){rr(96,600,228,54,12,"#8a5a33");rr(96,590,228,18,8,"#fff3e0");
-   ctx.font="28px serif";ctx.fillText("🍗🥧🍲",196,626);drawCandle(252,638,1.15);}
+ else if(ev.id==="feast"){ // dishes on the hall's long table — no extra table (nick Dec 20)
+   const[fx,fy]=fp("comkitchen","table",210,502);
+   depthObj(fy+34,()=>{ctx.font="28px serif";ctx.textAlign="center";
+     ctx.fillText("🍗🥧🍲",fx-14,fy);drawCandle(fx+66,fy+12,1.15);});}
  else if(ev.id==="newyear"){for(let i=0;i<5;i++){
    const fx=60+i*76,fy=250+((i*53)%70),ph=(t*.5+i*.37)%1;
    ctx.globalAlpha=1-ph;ctx.strokeStyle=cols[i%5];ctx.lineWidth=2.4;
