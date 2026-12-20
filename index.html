@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.64";
+const W=420,H=760,VERSION="1.37.65";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -7107,7 +7107,7 @@ let _loadedSprites=0;
    name, add/update its entry here with the new version so phones fetch the
    fresh art in place -- no re-adding the web app, no full re-download
    (unchanged sprites keep their cache). */
-const ASSET_BUST={"gba-pond-frozen":"1.36.26","gba-grass":"1.36.25","gba-grass-spring":"1.37.16","gba-grass-summer":"1.37.16","gba-grass-fall":"1.37.16","gba-grass-winter":"1.37.16","gba-grass-snow":"1.37.10","gba-dirt":"1.36.25","gba-beehive":"1.36.24","gba-beehive-stopped":"1.36.24","gba-tree-spring":"1.37.12","gba-tree-summer":"1.37.12","gba-tree-fall":"1.37.12","gba-tree-winter":"1.37.12","gba-tree-snow":"1.37.12","gba-tree-big":"1.37.12","gba-tree":"1.37.12","gba-appletree-spring":"1.37.12","gba-appletree-summer":"1.37.12","gba-appletree-fall":"1.37.12","gba-appletree-winter":"1.37.12","gba-appletree-snow":"1.37.12","gh-tree-pine-spring":"1.36.24","gh-tree-pine-winter":"1.36.24","gba-berrybush-spring":"1.37.11","gba-berrybush-summer":"1.37.11","gba-berrybush-fall":"1.37.11","gba-berrybush-winter":"1.37.11","gba-flowerbush-spring":"1.37.11","gba-flowerbush-fall":"1.37.11","gba-flowerbush-winter":"1.37.11","gba-berrybush-snow":"1.37.11","gba-flowerbush-snow":"1.37.11","gba-flowerbush-summer":"1.37.11","gba-bench":"1.36.22","int-living-sofa":"1.36.09","int-living-armchair":"1.36.09","int-library-nook-armchair":"1.37.50","int-library-nook-armchair-r":"1.37.50","int-library-nook-armchair-b":"1.37.50","int-library-nook-armchair-l":"1.37.50","int-library-nook-bookshelf":"1.37.50","int-library-counter":"1.37.51","int-greenhouse-seed-shelf":"1.37.53","int-greenhouse-potting-bench":"1.37.52","int-kitchen-long-table":"1.37.57","int-kitchen-long-table-near-chairs":"1.37.57","gba-forge-building":"1.37.62","gba-mountain-canyon":"1.37.63","gba-coal-deposit":"1.37.64","gba-house-purple":"1.36.09","gba-bandstand":"1.36.72","int-living-sofa-r":"1.35.74","int-living-sofa-b":"1.35.74","int-living-sofa-l":"1.35.74","int-living-fireplace":"1.35.74","int-living-fireplace-r":"1.35.74","int-living-fireplace-b":"1.35.74","int-living-fireplace-l":"1.35.74","int-living-bookshelf":"1.35.74","int-living-bookshelf-r":"1.35.74","int-living-bookshelf-b":"1.35.74","int-living-bookshelf-l":"1.35.74","int-living-armchair-r":"1.35.74","int-living-armchair-b":"1.35.74","int-living-armchair-l":"1.35.74","int-bath-bathtub":"1.35.74","int-bath-bathtub-r":"1.35.74","int-bath-bathtub-b":"1.35.74","int-bath-bathtub-l":"1.35.74","int-living-coffee-table":"1.35.74","int-living-coffee-table-r":"1.35.74","int-living-coffee-table-b":"1.35.74","int-living-coffee-table-l":"1.35.74","int-kitchen-pantry-hutch":"1.35.74","int-kitchen-pantry-hutch-r":"1.35.74","int-kitchen-pantry-hutch-b":"1.35.74","int-kitchen-pantry-hutch-l":"1.35.74","int-kitchen-chair-front":"1.35.74","int-kitchen-chair-front-r":"1.35.74","int-kitchen-chair-front-b":"1.35.74","int-kitchen-chair-front-l":"1.35.74","int-kitchen-chair-side":"1.35.74","int-kitchen-chair-side-r":"1.35.74","int-kitchen-chair-side-b":"1.35.74","int-kitchen-chair-side-l":"1.35.74","int-bedroom-bed":"1.35.74","int-bedroom-bed-r":"1.35.74","int-bedroom-bed-b":"1.35.74","int-bedroom-bed-l":"1.35.74","int-bedroom-vanity":"1.35.74","int-bedroom-vanity-r":"1.35.74","int-bedroom-vanity-b":"1.35.74","int-bedroom-vanity-l":"1.35.74","int-bedroom-wardrobe":"1.35.74","int-bedroom-wardrobe-r":"1.35.74","int-bedroom-wardrobe-b":"1.35.74","int-bedroom-wardrobe-l":"1.35.74","int-bedroom-bookshelf":"1.35.74","int-bedroom-bookshelf-r":"1.35.74","int-bedroom-bookshelf-b":"1.35.74","int-bedroom-bookshelf-l":"1.35.74","int-living-side-table-teapot":"1.35.74","int-living-side-table-teapot-r":"1.35.74","int-living-side-table-teapot-b":"1.35.74","int-living-side-table-teapot-l":"1.35.74","int-kitchen-sideboard":"1.35.74","int-kitchen-sideboard-r":"1.35.74","int-kitchen-sideboard-b":"1.35.74","int-kitchen-sideboard-l":"1.35.74","int-living-toy-crate":"1.35.74","int-living-toy-crate-r":"1.35.74","int-living-toy-crate-b":"1.35.74","int-living-toy-crate-l":"1.35.74","int-bath-vanity-sink":"1.35.74","int-bath-vanity-sink-r":"1.35.74","int-bath-vanity-sink-b":"1.35.74","int-bath-vanity-sink-l":"1.35.74","int-kitchen-dining-table":"1.35.74","int-kitchen-dining-table-r":"1.35.74","int-kitchen-dining-table-b":"1.35.74","int-kitchen-dining-table-l":"1.35.74","dir-nw":"1.35.14","gh-depot-truck-stop":"1.36.61","truck-north":"1.36.61","truck-south":"1.36.61","truck-west":"1.36.61","truck-east":"1.36.61"}; // restored Dec 18: v1.36.35 deleted this declaration, ReferenceError killed startup ("Taking too long")
+const ASSET_BUST={"gba-pond-frozen":"1.36.26","gba-grass":"1.36.25","gba-grass-spring":"1.37.16","gba-grass-summer":"1.37.16","gba-grass-fall":"1.37.16","gba-grass-winter":"1.37.16","gba-grass-snow":"1.37.10","gba-dirt":"1.36.25","gba-beehive":"1.36.24","gba-beehive-stopped":"1.36.24","gba-tree-spring":"1.37.12","gba-tree-summer":"1.37.12","gba-tree-fall":"1.37.12","gba-tree-winter":"1.37.12","gba-tree-snow":"1.37.12","gba-tree-big":"1.37.12","gba-tree":"1.37.12","gba-appletree-spring":"1.37.12","gba-appletree-summer":"1.37.12","gba-appletree-fall":"1.37.12","gba-appletree-winter":"1.37.12","gba-appletree-snow":"1.37.12","gh-tree-pine-spring":"1.36.24","gh-tree-pine-winter":"1.36.24","gba-berrybush-spring":"1.37.11","gba-berrybush-summer":"1.37.11","gba-berrybush-fall":"1.37.11","gba-berrybush-winter":"1.37.11","gba-flowerbush-spring":"1.37.11","gba-flowerbush-fall":"1.37.11","gba-flowerbush-winter":"1.37.11","gba-berrybush-snow":"1.37.11","gba-flowerbush-snow":"1.37.11","gba-flowerbush-summer":"1.37.11","gba-bench":"1.36.22","int-living-sofa":"1.36.09","int-living-armchair":"1.36.09","int-library-nook-armchair":"1.37.50","int-library-nook-armchair-r":"1.37.50","int-library-nook-armchair-b":"1.37.50","int-library-nook-armchair-l":"1.37.50","int-library-nook-bookshelf":"1.37.50","int-library-counter":"1.37.51","int-greenhouse-seed-shelf":"1.37.53","int-greenhouse-potting-bench":"1.37.52","int-kitchen-long-table":"1.37.57","int-kitchen-long-table-near-chairs":"1.37.57","gba-forge-building":"1.37.65","int-forge-anvil":"1.37.65","gba-mountain-canyon":"1.37.63","gba-coal-deposit":"1.37.64","gba-house-purple":"1.36.09","gba-bandstand":"1.36.72","int-living-sofa-r":"1.35.74","int-living-sofa-b":"1.35.74","int-living-sofa-l":"1.35.74","int-living-fireplace":"1.35.74","int-living-fireplace-r":"1.35.74","int-living-fireplace-b":"1.35.74","int-living-fireplace-l":"1.35.74","int-living-bookshelf":"1.35.74","int-living-bookshelf-r":"1.35.74","int-living-bookshelf-b":"1.35.74","int-living-bookshelf-l":"1.35.74","int-living-armchair-r":"1.35.74","int-living-armchair-b":"1.35.74","int-living-armchair-l":"1.35.74","int-bath-bathtub":"1.35.74","int-bath-bathtub-r":"1.35.74","int-bath-bathtub-b":"1.35.74","int-bath-bathtub-l":"1.35.74","int-living-coffee-table":"1.35.74","int-living-coffee-table-r":"1.35.74","int-living-coffee-table-b":"1.35.74","int-living-coffee-table-l":"1.35.74","int-kitchen-pantry-hutch":"1.35.74","int-kitchen-pantry-hutch-r":"1.35.74","int-kitchen-pantry-hutch-b":"1.35.74","int-kitchen-pantry-hutch-l":"1.35.74","int-kitchen-chair-front":"1.35.74","int-kitchen-chair-front-r":"1.35.74","int-kitchen-chair-front-b":"1.35.74","int-kitchen-chair-front-l":"1.35.74","int-kitchen-chair-side":"1.35.74","int-kitchen-chair-side-r":"1.35.74","int-kitchen-chair-side-b":"1.35.74","int-kitchen-chair-side-l":"1.35.74","int-bedroom-bed":"1.35.74","int-bedroom-bed-r":"1.35.74","int-bedroom-bed-b":"1.35.74","int-bedroom-bed-l":"1.35.74","int-bedroom-vanity":"1.35.74","int-bedroom-vanity-r":"1.35.74","int-bedroom-vanity-b":"1.35.74","int-bedroom-vanity-l":"1.35.74","int-bedroom-wardrobe":"1.35.74","int-bedroom-wardrobe-r":"1.35.74","int-bedroom-wardrobe-b":"1.35.74","int-bedroom-wardrobe-l":"1.35.74","int-bedroom-bookshelf":"1.35.74","int-bedroom-bookshelf-r":"1.35.74","int-bedroom-bookshelf-b":"1.35.74","int-bedroom-bookshelf-l":"1.35.74","int-living-side-table-teapot":"1.35.74","int-living-side-table-teapot-r":"1.35.74","int-living-side-table-teapot-b":"1.35.74","int-living-side-table-teapot-l":"1.35.74","int-kitchen-sideboard":"1.35.74","int-kitchen-sideboard-r":"1.35.74","int-kitchen-sideboard-b":"1.35.74","int-kitchen-sideboard-l":"1.35.74","int-living-toy-crate":"1.35.74","int-living-toy-crate-r":"1.35.74","int-living-toy-crate-b":"1.35.74","int-living-toy-crate-l":"1.35.74","int-bath-vanity-sink":"1.35.74","int-bath-vanity-sink-r":"1.35.74","int-bath-vanity-sink-b":"1.35.74","int-bath-vanity-sink-l":"1.35.74","int-kitchen-dining-table":"1.35.74","int-kitchen-dining-table-r":"1.35.74","int-kitchen-dining-table-b":"1.35.74","int-kitchen-dining-table-l":"1.35.74","dir-nw":"1.35.14","gh-depot-truck-stop":"1.36.61","truck-north":"1.36.61","truck-south":"1.36.61","truck-west":"1.36.61","truck-east":"1.36.61"}; // restored Dec 18: v1.36.35 deleted this declaration, ReferenceError killed startup ("Taking too long")
 for(const _id of["chu","mochi","clover","pip","bramble","penny","juniper"])for(const _d of["front","back","left","right","se","sw","ne","nw"])for(const _s of["","-w1","-w2"])ASSET_BUST["gba-"+_id+"-"+_d+_s]="1.36.36"; // high-res directional standard (nick Dec 17)
 const assetURL=name=>"assets/"+name+".png"+(/^gba-(chu|mochi|clover|pip|bramble|penny|juniper)-sleep(-2)?$/.test(name)?"?v=1.37.49":/^gba-cuddle-/.test(name)?"?v=1.37.43":/^gba-(chu|mochi|clover|pip|bramble|penny|juniper)-/.test(name)?"?v=1.37.45":/-(bench-sit|chair-sit|couch-sit|seated-read|seated-eat|cozy|cuddle|tv-seated)(-2)?$/.test(name)?"?v=1.37.30":/-fish-(front|back)$/.test(name)||/^gba-juniper-back(-w1)?$/.test(name)?"?v=1.37.27":/^(gba-(tree|appletree|berrybush|flowerbush|bush|grass)|int-garden-(fence-bush|tree)|gh-tree-pine)/.test(name)?"?v=1.37.13":/-swim/.test(name)?"?v=1.36.85":/^gba-campfire-/.test(name)?"?v=1.37.24":/-sleep(-2)?$/.test(name)?"?v=1.36.78":/^greenhaven\//.test(name)?"?v=1.36.61":/^gba-chu-(front|back|left|right|se|sw|ne|nw)(-w[12])?$/.test(name)?"?v=1.36.36":/^gba-chu-/.test(name)?"?v=1.36.41":/^gba-(mochi|clover|pip|bramble|penny|juniper)-/.test(name)?"?v=1.36.45":ASSET_BUST[name]?"?v="+ASSET_BUST[name]:""); // other villagers deep-saturated to their action standard incl. front/directional (nick Dec 18, Juniper screenshots); Chu skipped, keeps her busts
 /* Gold coin (nick Dec 17): the coin emoji renders silver on iOS — every
@@ -13071,7 +13071,7 @@ function drawForgeClearing(){
  depthObj(1000,()=>{ // animated chimney smoke, in front of roof/sky (nick Dec 20)
   const n=forgingSmoke?7:5;
   for(let i=0;i<n;i++){const t=((performance.now()/(forgingSmoke?2800:4200))+i/n)%1;
-   const x=320+Math.sin(t*7+i)*7-t*12,y=68-t*(forgingSmoke?62:46),r=(forgingSmoke?7:6)+t*(forgingSmoke?16:12);
+   const x=294+Math.sin(t*7+i)*7-t*12,y=66-t*(forgingSmoke?62:46),r=(forgingSmoke?7:6)+t*(forgingSmoke?16:12);
    ctx.fillStyle=`rgba(235,240,248,${(forgingSmoke?0.75:0.55)*(1-t*0.75)})`;
    ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.arc(x-r*0.55,y+r*0.25,r*0.7,0,7);ctx.arc(x+r*0.55,y+r*0.2,r*0.75,0,7);ctx.fill();}});
 }
@@ -13122,31 +13122,266 @@ function drawMountains(){
    ctx.textAlign="left";});
  lampPost(140,520);lampPost(280,520);
 }
+
+/* Forge interior detail (nick Dec 20): everything detailed, higher-
+   quality animated fire, anvil sparks/hammer/tongs, quench steam,
+   detailed tables, detailed exit. Static structures never wobble;
+   only flame/coals/sparks/steam/glow animate. All overlays follow
+   their Move piece rect + rotation. */
+function forgePieceOverlay(label,extra,fn){
+ if(furnGone("forge",label))return;
+ const r=furnRect("forge",label);if(!r)return;
+ depthObj(r[1]+r[3]+extra,()=>{ctx.save();
+  const dir=furnDir("forge",label);
+  if(dir){ctx.translate(r[0]+r[2]/2,r[1]+r[3]/2);ctx.rotate(dir*Math.PI/2);
+   ctx.translate(-(r[0]+r[2]/2),-(r[1]+r[3]/2));}
+  fn(r);ctx.restore();});}
+function forgeFlameTongue(x,base,w,h,lean,col){
+ ctx.fillStyle=col;ctx.beginPath();
+ ctx.moveTo(x-w/2,base);
+ ctx.quadraticCurveTo(x-w*0.62,base-h*0.45,x+lean,base-h);
+ ctx.quadraticCurveTo(x+w*0.62,base-h*0.42,x+w/2,base);
+ ctx.quadraticCurveTo(x,base-h*0.16,x-w/2,base);ctx.fill();}
+function drawForgeFire(r,mode){
+ const cx=r[0]+r[2]/2,base=r[1]+r[3],sc=(r[2]*240/230)/240;
+ const fb=base-16*sc,fw=96*sc,fh=104*sc,t=performance.now()/1000;
+ const power=mode==="forging"?1.18:mode==="paused"?0.38:0.78;
+ drawGlow(cx,fb-fh*0.42,(mode==="forging"?235:165)*sc,"255,150,60",
+  (mode==="forging"?0.36:0.22)*flicker(3));
+ // dark firebox interior over the baked static flames
+ ctx.fillStyle="#1c0d08";ctx.beginPath();
+ ctx.moveTo(cx-fw/2,fb);ctx.lineTo(cx-fw/2,fb-fh*0.55);
+ ctx.quadraticCurveTo(cx-fw/2,fb-fh,cx,fb-fh);
+ ctx.quadraticCurveTo(cx+fw/2,fb-fh,cx+fw/2,fb-fh*0.55);
+ ctx.lineTo(cx+fw/2,fb);ctx.closePath();ctx.fill();
+ ctx.fillStyle="#2e1409";ctx.beginPath();ctx.ellipse(cx,fb-4*sc,fw*0.46,13*sc,0,0,7);ctx.fill();
+ // glowing coal bed, fixed lumps, pulsing cracks
+ for(let i=0;i<15;i++){const px=cx-fw*0.4+(i%5)*fw*0.2+((i/5|0)%2)*7*sc,
+   py=fb-(5+(i/5|0)*7)*sc,pr=(8+((i*7)%5))*sc;
+  ctx.fillStyle=i%3?"#241a18":"#33211c";ctx.beginPath();
+  ctx.ellipse(px,py,pr,pr*0.62,0,0,7);ctx.fill();
+  const gl=0.45+0.55*Math.abs(Math.sin(t*2.4+i*1.7));
+  ctx.fillStyle=`rgba(255,${90+((gl*90)|0)},25,${0.35+gl*0.6})`;
+  ctx.beginPath();ctx.ellipse(px,py-1*sc,pr*0.55,pr*0.28,0,0,7);ctx.fill();}
+ // charred logs, static
+ for(const[dx,dy,ang]of[[-20,-13,-0.32],[18,-12,0.3],[0,-20,-0.08]]){
+  ctx.save();ctx.translate(cx+dx*sc,fb+dy*sc);ctx.rotate(ang);
+  rr(-30*sc,-6*sc,60*sc,12*sc,6*sc,"#3a2114");
+  ctx.fillStyle="#5a3820";ctx.fillRect(-30*sc,-6*sc,60*sc,4*sc);
+  ctx.fillStyle="#c98d54";ctx.beginPath();ctx.ellipse(-30*sc,0,5*sc,6*sc,0,0,7);ctx.fill();
+  ctx.strokeStyle="#8a5a33";ctx.lineWidth=1.4*sc;ctx.beginPath();
+  ctx.ellipse(-30*sc,0,2.6*sc,3.4*sc,0,0,7);ctx.stroke();ctx.restore();}
+ // layered animated flame tongues
+ const layers=[["#e83e12",1,0.95],["#ff7a16",0.78,0.8],["#ffb02e",0.56,0.64],["#ffe27a",0.36,0.46]];
+ for(const[col,ws,hs]of layers){
+  const n=7;
+  for(let i=0;i<n;i++){const fx=cx+(i-(n-1)/2)*fw*0.115*ws*1.35;
+   const sway=Math.sin(t*7.3+i*2.1+ws*9)*5*sc;
+   const hh=fh*hs*power*(0.82+0.18*Math.sin(t*9.1+i*2.7))*(1-Math.abs(i-3)*0.09);
+   forgeFlameTongue(fx,fb-12*sc,fw*0.24*ws,Math.max(10*sc,hh),sway,col);}}
+ // white-hot core
+ forgeFlameTongue(cx,fb-14*sc,fw*0.2,fh*0.34*power,Math.sin(t*11)*3*sc,"#fff6c8");
+ // rising sparks / embers
+ const ns=mode==="forging"?22:12;
+ for(let i=0;i<ns;i++){const ph=((t*(mode==="forging"?0.55:0.34))+i/ns)%1;
+  const sx=cx+Math.sin(i*39.7)*fw*0.34+Math.sin(ph*9+i)*8*sc;
+  const sy=fb-18*sc-ph*fh*0.95;
+  ctx.globalAlpha=(1-ph)*0.95;
+  ctx.fillStyle=i%3?"#ffd76a":"#ff9a3c";
+  const sr=(mode==="forging"?2.6:2)*(1-ph*0.5)*sc;
+  ctx.fillRect(sx-sr/2,sy-sr/2,sr,sr);}
+ ctx.globalAlpha=1;
+ // warm light pool on the hearth apron
+ drawLightPool(cx,base+8*sc,120*sc,"255,150,60",0.20*flicker(5));}
+function drawForgeAnvilLife(r,forging){
+ const cx=r[0]+r[2]/2,base=r[1]+r[3],sc=(r[2]*180/160)/180;
+ const top=base-104*sc,t=performance.now()/1000;
+ // glowing workpiece on the anvil face
+ const gl=0.6+0.4*Math.sin(t*5);
+ drawGlow(cx-8*sc,top+4*sc,44*sc,"255,140,40",(forging?0.5:0.28)*gl);
+ rr(cx-30*sc,top,46*sc,8*sc,3*sc,forging?"#ff8a2a":"#d96a28");
+ rr(cx-30*sc,top,46*sc,3*sc,2*sc,"#ffd76a");
+ // tongs gripping the workpiece, handles toward the forger
+ ctx.strokeStyle="#3c4654";ctx.lineWidth=4.5*sc;ctx.lineCap="round";
+ for(const dy of[-3,7]){ctx.beginPath();
+  ctx.moveTo(cx+12*sc,top+(4+dy)*sc);
+  ctx.quadraticCurveTo(cx+42*sc,top+(16+dy)*sc,cx+62*sc,top+(34+dy)*sc);ctx.stroke();}
+ ctx.strokeStyle="#6b7a8c";ctx.lineWidth=1.6*sc;
+ for(const dy of[-3,7]){ctx.beginPath();
+  ctx.moveTo(cx+12*sc,top+(3+dy)*sc);
+  ctx.quadraticCurveTo(cx+42*sc,top+(15+dy)*sc,cx+62*sc,top+(33+dy)*sc);ctx.stroke();}
+ ctx.fillStyle="#2c3542";ctx.beginPath();ctx.arc(cx+40*sc,top+18*sc,4*sc,0,7);ctx.fill();
+ // hammer: strikes while forging, rests on the anvil otherwise
+ const strike=forging?Math.pow(Math.abs(Math.sin(t*3.6)),1.6):0;
+ const ang=forging?-0.95+strike*0.85:-0.5;
+ ctx.save();ctx.translate(cx+34*sc,top+30*sc);ctx.rotate(ang);
+ rr(-4*sc,-52*sc,8*sc,56*sc,3*sc,"#8a5a33");
+ ctx.fillStyle="#a9743f";ctx.fillRect(-4*sc,-52*sc,3*sc,56*sc);
+ rr(-17*sc,-66*sc,34*sc,17*sc,3*sc,"#54657a");
+ rr(-17*sc,-66*sc,34*sc,6*sc,3*sc,"#8fa5ba");
+ rr(11*sc,-63*sc,9*sc,11*sc,2*sc,"#3c4654");
+ ctx.restore();
+ // spark burst synced to the hammer strike
+ if(forging){const ph=(t*3.6/Math.PI)%1;
+  if(ph<0.45){for(let i=0;i<16;i++){const a=-2.7+i*0.34+Math.sin(i*7)*0.1,
+    d=(14+((i*23)%34))*sc*(ph/0.45);
+   const sx=cx-8*sc+Math.cos(a)*d,sy=top+2*sc+Math.sin(a)*d*0.75+ph*ph*26*sc;
+   ctx.globalAlpha=1-ph/0.45;ctx.fillStyle=i%3?"#ffd76a":"#ff9a3c";
+   ctx.fillRect(sx-1.6*sc,sy-1.6*sc,3.2*sc,3.2*sc);}
+   ctx.globalAlpha=1;}}
+ // quench barrel steam, animated wisps off the water
+ const qx=cx+64*sc,qy=base-88*sc;
+ for(let i=0;i<(forging?6:4);i++){const ph=((t*0.32)+i/6)%1;
+  const sx=qx+Math.sin(ph*7+i*2.2)*9*sc,sy=qy-ph*58*sc;
+  ctx.globalAlpha=(forging?0.5:0.34)*(1-ph);
+  ctx.fillStyle="#e8f2f8";ctx.beginPath();
+  ctx.arc(sx,sy,(5+ph*11)*sc,0,7);
+  ctx.arc(sx-6*sc,sy+4*sc,(4+ph*8)*sc,0,7);
+  ctx.arc(sx+6*sc,sy+4*sc,(4+ph*8)*sc,0,7);ctx.fill();}
+ ctx.globalAlpha=1;}
+function drawForgeTable(r,kind){
+ const[x,y,w,h]=r,t=performance.now()/1000;
+ ctx.fillStyle="rgba(0,0,0,0.28)";ctx.beginPath();
+ ctx.ellipse(x+w/2,y+h+4,w*0.55,8,0,0,7);ctx.fill();
+ // legs + frame
+ for(const lx of[x+6,x+w-14]){rr(lx,y+18,9,h-14,2,"#5a3a20");
+  ctx.fillStyle="#7a5230";ctx.fillRect(lx,y+18,3,h-14);}
+ rr(x+4,y+h-12,w-8,7,2,"#4a2e18");
+ // plank top with grain
+ rr(x-5,y+6,w+10,16,4,"#8a5f36");
+ rr(x-5,y+6,w+10,6,3,"#b07c46");
+ ctx.strokeStyle="rgba(70,42,18,0.65)";ctx.lineWidth=1.4;
+ for(let i=0;i<4;i++){ctx.beginPath();ctx.moveTo(x-2,y+10+i*4);
+  ctx.bezierCurveTo(x+w*0.3,y+8+i*4,x+w*0.6,y+13+i*4,x+w+2,y+10+i*4);ctx.stroke();}
+ // drawer front + knob
+ rr(x+14,y+24,w-28,17,3,"#6f4826");
+ ctx.strokeStyle="#4a2e18";ctx.lineWidth=2;ctx.strokeRect(x+17,y+27,w-34,11);
+ ctx.fillStyle="#d9b25c";ctx.beginPath();ctx.arc(x+w/2,y+32,3.4,0,7);ctx.fill();
+ if(kind==="bench"){
+  // hammer lying on the bench
+  ctx.save();ctx.translate(x+26,y+4);ctx.rotate(-0.35);
+  rr(-3,-4,34,6,3,"#8a5a33");rr(24,-9,15,13,2,"#54657a");
+  rr(24,-9,15,5,2,"#8fa5ba");ctx.restore();
+  // tongs
+  ctx.strokeStyle="#3c4654";ctx.lineWidth=3.4;ctx.lineCap="round";
+  for(const dy of[-3,3]){ctx.beginPath();ctx.moveTo(x+8,y+12+dy);
+   ctx.quadraticCurveTo(x+30,y+6+dy,x+52,y+11+dy);ctx.stroke();}
+  // vise at the bench end
+  rr(x+w-24,y-8,18,15,2,"#3c4654");rr(x+w-24,y-8,18,5,2,"#6b7a8c");
+  ctx.strokeStyle="#8fa5ba";ctx.lineWidth=3;ctx.beginPath();
+  ctx.moveTo(x+w-15,y+7);ctx.lineTo(x+w-15,y+16);ctx.stroke();
+  ctx.fillStyle="#d9b25c";ctx.beginPath();ctx.arc(x+w-15,y+17,3,0,7);ctx.fill();
+  // silver ingots stacked
+  for(let i=0;i<3;i++){const ix=x+34+(i%2)*17,iy=y-2-((i/2)|0)*8;
+   ctx.fillStyle="#c7d2de";ctx.beginPath();
+   ctx.moveTo(ix,iy);ctx.lineTo(ix+5,iy-7);ctx.lineTo(ix+20,iy-7);
+   ctx.lineTo(ix+25,iy);ctx.closePath();ctx.fill();
+   ctx.fillStyle="#eef4fa";ctx.fillRect(ix+6,iy-7,13,3);}
+ }else{
+  // uprights + top shelf
+  for(const lx of[x+2,x+w-10])rr(lx,y-30,8,38,2,"#5a3a20");
+  rr(x-4,y-34,w+8,9,3,"#8a5f36");rr(x-4,y-34,w+8,4,2,"#b07c46");
+  // finished silver pieces: rings, bracelet, pendant (drawn, no emoji)
+  const sparkle=0.55+0.45*Math.sin(t*3.2);
+  for(let i=0;i<3;i++){const rx=x+16+i*24;
+   ctx.strokeStyle="#d7e2ec";ctx.lineWidth=3.4;ctx.beginPath();
+   ctx.arc(rx,y-14,7,0,7);ctx.stroke();
+   ctx.fillStyle="#8fd0ff";ctx.beginPath();ctx.arc(rx,y-22,3,0,7);ctx.fill();}
+  ctx.strokeStyle="#e8c96a";ctx.lineWidth=4;ctx.beginPath();
+  ctx.ellipse(x+w-18,y-13,10,7,0,0,7);ctx.stroke();
+  ctx.strokeStyle="#c7d2de";ctx.lineWidth=2;ctx.beginPath();
+  ctx.moveTo(x+18,y-25);ctx.quadraticCurveTo(x+30,y-8,x+42,y-25);ctx.stroke();
+  ctx.fillStyle="#ffd76a";ctx.beginPath();ctx.arc(x+30,y-11,4.4,0,7);ctx.fill();
+  ctx.globalAlpha=sparkle;ctx.fillStyle="#ffffff";
+  for(const[sx,sy]of[[x+16,y-24],[x+w-18,y-22],[x+54,y-16]]){
+   ctx.fillRect(sx-1,sy-5,2,10);ctx.fillRect(sx-5,sy-1,10,2);}
+  ctx.globalAlpha=1;
+  // jars + ingot on the bench top
+  for(let i=0;i<2;i++){const jx=x+12+i*20;
+   rr(jx,y-8,13,14,3,i?"#7a9a5c":"#5c7a9a");
+   rr(jx+2,y-11,9,4,2,"#3c4654");
+   ctx.fillStyle="rgba(255,255,255,0.5)";ctx.fillRect(jx+3,y-5,3,8);}
+  ctx.fillStyle="#c7d2de";ctx.beginPath();
+  ctx.moveTo(x+w-34,y+6);ctx.lineTo(x+w-28,y-2);ctx.lineTo(x+w-12,y-2);
+  ctx.lineTo(x+w-6,y+6);ctx.closePath();ctx.fill();
+  ctx.fillStyle="#eef4fa";ctx.fillRect(x+w-27,y-2,14,3);}}
 function drawForge(){
- // stone walls + plank floor, warm hearth light
- ctx.fillStyle="#4a4038";ctx.fillRect(0,0,W,H);
- ctx.fillStyle="#5a4c40";ctx.fillRect(0,120,W,200);
- ctx.strokeStyle="rgba(30,24,18,0.5)";ctx.lineWidth=2;
- for(let y=140;y<320;y+=26){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();
-  for(let x=(y/26%2?30:70);x<W;x+=80){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+26);ctx.stroke();}}
- ctx.fillStyle="#6b4a2f";ctx.fillRect(0,320,W,H-320);
- ctx.strokeStyle="rgba(40,24,12,0.55)";
- for(let y=344;y<H;y+=30){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+ /* Detailed stone walls: individual varied blocks, mortar, timber
+    beams; plank floor with grain + knots (nick Dec 20). */
+ ctx.fillStyle="#3d342c";ctx.fillRect(0,0,W,H);
+ for(let row=0;row<8;row++){const y=116+row*26,off=row%2?34:0;
+  for(let x=-40+off;x<W;x+=68){const v=srand(row*31+x);
+   ctx.fillStyle=["#5d5044","#665747","#55483c","#6d5c4a"][(v*4)|0];
+   rr(x+2,y+2,64,22,5,ctx.fillStyle);
+   ctx.fillStyle="rgba(255,235,200,0.10)";ctx.fillRect(x+6,y+4,56,4);
+   ctx.fillStyle="rgba(0,0,0,0.22)";ctx.fillRect(x+6,y+19,56,4);
+   if(v>0.72){ctx.strokeStyle="rgba(30,22,16,0.5)";ctx.lineWidth=1.2;
+    ctx.beginPath();ctx.moveTo(x+14+v*30,y+5);ctx.lineTo(x+20+v*30,y+14);
+    ctx.lineTo(x+15+v*30,y+20);ctx.stroke();}}}
+ ctx.fillStyle="#2e2118";ctx.fillRect(0,108,W,12);
+ ctx.fillStyle="#4a3420";ctx.fillRect(0,108,W,5);
+ for(const bx of[18,196,388]){ctx.fillStyle="#3a2818";ctx.fillRect(bx,108,16,214);
+  ctx.fillStyle="#5a4028";ctx.fillRect(bx+2,108,4,214);}
+ // plank floor, varied boards + grain + knots
+ ctx.fillStyle="#5d3f26";ctx.fillRect(0,322,W,H-322);
+ for(let i=0;i<15;i++){const y=322+i*30,v=srand(i*17);
+  ctx.fillStyle=["#6b4a2f","#755233","#63452a","#7d5836"][(v*4)|0];
+  ctx.fillRect(0,y,W,28);
+  ctx.fillStyle="rgba(255,220,170,0.08)";ctx.fillRect(0,y,W,4);
+  ctx.strokeStyle="rgba(46,28,14,0.55)";ctx.lineWidth=1.3;
+  for(let g=0;g<3;g++){ctx.beginPath();ctx.moveTo(0,y+7+g*8);
+   ctx.bezierCurveTo(W*0.3,y+5+g*8,W*0.65,y+10+g*8,W,y+7+g*8);ctx.stroke();}
+  const kx=40+srand(i*23)*340;
+  ctx.strokeStyle="rgba(46,28,14,0.7)";ctx.beginPath();
+  ctx.ellipse(kx,y+15,6,3.6,0,0,7);ctx.stroke();
+  ctx.beginPath();ctx.ellipse(kx,y+15,2.6,1.6,0,0,7);ctx.stroke();
+  ctx.fillStyle="rgba(30,18,10,0.8)";ctx.fillRect(0,y+28,W,2);
+  ctx.fillRect((i%2?140:290),y,2,28);}
+ // stone hearth apron tiles in front of the forge
+ for(let ty=0;ty<2;ty++)for(let tx=0;tx<5;tx++){
+  const v=srand(tx*13+ty*7);
+  ctx.fillStyle=["#6a625c","#756b62","#5f574f"][(v*3)|0];
+  rr(96+tx*46,368+ty*30,42,26,4,ctx.fillStyle);
+  ctx.fillStyle="rgba(255,240,210,0.10)";ctx.fillRect(100+tx*46,371+ty*30,34,4);}
+ // woven work rug under the anvil
+ ctx.fillStyle="#7a3b34";rr(118,516,184,64,10,"#7a3b34");
+ ctx.strokeStyle="#c98d54";ctx.lineWidth=3;ctx.strokeRect(126,524,168,48);
+ ctx.strokeStyle="#a85a44";ctx.lineWidth=2;ctx.strokeRect(136,532,148,32);
+ for(let i=0;i<8;i++){ctx.fillStyle=i%2?"#c98d54":"#e0b078";
+  ctx.save();ctx.translate(146+i*18,548);ctx.rotate(Math.PI/4);
+  ctx.fillRect(-5,-5,10,10);ctx.restore();}
+ /* Detailed exit (nick Dec 20): arched stone frame, plank door with
+    iron bands + ring handle, warm light seam, stone threshold. */
+ ctx.fillStyle="#4c443c";rr(146,656,128,104,14,"#4c443c");
+ for(let i=0;i<7;i++){const a=Math.PI*(i/6);
+  ctx.fillStyle=i%2?"#665c50":"#756a5c";
+  ctx.save();ctx.translate(210+Math.cos(a)*58,690-Math.sin(a)*30);
+  ctx.rotate(-a+Math.PI/2);rr(-11,-8,22,16,4,ctx.fillStyle);ctx.restore();}
+ ctx.fillStyle="#5d3f26";rr(162,676,96,84,10,"#5d3f26");
+ for(let i=0;i<4;i++){const x=166+i*23;
+  ctx.fillStyle=["#6b4a2f","#755233","#63452a","#7d5836"][i];
+  ctx.fillRect(x,680,20,80);
+  ctx.strokeStyle="rgba(46,28,14,0.6)";ctx.lineWidth=1.2;
+  ctx.beginPath();ctx.moveTo(x+6,684);ctx.lineTo(x+5,756);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x+14,684);ctx.lineTo(x+15,756);ctx.stroke();}
+ for(const by of[696,732]){ctx.fillStyle="#2c3542";ctx.fillRect(162,by,96,9);
+  ctx.fillStyle="#54657a";ctx.fillRect(162,by,96,3);
+  ctx.fillStyle="#d9b25c";
+  for(let i=0;i<5;i++){ctx.beginPath();ctx.arc(172+i*19,by+4.5,2.2,0,7);ctx.fill();}}
+ ctx.strokeStyle="#1e242e";ctx.lineWidth=4;ctx.beginPath();
+ ctx.arc(238,718,9,0,7);ctx.stroke();
+ ctx.fillStyle="#3c4654";ctx.beginPath();ctx.arc(238,708,4.4,0,7);ctx.fill();
+ ctx.fillStyle="rgba(255,190,90,0.85)";ctx.fillRect(208,680,3,80);
+ ctx.fillStyle="#6a625c";rr(150,754,120,8,3,"#6a625c");
  const forging=S.silverJob&&S.silverJob.stage==="forging";
+ const mode=forging?"forging":S.silverJob&&S.silverJob.stage==="paused"?"paused":"idle";
  pieceAsset("forge","forge hearth","int-forge-hearth",240/230);
+ forgePieceOverlay("forge hearth",1,r=>drawForgeFire(r,mode));
  pieceAsset("forge","anvil","int-forge-anvil",180/160);
- // tool bench + silver shelf with finished pieces waiting
- pieceBox("forge","tool bench",["🔨","🗜️"]);
- pieceBox("forge","silver shelf",["💍","📿"]);
- // quench barrel + bellows are part of the hearth/anvil art
- const hr=furnRect("forge","forge hearth");
- if(hr)drawGlow(hr[0]+hr[2]/2,hr[1]+70,forging?230:150,"255,150,60",forging?0.34:0.2);
- if(forging){ // sparks off the anvil, wherever nick put it
-  const ar=furnRect("forge","anvil"),ax=ar?ar[0]+ar[2]/2-4:206,
-   ay=ar?ar[1]+38:478;
-  ctx.fillStyle="#ffd76a";
-  for(let i=0;i<7;i++){const t=((now()/420)+i/7)%1;
-   ctx.fillRect(ax+Math.sin(i*39)*46*t,ay-t*44,3,3);}}
+ forgePieceOverlay("anvil",1,r=>drawForgeAnvilLife(r,forging));
+ // detailed tables (tool bench + silver shelf), no emoji boxes
+ forgePieceOverlay("tool bench",2,r=>drawForgeTable(r,"bench"));
+ forgePieceOverlay("silver shelf",2,r=>drawForgeTable(r,"shelf"));
 }
 function drawSilverCave(){
  ctx.fillStyle="#17141f";ctx.fillRect(0,0,W,H);
