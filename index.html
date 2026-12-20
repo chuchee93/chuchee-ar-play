@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.37.73";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.37.74";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.73";
+const W=420,H=760,VERSION="1.37.74";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -1141,6 +1141,28 @@ function silverBedtimeBoundary(from){
   return from+delta*60000;}catch(e){return from+12*3600e3;}}
 function silverBusy(id){return !!(S.silverJob&&S.silverJob.who===id
  &&S.silverJob.stage!=="paused");} // locked in mine/forge/sell trip; paused overnight = free to sleep (nick Dec 20)
+/* Honest stage label (nick Dec 20): travel stages used to fall
+   through to "hanging out" + a generic notification, so a worker
+   pulled off the job looked idle at home while the notice said
+   silver job. Every stage names itself now. */
+function silverStageLabel(id){const job=S.silverJob;
+ if(!job||job.who!==id)return null;const name=craftById(job.item).name;
+ return{gather:"⛏️ gathering materials for a "+name,
+  buy:"🎀 buying forge materials for a "+name,
+  "forge-go":"🔥 heading to the forge — "+name,
+  forging:"🔥 "+forgePhaseLabel(id)+" — "+name+" ("+Math.max(1,Math.ceil((job.until-now())/60000))+" min left)",
+  paused:"🌙 forge paused for the night — "+name+" finishes tomorrow",
+  "sell-go":"🪙 heading to sell a "+name}[job.stage]
+  ||"⛏️ on a silver job — "+name;}
+/* Self-heal (nick Dec 20): if something pulled the worker off a
+   travel stage (meal/event/etc overwrote their travel), re-drive
+   them within ~20s instead of stranding the job at home for the
+   old 20-minute forge-go retry. Throttled so a turned-away door
+   never spams. */
+function silverRedrive(job,a,dest,spot,purpose){
+ if(a.travel&&a.travel.dest===dest)return false; // already heading there
+ if(now()-Math.max(job.retryAt||0,job.stageAt||0)<20000)return false;
+ job.retryAt=now();craftGo(job.who,dest,spot,purpose);save();return true;}
 function silverMissing(who,cr){const c=craftState(who);
  return Object.fromEntries(Object.entries(cr.mats)
   .filter(([m,n])=>(c.mat[m]||0)<n).map(([m,n])=>[m,n-(c.mat[m]||0)]));}
@@ -1286,9 +1308,9 @@ function silverTick(dt){
    silverAbort(job,"the gathering trip took too long — materials kept for next time "+cr.icon);return;}
   silverDriveGather(job);return;}
  if(job.stage==="buy"){
-  if(now()-job.stageAt>100000&&!a.travel
-     &&!craftArrived(who,"shop",ROOMS.shop.spots.counter,64)){
-   job.stageAt=now();craftGo(who,"shop",ROOMS.shop.spots.counter,"forge materials");return;}
+  if(!craftArrived(who,"shop",ROOMS.shop.spots.counter,64)){
+   if(!bizOpen("shop")){silverAbort(job,"the Paw Shop closed before I got the forge bits 🎀");return;}
+   silverRedrive(job,a,"shop",ROOMS.shop.spots.counter,"forge materials");return;}
   if(craftArrived(who,"shop",ROOMS.shop.spots.counter,64)){
    const missing=silverMissing(who,cr);
    const kindOf={ribbon:"ribbon",yarn:"twine"};
@@ -1327,8 +1349,7 @@ function silverTick(dt){
    logAct(who,"silver-forge",MEM_NAMES[who]+" lit the forge and started "
     +"a "+cr.name+" "+cr.icon+" — heating, hammering, quenching, polishing 🔥",720);
    save();return;}
-  if(now()-job.stageAt>20*60e3&&!a.travel){
-   job.stageAt=now();craftGo(who,"forge",forgeSpot(),"forge a "+cr.name);}
+  silverRedrive(job,a,"forge",forgeSpot(),"forge a "+cr.name);
   return;}
  if(job.stage==="forging"){
   if(now()>=job.until){
@@ -1348,13 +1369,17 @@ function silverTick(dt){
   // hearth -> hammer at the anvil -> quench -> polish at the bench,
   // walking between stations; resume after a reload at the hearth
   if(a.room==="forge"&&!a.travel){a.craftPose=cr.id;forgeProcTick(job,a,cr);}
-  else if(!a.travel&&isConscious(who)&&!isBedtime()){
-   a.forgeProc=null;craftGo(who,"forge",forgeSpot(),"back to the forge");}
+  else if(isConscious(who)&&!isBedtime()
+     &&(!a.travel||a.travel.dest!=="forge")){
+   a.forgeProc=null;silverRedrive(job,a,"forge",forgeSpot(),"back to the forge");}
   if(forgePhaseOf(who)==="hammer"
      &&now()>=(a._forgeSfxAt||0)+1700){a._forgeSfxAt=now();
    try{sfx("forge","forge");}catch(e){}} // hammer clang, trapped to the forge
   return;}
  if(job.stage==="sell-go"){
+  if(!craftArrived(who,sellStall().room,sellStall().spot,64)
+     &&now()-job.stageAt<=15*60e3)
+   silverRedrive(job,a,sellStall().room,sellStall().spot,"sell "+cr.name);
   if(craftArrived(who,sellStall().room,sellStall().spot,64)
      ||now()-job.stageAt>15*60e3){
    const c=craftState(who);
@@ -3281,12 +3306,13 @@ function startComMeal(force,opts={}){
  if(!force&&!coldRain&&Math.random()<0.55)return false; // cold/rainy preference
  /* Gathering (nick Dec 19): ALL seven villagers are invited to
     celebrate and eat together at the long table — one seat each.
-    Only sleepers, the sick, on-duty shopkeepers and anyone mid
-    warm-trip are excused; everyone else puts down what they were
+    Only sleepers, the sick, on-duty shopkeepers, anyone mid
+    warm-trip and the silver-job worker are excused; everyone else puts down what they were
     doing (cuddle/couch/fishing end cleanly, bait refunded). */
  const free=ALL_IDS.filter(id=>isConscious(id)
   &&!(typeof isSick==="function"&&isSick(id))&&!onDuty(id)
   &&!actorOf(id)?.warmTrip&&actorOf(id)?.room!=="ar"
+  &&!silverBusy(id) // forger/miner locked in, excused like events/birthdays (nick Dec 20: Winter Feast meal pulled Chu off a silver job)
   &&!(craftJob&&craftJob.who===id));
  if(free.length<2)return false;
  const host=opts.host&&free.includes(opts.host)?opts.host
@@ -15711,10 +15737,8 @@ function villagerActivity(id){
  if(st.fishing&&!st.travel)return"🎣 fishing";
  if(st.chopping)return"🪓 chopping wood in Northwood";
  if(st.mining)return"⛏️ mining silver ore in the Silver Cave";
- if(S.silverJob&&S.silverJob.who===id&&S.silverJob.stage==="paused")
-  return"🌙 forge paused for the night — "+craftById(S.silverJob.item).name+" finishes tomorrow";
- if(S.silverJob&&S.silverJob.who===id&&S.silverJob.stage==="forging")
-  return"🔥 "+forgePhaseLabel(id)+" — "+craftById(S.silverJob.item).name+" ("+Math.max(1,Math.ceil((S.silverJob.until-now())/60000))+" min left)";
+ if(silverBusy(id)||(S.silverJob&&S.silverJob.who===id))
+  return silverStageLabel(id);
  if(st.digging&&!st.travel)return"⛏️ digging for worms";
  if(st.kiteFly)return"🪁 flying a kite";
  if(st.yoyoUntil>now())return"🪀 playing with a yo-yo";
@@ -16058,15 +16082,12 @@ function suggestToChu(kind){
 function chuActivity(){
  if(S.sleeping||chu.pose==="sleep")return"💤 sleeping";
  if(chu.room==="ar")return"📷 hanging out in your room (AR)";
+ if(S.silverJob&&S.silverJob.who==="chu")return silverStageLabel("chu");
  if(chu.travel)return"🚶 "+(chu.travel.purpose||"walking");
  if(chu.swim&&chu.swim.phase==="in")return"🏊 swimming at Lakeside";
  if(chu.swim&&chu.swim.phase==="dry")return"☀️ drying off at Lakeside";
  if(chu.fishing)return"🎣 fishing";
  if(chu.mining)return"⛏️ mining silver ore in the Silver Cave";
- if(S.silverJob&&S.silverJob.who==="chu"&&S.silverJob.stage==="paused")
-  return"🌙 forge paused for the night — "+craftById(S.silverJob.item).name+" finishes tomorrow";
- if(S.silverJob&&S.silverJob.who==="chu"&&S.silverJob.stage==="forging")
-  return"🔥 "+forgePhaseLabel(id)+" — "+craftById(S.silverJob.item).name+" ("+Math.max(1,Math.ceil((S.silverJob.until-now())/60000))+" min left)";
  if(chu.cuddlePair&&chu.cuddlePair.active)return"💗 cuddling with "+MEM_NAMES[chu.cuddlePair.partner]+(chu.cuddlePair.kind==="ground"?" under a blanket":chu.cuddlePair.kind==="bench"?" on the bench":" on the couch");
  if(chu.couchUntil>now())return chu.couchKind==="cuddle"?"💗 cuddling on the couch"
   :chu.couchKind==="read"?"📖 reading on the couch":"🛋️ relaxing on the couch";
@@ -16161,6 +16182,7 @@ function rawNotifications(){
      +"Tap for the Care Book.",tabs:["chu","book"]});}
  const sj=S.silverJob;
  if(sj){const scr=craftById(sj.item),sname=MEM_NAMES[sj.who];
+  const sroom=ROOMNAMES[actorOf(sj.who)?.room]||actorOf(sj.who)?.room||"";
   const sdesc=sj.stage==="paused"
    ?sname+" banked the forge fire for the night — "+Math.ceil((sj.remainingMs||0)/60000)
      +" min left on the "+scr.name+" tomorrow morning. Tap to look at the forge."
@@ -16169,11 +16191,22 @@ function rawNotifications(){
      +Math.max(1,Math.ceil((sj.until-now())/60000))+" min left. Tap to look at the forge."
    :sj.stage==="gather"
    ?sname+" is mining silver ore / gathering materials for a "+scr.name
-     +". Tap to look at the Silver Cave."
+     +" (in "+sroom+"). Tap to look."
+   :sj.stage==="buy"
+   ?sname+" is heading to the Paw Shop for forge materials for a "+scr.name
+     +" (in "+sroom+"). Tap to look."
+   :sj.stage==="forge-go"
+   ?sname+" has the materials and is heading to the forge to make a "+scr.name
+     +" (in "+sroom+" right now). Tap to look."
+   :sj.stage==="sell-go"
+   ?sname+" finished a "+scr.name+" and is heading to the Town Sell Stall"
+     +" (in "+sroom+"). Tap to look."
    :sname+" is on a silver job ("+scr.name+"). Tap to look.";
   out.push({id:"silver-"+sj.startedAt+"-"+sj.stage,icon:scr.icon,
    title:sj.stage==="paused"?"🔥 Forge paused for the night — "+scr.name
     :sj.stage==="forging"?"🔥 Forging a "+scr.name+" at the forge"
+    :sj.stage==="forge-go"?"🔥 Heading to the forge — "+scr.name
+    :sj.stage==="sell-go"?"🪙 Selling a "+scr.name
     :"⛏️ Silver job — "+scr.name,
    desc:sdesc,tabs:["town","book"]});}
  const ready=maturePlots();
@@ -16197,7 +16230,11 @@ function goNotification(id){
  else if(id==="wishes")openPanel("wishes");
  else if(id.startsWith("event-"))openPanel("events");
  else if(id.startsWith("silver-")){closePanel();
-  browseRoom(S.silverJob&&S.silverJob.stage==="gather"?"silvercave":"forge");
+  // go to where the worker actually is (nick Dec 20: forge was
+  // empty, Chu was home) — forge only when forging/paused there
+  const sj=S.silverJob;
+  browseRoom(sj&&["forging","paused"].includes(sj.stage)?"forge"
+   :sj?actorOf(sj.who)?.room||"forge":"forge");
   closeDrawer();}
  else if(id==="garden"){closePanel();browseRoom("garden");closeDrawer();}
  else if(id.startsWith("dur-"))openPanel("care");
