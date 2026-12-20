@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.45";
+const W=420,H=760,VERSION="1.37.46";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -4744,6 +4744,7 @@ function digWorms(id,done){
 function buyBait(id,fancy){
  const cost=fancy?30:12,coins=id==="chu"?S.coins:S.villagers[id].coins;
  if(coins<cost||!bizOpen("shop"))return false;
+ if(!pawShopTake("bait",1))return false;
  spendCoins(id,cost,fancy?"Bought fancy bait tin":"Bought worm bait tin");
  if(id!=="bramble")earnCoins("bramble",cost,"Bait sale to "+CHARNAME[id]);
  if(fancy)baitOf(id).fancy+=5;else baitOf(id).worms+=8;
@@ -4872,6 +4873,142 @@ function spendCoins(who,amount,label){ // caller checks affordability
 function greenhouseState(){S.greenhaven=S.greenhaven||{stock:[],transit:[],lastPickup:null,lastPaid:null,lastTruckDay:null};
  const g=S.greenhaven;g.stock=g.stock||[];g.transit=g.transit||[];return g;}
 const ghName=who=>who==="chu"?"Chu":(NPCS.find(n=>n.id===who)||{}).name||who;
+/* Paw Shop stock + orders (nick, Dec 19): Bramble's shelves are
+   real counts. Sales take stock down; when a line runs low the
+   Paw Shop places an order with Greenhaven's three shops —
+   Market Hall (Hettie: seeds), Paw Inn (Marigold: supplies),
+   City Shop (Rocco: bait + supplies). Bramwell collects a crate
+   from each shop door, loads the truck, drives the 1 AM run,
+   then delivers the crates on foot from the pickup box west
+   through Bank Row and Town to the Paw Shop door before loading
+   the stall goods for the return to Greenhaven. Delivery adds
+   the ordered counts exactly once (by 1 AM cutoff). */
+const PAW_SHOP_TARGET={seeds:72,bait:14,supplies:30};
+const PAW_SHOP_LOW={seeds:36,bait:6,supplies:14};
+const PAW_SHOP_WHOLESALE={seeds:3,bait:6,supplies:4};
+function pawShopState(){const g=greenhouseState();
+ g.pawShop=g.pawShop||{stock:{...PAW_SHOP_TARGET},order:null,
+  lastOrderDay:null,lastDeliveredCutoff:null,deliveries:0};
+ const ps=g.pawShop;ps.stock=ps.stock||{...PAW_SHOP_TARGET};
+ for(const k of Object.keys(PAW_SHOP_TARGET))
+  if(typeof ps.stock[k]!=="number")ps.stock[k]=PAW_SHOP_TARGET[k];
+ return ps;}
+function pawShopTake(kind,n){
+ const ps=pawShopState();n=Math.max(0,Math.round(n||1));
+ if((ps.stock[kind]||0)<n)return false;
+ ps.stock[kind]-=n;pawShopMaybeOrder();return true;}
+function pawShopStock(kind){return pawShopState().stock[kind]||0;}
+function pawShopOrderLines(){
+ const ps=pawShopState(),lines=[];
+ const need=k=>Math.max(0,PAW_SHOP_TARGET[k]-(ps.stock[k]||0));
+ if(need("seeds"))lines.push({shop:"gh-market",shopName:"Market Hall",
+  keeper:"hettie",kind:"seeds",label:"seed packets",qty:need("seeds")});
+ if(need("supplies")){const half=Math.ceil(need("supplies")/2);
+  lines.push({shop:"gh-inn",shopName:"Paw Inn",keeper:"marigold",
+   kind:"supplies",label:"shop supplies",qty:half});
+  lines.push({shop:"gh-shop",shopName:"City Shop",keeper:"rocco",
+   kind:"supplies",label:"shop supplies",qty:need("supplies")-half});}
+ if(need("bait"))lines.push({shop:"gh-shop",shopName:"City Shop",
+  keeper:"rocco",kind:"bait",label:"bait tins",qty:need("bait")});
+ return lines.filter(l=>l.qty>0);}
+function pawShopMaybeOrder(force){
+ const ps=pawShopState();
+ if(ps.order&&!ps.order.delivered)return ps.order;
+ const low=Object.keys(PAW_SHOP_LOW)
+  .some(k=>(ps.stock[k]||0)<=PAW_SHOP_LOW[k]);
+ if(!low&&!force)return null;
+ const lines=pawShopOrderLines();
+ if(!lines.length)return null;
+ /* one crate per shop, merging that shop's lines */
+ const crates=[];
+ for(const shop of["gh-market","gh-inn","gh-shop"]){
+  const ls=lines.filter(l=>l.shop===shop);
+  if(ls.length)crates.push({shop,shopName:ls[0].shopName,
+   keeper:ls[0].keeper,lines:ls});}
+ const cost=crates.reduce((t,c)=>t+c.lines.reduce((u,l)=>
+  u+l.qty*(PAW_SHOP_WHOLESALE[l.kind]||3),0),0);
+ ps.order={placedDay:etDay(),placedAt:Date.now(),
+  dueAt:Date.now()+3600e3,crates,cost,funded:0,contributions:{},
+  delivered:false,deliveredCutoff:null};
+ ps.lastOrderDay=etDay();
+ log("🐾 Bramble placed a Paw Shop order with Greenhaven: "
+  +crates.map(c=>c.shopName+" ("
+   +c.lines.map(l=>l.qty+" "+l.label).join(", ")+")").join(" · ")
+  +" — 🪙"+cost+", community-funded, arrives within the hour");
+ pawShopFundOrder();
+ save();return ps.order;}
+/* Community funding (nick, Dec 19): the whole town chips in for
+   Paw Shop supplies — Chu and every villager contribute a fair
+   share from coins above a safety reserve (Bramble, as
+   shopkeeper, carries a double share). Real coins, ledgered.
+   Once funded, Bramwell is dispatched and the order arrives
+   within one hour of being placed (or on the 1 AM run when that
+   lands sooner). If the town is short, contributions keep
+   coming as they earn, with an emergency round near the deadline. */
+function pawShopFundOrder(emergency){
+ const ps=pawShopState(),order=ps.order;
+ if(!order||order.delivered||order.funded>=order.cost)return order;
+ const share=Math.ceil(order.cost/8);
+ for(const who of["bramble","chu",...NPCS.map(n=>n.id).filter(id=>id!=="bramble")]){
+  if(order.funded>=order.cost)break;
+  const already=order.contributions[who]||0;
+  const cap=share*(who==="bramble"?2:1);
+  if(already>=cap&&!emergency)continue;
+  const coins=who==="chu"?S.coins:(S.villagers[who]||{}).coins||0;
+  const reserve=emergency?25:who==="chu"?100:who==="bramble"?50:70;
+  const give=Math.min(order.cost-order.funded,
+   emergency?coins-reserve:cap-already,coins-reserve);
+  if(give<=0)continue;
+  spendCoins(who,give,"Community fund: Paw Shop supplies order");
+  order.contributions[who]=already+give;
+  order.funded+=give;
+  logAct(who,"pawshop-fund",ghName(who)+" chipped 🪙"+give
+   +" into the community Paw Shop supplies fund 🐾",720);}
+ if(order.funded>=order.cost&&!order.dispatchedAt){
+  order.dispatchedAt=Date.now();
+  const secTo1am=-ghTruckSec(); // >0 before 1 AM
+  if(secTo1am>0&&secTo1am<65*60){
+   log("🚚 Paw Shop order funded (🪙"+order.cost
+    +") — Bramwell brings it on the 1 AM run");
+  }else{
+   const arrivalAt=Math.min(Date.now()+20*60e3,
+    Math.max(Date.now()+4*60e3,order.dueAt-6*60e3));
+   ps.express={arrivalAt,placedAt:order.placedAt,delivered:false};
+   log("🚚 Paw Shop order funded (🪙"+order.cost
+    +") — Bramwell is collecting from Greenhaven's three shops, "
+    +"delivery within the hour");
+   try{toast("🚚 Paw Shop order funded by the community — Bramwell is on his way!");}catch(e){}}}
+ save();return order;}
+function pawShopExpressPos(){
+ const ps=pawShopState();if(!ps.express)return null;
+ const sec=(Date.now()-ps.express.arrivalAt)/1000;
+ const tl=ghRunTimeline(0,{express:true});
+ if(sec<tl.walkOutStart||sec>=tl.runEnd)return null;
+ const pos=ghRunPosAt(sec,0,{express:true});
+ if(pos)pos.express=true;
+ return pos;}
+function pawShopOrderForTonight(){
+ /* the nightly run always collects from all three shops: if no
+    low-stock order is waiting, Bramble tops the shelves up */
+ let order=pawShopMaybeOrder(false);
+ if(!order)order=pawShopMaybeOrder(true);
+ return order;}
+function pawShopDeliver(cutoffMs){
+ const ps=pawShopState();
+ cutoffMs=cutoffMs||ghEtCutoffMs();
+ if(ps.lastDeliveredCutoff&&ps.lastDeliveredCutoff>=cutoffMs)return 0;
+ const order=ps.order;
+ ps.lastDeliveredCutoff=cutoffMs;
+ if(!order||order.delivered){save();return 0;}
+ let units=0;
+ for(const crate of order.crates)for(const l of crate.lines){
+  ps.stock[l.kind]=(ps.stock[l.kind]||0)+l.qty;units+=l.qty;}
+ order.delivered=true;order.deliveredCutoff=cutoffMs;
+ ps.deliveries=(ps.deliveries||0)+1;
+ log("📦 Bramwell delivered the Paw Shop order on foot — "
+  +order.crates.map(c=>c.shopName+" crate").join(", ")
+  +" stocked at the Paw Shop ("+units+" units)");
+ save();return units;}
 function ghPending(who){const g=greenhouseState();
  return g.stock.filter(l=>l.who===who).reduce((t,l)=>t+l.coins,0)
   +g.transit.filter(l=>l.who===who).reduce((t,l)=>t+l.coins,0);}
@@ -5186,7 +5323,9 @@ function ghCrewTick(dt){
  const sec=ghSecOfDay();
  for(const c of GH_CREW){
   const st=npcState[c.id];if(!st)continue;
-  const p=ghCrewPosAt(c.id,sec);
+  let p=ghCrewPosAt(c.id,sec);
+  if(c.id==="bramwell"){const ex=pawShopExpressPos();
+   if(ex&&ex.bramwell)p={...ex.bramwell,id:c.id,sleeping:false};}
   st.room=p.room;st.x=p.x;st.y=p.y;st.face=p.face;
   st.ghPose=p.pose;st.ghActivity=p.activity;st.sleeping=!!p.sleeping;
   st.doorFade=p.doorFade==null?1:p.doorFade;
@@ -5320,17 +5459,42 @@ function ghDrivePhase(room,pts,speed,opts={}){
    x2:pts[i][0],y2:pts[i][1],len:l});len+=l;}}
  return{kind:"drive",room,segs,len,dur:len/speed,speed,
   reverse:!!opts.reverse,phase:opts.phase||"drive"};}
-function ghRunTimeline(items){
+function ghRunTimeline(items,opts={}){
  const stopX=Math.max(190,Math.min(330,sellStall().x));
  const stallY=652,doorX=stopX-28,rearX=stopX+56;
  const trips=items>0?Math.max(1,Math.min(4,Math.ceil(items/4))):0;
+ /* 1) Collect from all three Greenhaven shops (nick's red routes):
+    Market Hall door -> truck, Paw Inn door -> truck, City Shop
+    door -> truck, carrying each crate and loading it. */
+ const collect=[];
+ const shopStops=[
+  {name:"Market Hall",door:[86,392],
+   out:[[150,700],[210,700],[210,492],[86,492],[86,416]],
+   back:[[86,416],[86,492],[210,492],[210,700],[206,652]]},
+  {name:"Paw Inn",door:[334,392],
+   out:[[206,652],[210,700],[210,492],[334,492],[334,416]],
+   back:[[334,416],[334,492],[210,492],[210,700],[206,652]]},
+  {name:"City Shop",door:[344,706],
+   out:[[206,652],[214,700],[300,716],[344,716]],
+   back:[[344,716],[300,716],[214,700],[206,652]]}];
+ for(const stop of shopStops){
+  collect.push(ghWalkPhase("greenhaven",stop.out,GH_WALK_SPEED,
+   "walk","📦 Bramwell collecting the Paw Shop order at "+stop.name));
+  collect.push({kind:"bramwellPose",room:"greenhaven",
+   x:stop.door[0],y:stop.door[1]+24,pose:"carry",dur:1.8,
+   activity:"📦 Bramwell collecting the Paw Shop order at "+stop.name});
+  collect.push(ghWalkPhase("greenhaven",stop.back,58,"carry",
+   "📦 Bramwell carrying the "+stop.name+" crate to the truck"));
+  collect.push({kind:"bramwellPose",room:"greenhaven",x:206,y:652,
+   pose:"load",dur:1.6,
+   activity:"📦 Bramwell loading the "+stop.name+" crate"});}
  const pre=[
   ghWalkPhase("gh-depot",[[140,392],[190,520],[210,694]],GH_WALK_SPEED,
-   "walk","🚶 Bramwell heading out to the truck"),
+   "walk","🚶 Bramwell heading out to collect the Paw Shop order"),
   {kind:"door",fromRoom:"gh-depot",toRoom:"greenhaven",x:210,y:694,
-   ox:150,oy:700,dur:0.7,activity:"🚶 Bramwell heading out to the truck"},
-  ghWalkPhase("greenhaven",[[150,700],[214,700],[206,652]],GH_WALK_SPEED,
-   "walk","🚶 Bramwell heading out to the truck"),
+   ox:150,oy:700,dur:0.7,
+   activity:"🚶 Bramwell heading out to collect the Paw Shop order"},
+  ...collect,
   {kind:"getIn",room:"greenhaven",x:206,y:652,dur:1.2,
    activity:"🚚 Bramwell climbing into the truck"},
   {kind:"startup",room:"greenhaven",dur:2.6,phase:"startup"},
@@ -5344,9 +5508,47 @@ function ghRunTimeline(items){
  const preDur=pre.reduce((t,p)=>t+p.dur,0);
  const post=[
   {kind:"getOut",room:"easttown",x:doorX,y:452,dur:1.5,
-   activity:"🚚 Bramwell checking the pickup box"},
-  ghWalkPhase("easttown",[[doorX,452],[stopX-72,520],[stopX-72,stallY],[stopX,stallY]],
-   GH_WALK_SPEED,"walk","🔦 Bramwell checking the pickup box")];
+   activity:"📦 Bramwell delivering the Paw Shop order on foot"}];
+ /* 3) Deliver to Pawhaven on foot (nick's red routes): from the
+    pickup box west through Bank Row, west through Town, north
+    to the Paw Shop door — one crate per trip, three trips —
+    then back east to the truck for the stall pickup. */
+ const deliveryStartIdx=post.length;
+ for(const stop of shopStops){
+  post.push({kind:"bramwellPose",room:"easttown",x:rearX,y:452,
+   pose:"carry",dur:1.2,
+   activity:"📦 Bramwell taking the "+stop.name+" crate to the Paw Shop"});
+  post.push(ghWalkPhase("easttown",
+   [[rearX,452],[rearX,424],[-12,424]],58,"carry",
+   "📦 Bramwell delivering the "+stop.name+" crate to the Paw Shop"));
+  post.push({kind:"door",fromRoom:"easttown",toRoom:"town",
+   x:-12,y:424,ox:432,oy:424,dur:0.7,
+   activity:"📦 Bramwell delivering the "+stop.name+" crate to the Paw Shop"});
+  post.push(ghWalkPhase("town",
+   [[432,424],[66,424],[66,416]],58,"carry",
+   "📦 Bramwell delivering the "+stop.name+" crate to the Paw Shop"));
+  post.push({kind:"bramwellPose",room:"town",x:66,y:416,
+   pose:"load",dur:1.8,deliverCrate:stop.name,
+   activity:"📦 Bramwell delivering the "+stop.name+" crate to the Paw Shop"});
+  post.push(ghWalkPhase("town",
+   [[66,416],[66,424],[432,424]],GH_WALK_SPEED,"walk",
+   "🚶 Bramwell heading back to the truck"));
+  post.push({kind:"door",fromRoom:"town",toRoom:"easttown",
+   x:432,y:424,ox:-12,oy:424,dur:0.7,
+   activity:"🚶 Bramwell heading back to the truck"});
+  post.push(ghWalkPhase("easttown",
+   [[-12,424],[rearX,424],[rearX,452]],GH_WALK_SPEED,"walk",
+   "🚶 Bramwell heading back to the truck"));}
+ const deliveryEndIdx=post.length;
+ if(opts.express){
+  /* express supply run: no stall pickup — straight back to
+     Greenhaven after the Paw Shop delivery */
+  post.push(ghWalkPhase("easttown",[[rearX,452],[doorX,452]],
+   GH_WALK_SPEED,"walk","🚚 Bramwell heading back to the cab"));
+ }else{
+ post.push(ghWalkPhase("easttown",
+   [[rearX,452],[doorX,452],[stopX-72,520],[stopX-72,stallY],[stopX,stallY]],
+   GH_WALK_SPEED,"walk","🔦 Bramwell checking the pickup box"));
  if(items>0){
   for(let i=0;i<trips;i++){
    post.push({kind:"bramwellPose",room:"easttown",x:stopX,y:stallY,
@@ -5369,6 +5571,7 @@ function ghRunTimeline(items){
   post.push(ghWalkPhase("easttown",
    [[stopX,stallY],[stopX-72,stallY],[stopX-72,520],[doorX,452]],GH_WALK_SPEED,"walk",
    "🚚 Bramwell heading back to the cab"));}
+ }
  post.push(
   {kind:"getIn",room:"easttown",x:doorX,y:452,dur:1.2,
    activity:"🚚 Bramwell climbing into the truck"},
@@ -5392,7 +5595,9 @@ function ghRunTimeline(items){
   ghWalkPhase("gh-depot",[[210,694],[190,520],[140,392]],GH_WALK_SPEED,
    "walk","🚶 Bramwell heading back inside"));
  const postDur=post.reduce((t,p)=>t+p.dur,0);
- return{pre,post,preDur,postDur,trips,stopX,
+ const deliveryAt=post.slice(0,deliveryEndIdx)
+  .reduce((t,p)=>t+p.dur,0);
+ return{pre,post,preDur,postDur,trips,stopX,deliveryAt,
   walkOutStart:-preDur,arrival:0,runEnd:postDur};}
 function ghTruckSchedule(items){
  if(items==null)items=ghTruckItems();
@@ -5405,6 +5610,7 @@ function ghTruckSchedule(items){
   departDepotAt:fmt(tl.walkOutStart+
    tl.pre.slice(0,5).reduce((t,p)=>t+p.dur,0)),
   runEnd:tl.runEnd,backInsideAt:fmt(tl.runEnd),
+  deliveryAt:tl.deliveryAt,deliveredAt:fmt(tl.deliveryAt),
   preDur:tl.preDur,postDur:tl.postDur};}
 function ghTruckSegs(){ // drive segments, for harness/audit
  const tl=ghRunTimeline(ghTruckItems()),out=[];
@@ -5417,9 +5623,9 @@ const GH_PARKED_POS={room:"greenhaven",x:GH_TRUCK_PARK.x,y:GH_TRUCK_PARK.y,
 /* sec = seconds relative to 1:00 AM ET (negative = before).
    Returns null outside the run window (truck parked, Bramwell on
    his normal schedule). */
-function ghRunPosAt(sec,items){
+function ghRunPosAt(sec,items,opts){
  if(items==null)items=ghTruckItems();
- const tl=ghRunTimeline(items);
+ const tl=ghRunTimeline(items,opts);
  if(sec<tl.walkOutStart||sec>=tl.runEnd)return null;
  const phases=sec<0?tl.pre:tl.post;
  let e=sec<0?sec-tl.walkOutStart:sec;
@@ -5451,7 +5657,9 @@ function ghRunPosAt(sec,items){
   if(p.kind==="door"){
    const half=f<0.5;
    const truck=sec<0?{...GH_PARKED_POS,items}
-    :{...GH_PARKED_POS,items};
+    :p.fromRoom==="greenhaven"||p.toRoom==="greenhaven"
+     ?{...GH_PARKED_POS,items}
+     :truckAt("easttown",tl.stopX,424,-1,0,0,"loading");
    return{...truck,bramwell:{
     room:half?p.fromRoom:p.toRoom,
     x:half?p.x:p.ox,y:half?p.y:p.oy,face:half?"s":"n",pose:"idle",
@@ -5475,7 +5683,8 @@ function ghRunPosAt(sec,items){
     y:GH_TRUCK_PARK.y,face:"s",pose:"idle",walking:false,walkDist:0,
     visible:false,alpha:0,activity:"🚚 Bramwell starting the truck"}};
   if(p.kind==="bramwellPose")
-   return{...truckAt("easttown",tl.stopX,424,-1,0,0,"loading"),
+   return{...(sec<0?{...GH_PARKED_POS,items}
+     :truckAt("easttown",tl.stopX,424,-1,0,0,"loading")),
     bramwell:{room:p.room,x:p.x,y:p.y,face:"n",pose:p.pose,
      walking:false,walkDist:0,visible:true,alpha:1,
      activity:p.activity,emptyCheck:!!p.emptyCheck,
@@ -5519,6 +5728,8 @@ function ghRunPosAt(sec,items){
      activity:"🚚 Bramwell driving the 1 AM run"}};}}
  return null;}
 function ghTruckPosAt(sec,items){
+ const express=pawShopExpressPos();
+ if(express)return express;
  const run=ghRunPosAt(sec,items);
  if(run)return run;
  return{...GH_PARKED_POS,items:items==null?ghTruckItems():items};}
@@ -5560,6 +5771,23 @@ function ghTick(dt){ghTickT-=dt;if(ghTickT>0)return;ghTickT=0.5;
  const g=greenhouseState(),sec=ghTruckSec();
  const cutoff=ghEtCutoffMs(),cutoffDay=ghCutoffDay(cutoff);
  const sched=ghTruckSchedule();
+ {const ps=pawShopState(),order=ps.order;
+  if(order&&!order.delivered&&order.funded<order.cost){
+   const emergency=Date.now()>order.dueAt-18*60e3;
+   if(emergency||!ps.lastFundTry||Date.now()-ps.lastFundTry>60e3){
+    ps.lastFundTry=Date.now();pawShopFundOrder(emergency);}}
+  if(ps.express){
+   const tl=ghRunTimeline(0,{express:true});
+   const deliverMs=ps.express.arrivalAt+tl.deliveryAt*1000;
+   if(!ps.express.delivered&&Date.now()>=deliverMs){
+    ps.express.delivered=true;
+    const units=pawShopDeliver(ps.express.arrivalAt);
+    if(units)try{toast("📦 Paw Shop order delivered within the hour — shelves restocked!");}catch(e){}
+    save();}
+   if(Date.now()>ps.express.arrivalAt+(tl.runEnd+30)*1000){
+    ps.express=null;save();}}}
+ if(sec>=sched.walkOutStart-3600&&sec<sched.runEnd+30)
+  pawShopOrderForTonight(); // order waiting before collection
  if(sec>=sched.walkOutStart&&sec<sched.runEnd+30){ // tonight's run
   const runDay=sec<0?etDayOffset(1):cutoffDay;
   if(!g.truckRun||g.truckRun.day!==runDay)
@@ -5567,7 +5795,11 @@ function ghTick(dt){ghTickT-=dt;if(ghTickT>0)return;ghTickT=0.5;
     parked:false,emptySaid:false,loadedSaid:false};
   const run=g.truckRun;
   if(!run.departed&&sec>=sched.walkOutStart){run.departed=true;
-   log("🚚 Bramwell left the Greenhaven depot for the 1 AM pickup run");
+   log("🚚 Bramwell left the depot to collect the Paw Shop order from Market Hall, Paw Inn and City Shop");
+   save();}
+  if(sec>=sched.deliveryAt&&!run.delivered){run.delivered=true;
+   const units=pawShopDeliver(cutoff);
+   if(units)try{toast("📦 Bramwell delivered the Paw Shop order on foot — shelves restocked!");}catch(e){}
    save();}
   if(sec>=0&&!run.loaded){
    let items=ghPickup(cutoff);
@@ -5598,7 +5830,8 @@ function ghTick(dt){ghTickT-=dt;if(ghTickT>0)return;ghTickT=0.5;
   if(run.room!==pos.room||run.phase!==pos.phase){
    run.room=pos.room;run.phase=pos.phase;
    run.x=Math.round(pos.x);run.y=Math.round(pos.y);run.at=Date.now();save();}
- }else if(sec>=0)ghPickup(cutoff); // silent catch-up, 1 AM missed
+ }else if(sec>=0){ghPickup(cutoff); // silent catch-up, 1 AM missed
+  pawShopDeliver(cutoff);}
  ghPayDue();}
 const GH_DIRS=["east","south","west","north"]; // exactly 4 truck sprites
 function drawGreenhavenTruck(pos){
@@ -15011,7 +15244,7 @@ function renderPanel(){
        <button id="townRestoreBtn" style="min-height:44px;width:100%;margin-top:6px;border-radius:12px;border:1.5px solid #ffffff3d;background:#ffffff1c;color:#fff;font-weight:700;cursor:pointer">Restore town from code</button>
       </div>`+
      `<h3 style="color:#ffe9a8">🧺 Town Sell Stall & Ledger</h3>
-      <div class="card" style="margin-bottom:6px">🐾 <b>Paw Shop</b> is open <b>8 AM–3 PM</b> (${bizStatus("shop")}) with Bramble at the counter; outside hours nobody goes inside — customers leave before close, Bramble leaves at close, and even your camera is turned away. The stall on Bank Row beside Penny's house <b>always buys</b> — Chu and every villager sell there, so nobody depends on a neighbour having coins. Goods wait in the stall stockpile until <b>🚚 Bramwell</b> drives the Greenhaven truck out of the depot yard, south and around to Route 2, north up the dirt road (villagers never walk that road — it is the truck's alone), west through Library Row and Bank Row to the pickup box, arriving at <b>1:00 AM</b> to load everything left before 1 AM, then drives back to Greenhaven and backs into the depot yard; by <b>6 AM</b> the money lands in each seller's bank account and instantly into their wallet. Mochi & Clover still pay premium bonuses instantly at their counters for their favourites.<br>
+      <div class="card" style="margin-bottom:6px">🐾 <b>Paw Shop</b> is open <b>8 AM–3 PM</b> (${bizStatus("shop")}) with Bramble at the counter; outside hours nobody goes inside — customers leave before close, Bramble leaves at close, and even your camera is turned away. The stall on Bank Row beside Penny's house <b>always buys</b> — Chu and every villager sell there, so nobody depends on a neighbour having coins. Goods wait in the stall stockpile until <b>🚚 Bramwell</b> collects the Paw Shop's order from Greenhaven's three shops — Market Hall, Paw Inn and City Shop — loads the crates, drives north up Route 2 (villagers never walk that road — it is the truck's alone), west through Library Row and Bank Row to the pickup box arriving at <b>1:00 AM</b>, delivers the crates <b>on foot</b> west through Town to the Paw Shop door, then loads everything left at the stall before 1 AM and drives back to Greenhaven; by <b>6 AM</b> the money lands in each seller's bank account and instantly into their wallet. Paw Shop shelves are real stock (🌱 seeds ${pawShopStock("seeds")} · 🪱 bait ${pawShopStock("bait")} · 🧺 supplies ${pawShopStock("supplies")}); Bramble orders from Greenhaven when a line runs low; the community funds the supplies (everyone chips in above a safety reserve) and Bramwell delivers <b>within one hour</b> of the order being placed.${(()=>{const o=pawShopState().order;return o&&!o.delivered?`<br>📦 Open order: 🪙${o.funded}/${o.cost} funded by ${Object.keys(o.contributions||{}).length} neighbours — due within the hour of ${new Date(o.placedAt).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}.`:""})()} Mochi & Clover still pay premium bonuses instantly at their counters for their favourites.<br>
       <b>Today's prices:</b> ${Object.entries(SELL_CATS).map(([c,n])=>n+" "+Math.round(stallWobble(c)*100)+"%").join(" · ")}</div>
       <div class="grid2">
        <div class="card">💙 <b>Chuchee</b><br>🪙 ${S.coins} coins${ghPending("chu")?`<br>🚚 Awaiting Greenhaven truck: 🪙${ghPending("chu")} (paid by 6 AM)`:""}<br>Earned 🪙${ledgerOf("chu").earned} · Spent 🪙${ledgerOf("chu").spent}</div>
@@ -18782,6 +19015,13 @@ function shopTripFor(id,want){
    a.face="front";if(id!=="chu")npcAnim(a,"flavor",2.6);else setPose("grab",2.4);
    setTimeout(()=>{
      if(a.room!==room||coinsOf(id)<want.price){a.shopTrip=false;goHome();return;}
+     if(want.keeper==="bramble"){
+      const stockKind=want.kind==="seeds"?"seeds"
+       :want.kind==="bait"?"bait":"supplies";
+      const stockN=want.kind==="seeds"?(want.count||1):1;
+      if(!pawShopTake(stockKind,stockN)){
+       sayAs("The Paw Shop is out of "+stockKind+" — Bramble has an order in with Greenhaven! 📦");
+       a.shopTrip=false;goHome();return;}}
      spendCoins(id,want.price,"Bought "+want.name+" at "+SHOPS[want.keeper].title);
      if(want.keeper!==id)earnCoins(want.keeper,want.price,
        "Sale to "+CHARNAME[id]+": "+want.name);
