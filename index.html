@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.37.68";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.37.69";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.68";
+const W=420,H=760,VERSION="1.37.69";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -1034,6 +1034,98 @@ const ripeSilverNode=()=>SILVER_NODES.filter(n=>silverNodeState(n).n>0&&!silverN
 const FORGE_SPOT=[210,552]; // default at the anvil, facing the hearth
 function forgeSpot(){try{const r=furnRect("forge","anvil");
  if(r)return[r[0]+60,r[1]+r[3]+40];}catch(e){}return FORGE_SPOT;} // anvil face, barrel to its right
+/* Forge process (nick Dec 20, approved staged card): the worker
+   actually USES the room — heat back-to-us at the hearth (tongs in
+   the fire, bellows flare), walk side-on to the anvil and hammer
+   (sparks synced), walk to the quench barrel (tongs dip, steam
+   burst), walk to the tool bench and polish, loop heat->hammer->
+   quench->polish across the whole craft, then finish at the bench
+   holding the piece up before walking it out to sell. Stations
+   follow their Move pieces; a deleted station is skipped. Default
+   directional sprites only — no redrawn/fake arms or hands; the
+   tools are station overlays synced to the phase. */
+const FORGE_PHASES=[["heat",14000],["hammer",18000],["quench",9000],["polish",12000]];
+function forgeStations(){
+ const st={};
+ try{const hr=furnRect("forge","forge hearth");
+  if(hr)st.heat={spot:[hr[0]+hr[2]/2-35,hr[1]+hr[3]+38],face:"back"};
+  const ar=furnRect("forge","anvil");
+  if(ar){st.hammer={spot:[ar[0]-24,ar[1]+ar[3]],face:"right"};
+   st.quench={spot:[ar[0]+ar[2]+28,ar[1]+ar[3]],face:"left"};}
+  const br=furnRect("forge","tool bench");
+  if(br){st.polish={spot:[br[0]+br[2]+26,br[1]+br[3]+8],face:"left"};
+   st.finish={spot:[br[0]+br[2]+26,br[1]+br[3]+8],face:"left"};}
+ }catch(e){}
+ for(const k in st){let[x,y]=st[k].spot;
+  x=clamp(x,34,W-34);y=clamp(y,214,H-34);
+  try{if(blocked("forge",x,y))[x,y]=nearestFree("forge",x,y);}catch(e){}
+  st[k].spot=[x,y];}
+ return st;}
+function forgePhaseOf(id){const a=actorOf(id);
+ return a&&a.forgeProc?a.forgeProc.phase:null;}
+function forgePhaseLabel(id){return{heat:"heating the silver at the hearth",
+ hammer:"hammering at the anvil",quench:"quenching in the barrel",
+ polish:"polishing at the tool bench",finish:"finishing at the tool bench",
+ walk:"carrying the piece between stations"}[forgePhaseOf(id)]||"forging";}
+function forgeProcGo(a,phase){
+ const st=forgeStations()[phase];
+ if(!st){ // station deleted: skip to the next available phase
+  const order=["heat","hammer","quench","polish"];
+  const avail=order.filter(k=>forgeStations()[k]);
+  if(!avail.length){a.forgeProc={phase:"hammer",until:now()+15000};return;}
+  phase=avail[(avail.indexOf(phase)+1)%avail.length]||avail[0];
+  return forgeProcGo(a,phase);}
+ const[tx,ty]=st.spot;
+ a.forgeProc={phase:"walk",next:phase,spot:st.spot,face:st.face,
+  walkAt:now()};
+ if(Math.hypot(a.x-tx,a.y-ty)<14){forgeProcArrive(a);return;}
+ a.path=findPath("forge",a.x,a.y,tx,ty);
+ if(!a.path.length)forgeProcArrive(a);}
+function forgeProcArrive(a){
+ const fp=a.forgeProc;if(!fp)return;
+ const phase=fp.next||fp.phase,st=forgeStations()[phase];
+ if(st){a.x=st.spot[0];a.y=st.spot[1];a.face=st.face;}
+ a.path=[];
+ const dur=(FORGE_PHASES.find(([k])=>k===phase)||[phase,12000])[1];
+ a.forgeProc={phase,until:now()+dur,startedAt:now()};
+ try{sfx(phase==="quench"?"rinse":phase==="polish"||phase==="finish"?"ding":"forge","forge");}catch(e){}}
+function forgeProcTick(job,a,cr){
+ const remain=job.until-now();
+ if(remain<=30000){ // final stretch: finish at the bench, hold it up
+  if(!a.forgeProc||(a.forgeProc.phase!=="finish"
+     &&!(a.forgeProc.phase==="walk"&&a.forgeProc.next==="finish")))
+   forgeProcGo(a,"finish");
+ }else if(!a.forgeProc)forgeProcGo(a,"heat");
+ const fp=a.forgeProc;if(!fp)return;
+ if(fp.phase==="walk"){
+  const[tx,ty]=fp.spot||[a.x,a.y];
+  if(!a.path.length||Math.hypot(a.x-tx,a.y-ty)<16
+     ||now()-fp.walkAt>12000)forgeProcArrive(a);
+  return;}
+ if(fp.phase==="finish"){
+  if(remain<=9000)a.face="front"; // hold the finished piece up proud
+  return;}
+ if(now()>=fp.until){
+  const order=FORGE_PHASES.map(([k])=>k);
+  forgeProcGo(a,order[(order.indexOf(fp.phase)+1)%order.length]);}}
+function forgeSpriteFor(id,a){
+ const job=S.silverJob;
+ if(!job||job.who!==id||job.stage!=="forging"||!a||a.room!=="forge"
+    ||a.travel||!a.forgeProc||a.forgeProc.phase==="walk"||a.path.length)
+  return null;
+ const ph=a.forgeProc.phase,t=performance.now()/1000;
+ if(ph==="finish"&&job.until-now()<=9000)
+  return gbaAct(id,"cheer",2.2); // piece held up, sparkle overlay
+ const face={heat:"back",hammer:"right",quench:"left",
+  polish:"left",finish:"left"}[ph]||"back";
+ let rot=0,sy=1,lift=0;
+ if(ph==="heat"){rot=Math.sin(t*2.2)*0.03;sy=1+Math.sin(t*4.4)*0.015;}
+ else if(ph==="hammer"){const strike=Math.pow(Math.abs(Math.sin(t*3.6)),1.6);
+  rot=-0.055+strike*0.11;sy=1+strike*0.02;lift=strike*1.5;}
+ else if(ph==="quench"){const dip=Math.sin(t*2.6);
+  rot=-0.04*dip;sy=1-0.02*Math.max(0,dip);}
+ else{rot=Math.sin(t*5.2)*0.025;sy=1+Math.sin(t*5.2)*0.012;}
+ return{name:"gba-"+id+"-"+face,rot,sy,lift};}
 /* Bedtime pause (nick Dec 20): a forge job crossing 10 PM stops for
    the night with its remaining time kept — worker goes home to bed,
    resumes at the anvil next morning. Reloading past bedtime (or
@@ -1055,7 +1147,7 @@ function silverEndJob(coolHrs){
  const job=S.silverJob;S.silverJob=null;
  S.silverNextAt=now()+(coolHrs!=null?coolHrs:rnd(3,5))*3600e3;
  if(job){const a=actorOf(job.who);
-  if(a){a.mining=null;a.mineTrip=null;a.craftPose=null;}
+  if(a){a.mining=null;a.mineTrip=null;a.craftPose=null;a.forgeProc=null;a.path=[];}
   craftRelease(job.who);}
  save();}
 function silverAbort(job,why){
@@ -1165,7 +1257,7 @@ function silverTick(dt){
   if(job.until>boundary&&now()>=boundary){
    job.remainingMs=Math.max(60e3,job.until-boundary);
    job.stage="paused";job.pausedAt=now();job.until=0;
-   a.craftPose=null;a.activityUntil=0;
+   a.craftPose=null;a.forgeProc=null;a.path=[];a.activityUntil=0;
    if(who==="chu")chu.busyUntil=0;else a.visitUntil=0;
    logAct(who,"silver-pause",MEM_NAMES[who]+" banked the forge fire for the night — "
     +Math.ceil(job.remainingMs/60000)+" min left on the "+cr.name+" tomorrow 🌙🔥",720);
@@ -1221,9 +1313,8 @@ function silverTick(dt){
    if(!job.matsConsumed){for(const[m,n]of Object.entries(cr.mats))
      c.mat[m]=Math.max(0,(c.mat[m]||0)-n);
     job.matsConsumed=true;}
-   const fs=forgeSpot();
-   a.travel=null;a.path=[];a.x=fs[0];a.y=fs[1];
-   a.face="back";a.craftPose=cr.id;a._forgeSfxAt=0;
+   a.travel=null;a.path=[];a.craftPose=cr.id;a._forgeSfxAt=0;
+   a.forgeProc=null; // process loop starts at the hearth (nick Dec 20)
    job.stage="forging";job.stageAt=now();
    job.until=now()+(job.remainingMs||cr.hours*3600e3);
    job.remainingMs=0;
@@ -1233,7 +1324,7 @@ function silverTick(dt){
    try{sfx("forge","forge");}catch(e){}
    charSay(who,"Forge lit! "+Math.ceil((job.until-now())/60000)+" min on the "+cr.name+" — no interruptions 🔥"+cr.icon,4);
    logAct(who,"silver-forge",MEM_NAMES[who]+" lit the forge and started "
-    +"a "+cr.name+" "+cr.icon+" — locked in at the anvil 🔥",720);
+    +"a "+cr.name+" "+cr.icon+" — heating, hammering, quenching, polishing 🔥",720);
    save();return;}
   if(now()-job.stageAt>20*60e3&&!a.travel){
    job.stageAt=now();craftGo(who,"forge",forgeSpot(),"forge a "+cr.name);}
@@ -1243,7 +1334,7 @@ function silverTick(dt){
    const c=craftState(who);
    c.items[cr.id]=(c.items[cr.id]||0)+1;c.made++;
    if(!S.craftUnlocks[who].includes(cr.id))S.craftUnlocks[who].push(cr.id);
-   a.craftPose=null;
+   a.craftPose=null;a.forgeProc=null;a.path=[];
    try{sfx("silverdone","forge");}catch(e){}
    charSay(who,"Done! A real "+cr.name+"! "+cr.icon+"✨",4);
    hearts(a.x,a.y-110,8,cr.icon,"forge");
@@ -1252,14 +1343,15 @@ function silverTick(dt){
    job.stage="sell-go";job.stageAt=now();save();
    craftGo(who,sellStall().room,sellStall().spot,"sell "+cr.name);
    return;}
-  if(now()>=(a._forgeSfxAt||0)+3400){a._forgeSfxAt=now();
-   try{sfx("forge","forge");}catch(e){}} // hammer + fire, trapped to the forge
-  // anchored at the anvil the whole craft; resume after a reload
-  if(a.room==="forge"&&!a.travel){
-   const fs=forgeSpot();a.path=[];a.x=fs[0];a.y=fs[1];
-   a.face="back";a.craftPose=cr.id;}
-  else if(!a.travel&&isConscious(who)&&!isBedtime())
-   craftGo(who,"forge",forgeSpot(),"back to the forge");
+  // full station process the whole craft (nick Dec 20): heat at the
+  // hearth -> hammer at the anvil -> quench -> polish at the bench,
+  // walking between stations; resume after a reload at the hearth
+  if(a.room==="forge"&&!a.travel){a.craftPose=cr.id;forgeProcTick(job,a,cr);}
+  else if(!a.travel&&isConscious(who)&&!isBedtime()){
+   a.forgeProc=null;craftGo(who,"forge",forgeSpot(),"back to the forge");}
+  if(forgePhaseOf(who)==="hammer"
+     &&now()>=(a._forgeSfxAt||0)+1700){a._forgeSfxAt=now();
+   try{sfx("forge","forge");}catch(e){}} // hammer clang, trapped to the forge
   return;}
  if(job.stage==="sell-go"){
   if(craftArrived(who,sellStall().room,sellStall().spot,64)
@@ -3855,6 +3947,71 @@ function drawMitten(x,y,s,col,dir){
  ctx.beginPath();ctx.ellipse(dir*6.4,3,3.4,4.6,dir*0.4,0,7);
  ctx.fillStyle=col;ctx.fill();ctx.stroke();
  rr(-6,7,12,5,2,"#fff8ec");ctx.restore();}
+/* Forge station tools (nick Dec 20): tongs/hammer/piece drawn as
+   station overlays synced to the phase, reaching from paw height
+   toward the equipment being used — no fake arms/hands, the default
+   sprite itself faces and leans into each station. */
+function drawForgeProcTools(id,x,y,s){
+ const a=actorOf(id),job=S.silverJob;
+ if(!a||!a.forgeProc||!job)return;
+ const ph=a.forgeProc.phase,t=performance.now()/1000;
+ const st=forgeStations();
+ const pawY=y-40*s;
+ const tongs=(tx,ty,glow)=>{
+  ctx.strokeStyle="#3c4654";ctx.lineWidth=4*s;ctx.lineCap="round";
+  for(const dy of[-3,3]){ctx.beginPath();
+   ctx.moveTo(x+(tx>x?14:-14)*s,pawY+dy*s);
+   ctx.quadraticCurveTo((x+tx)/2,(pawY+ty)/2+dy*s,tx,ty+dy*0.4*s);
+   ctx.stroke();}
+  ctx.strokeStyle="#8fa5ba";ctx.lineWidth=1.4*s;
+  for(const dy of[-3,3]){ctx.beginPath();
+   ctx.moveTo(x+(tx>x?14:-14)*s,pawY+(dy-1)*s);
+   ctx.quadraticCurveTo((x+tx)/2,(pawY+ty)/2+(dy-1)*s,tx,ty+(dy*0.4-1)*s);
+   ctx.stroke();}
+  if(glow){drawGlow(tx,ty,34*s,"255,140,40",0.55);
+   rr(tx-13*s,ty-3*s,26*s,6*s,3*s,"#ff8a2a");
+   rr(tx-13*s,ty-3*s,26*s,2.4*s,2*s,"#ffd76a");}};
+ const sparkle=(sx,sy,n=3)=>{ctx.fillStyle="#ffffff";
+  for(let i=0;i<n;i++){const px=sx+Math.sin(t*3+i*2.4)*12*s,
+    py=sy+Math.cos(t*2.6+i*1.9)*8*s,
+    al=0.45+0.55*Math.abs(Math.sin(t*4+i*2.1));
+   ctx.globalAlpha=al;ctx.fillRect(px-1,py-5*s,2,10*s);
+   ctx.fillRect(px-5*s,py-1,10*s,2);}
+  ctx.globalAlpha=1;};
+ const piece=(px,py)=>{
+  ctx.strokeStyle="#d7e2ec";ctx.lineWidth=3.4*s;ctx.beginPath();
+  if(job.item==="silverbracelet")ctx.ellipse(px,py,11*s,8*s,0,0,7);
+  else ctx.arc(px,py,8*s,0,7);
+  ctx.stroke();
+  ctx.fillStyle="#8fd0ff";ctx.beginPath();
+  ctx.arc(px,py-(job.item==="silverpendant"?9:8)*s,3.2*s,0,7);ctx.fill();
+  sparkle(px,py-6*s);};
+ if(ph==="heat"){const hr=furnRect("forge","forge hearth");
+  if(hr)tongs(hr[0]+hr[2]/2,hr[1]+hr[3]-34+Math.sin(t*2.2)*4,true);}
+ else if(ph==="hammer"){const ar=furnRect("forge","anvil");
+  if(ar){const tx=ar[0]+ar[2]/2-8,ty=ar[1]+ar[3]-100;
+   const strike=Math.pow(Math.abs(Math.sin(t*3.6)),1.6);
+   const ang=-0.95+strike*0.85; // synced with anvil sparks + lean
+   ctx.save();ctx.translate(x+20*s,pawY+6*s);ctx.rotate(ang+0.5);
+   rr(-3.4*s,-46*s,7*s,50*s,3*s,"#8a5a33");
+   ctx.fillStyle="#a9743f";ctx.fillRect(-3.4*s,-46*s,2.6*s,50*s);
+   rr(-15*s,-60*s,30*s,15*s,3*s,"#54657a");
+   rr(-15*s,-60*s,30*s,5*s,3*s,"#8fa5ba");
+   rr(9*s,-57*s,8*s,10*s,2*s,"#3c4654");ctx.restore();}}
+ else if(ph==="quench"){const ar=furnRect("forge","anvil");
+  if(ar){const qx=ar[0]+ar[2]/2+64,qy=ar[1]+ar[3]-88;
+   tongs(qx,qy+4+Math.sin(t*2.6)*5,true);}}
+ else if(ph==="polish"||ph==="finish"){
+  const br=furnRect("forge","tool bench");
+  if(job.until-now()<=9000&&ph==="finish")piece(x+22*s,y-78*s);
+  else if(br){const px=br[0]+br[2]-18,py=br[1]+2;
+   piece(px,py);
+   // polishing cloth rubbing back and forth over the piece
+   const rub=Math.sin(t*5.2)*9*s;
+   ctx.fillStyle="#7ec8e3";ctx.beginPath();
+   ctx.ellipse(px+rub,py-3*s,11*s,6*s,-0.3,0,7);ctx.fill();
+   ctx.fillStyle="#bfe9ff";ctx.beginPath();
+   ctx.ellipse(px+rub-2*s,py-5*s,7*s,3.4*s,-0.3,0,7);ctx.fill();}}}
 function drawWornCrafts(id,x,y,face,scale,opts={}){
  /* Worn/played crafts are baked into the sprite variant itself in
     drawSprite (nick, Dec 18) — never drawn as separate overlays here.
@@ -3868,6 +4025,8 @@ function drawWornCrafts(id,x,y,face,scale,opts={}){
  const gs=opts.gba?0.72:1;
  const side=face==="left"||face==="sw"||face==="nw"?-1:1;
  const pawAt=dir=>[x+dir*A.paw[0]*s,y+A.paw[1]*s];
+ if(a.craftPose&&a.forgeProc&&a.room==="forge"){
+  drawForgeProcTools(id,x,y,s);return;}
  if(a.craftPose){
   const cr=craftById(a.craftPose),t=performance.now()/1000;
   const[p1x,p1y]=pawAt(side),[p2x,p2y]=pawAt(-side);
@@ -8610,6 +8769,7 @@ function npcSprite(npc,st){
    if(now()<st.talkUntil&&frontishFace(st.face))return gbaAct(id,"talk",6);
    return gbaDir(id,st);}
  if(st.swim&&(st.swim.phase==="in"||st.swim.phase==="out"))return swimSpriteFor(st,id);
+ const fsp=forgeSpriteFor(id,st);if(fsp)return fsp; // forge stations (nick Dec 20)
  const tsp=torchSpriteFor(id,st);if(tsp)return tsp; // lit torch (nick Dec 20)
  if(st.path.length)return gbaDir(id,st); // 8-dir walk, every room
  if(st.cuddlePair&&st.cuddlePair.active)return st.cuddlePair.leader===id?{name:cuddleSpriteName(id,st.cuddlePair.partner,st.cuddlePair.kind)}:{name:"__cuddle_hidden"};
@@ -13335,7 +13495,7 @@ function forgeFlameTongue(x,base,w,h,lean,col){
 function drawForgeFire(r,mode){
  const cx=r[0]+r[2]/2,base=r[1]+r[3],sc=(r[2]*240/230)/240;
  const fb=base-16*sc,fw=74*sc,fh=86*sc,t=performance.now()/1000;
- const power=mode==="forging"?1.02:mode==="paused"?0.34:0.66;
+ const power=mode==="heat"?1.22:mode==="forging"?1.02:mode==="paused"?0.34:0.66; // bellows flare while heating (nick Dec 20)
  drawGlow(cx,fb-fh*0.42,(mode==="forging"?185:130)*sc,"255,150,60",
   (mode==="forging"?0.28:0.17)*flicker(3));
  // dark firebox interior over the baked static flames; nick Dec 20:
@@ -13381,7 +13541,7 @@ function drawForgeFire(r,mode){
  // white-hot core
  forgeFlameTongue(cx,fb-14*sc,fw*0.2,fh*0.34*power,Math.sin(t*11)*3*sc,"#fff6c8");
  // rising sparks / embers
- const ns=mode==="forging"?22:12;
+ const ns=mode==="heat"?30:mode==="forging"?22:12;
  for(let i=0;i<ns;i++){const ph=((t*(mode==="forging"?0.55:0.34))+i/ns)%1;
   const sx=cx+Math.sin(i*39.7)*fw*0.34+Math.sin(ph*9+i)*8*sc;
   const sy=fb-18*sc-ph*fh*0.95;
@@ -13395,11 +13555,15 @@ function drawForgeFire(r,mode){
 function drawForgeAnvilLife(r,forging){
  const cx=r[0]+r[2]/2,base=r[1]+r[3],sc=(r[2]*180/160)/180;
  const top=base-104*sc,t=performance.now()/1000;
+ const ph=forging&&S.silverJob?forgePhaseOf(S.silverJob.who):null;
+ const onAnvil=!forging||ph==="hammer"||ph==="walk";
+ if(onAnvil){
  // glowing workpiece on the anvil face
  const gl=0.6+0.4*Math.sin(t*5);
  drawGlow(cx-8*sc,top+4*sc,44*sc,"255,140,40",(forging?0.5:0.28)*gl);
  rr(cx-30*sc,top,46*sc,8*sc,3*sc,forging?"#ff8a2a":"#d96a28");
- rr(cx-30*sc,top,46*sc,3*sc,2*sc,"#ffd76a");
+ rr(cx-30*sc,top,46*sc,3*sc,2*sc,"#ffd76a");}
+ if(ph!=="hammer"){ // worker holds the tongs herself at the anvil
  // tongs gripping the workpiece, handles toward the forger
  ctx.strokeStyle="#3c4654";ctx.lineWidth=4.5*sc;ctx.lineCap="round";
  for(const dy of[-3,7]){ctx.beginPath();
@@ -13409,19 +13573,21 @@ function drawForgeAnvilLife(r,forging){
  for(const dy of[-3,7]){ctx.beginPath();
   ctx.moveTo(cx+12*sc,top+(3+dy)*sc);
   ctx.quadraticCurveTo(cx+42*sc,top+(15+dy)*sc,cx+62*sc,top+(33+dy)*sc);ctx.stroke();}
- ctx.fillStyle="#2c3542";ctx.beginPath();ctx.arc(cx+40*sc,top+18*sc,4*sc,0,7);ctx.fill();
- // hammer: strikes while forging, rests on the anvil otherwise
- const strike=forging?Math.pow(Math.abs(Math.sin(t*3.6)),1.6):0;
- const ang=forging?-0.95+strike*0.85:-0.5;
+ ctx.fillStyle="#2c3542";ctx.beginPath();ctx.arc(cx+40*sc,top+18*sc,4*sc,0,7);ctx.fill();}
+ // hammer: worker swings it at the anvil (actor overlay); the
+ // station hammer rests here only when nobody is hammering
+ const strike=0;
+ const ang=-0.5;
+ if(ph!=="hammer"){
  ctx.save();ctx.translate(cx+34*sc,top+30*sc);ctx.rotate(ang);
  rr(-4*sc,-52*sc,8*sc,56*sc,3*sc,"#8a5a33");
  ctx.fillStyle="#a9743f";ctx.fillRect(-4*sc,-52*sc,3*sc,56*sc);
  rr(-17*sc,-66*sc,34*sc,17*sc,3*sc,"#54657a");
  rr(-17*sc,-66*sc,34*sc,6*sc,3*sc,"#8fa5ba");
  rr(11*sc,-63*sc,9*sc,11*sc,2*sc,"#3c4654");
- ctx.restore();
+ ctx.restore();}
  // spark burst synced to the hammer strike
- if(forging){const ph=(t*3.6/Math.PI)%1;
+ if(ph==="hammer"){const ph=(t*3.6/Math.PI)%1;
   if(ph<0.45){for(let i=0;i<16;i++){const a=-2.7+i*0.34+Math.sin(i*7)*0.1,
     d=(14+((i*23)%34))*sc*(ph/0.45);
    const sx=cx-8*sc+Math.cos(a)*d,sy=top+2*sc+Math.sin(a)*d*0.75+ph*ph*26*sc;
@@ -13430,13 +13596,13 @@ function drawForgeAnvilLife(r,forging){
    ctx.globalAlpha=1;}}
  // quench barrel steam, animated wisps off the water
  const qx=cx+64*sc,qy=base-88*sc;
- for(let i=0;i<(forging?6:4);i++){const ph=((t*0.32)+i/6)%1;
-  const sx=qx+Math.sin(ph*7+i*2.2)*9*sc,sy=qy-ph*58*sc;
-  ctx.globalAlpha=(forging?0.5:0.34)*(1-ph);
+ for(let i=0;i<(ph==="quench"?12:forging?6:4);i++){const qph=((t*(ph==="quench"?0.55:0.32))+i/6)%1; // steam burst on the dip (nick Dec 20)
+  const sx=qx+Math.sin(qph*7+i*2.2)*9*sc,sy=qy-qph*(ph==="quench"?86:58)*sc;
+  ctx.globalAlpha=(ph==="quench"?0.72:forging?0.5:0.34)*(1-qph);
   ctx.fillStyle="#e8f2f8";ctx.beginPath();
-  ctx.arc(sx,sy,(5+ph*11)*sc,0,7);
-  ctx.arc(sx-6*sc,sy+4*sc,(4+ph*8)*sc,0,7);
-  ctx.arc(sx+6*sc,sy+4*sc,(4+ph*8)*sc,0,7);ctx.fill();}
+  ctx.arc(sx,sy,(5+qph*11)*sc,0,7);
+  ctx.arc(sx-6*sc,sy+4*sc,(4+qph*8)*sc,0,7);
+  ctx.arc(sx+6*sc,sy+4*sc,(4+qph*8)*sc,0,7);ctx.fill();}
  ctx.globalAlpha=1;}
 function drawForgeTable(r,kind){
  const[x,y,w,h]=r,t=performance.now()/1000;
@@ -13573,7 +13739,7 @@ function drawForge(){
  ctx.fillStyle="rgba(255,190,90,0.85)";ctx.fillRect(208,680,3,80);
  ctx.fillStyle="#6a625c";rr(150,754,120,8,3,"#6a625c");
  const forging=S.silverJob&&S.silverJob.stage==="forging";
- const mode=forging?"forging":S.silverJob&&S.silverJob.stage==="paused"?"paused":"idle";
+ const mode=forging&&forgePhaseOf(S.silverJob.who)==="heat"?"heat":forging?"forging":S.silverJob&&S.silverJob.stage==="paused"?"paused":"idle";
  pieceAsset("forge","forge hearth","int-forge-hearth",240/230);
  forgePieceOverlay("forge hearth",1,r=>drawForgeFire(r,mode));
  pieceAsset("forge","anvil","int-forge-anvil",180/160);
@@ -14357,6 +14523,7 @@ function currentSprite(){
  if(chu.pose==="fetchgrab")return{name:"gba-chu-fetch"}; // bend + grab ball with paws (nick Dec 17)
  if(chu.carryBall&&IMG["gba-chu-fetch-2"])return{name:"gba-chu-fetch-2"}; // ball carried in mouth
  if(chu.swim&&(chu.swim.phase==="in"||chu.swim.phase==="out"))return swimSpriteFor(chu,"chu");
+ const cfp=forgeSpriteFor("chu",chu);if(cfp)return cfp; // forge stations (nick Dec 20)
  const ctp=torchSpriteFor("chu",chu);if(ctp)return ctp; // lit torch (nick Dec 20)
  if(chu.path.length)return gbaDir("chu",chu); // 8-dir walk, every room
  if(chu.cuddlePair&&chu.cuddlePair.active)return chu.cuddlePair.leader==="chu"?{name:cuddleSpriteName("chu",chu.cuddlePair.partner,chu.cuddlePair.kind)}:{name:"__cuddle_hidden"};
@@ -15485,7 +15652,7 @@ function villagerActivity(id){
  if(S.silverJob&&S.silverJob.who===id&&S.silverJob.stage==="paused")
   return"🌙 forge paused for the night — "+craftById(S.silverJob.item).name+" finishes tomorrow";
  if(S.silverJob&&S.silverJob.who===id&&S.silverJob.stage==="forging")
-  return"🔥 forging a "+craftById(S.silverJob.item).name+" at the forge ("+Math.max(1,Math.ceil((S.silverJob.until-now())/60000))+" min left)";
+  return"🔥 "+forgePhaseLabel(id)+" — "+craftById(S.silverJob.item).name+" ("+Math.max(1,Math.ceil((S.silverJob.until-now())/60000))+" min left)";
  if(st.digging&&!st.travel)return"⛏️ digging for worms";
  if(st.kiteFly)return"🪁 flying a kite";
  if(st.yoyoUntil>now())return"🪀 playing with a yo-yo";
@@ -15836,7 +16003,7 @@ function chuActivity(){
  if(S.silverJob&&S.silverJob.who==="chu"&&S.silverJob.stage==="paused")
   return"🌙 forge paused for the night — "+craftById(S.silverJob.item).name+" finishes tomorrow";
  if(S.silverJob&&S.silverJob.who==="chu"&&S.silverJob.stage==="forging")
-  return"🔥 forging a "+craftById(S.silverJob.item).name+" at the forge ("+Math.max(1,Math.ceil((S.silverJob.until-now())/60000))+" min left)";
+  return"🔥 "+forgePhaseLabel(id)+" — "+craftById(S.silverJob.item).name+" ("+Math.max(1,Math.ceil((S.silverJob.until-now())/60000))+" min left)";
  if(chu.cuddlePair&&chu.cuddlePair.active)return"💗 cuddling with "+MEM_NAMES[chu.cuddlePair.partner]+(chu.cuddlePair.kind==="ground"?" under a blanket":chu.cuddlePair.kind==="bench"?" on the bench":" on the couch");
  if(chu.couchUntil>now())return chu.couchKind==="cuddle"?"💗 cuddling on the couch"
   :chu.couchKind==="read"?"📖 reading on the couch":"🛋️ relaxing on the couch";
@@ -15935,7 +16102,7 @@ function rawNotifications(){
    ?sname+" banked the forge fire for the night — "+Math.ceil((sj.remainingMs||0)/60000)
      +" min left on the "+scr.name+" tomorrow morning. Tap to look at the forge."
    :sj.stage==="forging"
-   ?sname+" is locked in at the anvil forging a "+scr.name+" — "
+   ?sname+" is "+forgePhaseLabel(sj.who)+" — forging a "+scr.name+" — "
      +Math.max(1,Math.ceil((sj.until-now())/60000))+" min left. Tap to look at the forge."
    :sj.stage==="gather"
    ?sname+" is mining silver ore / gathering materials for a "+scr.name
@@ -16377,7 +16544,7 @@ function renderPanel(){
     <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14)">🌲 <b>Route 3</b><br><span style="opacity:.85">Real visitable dirt road east of Library Row — north to Lakeside, west branch to Northwood.</span></div>
     <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14)">🌲 <b>Northwood</b><br><span style="opacity:.85">Dense woods west off Route 3 — villagers chop real wood here for crafting.</span></div>
     <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14)">🌊 <b>Lakeside</b><br><span style="opacity:.85">Big lake at the north end of Route 3 — fishing shore, trees all around, open shore for more to come.</span></div>
-    <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14)">🔥 <b>Forge Clearing</b><br><span style="opacity:.85">West out of Northwood, south of Whisper Forest — the little forge building. Villagers forge silver rings 💍 (1 hr), bracelets ⛓️ (1.5 hrs) and pendants 📿 (2 hrs) here, locked in at the anvil the whole craft.</span></div>
+    <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14)">🔥 <b>Forge Clearing</b><br><span style="opacity:.85">West out of Northwood, south of Whisper Forest — the little forge building. Villagers forge silver rings 💍 (1 hr), bracelets ⛓️ (1.5 hrs) and pendants 📿 (2 hrs) here, working every station — heat, hammer, quench, polish — the whole craft.</span></div>
     <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14)">⛰️ <b>Mountains &amp; Silver Cave</b><br><span style="opacity:.85">West end of the path — silver deposits in the cave are real stock that regrows slowly. Mined ore + Northwood wood (+ twine/ribbon) becomes silver goods sold at the Town Sell Stall for extra coin.</span></div>
     <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14);opacity:.85">More towns join the region as routes open.</div>
    </div>`;
@@ -18282,7 +18449,7 @@ function diaryRememberWish(key,label){
   d.wishes.push({key:String(key||label||"wish").slice(0,80),
     label:String(label||key||"").slice(0,120),day:etDay()});
   diaryPrune(d);if(typeof save==="function")save();}catch(e){}}
-const TOWN_HAS="Pawhaven, their town, with a Community Kitchen south of the park where everyone brings ingredients, cooks together and shares meals at a long table (Mochi's wish, you built it), Pip's craft stall in town where villagers craft scarves, bows, plushies, candles and kites and Pip repairs broken kites (Pip's wish, you built it), a community greenhouse on Route 1 with shared year-round plots and a seed bank that helps replenish Chu\u2019s garden (Pip\u2019s wish, you built it), a cozy reading nook inside the Paw Library that is open 24/7 with armchairs and a lamp (Mochi's wish, you built it; Juniper's book-rental desk still keeps 8 AM-4 PM), TV game consoles with two controllers in every living room (Juice Pong, Wack-a-Mole, Six-Shooter, Lasso Dodge), Mochi's bakery, Clover's flower stand, Pip's toy and gift stand, the Paw Shop, the Paw Bank (everyone wants to save silver there toward 1 gold for strong earnings; savings earn 150% APY, interest credited monthly; everyone saves at least 25% of daily earnings there until 1 gold is saved, then that daily 25% goes to their garden seeds instead; savings withdrawn when needed), the Paw Library, the park with its bandstand and fishing pond, the Town Sell Stall on Bank Row beside Penny's house, home gardens and backyards, berry bushes and beehives, Northwood west off Route 3 where villagers chop real wood, and west of Northwood (south of Whisper Forest) the Forge Clearing with its little forge building and the Mountains with the Silver Cave — silver deposits are real stock, villagers mine ore and forge silver rings, bracelets and pendants locked in at the forge for 1-2 hours, then sell them at the Town Sell Stall for extra coin";
+const TOWN_HAS="Pawhaven, their town, with a Community Kitchen south of the park where everyone brings ingredients, cooks together and shares meals at a long table (Mochi's wish, you built it), Pip's craft stall in town where villagers craft scarves, bows, plushies, candles and kites and Pip repairs broken kites (Pip's wish, you built it), a community greenhouse on Route 1 with shared year-round plots and a seed bank that helps replenish Chu\u2019s garden (Pip\u2019s wish, you built it), a cozy reading nook inside the Paw Library that is open 24/7 with armchairs and a lamp (Mochi's wish, you built it; Juniper's book-rental desk still keeps 8 AM-4 PM), TV game consoles with two controllers in every living room (Juice Pong, Wack-a-Mole, Six-Shooter, Lasso Dodge), Mochi's bakery, Clover's flower stand, Pip's toy and gift stand, the Paw Shop, the Paw Bank (everyone wants to save silver there toward 1 gold for strong earnings; savings earn 150% APY, interest credited monthly; everyone saves at least 25% of daily earnings there until 1 gold is saved, then that daily 25% goes to their garden seeds instead; savings withdrawn when needed), the Paw Library, the park with its bandstand and fishing pond, the Town Sell Stall on Bank Row beside Penny's house, home gardens and backyards, berry bushes and beehives, Northwood west off Route 3 where villagers chop real wood, and west of Northwood (south of Whisper Forest) the Forge Clearing with its little forge building and the Mountains with the Silver Cave — silver deposits are real stock, villagers mine ore and forge silver rings, bracelets and pendants working the forge stations (heat, hammer, quench, polish) for 1-2 hours, then sell them at the Town Sell Stall for extra coin";
 const JOY_HOOKS={chu:"Chu loves her garden, muffins and fetch",
  mochi:"Mochi loves baking and cozy food",clover:"Clover loves flowers and hopping races",
  pip:"Pip loves songs, kites and the sky",bramble:"Bramble loves his shop and fair prices",
@@ -18309,7 +18476,7 @@ function townBriefing(aId,bId){
    +". Their plan is real and already happening: fish for coin at the pond, craft goods for the Town Sell Stall, sell surplus, then buy seeds and grow again. Talk about pulling through that way. ";}catch(e){}
  text+=(campfireLit()?"A shared campfire is lit in "+ROOMNAMES[S.campfire.room]+" (built by "+MEM_NAMES[S.campfire.builder]+"), villagers gather there to warm up. ":"")+"Villager temperature comfort: "+ALL_IDS.map(id=>MEM_NAMES[id]+" "+Math.round(bodyTempOf(id))+"F "+tempLabel(bodyTempOf(id))+(coldExposureOf(id)>5?" cold-exposed "+Math.round(coldExposureOf(id))+"min":heatExposureOf(id)>5?" heat-exposed "+Math.round(heatExposureOf(id))+"min":"")).join(", ")+". ";
  text+="On hot days (80F+) villagers swim and splash-play at Lakeside; outdoors in real rain villagers who crafted a rain umbrella (3 wood, 2 cloth woven from cotton they grew, 1 honey wax) carry their own coloured umbrella; those without one get wet and want to craft one. Cloth crafts: picnic blanket, beach towel, bed blanket, tote, kite sail, curtains, tablecloth, festival flags, Mochi apron. ";
- text+="Route 3 east of Library Row leads north to Lakeside (big fishing lake) and west to Northwood (dense woods, wood chopping); west out of Northwood, south of Whisper Forest, is the Forge Clearing with the little forge, then the Mountains and Silver Cave where villagers mine silver ore and forge rings, bracelets and pendants locked in at the forge for 1-2 hours to sell for extra coin; Pawhaven villagers walk Route 3. ";
+ text+="Route 3 east of Library Row leads north to Lakeside (big fishing lake) and west to Northwood (dense woods, wood chopping); west out of Northwood, south of Whisper Forest, is the Forge Clearing with the little forge, then the Mountains and Silver Cave where villagers mine silver ore and forge rings, bracelets and pendants working the forge stations (heat, hammer, quench, polish) for 1-2 hours to sell for extra coin; Pawhaven villagers walk Route 3. ";
  text+="Greenhaven is a real town south down Route 2 where Bramwell the badger driver, Marigold the goat innkeeper, Rocco the raccoon shopkeeper, Hettie the hedgehog market keeper and Otis the otter mechanic live and work; Pawhaven villagers never walk Route 2. Goods left at the Town Sell Stall are picked up by Bramwell in the Greenhaven truck at 1:00 AM and paid into bank accounts, then wallets, by 6 AM. Never invent other place names, orders, letters or suppliers. ";
  try{const tl=tvState().last;
   if(tl&&Date.now()-tl.at<3*864e5&&(tl.host===aId||tl.host===bId||tl.partner===aId||tl.partner===bId))
