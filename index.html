@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.65";
+const W=420,H=760,VERSION="1.37.66";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -13144,16 +13144,25 @@ function forgeFlameTongue(x,base,w,h,lean,col){
  ctx.quadraticCurveTo(x,base-h*0.16,x-w/2,base);ctx.fill();}
 function drawForgeFire(r,mode){
  const cx=r[0]+r[2]/2,base=r[1]+r[3],sc=(r[2]*240/230)/240;
- const fb=base-16*sc,fw=96*sc,fh=104*sc,t=performance.now()/1000;
- const power=mode==="forging"?1.18:mode==="paused"?0.38:0.78;
- drawGlow(cx,fb-fh*0.42,(mode==="forging"?235:165)*sc,"255,150,60",
-  (mode==="forging"?0.36:0.22)*flicker(3));
- // dark firebox interior over the baked static flames
- ctx.fillStyle="#1c0d08";ctx.beginPath();
+ const fb=base-16*sc,fw=74*sc,fh=86*sc,t=performance.now()/1000;
+ const power=mode==="forging"?1.02:mode==="paused"?0.34:0.66;
+ drawGlow(cx,fb-fh*0.42,(mode==="forging"?185:130)*sc,"255,150,60",
+  (mode==="forging"?0.28:0.17)*flicker(3));
+ // dark firebox interior over the baked static flames; nick Dec 20:
+ // fire was too much, peeking out the sides — everything (coals,
+ // logs, tongues, sparks) is clipped inside the arch opening
+ // cover the full baked opening first so no baked flame peeks either
+ const cw=102*sc,ch=108*sc;ctx.fillStyle="#1c0d08";ctx.beginPath();
+ ctx.moveTo(cx-cw/2,fb+2*sc);ctx.lineTo(cx-cw/2,fb-ch*0.55);
+ ctx.quadraticCurveTo(cx-cw/2,fb-ch,cx,fb-ch);
+ ctx.quadraticCurveTo(cx+cw/2,fb-ch,cx+cw/2,fb-ch*0.55);
+ ctx.lineTo(cx+cw/2,fb+2*sc);ctx.closePath();ctx.fill();
+ ctx.save();ctx.beginPath();
  ctx.moveTo(cx-fw/2,fb);ctx.lineTo(cx-fw/2,fb-fh*0.55);
  ctx.quadraticCurveTo(cx-fw/2,fb-fh,cx,fb-fh);
  ctx.quadraticCurveTo(cx+fw/2,fb-fh,cx+fw/2,fb-fh*0.55);
- ctx.lineTo(cx+fw/2,fb);ctx.closePath();ctx.fill();
+ ctx.lineTo(cx+fw/2,fb);ctx.closePath();ctx.clip();
+ ctx.fillStyle="#1c0d08";ctx.fillRect(cx-fw/2,fb-fh,fw,fh);
  ctx.fillStyle="#2e1409";ctx.beginPath();ctx.ellipse(cx,fb-4*sc,fw*0.46,13*sc,0,0,7);ctx.fill();
  // glowing coal bed, fixed lumps, pulsing cracks
  for(let i=0;i<15;i++){const px=cx-fw*0.4+(i%5)*fw*0.2+((i/5|0)%2)*7*sc,
@@ -13164,13 +13173,13 @@ function drawForgeFire(r,mode){
   ctx.fillStyle=`rgba(255,${90+((gl*90)|0)},25,${0.35+gl*0.6})`;
   ctx.beginPath();ctx.ellipse(px,py-1*sc,pr*0.55,pr*0.28,0,0,7);ctx.fill();}
  // charred logs, static
- for(const[dx,dy,ang]of[[-20,-13,-0.32],[18,-12,0.3],[0,-20,-0.08]]){
+ for(const[dx,dy,ang]of[[-13,-13,-0.32],[12,-12,0.3],[0,-20,-0.08]]){
   ctx.save();ctx.translate(cx+dx*sc,fb+dy*sc);ctx.rotate(ang);
-  rr(-30*sc,-6*sc,60*sc,12*sc,6*sc,"#3a2114");
-  ctx.fillStyle="#5a3820";ctx.fillRect(-30*sc,-6*sc,60*sc,4*sc);
-  ctx.fillStyle="#c98d54";ctx.beginPath();ctx.ellipse(-30*sc,0,5*sc,6*sc,0,0,7);ctx.fill();
+  rr(-22*sc,-6*sc,44*sc,12*sc,6*sc,"#3a2114");
+  ctx.fillStyle="#5a3820";ctx.fillRect(-22*sc,-6*sc,44*sc,4*sc);
+  ctx.fillStyle="#c98d54";ctx.beginPath();ctx.ellipse(-22*sc,0,5*sc,6*sc,0,0,7);ctx.fill();
   ctx.strokeStyle="#8a5a33";ctx.lineWidth=1.4*sc;ctx.beginPath();
-  ctx.ellipse(-30*sc,0,2.6*sc,3.4*sc,0,0,7);ctx.stroke();ctx.restore();}
+  ctx.ellipse(-22*sc,0,2.6*sc,3.4*sc,0,0,7);ctx.stroke();ctx.restore();}
  // layered animated flame tongues
  const layers=[["#e83e12",1,0.95],["#ff7a16",0.78,0.8],["#ffb02e",0.56,0.64],["#ffe27a",0.36,0.46]];
  for(const[col,ws,hs]of layers){
@@ -13190,9 +13199,9 @@ function drawForgeFire(r,mode){
   ctx.fillStyle=i%3?"#ffd76a":"#ff9a3c";
   const sr=(mode==="forging"?2.6:2)*(1-ph*0.5)*sc;
   ctx.fillRect(sx-sr/2,sy-sr/2,sr,sr);}
- ctx.globalAlpha=1;
+ ctx.globalAlpha=1;ctx.restore();
  // warm light pool on the hearth apron
- drawLightPool(cx,base+8*sc,120*sc,"255,150,60",0.20*flicker(5));}
+ drawLightPool(cx,base+8*sc,95*sc,"255,150,60",0.15*flicker(5));}
 function drawForgeAnvilLife(r,forging){
  const cx=r[0]+r[2]/2,base=r[1]+r[3],sc=(r[2]*180/160)/180;
  const top=base-104*sc,t=performance.now()/1000;
