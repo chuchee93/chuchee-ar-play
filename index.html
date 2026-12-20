@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.70";
+const W=420,H=760,VERSION="1.37.71";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -8607,14 +8607,20 @@ const followName=()=>followTarget==="chu"?"Chuchee":(NPCS.find(n=>n.id===followT
 let followClosedToasted=null;
 function setFollow(id){followTarget=id;followChu=(id==="chu");followClosedToasted=null;try{refreshPawHeader();}catch(e){}
  const a=followActor();if(!a)return;
- if(a.room==="ar"){viewRoom="ar";updateHUD();return;}
+ if(a.room==="ar"){viewRoom="ar";
+   try{if(chu.room!=="ar"&&!xr.active&&!arStream)
+     enterAR({guestOnly:true});}catch(e){} // view guest; never drag Chu in
+   updateHUD();return;}
  if(viewRoom==="ar")exitAR();
  if(a.room!=="library"&&BIZ_ROOMS[a.room]&&!bizOpen(a.room)){bizClosedToast(a.room);viewRoom=BIZ_ROOMS[a.room].outside;}
  else viewRoom=a.room;
  updateHUD();}
 function followTick(){if(!followTarget)return;const a=followActor();if(!a)return;
  if(a.room===viewRoom)return;
- if(a.room==="ar"){viewRoom="ar";updateHUD();return;}
+ if(a.room==="ar"){viewRoom="ar";
+   try{if(chu.room!=="ar"&&!xr.active&&!arStream&&!xr.starting)
+     enterAR({guestOnly:true});}catch(e){}
+   updateHUD();return;}
  if(a.room!=="library"&&BIZ_ROOMS[a.room]&&!bizOpen(a.room)){ // closed: camera waits outside, toast once
    if(followClosedToasted!==a.room){bizClosedToast(a.room);followClosedToasted=a.room;}
    if(viewRoom!==BIZ_ROOMS[a.room].outside){viewRoom=BIZ_ROOMS[a.room].outside;updateHUD();}
@@ -9005,7 +9011,15 @@ function browseRoom(room){
 function viewChu(){setFollow("chu");}
 // asleep means IN BED with the sleeping pose — never standing around
 function ensureChuInBed(){
- if(!S.sleeping||chu.room==="ar")return;
+ if(!S.sleeping)return;
+ if(chu.room==="ar"){ // asleep in AR (nap started there / dragged in):
+   // she goes home to bed — never sleeps overlapping a guest (nick Dec 20)
+   let guests=[];try{guests=arGuests||[];}catch(e){}
+   if(viewRoom==="ar"&&guests.length){followTarget=guests[0];followChu=false;}
+   else if(viewRoom==="ar"){try{exitAR();}catch(e){}viewRoom="bedroom";
+     followTarget="chu";followChu=true;}
+   if(ball&&ball.room==="ar"&&(ball.state==="return"||ball.state==="carried")){
+     ball.state="drop";ball.actor=null;chu.carryBall=false;}}
  endFishing("chu");cancelTravel(chu);chu.room="bedroom";S.room="bedroom";
  if(furnGone("bedroom","bed")){chu.x=210;chu.y=610;} // floor sleep, no bed
  else{const[box,boy]=furnOff("bedroom","bed",true),[sox,soy]=furnOff("bedroom","sleeping spot",true);chu.x=157+box+sox;chu.y=338+boy+soy;}
@@ -15444,7 +15458,7 @@ function collideBall(){if(ball.rest&&(ball.state==="drop"||ball.state==="idle"))
 function stepBall(dt){
  if(!ball)return;
  if(ball.actor){stepBallVillager(dt);return;}
- if(ball.room!==chu.room)return;
+ if(ball.room!==chu.room&&!(ball.room==="ar"&&viewRoom==="ar"))return;
  if(typeof xr!=="undefined"&&xr.active&&xr.anchor&&ball.room==="ar"){xrStepBall(dt);return;}
  if(ball.state==="held"||ball.state==="carried"||ball.state==="guestReturn")return;
  ball.vz-=GRAV*dt;ball.z+=ball.vz*dt;
@@ -15867,7 +15881,7 @@ function arGuestDesireTick(dt){
  arGuestAsk(pickC.id,pickC.reason,withId);}
 function arGuestSpawn(id){
  const st=npcState[id],i=arGuests.indexOf(id);
- const ang=i*2.4+0.6,r=0.55+0.28*(i%3);
+ const ang=i*2.4+0.6,r=0.8+0.25*(i%3); // clear of Chu at the anchor
  st.ar={wx:Math.cos(ang)*r,wz:Math.sin(ang)*r,tx:0,tz:0,baseY:null,
    act:null,pose:null,pauseUntil:now()+rnd(1500,3500),
    nextAct:now()+rnd(20000,50000),scale:1,occlPolys:[],occlHide:false,
@@ -15884,7 +15898,8 @@ function bringVillagerToAR(id,opts={}){
  const d=arGuestDesireState(),g=d.per[id];
  const wanted=g.active;g.active=false;g.withId=null;
  g.lastFulfilled=now();g.hangouts++;
- if(chu.room!=="ar")enterAR();
+ if(chuAsleep())enterAR({guestOnly:true}); // Mochi hangs out, Chu stays in bed
+ else if(chu.room!=="ar")enterAR();
  if(!opts.keepFollow){followTarget=id;followChu=false;}
  const delay=600+arGuests.indexOf(id)*700;
  setTimeout(()=>{if(st.room==="ar"&&isConscious(id)){
@@ -15899,7 +15914,7 @@ function inviteARGuests(ids){
  const ok=ids.filter(id=>bringVillagerToAR(id,{keepFollow:true,quiet:true}));
  if(ok.length>1){const names=ok.map(arGuestName).join(", ");
    log("📷 "+names+" hung out together in your room 💗",["chu",...ok]);
-   setTimeout(()=>{if(chu.room==="ar")say("Everyone's here!! Best hangout! 📷💙",4);},900);
+   setTimeout(()=>{if(chu.room==="ar"&&isConscious("chu"))say("Everyone's here!! Best hangout! 📷💙",4);},900);
    for(const a of ok)for(const b of ok)if(a<b)
      S.bonds[bondKey(a,b)]=clamp(bondOf(a,b)+0.2,0,10);}
  else if(!ok.length)toast("💤 Nobody awake and off duty to invite right now");
@@ -21534,33 +21549,49 @@ function xrLoadEngine(){return new Promise((res,rej)=>{
    else window.addEventListener("xrloaded",done,{once:true});};
  sc.onerror=()=>{clearTimeout(to);rej(new Error("engine load failed"));};
  document.head.appendChild(sc);});}
-async function enterAR(){
- goRoom("ar",210,600);
- const f=fulfillARDesire();arHangoutT=rnd(40,75);
+let arEntering=false;
+async function enterAR(opts={}){
+ if(arEntering)return;arEntering=true;
+ try{
+ const guestOnly=!!opts.guestOnly||chuAsleep();
+ let f={wanted:false,credit:false};
+ if(guestOnly){
+   // Guest hangout WITHOUT Chu: if she's asleep she stays in / goes
+   // home to bed (ensureChuInBed) and the guest still gets Your Room.
+   // An awake Chu elsewhere is left exactly where she is.
+   if(chuAsleep()){if(isNapTime()&&!S.sleeping){S.sleeping=true;S.sleepKind="noon";}
+     ensureChuInBed();}
+   viewRoom="ar";updateARBar();updateHUD();
+   if(chuAsleep()&&!arGuests.length)toast("💤 Chu is napping in bed — invite a villager to hang out");
+ }else{
+   goRoom("ar",210,600);
+   f=fulfillARDesire();arHangoutT=rnd(40,75);
+ }
  xr.failed=false;
  const ok=await xrStart().catch(()=>false);
- if(chu.room!=="ar")return; // left while loading
- if(ok){say(f.wanted?pick(["You came and got me!! 📷💗","I'm in your world!! *happy tail wag* 💙",
+ if(viewRoom!=="ar")return; // left while loading
+ if(ok){if(!guestOnly)say(f.wanted?pick(["You came and got me!! 📷💗","I'm in your world!! *happy tail wag* 💙",
        "Best day ever — hanging out with you! 💗"])
      :"I'm in your room! 📷💙",4.5);}
  else{ // fallback: plain camera overlay, then cozy backdrop
   try{arStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});
    const v=$("cam");v.srcObject=arStream;v.style.display="block";
    toast("Real tracking unavailable here — camera overlay AR 📷");
-   say(f.wanted?"I'm in your world!! *happy tail wag* 💙":"I'm in your room! 📷💙",4.5);
-  }catch(e){toast("Camera unavailable — she'll play over a cozy backdrop");
-   say(f.wanted?"Even imagined, hanging out with you is the best. 💙"
+   if(!guestOnly)say(f.wanted?"I'm in your world!! *happy tail wag* 💙":"I'm in your room! 📷💙",4.5);
+  }catch(e){toast("Camera unavailable — they'll play over a cozy backdrop");
+   if(!guestOnly)say(f.wanted?"Even imagined, hanging out with you is the best. 💙"
      :"No camera? I'll imagine your room! 💙",4.5);}}
- if(f.credit)setTimeout(()=>{if(chu.room==="ar")
+ if(f.credit)setTimeout(()=>{if(chu.room==="ar"&&isConscious("chu"))
    say(pick(["Fetch in your world? 🎾","Photo together? 📷💙","Show me around! 👀"]),4);},5200);
- updateARBar();updateHUD();}
+ updateARBar();updateHUD();
+ }finally{arEntering=false;}}
 async function xrStart(){
  if(xr.active)return true;
  if(xr.starting)return false;
  xr.starting=true;
  try{
   const XR8=await xrLoadEngine();
-  if(chu.room!=="ar"){xr.starting=false;return false;}
+  if(viewRoom!=="ar"){xr.starting=false;return false;}
   const canvas=$("xrcanvas"),st=$("stage").getBoundingClientRect();
   const dpr=Math.min(window.devicePixelRatio||1,2);
   canvas.width=Math.round(st.width*dpr);canvas.height=Math.round(st.height*dpr);
@@ -21589,7 +21620,7 @@ async function xrStart(){
   catch(e){XR8.run({canvas});}
   toast("📷 Finding your floor… point at the ground, move slowly");
   // watchdog: no tracking pose in 18s -> fall back honestly
-  setTimeout(()=>{if(xr.active&&chu.room==="ar"&&!xr.lastReality)
+  setTimeout(()=>{if(xr.active&&viewRoom==="ar"&&!xr.lastReality)
     xrFail("tracking never started");},18000);
   xr.starting=false;return true;
  }catch(e){xr.starting=false;xr.active=false;$("xrcanvas").style.display="none";
@@ -21597,11 +21628,11 @@ async function xrStart(){
 function xrFail(why){
  if(!xr.active&&!xr.starting)return;
  xrStop();xr.failed=true;
- if(chu.room!=="ar")return;
+ if(viewRoom!=="ar")return;
  toast("Real tracking couldn't start ("+why+") — overlay AR instead 📷");
  navigator.mediaDevices&&navigator.mediaDevices.getUserMedia(
    {video:{facingMode:"environment"},audio:false})
-  .then(st=>{if(chu.room!=="ar"){st.getTracks().forEach(t=>t.stop());return;}
+   .then(st=>{if(viewRoom!=="ar"){st.getTracks().forEach(t=>t.stop());return;}
     arStream=st;const v=$("cam");v.srcObject=st;v.style.display="block";updateARBar();})
   .catch(()=>updateARBar());}
 function xrStop(){
@@ -21620,7 +21651,7 @@ function leaveARMode(){
    chu.room="living";S.room="living";chu.x=210;chu.y=560;
    chu.path=[];chu.pose=null;chu.carryBall=false;}
  if(ball&&ball.room==="ar")ball=null;
- viewRoom="living";followTarget="chu";followChu=true;
+ viewRoom=chu.room==="ar"?"living":chu.room;followTarget="chu";followChu=true;
  try{refreshPawHeader();}catch(e){}
  if(typeof camPan!=="undefined"){camSnap=true;updateCamera();}
  updateARBar();updateHUD();save();toast("Left AR — back in Pawhaven 🏠");}
@@ -21636,9 +21667,10 @@ function xrSetAnchor(pos,announce=true){
  xr.anchor={x:pos.x,y:pos.y,z:pos.z};xr.wx=xr.wz=xr.tx=xr.tz=0;xr.baseY=pos.y;xr.act=null;
  xr.nextClimb=now()+25000;
  xr.pauseUntil=now()+2500;xr.placing=false;
- if(announce){say(pick(["Planted! This is my spot in your room 💙",
+ if(announce&&chu.room==="ar"&&isConscious("chu")){
+  say(pick(["Planted! This is my spot in your room 💙",
    "Ooh, solid floor! I live here now 💗","Found the floor! Watch me walk! 🐾"]),3.6);
-  hearts(chu.x,chu.y-120,6);}
+  hearts(chu.x,chu.y-120,6,"💙","ar");}
  updateARBar();}
 function xrAutoPlace(){
  if(!xr.pose)return;
@@ -21786,9 +21818,10 @@ function xrActTick(dt){
    return true;}
  return false;}
 function xrTick(dt){
- if(!xr.active||chu.room!=="ar"||!xr.pose||!xr.proj)return;
+ if(!xr.active||viewRoom!=="ar"||!xr.pose||!xr.proj)return;
  if(!xr.anchor)return;
  xrScanSurfaces();
+ if(chu.room!=="ar")return; // guest-only AR: anchor/surfaces only
  if(!xr.act&&now()>xr.nextClimb&&!(ball&&ball.state==="thrown")){
    xr.nextClimb=now()+rnd(30000,60000);xrTryClimb();}
  // --- movement in meters around the anchor (her own autonomy) ---
@@ -21879,6 +21912,8 @@ function xrStepBall(dt){
    if(gst&&gst.ar){ball.wx=xr.anchor.x+gst.ar.wx;ball.wz=xr.anchor.z+gst.ar.wz;
      ball.wy=(gst.ar.baseY??xr.anchor.y)+0.42;xrProjectBall();}return;}
  if(ball.wx==null)xrBallDrop(ball);
+ if(ball.state==="return"&&chu.room!=="ar"){ball.state="drop";ball.actor=null;
+   chu.carryBall=false;xrProjectBall();return;}
  if(ball.state==="return"){ball.wx=xr.anchor.x+xr.wx;ball.wz=xr.anchor.z+xr.wz;
    ball.wy=xr.anchor.y+0.42;
    const d=Math.hypot(xr.wx-0,xr.wz-0);
@@ -22048,7 +22083,8 @@ function arGuestsTick(dt){
  arGuestDesireTick(dt);
  if(!arGuests.length)return;
  if(isBedtime()){sendAllGuestsHome();return;}
- const tracked=typeof xr!=="undefined"&&xr.active&&xr.anchor&&chu.room==="ar";
+ if(chu.room==="ar"&&chuAsleep())enterAR({guestOnly:true}); // nap started in AR
+ const tracked=typeof xr!=="undefined"&&xr.active&&xr.anchor&&viewRoom==="ar";
  // pair play: tag / chase each other around the furniture
  arPlayT-=dt;
  if(arPlayT<=0){arPlayT=rnd(25,50);
@@ -22066,7 +22102,7 @@ function arGuestsTick(dt){
  arGuestLineT-=dt;
  if(arGuestLineT<=0){arGuestLineT=rnd(40,80);
    const awake=arGuests.filter(id=>isConscious(id));
-   if(awake.length&&chu.room==="ar")npcSay(pick(awake),pick(AR_GUEST_LINES),3.6);}
+   if(awake.length&&viewRoom==="ar")npcSay(pick(awake),pick(AR_GUEST_LINES),3.6);}
  for(const id of [...arGuests]){
   const st=npcState[id],g=st.ar;if(!g)continue;
   if(!isConscious(id)){g.moving=false;continue;}
@@ -22094,8 +22130,9 @@ function arGuestsTick(dt){
        if(Math.random()<dt*0.15)npcHop(st,30);}}
    else if(now()>g.pauseUntil&&!g.act){
      if(Math.hypot(g.tx-g.wx,g.tz-g.wz)<0.08&&Math.random()<dt*0.22){
-       const a=rnd(0,Math.PI*2),r=rnd(0.3,1.35);
-       g.tx=Math.cos(a)*r;g.tz=Math.sin(a)*r;}
+       for(let k=0;k<6;k++){const a=rnd(0,Math.PI*2),r=rnd(0.45,1.35);
+         g.tx=Math.cos(a)*r;g.tz=Math.sin(a)*r;
+         if(chu.room!=="ar"||Math.hypot(g.tx-xr.wx,g.tz-xr.wz)>0.65)break;}}
      target=[g.tx,g.tz];}
    g.moving=false;
    if(!g.act&&now()>g.nextAct&&!(ball&&ball.state==="thrown")){
@@ -22112,6 +22149,13 @@ function arGuestsTick(dt){
        g.moveDir=[dx/d,dz/d];
        g.moving=Math.hypot(nx-g.wx,nz-g.wz)>0.0005;
        g.wx=nx;g.wz=nz;}}
+   // separation: never stand inside Chu or another guest (nick Dec 20)
+   if(!g.act){const push=(ox,oz,min)=>{const dx=g.wx-ox,dz=g.wz-oz,
+       d=Math.hypot(dx,dz);if(d<min){const a=d>0.01?Math.atan2(dz,dx):rnd(0,6.28);
+       g.wx=ox+Math.cos(a)*min;g.wz=oz+Math.sin(a)*min;}};
+     if(chu.room==="ar")push(xr.wx,xr.wz,0.62);
+     for(const oid of arGuests){if(oid===id)continue;const og=npcState[oid].ar;
+       if(og&&!og.act)push(og.wx,og.wz,0.5);}}
    // project + scale (no occlusion: guests render over everything)
    const feet=xrProjectPoint(xr.pose,xr.proj,
      [xr.anchor.x+g.wx,g.baseY,xr.anchor.z+g.wz]);
@@ -22151,6 +22195,8 @@ function arGuestsTick(dt){
    else if(now()>g.pauseUntil){
      if(g.sx==null||Math.hypot(g.sx-st.x,g.sy-st.y)<10){
        if(Math.random()<dt*0.2){g.sx=rnd(60,W-60);g.sy=rnd(430,660);
+         if(chu.room==="ar"&&Math.hypot(g.sx-chu.x,g.sy-chu.y)<110){
+           g.sx=clamp(chu.x+(g.sx<chu.x?-120:120),60,W-60);}
          if(Math.random()<0.25){g.pose=Math.random()<0.5?"sit":"cuddle";
            g.cuddleSide=arGuests.indexOf(id)%2;g.pauseUntil=now()+rnd(6000,12000);
            const pal=arGuests.find(x=>x!==id&&npcState[x].ar&&
@@ -22164,13 +22210,20 @@ function arGuestsTick(dt){
      if(d>6){st.x+=dx/d*Math.min(d,speed*dt);st.y+=dy/d*Math.min(d,speed*dt);
        st.face=dir8(dx,dy);st.step+=dt*7;g.moving=true;}}
    else if(!g.pose)st.face="front";
+   if(!g.pose){const pushS=(ox,oy,min)=>{const dx=st.x-ox,dy=st.y-oy,
+       d=Math.hypot(dx,dy);if(d<min){const a=d>1?Math.atan2(dy,dx):rnd(0,6.28);
+       st.x=clamp(ox+Math.cos(a)*min,36,W-36);
+       st.y=clamp(oy+Math.sin(a)*min,330,H-40);}};
+     if(chu.room==="ar")pushS(chu.x,chu.y,100);
+     for(const oid of arGuests){if(oid===id)continue;const ost=npcState[oid];
+       if(ost.room==="ar")pushS(ost.x,ost.y,88);}}
   }}}
 let arBarOpen=false,arBarTimer=null;
 function arBarArmHide(){clearTimeout(arBarTimer);
  arBarTimer=setTimeout(()=>{if(arBarOpen){arBarOpen=false;updateARBar();}},6000);}
 function updateARBar(){
  const bar=$("arbar");
- if(chu.room!=="ar"){bar.style.display="none";arBarOpen=false;clearTimeout(arBarTimer);return;}
+ if(viewRoom!=="ar"){bar.style.display="none";arBarOpen=false;clearTimeout(arBarTimer);return;}
  bar.style.display="flex";bar.innerHTML="";
  bar.classList.toggle("collapsed",!arBarOpen);
  if(!arBarOpen){ // one small toggle; tap to show, auto-hides (nick)
@@ -22189,17 +22242,20 @@ function updateARBar(){
  // manual room context (static hosting has no server room recognition)
  for(const r of["living","kitchen","bathroom","bedroom"])
    mk((arContext===r?"📍 ":"")+ROOMNAMES[r],()=>{arContext=r;
-     say({living:"Cozy couch vibes! 🛋️",kitchen:"Smells yummy in here! 🍽️",
-       bathroom:"Bath time?? 🫧",bedroom:"Sleepy room… 💤"}[r]);updateARBar();},
+     if(chu.room==="ar"&&isConscious("chu"))
+       say({living:"Cozy couch vibes! 🛋️",kitchen:"Smells yummy in here! 🍽️",
+         bathroom:"Bath time?? 🫧",bedroom:"Sleepy room… 💤"}[r]);
+     updateARBar();},
      arContext===r?"pink":"ghost");
- mk(followMode?"🚶 Following you":"🚶 Follow me",toggleFollow,followMode?"green":"ghost");
+ if(chu.room==="ar")
+   mk(followMode?"🚶 Following you":"🚶 Follow me",toggleFollow,followMode?"green":"ghost");
  if(xr.active){mk(xr.placing?"📍 Tap the floor…":"📍 Move her spot",()=>{
      xr.placing=!xr.placing;
-     if(xr.placing)toast("Tap open floor where Chu should stand 📍");
+     if(xr.placing)toast("Tap open floor where they should stand 📍");
      updateARBar();},xr.placing?"pink":"ghost");
    mk("↺ Recenter",()=>{try{XR8.XrController.recenter();}catch(e){}
      xr.anchor=null;xr.startedAt=now()-2000;toast("Recentering… 📷");});}
- if(xr.active)mk("🧗 Climb & sit",()=>{
+ if(xr.active&&chu.room==="ar")mk("🧗 Climb & sit",()=>{
      if(!xrTryClimb(true))say(xr.obstacles.length?
        "Hmm, nothing climbable near me… 🐾":"I haven't spotted furniture yet — walk me around! 👀💙",3.4);});
  mk("📷 Photo",photoAR);
@@ -22207,9 +22263,9 @@ function updateARBar(){
  const note=document.createElement("div");note.className="small";
  note.style.cssText="width:100%;background:#10233fb8;border-radius:10px;padding:4px 8px";
  note.textContent=xr.active
-  ?(xr.anchor?"Real tracking on: planted on your floor, furniture is solid — she climbs, sits, and hides behind it. Walk around her! 💙"
+  ?(xr.anchor?"Real tracking on: planted on your floor, furniture is solid — they climb and sit on it. Walk around them! 💙"
              :"Finding your floor… point at the ground and move slowly. 📷")
-  :"Screen-anchored AR: she's on your screen, not locked to the room. Tell her which room you're in above. 💙";
+  :"Screen-anchored AR: they're on your screen, not locked to the room. Pick which room you're in above. 💙";
  bar.appendChild(note);}
 async function toggleFollow(){
  followMode=!followMode;
