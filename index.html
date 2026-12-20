@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.58";
+const W=420,H=760,VERSION="1.37.59";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -328,7 +328,7 @@ const NPCS=[
 {id:"penny",name:"Penny",kind:"banker",emoji:"🦉",color:"#b08968",home:"friend-penny",lines:["Welcome to the Paw Bank! 🦉","Every coin accounted for.","Save a little, smile a lot."]},
 {id:"juniper",name:"Juniper",kind:"librarian",emoji:"🦌",color:"#a9744f",home:"friend-juniper",lines:["Welcome to the Paw Library! 🦌📚","Shh… just kidding, tell me everything.","Every book has a home on the shelf."]}];
 const ALL_IDS=["chu",...NPCS.map(n=>n.id)];
-const ROOMNAMES={living:"Living Room",kitchen:"Kitchen",bathroom:"Bathroom",bedroom:"Bedroom",garden:"Garden",town:"Town",shop:"Paw Shop",park:"Park","friend-mochi":"Mochi's House","friend-clover":"Clover's House","friend-pip":"Pip's House","friend-bramble":"Bramble's House","friend-penny":"Penny's House","friend-juniper":"Juniper's House",easttown:"Bank Row",bank:"Paw Bank",libraryrow:"Library Row",library:"Paw Library",southpark:"South Park Path",comkitchen:"Community Kitchen",greenhouse:"Community Greenhouse",route1:"Route 1",route2:"Route 2",route3:"Route 3",lakeside:"Lakeside",northwood:"Northwood",greenhaven:"Greenhaven","gh-inn":"Greenhaven Inn","gh-shop":"Greenhaven City Shop","gh-market":"Greenhaven Market","gh-depot":"Greenhaven Depot",ar:"Your Room"};
+const ROOMNAMES={living:"Living Room",kitchen:"Kitchen",bathroom:"Bathroom",bedroom:"Bedroom",garden:"Garden",town:"Town",shop:"Paw Shop",park:"Park","friend-mochi":"Mochi's House","friend-clover":"Clover's House","friend-pip":"Pip's House","friend-bramble":"Bramble's House","friend-penny":"Penny's House","friend-juniper":"Juniper's House",easttown:"Bank Row",bank:"Paw Bank",libraryrow:"Library Row",library:"Paw Library",southpark:"South Park Path",comkitchen:"Community Kitchen",greenhouse:"Community Greenhouse",route1:"Route 1",route2:"Route 2",route3:"Route 3",lakeside:"Lakeside",northwood:"Northwood",forgeclearing:"Forge Clearing",forge:"The Forge",mountains:"Mountains",silvercave:"Silver Cave",greenhaven:"Greenhaven","gh-inn":"Greenhaven Inn","gh-shop":"Greenhaven City Shop","gh-market":"Greenhaven Market","gh-depot":"Greenhaven Depot",ar:"Your Room"};
 const ACH=[
 {id:"first-feed",name:"First Meal",desc:"Chuchee eats a meal"},
 {id:"first-bath",name:"Squeaky Clean",desc:"Chuchee takes a bath"},
@@ -753,7 +753,8 @@ const CRAFT_MATS={
  yarn:{name:"Yarn (spun cotton)",icon:"🧶",price:6},cotton:{name:"Cotton",icon:"☁️",price:8},wood:{name:"Wood",icon:"🪵",price:6},
  clay:{name:"Clay",icon:"🧱",price:7},ribbon:{name:"Ribbon",icon:"🎀",price:5},
  paper:{name:"Craft Paper",icon:"📄",price:4},wax:{name:"Beeswax",icon:"🍯",price:9},
- cloth:{name:"Cloth",icon:"🧵",price:10},honey:{name:"Honey (wax)",icon:"🍯",price:0}};
+ cloth:{name:"Cloth",icon:"🧵",price:10},honey:{name:"Honey (wax)",icon:"🍯",price:0},
+ silverore:{name:"Silver Ore",icon:"🪨",price:0}}; // mined in the Silver Cave only, never shop-bought (nick Dec 20)
 const CRAFTS=[
  {id:"kite",name:"Rainbow Kite",icon:"🪁",mats:{wood:2,paper:2,ribbon:1},sell:46,kind:"use",desc:"Fly it in the park on a windy day — tails streaming!"},
  {id:"scarf",name:"Knitted Scarf",icon:"🧣",mats:{yarn:3},sell:34,kind:"wear",desc:"Knitted from yarn — spun from their own cotton, or Paw Shop twine when freezing. Worn all winter!"},
@@ -785,7 +786,14 @@ const CRAFTS=[
  {id:"apron",name:"Baker's Apron",icon:"👩‍🍳",mats:{cloth:2,ribbon:1},sell:38,kind:"wear",cloth:true,only:"mochi",desc:"Mochi wears it cooking and baking."},
  {id:"pillow",name:"Cotton Pillow",icon:"🛏️",mats:{cloth:1,cotton:2},sell:40,kind:"place",cloth:true,desc:"Cotton-stuffed pillow — cozier, warmer sleep."},
  {id:"cottonballs",name:"Cotton Balls",icon:"☁️",mats:{cotton:1},sell:16,kind:"use",cloth:true,desc:"Hygiene: freshen up between baths."},
- {id:"bandage",name:"Cloth Bandage",icon:"🩹",mats:{cloth:1},sell:20,kind:"use",cloth:true,desc:"For scrapes and sore paws."}];
+ {id:"bandage",name:"Cloth Bandage",icon:"🩹",mats:{cloth:1},sell:20,kind:"use",cloth:true,desc:"For scrapes and sore paws."},
+ /* Silver forge goods (nick Dec 20): mined silver ore + forge fire
+    wood, higher tiers needier. Forged ONLY inside the forge west of
+    Northwood, NPC locked there the whole craft (1 / 1.5 / 2 hours),
+    then sold at the Town Sell Stall for extra coin. */
+ {id:"silverring",name:"Silver Ring",icon:"💍",mats:{silverore:2,wood:1},sell:120,kind:"hold",forge:true,hours:1,desc:"Forged silver ring — 2 silver ore + 1 wood, 1 hour at the forge."},
+ {id:"silverbracelet",name:"Silver Bracelet",icon:"⛓️",mats:{silverore:3,wood:1,yarn:1},sell:160,kind:"hold",forge:true,hours:1.5,desc:"Forged silver bracelet — 3 silver ore + 1 wood + 1 twine, 1.5 hours at the forge."},
+ {id:"silverpendant",name:"Silver Pendant",icon:"📿",mats:{silverore:4,wood:2,ribbon:1},sell:200,kind:"hold",forge:true,hours:2,desc:"Forged silver pendant — 4 silver ore + 2 wood + 1 ribbon, 2 hours at the forge."}];
 const craftById=id=>CRAFTS.find(c=>c.id===id);
 const craftInSeason=c=>!c.seasons||c.seasons.includes(season());
 const CRAFT_SIGNATURE={
@@ -913,7 +921,7 @@ function bestEarnCraft(who){
  // simple goods can be learned by necessity at Pip's stall, so a
  // struggling villager is never locked out of earning by unlocks
  const simple=["claypot","bow","yoyo","windchime","basket","frame"];
- const plans=CRAFTS.filter(x=>!x.cloth&&!x.mats.cotton&&!x.mats.yarn&&craftInSeason(x)
+ const plans=CRAFTS.filter(x=>!x.cloth&&!x.forge&&!x.mats.cotton&&!x.mats.yarn&&craftInSeason(x)
    &&(craftUnlocked(who,x.id)||simple.includes(x.id)))
   .map(x=>earnCraftPlan(who,x))
   .filter(pl=>pl.profit>=8
@@ -985,6 +993,216 @@ function woodTick(){
    &&(craftState(id).mat.wood||0)<2&&!(craftJob&&craftJob.who===id));
  if(free.length&&ripeWoodNode())startWoodTrip(pick(free),3);}
 
+/* Silver cave + forge (nick Dec 20): west out of Northwood, south
+   of Whisper Forest — Forge Clearing with a little forge building,
+   then west to the Mountains and the Silver Cave. Silver deposits
+   are real stock like Northwood wood (slow respawn). A villager
+   mines ore, chops forge-fire wood, buys twine/ribbon at the Paw
+   Shop if short, then is LOCKED inside the forge for the whole
+   craft — ring 1 hr / bracelet 1.5 hrs / pendant 2 hrs — before
+   selling at the Town Sell Stall for extra coin. One job at a
+   time (one forge), persisted in S.silverJob so a reload resumes
+   it instead of losing consumed materials. Nothing faked. */
+const SILVER_NODES=[
+ {id:"sc-1",x:78,y:452,spot:[132,492],max:3},
+ {id:"sc-2",x:342,y:452,spot:[288,492],max:3},
+ {id:"sc-3",x:78,y:632,spot:[132,652],max:3},
+ {id:"sc-4",x:342,y:632,spot:[288,652],max:3}];
+function silverNodeState(nd){S.silverNodes=S.silverNodes||{};
+ if(!S.silverNodes[nd.id])S.silverNodes[nd.id]={n:nd.max,regrowAt:0};
+ const st=S.silverNodes[nd.id];
+ if(st.n<nd.max&&st.regrowAt&&now()>=st.regrowAt){st.n=nd.max;st.regrowAt=0;}
+ return st;}
+const silverStockTotal=()=>SILVER_NODES.reduce((t,n)=>t+silverNodeState(n).n,0);
+const ripeSilverNode=()=>SILVER_NODES.filter(n=>silverNodeState(n).n>0)
+ .sort(()=>Math.random()-0.5)[0]||null;
+const FORGE_SPOT=[210,552]; // at the anvil, facing the hearth
+function silverMissing(who,cr){const c=craftState(who);
+ return Object.fromEntries(Object.entries(cr.mats)
+  .filter(([m,n])=>(c.mat[m]||0)<n).map(([m,n])=>[m,n-(c.mat[m]||0)]));}
+function silverEndJob(coolHrs){
+ const job=S.silverJob;S.silverJob=null;
+ S.silverNextAt=now()+(coolHrs!=null?coolHrs:rnd(3,5))*3600e3;
+ if(job){const a=actorOf(job.who);
+  if(a){a.mining=null;a.mineTrip=null;a.craftPose=null;}
+  craftRelease(job.who);}
+ save();}
+function silverAbort(job,why){
+ if(isConscious(job.who))charSay(job.who,why,3.8);
+ logAct(job.who,"silver-wait",MEM_NAMES[job.who]+" put the "
+  +craftById(job.item).name+" off — "+why,480);
+ silverEndJob(2);}
+function startSilverJob(){
+ if(S.silverJob||craftJob)return false;
+ const h=etParts().hour+etParts().minute/60;
+ if(h<8||h>16||isBedtime()||isWindDown()||isStorm())return false;
+ if(silverStockTotal()<2)return false;
+ const free=ALL_IDS.filter(id=>craftFree(id));
+ if(!free.length)return false;
+ const who=pick(free),roll=Math.random();
+ let cr=craftById(roll<0.5?"silverring":roll<0.8?"silverbracelet":"silverpendant");
+ if(silverStockTotal()<(cr.mats.silverore||0)
+   +(craftState(who).mat.silverore||0))cr=craftById("silverring");
+ S.silverJob={who,item:cr.id,stage:"gather",startedAt:now(),
+  stageAt:now(),until:0,node:null};
+ craftReserve(who,30);
+ charSay(who,"Silver day! Mining ore for a "+cr.name+" "+cr.icon+"⛏️",3.8);
+ logAct(who,"silver-start",MEM_NAMES[who]+" set out to mine silver ore "
+  +"and forge a "+cr.name+" "+cr.icon+" ("+cr.hours+" hr at the forge, "
+  +"sells for 🪙"+cr.sell+")",480);
+ save();silverDriveGather(S.silverJob);return true;}
+function silverDriveGather(job){
+ const who=job.who,cr=craftById(job.item),a=actorOf(who);
+ if(!a||a.travel||a.path.length||a.mining||a.mineTrip||a.chopping||a.woodTrip)return;
+ const missing=silverMissing(who,cr);
+ if(missing.silverore){
+  const nd=ripeSilverNode();
+  if(!nd){silverAbort(job,"the silver deposits are tapped out — they need time to regrow 🪨");return;}
+  job.node=nd.id;job.stageAt=now();
+  a.mineTrip={node:nd.id,need:missing.silverore,startedAt:now()};
+  craftGo(who,"silvercave",nd.spot,"mine silver ore");
+  charSay(who,"To the Silver Cave! ⛏️🪨",3.4);save();return;}
+ if(missing.wood){
+  job.stageAt=now();
+  if(!startWoodTrip(who,missing.wood,()=>{save();})){
+   silverAbort(job,"Northwood wood is tapped out for now 🪵");return;}
+  save();return;}
+ const shopBits=Object.entries(missing); // ribbon / twine (yarn)
+ if(shopBits.length){
+  const kindOf={ribbon:"ribbon",yarn:"twine"};
+  const cost=shopBits.reduce((t,[m,n])=>t+CRAFT_MATS[m].price*n,0);
+  if(!bizOpen("shop")){silverAbort(job,"the Paw Shop is closed for the "+shopBits.map(([m])=>CRAFT_MATS[m].name).join(" + ")+" 🎀");return;}
+  if(craftCoinsOf(who)<cost){silverAbort(job,"not enough coin for the "+shopBits.map(([m])=>CRAFT_MATS[m].name).join(" + ")+" yet 🪙");return;}
+  for(const[m,n]of shopBits){
+   if(pawShopStock(kindOf[m])<n){pawShopMaybeOrder();
+    silverAbort(job,"Paw Shop is out of "+PAW_SHOP_LABEL[kindOf[m]]+" — Greenhaven order's in 📦");return;}}
+  job.stage="buy";job.stageAt=now();job.cost=cost;
+  craftGo(who,"shop",ROOMS.shop.spots.counter,"forge materials");
+  charSay(who,"Just need "+shopBits.map(([m,n])=>CRAFT_MATS[m].icon+"×"+n).join(" ")+" from the Paw Shop 🎀",3.4);
+  save();return;}
+ job.stage="forge-go";job.stageAt=now();
+ craftGo(who,"forge",FORGE_SPOT,"forge a "+cr.name);
+ charSay(who,"Got everything — to the forge! 🔥"+cr.icon,3.6);save();}
+let silverCheckT=0;
+function silverTick(dt){
+ const job=S.silverJob;
+ if(!job){
+  silverCheckT-=dt;if(silverCheckT>0)return;silverCheckT=20;
+  if(!S.silverNextAt){S.silverNextAt=now()+8*60e3;save();return;}
+  if(now()>=S.silverNextAt)startSilverJob();
+  return;}
+ const who=job.who,cr=craftById(job.item),a=actorOf(who);
+ if(!a||!cr){S.silverJob=null;save();return;}
+ // mining in the cave (real stock, like chopping wood)
+ if(a.mineTrip&&!a.mining&&!a.travel&&a.room==="silvercave"
+    &&(!a.path||!a.path.length)){
+  const nd=SILVER_NODES.find(n=>n.id===a.mineTrip.node);
+  if(nd&&Math.hypot(a.x-nd.spot[0],a.y-nd.spot[1])<70){
+   a.x=nd.spot[0];a.y=nd.spot[1];a.face=nd.x<a.x?"left":"right";
+   a.mining={until:now()+45000,node:nd.id};
+   a.activityUntil=a.mining.until;
+   if(isConscious(who))charSay(who,"Pick pick… silver! ⛏️✨",3);}}
+ if(a.mining&&now()>=a.mining.until){
+  const nd=SILVER_NODES.find(n=>n.id===a.mining.node);
+  const trip=a.mineTrip;a.mining=null;a.mineTrip=null;
+  let got=0;
+  if(nd){const st=silverNodeState(nd);
+   got=Math.min(trip?trip.need:2,st.n);st.n-=got;
+   if(st.n<nd.max)st.regrowAt=now()+2*864e5;}
+  if(got>0){const c=craftState(who);
+   c.mat.silverore=(c.mat.silverore||0)+got;
+   if(isConscious(who))charSay(who,"Got "+got+" silver ore! 🪨✨",3.6);
+   hearts(a.x,a.y-110,6,"✨","silvercave");
+   logAct(who,"silver-mine",MEM_NAMES[who]+" mined "+got
+    +" silver ore in the Silver Cave ⛏️🪨",480);}
+  a.activityUntil=now()+10*60e3;save();
+  if(job.stage==="gather")silverDriveGather(job);
+  return;}
+ if(a.warmTrip)return; // warming up first; the job resumes after
+ if(!isConscious(who)&&job.stage!=="forging")return;
+ // stay reserved/unavailable for the whole job (nick Dec 20)
+ if(job.stage==="forging"){
+  a.activityUntil=job.until;
+  if(who==="chu")chu.busyUntil=Math.max(chu.busyUntil||0,job.until);
+  else a.visitUntil=Math.max(a.visitUntil||0,job.until);}
+ else{a.activityUntil=Math.max(a.activityUntil||0,now()+10*60e3);
+  if(who==="chu")chu.busyUntil=Math.max(chu.busyUntil||0,now()+10*60e3);
+  else a.visitUntil=Math.max(a.visitUntil||0,now()+10*60e3);}
+ if(job.stage==="gather"){
+  if(now()-job.stageAt>25*60e3&&!a.mining&&!a.chopping){
+   silverAbort(job,"the gathering trip took too long — materials kept for next time "+cr.icon);return;}
+  silverDriveGather(job);return;}
+ if(job.stage==="buy"){
+  if(craftArrived(who,"shop",ROOMS.shop.spots.counter,64)
+     ||now()-job.stageAt>100000){
+   const missing=silverMissing(who,cr);
+   const kindOf={ribbon:"ribbon",yarn:"twine"};
+   const cost=Object.entries(missing)
+    .reduce((t,[m,n])=>t+CRAFT_MATS[m].price*n,0);
+   if(!bizOpen("shop")||craftCoinsOf(who)<cost
+      ||Object.entries(missing).some(([m,n])=>pawShopStock(kindOf[m])<n)){
+    silverAbort(job,"couldn't get the shop bits after all 🎀");return;}
+   for(const[m,n]of Object.entries(missing))pawShopTake(kindOf[m],n);
+   spendCoins(who,cost,"Forge materials for "+cr.name);
+   if(who!=="bramble")earnCoins("bramble",cost,
+    "Forge material sale to "+MEM_NAMES[who]);
+   const c=craftState(who);
+   for(const[m,n]of Object.entries(missing))c.mat[m]=(c.mat[m]||0)+n;
+   save();job.stage="gather";job.stageAt=now();
+   silverDriveGather(job);}
+  return;}
+ if(job.stage==="forge-go"){
+  if(craftArrived(who,"forge",FORGE_SPOT,64)){
+   const c=craftState(who);
+   if(Object.keys(silverMissing(who,cr)).length){
+    job.stage="gather";job.stageAt=now();silverDriveGather(job);return;}
+   for(const[m,n]of Object.entries(cr.mats))
+    c.mat[m]=Math.max(0,(c.mat[m]||0)-n);
+   a.travel=null;a.path=[];a.x=FORGE_SPOT[0];a.y=FORGE_SPOT[1];
+   a.face="back";a.craftPose=cr.id;
+   job.stage="forging";job.stageAt=now();
+   job.until=now()+cr.hours*3600e3;
+   a.activityUntil=job.until;
+   charSay(who,"Forge lit! "+cr.hours+" hr on the "+cr.name+" — no interruptions 🔥"+cr.icon,4);
+   logAct(who,"silver-forge",MEM_NAMES[who]+" lit the forge and started "
+    +"a "+cr.name+" "+cr.icon+" — locked in for "+cr.hours+" hr 🔥",720);
+   save();return;}
+  if(now()-job.stageAt>20*60e3&&!a.travel){
+   job.stageAt=now();craftGo(who,"forge",FORGE_SPOT,"forge a "+cr.name);}
+  return;}
+ if(job.stage==="forging"){
+  if(now()>=job.until){
+   const c=craftState(who);
+   c.items[cr.id]=(c.items[cr.id]||0)+1;c.made++;
+   if(!S.craftUnlocks[who].includes(cr.id))S.craftUnlocks[who].push(cr.id);
+   a.craftPose=null;
+   charSay(who,"Done! A real "+cr.name+"! "+cr.icon+"✨",4);
+   hearts(a.x,a.y-110,8,cr.icon,"forge");
+   logAct(who,"silver-done",MEM_NAMES[who]+" finished forging a "
+    +cr.name+" "+cr.icon+" after "+cr.hours+" hr at the forge 🔥",720);
+   job.stage="sell-go";job.stageAt=now();save();
+   craftGo(who,sellStall().room,sellStall().spot,"sell "+cr.name);
+   return;}
+  // anchored at the anvil the whole craft; resume after a reload
+  if(a.room==="forge"&&!a.travel){
+   a.path=[];a.x=FORGE_SPOT[0];a.y=FORGE_SPOT[1];
+   a.face="back";a.craftPose=cr.id;}
+  else if(!a.travel&&isConscious(who)&&!isBedtime())
+   craftGo(who,"forge",FORGE_SPOT,"back to the forge");
+  return;}
+ if(job.stage==="sell-go"){
+  if(craftArrived(who,sellStall().room,sellStall().spot,64)
+     ||now()-job.stageAt>15*60e3){
+   const c=craftState(who);
+   if((c.items[cr.id]||0)>0&&craftArrived(who,sellStall().room,sellStall().spot,90)){
+    c.items[cr.id]--;
+    ghStockAdd(who,cr.sell,1,"Sold forged "+cr.name+" at Town Sell Stall");
+    charSay(who,"Sold my "+cr.name+" — 🪙"+cr.sell+" by 6 AM! "+cr.icon,3.8);
+    logAct(who,"silver-sell",MEM_NAMES[who]+" sold a forged "+cr.name
+     +" "+cr.icon+" at the Town Sell Stall for 🪙"+cr.sell,720);}
+   silverEndJob();save();updateHUD();}
+  return;}}
+
 /* Shared campfire (nick Dec 19): wood's purpose beyond crafting.
    ONE villager decides to build a little campfire on open ground
    outdoors — anywhere they want, validated clear of furniture,
@@ -998,6 +1216,7 @@ function woodTick(){
 const CAMPFIRE_SPOTS=[ // open grass, off paths, clear of objects
  ["northwood",302,530],["northwood",118,430],["northwood",302,430],
  ["route3",110,600],["route3",312,600],["route3",110,470],
+ ["forgeclearing",110,620],["forgeclearing",312,620],["mountains",110,620],["mountains",312,620],
  ["lakeside",105,685],["lakeside",318,685],
  ["southpark",210,685],["southpark",105,540],["southpark",315,540],
  ["park",130,712]];
@@ -1109,7 +1328,7 @@ function campfireHeatRate(a){
  return layer?CAMPFIRE_HEAT[CAMPFIRE_HEAT.length-layer][2]:1;}
 const CAMP_ROOM_POS={garden:[0,1],park:[1,1],southpark:[1,2],town:[0,0],
  easttown:[1,0],libraryrow:[2,0],route1:[0,2],route3:[2,-1],
- lakeside:[2,-2],northwood:[1,-1],greenhouse:[0,2]};
+ lakeside:[2,-2],northwood:[1,-1],forgeclearing:[0,-1],mountains:[-1,-1],greenhouse:[0,2]};
 function truckRouteBlocked(room,x,y){
  // truck: Greenhaven -> Route 2 -> Library Row -> Bank Row stall.
  // Campfire anywhere on grass/paths EXCEPT that route (nick).
@@ -1124,7 +1343,7 @@ function pickCampfireSpot(preferRoom){
  const ok=CAMPFIRE_SPOTS.filter(([r,x,y])=>campfireSpotClear(r,x,y)
   &&!truckRouteBlocked(r,x,y));
  for(const room of["town","easttown","libraryrow","park","garden",
-   "southpark","route1","route3","northwood","lakeside"])
+   "southpark","route1","route3","northwood","forgeclearing","mountains","lakeside"])
   for(let x=70;x<=350;x+=35)for(let y=350;y<=700;y+=35)
    if(campfireSpotClear(room,x,y)&&!truckRouteBlocked(room,x,y))
     ok.push([room,x,y]);
@@ -1488,6 +1707,7 @@ function interruptForWarmth(id){
  a.eventSprite=null;a.cakeFrame=null;a.partyUntil=0;a.snowUntil=0;
  a.heldFood=null;a.fridgeBusy=false;a.tvReserved=false;
  if(!a.campfireBuild){a.chopping=null;a.woodTrip=null;}
+ a.mining=null;a.mineTrip=null; // silver job persists, resumes after warming
  if(kiteFly&&kiteFly.who===id)kiteFly=null;
  if(craftJob&&craftJob.who===id){
   if(craftJob.pipHelps&&id!=="pip")craftRelease("pip");craftJob=null;}
@@ -1779,7 +1999,7 @@ function startCraftJob(force,opts={}){
   if(opts.earn){const plan=bestEarnCraft(who);
    if(!plan)return false;cr=plan.cr;}
   else{const c=craftState(who);
-   const pool=CRAFTS.filter(x=>!x.cloth&&!x.mats.cotton&&!x.mats.yarn&&craftInSeason(x)&&craftUnlocked(who,x.id)
+   const pool=CRAFTS.filter(x=>!x.cloth&&!x.forge&&!x.mats.cotton&&!x.mats.yarn&&craftInSeason(x)&&craftUnlocked(who,x.id)
     &&(c.items[x.id]||0)<2&&!c.placed.some(p=>p.craft===x.id));
    if(!pool.length)return false;
    cr=pick(pool);}}
@@ -6851,7 +7071,7 @@ function loadImg(name,crit){return new Promise(res=>{const i=new Image();let don
  try{i.decoding="async";i.fetchPriority=crit?"high":"low";}catch(e){}
  i.src=assetURL(name);});}
 const EVENT_SPRITES=["flower","easter","firefly","picnic","berry","honey","harvest","halloween","feast","newyear","birthday","market"];
-const SPRITES=["gba-campfire-0","gba-campfire-1","gba-campfire-2","gba-campfire-3","gba-bandstand", // legacy dir/face/walk/npc/chu sprite sets removed from preload Dec 18: only the one-size high-res gba set loads, no old sprite can appear
+const SPRITES=["gba-forge-building","gba-mountain-cave","int-forge-hearth","int-forge-anvil","gba-silver-deposit","gba-silver-deposit-empty","gba-campfire-0","gba-campfire-1","gba-campfire-2","gba-campfire-3","gba-bandstand", // legacy dir/face/walk/npc/chu sprite sets removed from preload Dec 18: only the one-size high-res gba set loads, no old sprite can appear
  ...ALLPLANTS.flatMap(pl=>[0,1,2,3].map(st=>"crop-"+pl.id+"-"+st)),
  ...ALL_IDS.flatMap(id=>Array.from({length:8},(_,i)=>"gba-"+id+"-cake-"+i)), // high-res cake set (nick Dec 17)
  ...ALL_IDS.flatMap(id=>Array.from({length:6},(_,i)=>"gba-"+id+"-snow-"+i)), // high-res snow set
@@ -7001,6 +7221,32 @@ const ROOMS={
  northwood:{indoor:false,colliders:[[52,286,24,40,"tree-1"],[132,286,24,40,"tree-2"],[292,286,24,40,"tree-3"],[356,286,24,40,"tree-4"],
    [52,560,24,40,"tree-5"],[132,620,24,40,"tree-6"],[292,620,24,40,"tree-7"],[356,560,24,40,"tree-8"]],
   spots:{street:[210,492],grass:[210,600],clearing:[210,492]}},
+ /* Forge Clearing (nick Dec 20): west out of Northwood, south of
+    Whisper Forest. Little forge building set back NORTH of the
+    east-west path on its plot, door south to the path; path runs
+    east back to Northwood, west on to the Mountains. */
+ forgeclearing:{indoor:false,colliders:[[110,216,200,140,"forge building"],
+   [52,560,24,40,"tree-1"],[356,560,24,40,"tree-2"],
+   [52,300,24,40,"tree-3"],[356,300,24,40,"tree-4"]],
+  spots:{street:[210,492],grass:[110,620],door:[210,392]}},
+ /* The Forge interior: hearth north, anvil centre, quench + wood
+    pile; whoever forges stands at the anvil facing the hearth. */
+ forge:{indoor:true,colliders:[[130,250,160,110,"forge hearth"],
+   [176,462,68,44,"anvil"],[36,470,70,80,"quench barrel"],
+   [316,470,70,80,"wood pile"],[36,600,80,60,"tool bench"],
+   [308,600,80,60,"silver shelf"]],
+  spots:{anvil:[210,552],door:[210,680]}},
+ /* Mountains (nick Dec 20): west end of the path, big rock face
+    with the cave mouth centre-north, set back off the path. */
+ mountains:{indoor:false,colliders:[[60,200,300,170,"mountain face"],
+   [40,560,24,40,"tree-1"],[356,560,24,40,"tree-2"]],
+  spots:{street:[210,492],grass:[110,620],cave:[210,408]}},
+ /* Silver Cave: dark rock interior, four silver deposits with
+    real stock; warm + sheltered (indoor for temperature). */
+ silvercave:{indoor:true,colliders:[[36,392,84,60,"silver deposit 1"],
+   [300,392,84,60,"silver deposit 2"],[36,572,84,60,"silver deposit 3"],
+   [300,572,84,60,"silver deposit 4"],[176,250,68,44,"cave crystals"]],
+  spots:{door:[210,700],centre:[210,560]}},
  greenhaven:{indoor:false,colliders:[[12,200,144,160,"market hall"],[264,200,144,160,"inn"],[12,530,144,150,"depot"],[264,545,144,135,"city shop"],[26,488,10,20,"lamp-1"],[384,488,10,20,"lamp-2"]],spots:{street:[210,492],plaza:[132,512]}},
  /* Greenhaven interiors (nick, Dec 19): each crew member's own
     business, detailed and simple, buildings stay off the road */
@@ -7209,7 +7455,7 @@ function extraPieces(room){
    selectable, movable anywhere, deletable, rotatable. Rects match
    the drawn art exactly; draw/collider/forage all follow. */
 const GBA_GROUND_BUSH=[[52,640],[368,640],[70,520],[350,520]];
-const GBA_GROUND_ROOMS=["garden","park","easttown","libraryrow","southpark","route1","route2","route3","lakeside","northwood","greenhaven"];
+const GBA_GROUND_ROOMS=["garden","park","easttown","libraryrow","southpark","route1","route2","route3","lakeside","northwood","forgeclearing","mountains","greenhaven"];
 const FLOWER_BEDS={town:[[164,352,36],[220,352,36]],
  garden:[[84,700,36],[160,700,70],[270,700,66]],
  easttown:[[96,356,72],[252,356,72]],
@@ -8145,7 +8391,7 @@ function actionPose(a,id){
    rot=dirSign*0.05*b;sy=1-0.04*b;} // tuck fish into pocket
   else{rot=Math.sin(t*1.8+a.x)*0.012;sy=1+Math.sin(t*2.2+a.x)*0.008;} // wait: gentle sway/breath
   return{name,flip,rot,sx,sy,lift,dx};}
- if((a.digging||a.chopping)&&!a.travel)return gbaAct(id,"dig",2.6);
+ if((a.digging||a.chopping||a.mining)&&!a.travel)return gbaAct(id,"dig",2.6);
  if(a.wormUntil>now())return{name:"gba-"+id+"-worm"};
  if(a.bunkerUntil>now()&&(isHailing()||tornadoState()==="warning")
    &&!a.travel)return gbaAct(id,"scared",3);
@@ -8445,7 +8691,7 @@ const WORLD_GRAPH={
  garden:["living","park"],
  town:["living","shop","friend-mochi","friend-clover","friend-pip","friend-bramble","easttown","route1"],
  easttown:["town","bank","friend-penny","libraryrow"],bank:["easttown"],
- libraryrow:["easttown","library","friend-juniper","route2","route3"],route3:["libraryrow","lakeside","northwood"],lakeside:["route3"],northwood:["route3"],library:["libraryrow"],route1:["town","greenhouse","park"],route2:["libraryrow","greenhaven"],greenhaven:["route2","gh-inn","gh-shop","gh-market","gh-depot"],"gh-inn":["greenhaven"],"gh-shop":["greenhaven"],"gh-market":["greenhaven"],"gh-depot":["greenhaven"],greenhouse:["route1"],
+ libraryrow:["easttown","library","friend-juniper","route2","route3"],route3:["libraryrow","lakeside","northwood"],lakeside:["route3"],northwood:["route3","forgeclearing"],forgeclearing:["northwood","forge","mountains"],forge:["forgeclearing"],mountains:["forgeclearing","silvercave"],silvercave:["mountains"],library:["libraryrow"],route1:["town","greenhouse","park"],route2:["libraryrow","greenhaven"],greenhaven:["route2","gh-inn","gh-shop","gh-market","gh-depot"],"gh-inn":["greenhaven"],"gh-shop":["greenhaven"],"gh-market":["greenhaven"],"gh-depot":["greenhaven"],greenhouse:["route1"],
  park:["garden","southpark","route1"],southpark:["park","comkitchen"],comkitchen:["southpark"],shop:["town"],
  "friend-mochi":["town"],"friend-clover":["town"],
  "friend-pip":["town"],"friend-bramble":["town"],"friend-penny":["easttown"],
@@ -8469,7 +8715,7 @@ const DOOR_POINTS={
    "friend-bramble":TOWN_BUILDINGS["friend-bramble"].door,easttown:[368,492],route1:[210,716]},
  easttown:{town:[56,492],bank:[210,370],"friend-penny":[99,528],libraryrow:[364,492]},
  bank:{easttown:[210,716]},
- libraryrow:{easttown:[56,492],library:[210,370],"friend-juniper":[99,528],route2:[210,732],route3:[392,444]},route3:{libraryrow:[28,444],lakeside:[210,216],northwood:[28,270]},lakeside:{route3:[210,732]},northwood:{route3:[210,732]},route1:{town:[28,438],greenhouse:[210,396],park:[210,732]},route2:{libraryrow:[210,300],greenhaven:[210,716]},greenhaven:{route2:[210,320],"gh-market":[86,392],"gh-inn":[334,392],"gh-depot":[150,700],"gh-shop":[344,706]},"gh-inn":{greenhaven:[210,716]},"gh-shop":{greenhaven:[210,716]},"gh-market":{greenhaven:[210,716]},"gh-depot":{greenhaven:[210,716]},greenhouse:{route1:[210,716]},
+ libraryrow:{easttown:[56,492],library:[210,370],"friend-juniper":[99,528],route2:[210,732],route3:[392,444]},route3:{libraryrow:[28,444],lakeside:[210,216],northwood:[28,270]},lakeside:{route3:[210,732]},northwood:{route3:[210,732],forgeclearing:[28,438]},forgeclearing:{northwood:[392,438],forge:[210,392],mountains:[28,438]},forge:{forgeclearing:[210,716]},mountains:{forgeclearing:[392,438],silvercave:[210,408]},silvercave:{mountains:[210,716]},route1:{town:[28,438],greenhouse:[210,396],park:[210,732]},route2:{libraryrow:[210,300],greenhaven:[210,716]},greenhaven:{route2:[210,320],"gh-market":[86,392],"gh-inn":[334,392],"gh-depot":[150,700],"gh-shop":[344,706]},"gh-inn":{greenhaven:[210,716]},"gh-shop":{greenhaven:[210,716]},"gh-market":{greenhaven:[210,716]},"gh-depot":{greenhaven:[210,716]},greenhouse:{route1:[210,716]},
  library:{libraryrow:[210,716]},
  shop:{town:[210,716]}};
 for(const n of NPCS){
@@ -8478,7 +8724,7 @@ for(const n of NPCS){
    [friendSub(n.id,"bed")]:[28,470],[friendSub(n.id,"grow")]:[392,470]};
  for(const k of FRIEND_SUBS)DOOR_POINTS[friendSub(n.id,k)]={[n.home]:k==="grow"?[210,300]:[210,716]};} // backyard exit at house back door, top/north (nick Dec 19)
 const DOOR_LABELS={living:"🏠 Home",kitchen:"🍳 Kitchen",bedroom:"🛏️ Bedroom",
- bathroom:"🛁 Bathroom",garden:"🌻 Garden",town:"🏘️ Town",park:"🌳 Park",shop:"🐾 Paw Shop",easttown:"🏦 Bank Row",bank:"🏦 Paw Bank",libraryrow:"📚 Library Row",library:"📚 Paw Library",southpark:"🌳 South Park ↓",comkitchen:"🍲 Community Kitchen",greenhouse:"🌱 Community Greenhouse",route1:"🌲 Route 1",route2:"🌾 Route 2",route3:"🌲 Route 3",lakeside:"🌊 Lakeside",northwood:"🌲 Northwood",greenhaven:"🏙️ Greenhaven","gh-inn":"🛎️ Greenhaven Inn","gh-shop":"🦝 City Shop","gh-market":"🦔 Market Hall","gh-depot":"🚚 Depot"};
+ bathroom:"🛁 Bathroom",garden:"🌻 Garden",town:"🏘️ Town",park:"🌳 Park",shop:"🐾 Paw Shop",easttown:"🏦 Bank Row",bank:"🏦 Paw Bank",libraryrow:"📚 Library Row",library:"📚 Paw Library",southpark:"🌳 South Park ↓",comkitchen:"🍲 Community Kitchen",greenhouse:"🌱 Community Greenhouse",route1:"🌲 Route 1",route2:"🌾 Route 2",route3:"🌲 Route 3",lakeside:"🌊 Lakeside",northwood:"🌲 Northwood",forgeclearing:"🔥 Forge Clearing",forge:"🔥 The Forge",mountains:"⛰️ Mountains",silvercave:"🪨 Silver Cave",greenhaven:"🏙️ Greenhaven","gh-inn":"🛎️ Greenhaven Inn","gh-shop":"🦝 City Shop","gh-market":"🦔 Market Hall","gh-depot":"🚚 Depot"};
 /* Slim labelled door pills (nick, Dec 13): the old generic overlay drew
    huge 46x92 brown door slabs along every room's bottom (four across
    the garden) and 34x104 side doors, burying the labels. Now every
@@ -8517,6 +8763,10 @@ const EXIT_ARROWS={
  "route3:libraryrow":[[4,424,56,40],"left"], // west/south end back to Library Row
  "route3:lakeside":[[182,196,56,40],"up"],"route3:northwood":[[4,250,56,40],"left"],
  "lakeside:route3":[[182,712,56,40],"down"],"northwood:route3":[[182,712,56,40],"down"],
+ "northwood:forgeclearing":[[4,418,56,40],"left"], // west arrow where the two marked trees stood (nick Dec 20)
+ "forgeclearing:northwood":[[360,418,56,40],"right"],"forgeclearing:mountains":[[4,418,56,40],"left"],
+ "mountains:forgeclearing":[[360,418,56,40],"right"],
+ "forge:forgeclearing":[[182,712,56,40],"down"],"silvercave:mountains":[[182,712,56,40],"down"],
  "route1:town":[[4,418,56,40],"left"], // west end of horizontal road, off greenhouse roof (nick Dec 19)
  "route1:park":[[182,712,56,40],"down"], // south over bridge to Park+Pond, map road (nick Dec 19)
  "park:route1":[[182,158,56,40],"up"], // north end of path behind gazebo back to Route 1 (nick Dec 19)
@@ -8573,6 +8823,8 @@ function doorDefaultRect(room,next){
   return null;}
  if(room==="southpark"&&next==="comkitchen")return[187,362,46,78];
  if(room==="route1"&&next==="greenhouse")return[187,300,46,86]; // baked door, centered on path
+ if(room==="forgeclearing"&&next==="forge")return[187,320,46,78]; // baked forge door, south face on the path
+ if(room==="mountains"&&next==="silvercave")return[182,330,56,84]; // cave mouth itself is the door
  if(room==="route1"&&next==="town")return[4,418,56,40]; // west back to Town
  if(room==="route2"&&next==="libraryrow")return[160,276,100,32]; // north end of dirt road
  if(room==="greenhaven"&&next==="route2")return[160,296,100,32]; // north back via Route 2
@@ -8622,7 +8874,7 @@ const BUILDING_DOORS=new Set(["town:shop","town:friend-mochi",
  "town:friend-clover","town:friend-pip","town:friend-bramble",
  "easttown:bank","easttown:friend-penny","libraryrow:library",
  "libraryrow:friend-juniper","southpark:comkitchen",
- "route1:greenhouse","greenhaven:gh-inn","greenhaven:gh-shop",
+ "route1:greenhouse","forgeclearing:forge","mountains:silvercave","greenhaven:gh-inn","greenhaven:gh-shop",
  "greenhaven:gh-market","greenhaven:gh-depot"]); // baked doors, no arrows outside
 const isBuildingDoor=(room,next)=>BUILDING_DOORS.has(room+":"+next);
 function exitDir(room,next){
@@ -8688,7 +8940,7 @@ function routeRooms(from,to){
  return[from,to];}
 function roomHomeSpot(room){
  return{garden:[210,680],park:[210,610],town:[210,492],shop:[210,410],southpark:[210,600],comkitchen:[210,620],
-  easttown:[210,560],bank:[210,470],libraryrow:[210,560],library:[210,470],route1:[210,560],route2:[210,560],route3:[210,560],lakeside:[210,680],northwood:[210,560],greenhaven:[210,600],greenhouse:[210,640],
+  easttown:[210,560],bank:[210,470],libraryrow:[210,560],library:[210,470],route1:[210,560],route2:[210,560],route3:[210,560],lakeside:[210,680],northwood:[210,560],forgeclearing:[210,560],forge:[210,620],mountains:[210,560],silvercave:[210,620],greenhaven:[210,600],greenhouse:[210,640],
   "gh-inn":[210,560],"gh-shop":[210,560],"gh-market":[210,560],"gh-depot":[210,560],
   "friend-mochi":[205,470],"friend-clover":[205,470],
   "friend-pip":[205,470],"friend-bramble":[205,470],"friend-penny":[205,470],
@@ -10498,7 +10750,7 @@ function audioSave(){try{localStorage.setItem(AUDIO_KEY,
    so a future sound can never leak globally by omission. Active
    sounds carry their own gain node, re-gated by the scheduler, so
    moving the camera away mid-sound stops hearing it. */
-const OUTDOOR_ROOMS=["garden","town","park","easttown","libraryrow","southpark","route1","route2","route3","lakeside","northwood","greenhaven"];
+const OUTDOOR_ROOMS=["garden","town","park","easttown","libraryrow","southpark","route1","route2","route3","lakeside","northwood","forgeclearing","mountains","greenhaven"];
 const isOutdoorRoom=r=>OUTDOOR_ROOMS.includes(r)||friendSubOf(r)==="grow"; // villager backyards are outdoors (nick Dec 17)
 const soundRooms=room=>Array.isArray(room)?room.filter(Boolean):room?[room]:[];
 const soundAudible=room=>soundRooms(room).includes(viewRoom);
@@ -11397,7 +11649,7 @@ function drawBackdrop(room,tx=0,ty=0,sx=1,sy=1){
  ctx.save();ctx.translate(tx,ty);ctx.scale(sx,sy);
  const sea=season(),snow=snowOnGround(),cov=snowCoverAmt(),L=lightState();
  const off={garden:-52,town:0,easttown:44,libraryrow:82,park:30,southpark:58,
-   route1:16,route2:96,route3:118,lakeside:140,northwood:158,greenhaven:110,
+   route1:16,route2:96,route3:118,lakeside:140,northwood:158,forgeclearing:186,mountains:214,forge:186,greenhaven:110,
    bank:44,library:82,comkitchen:58,"gh-inn":110,"gh-shop":118,"gh-market":102,
    "gh-depot":126,"friend-penny":44,"friend-juniper":82}[room]||0;
  const cam=(typeof camPan!=="undefined")?-camPan.x:0;
@@ -12159,7 +12411,7 @@ let camPan={x:0,y:0,z:1}; /* separate area screens (nick Dec 17):
    door point), paw-menu jump/follow unchanged. Greenhaven and
    Route 1 stay reachable the same way. */
 const OUTDOOR_AREAS=new Set(["garden","town","easttown","libraryrow",
- "route1","route2","route3","lakeside","northwood","greenhaven","park","southpark"]);
+ "route1","route2","route3","lakeside","northwood","forgeclearing","mountains","greenhaven","park","southpark"]);
 const worldOff=()=>[0,0]; // no world offsets: one area, one screen
 const isWorldRoom=r=>OUTDOOR_AREAS.has(r);
 let camSnap=false;
@@ -12313,7 +12565,7 @@ function gbaGround(paths=[],treelineGap=null){const sea=season();
    if(viewRoom==="garden"&&(y===340||y===570))continue;
    if((viewRoom==="park"||viewRoom==="southpark")&&x<100&&(y===570||y===736))continue;
    if(viewRoom==="route3"&&x<100)continue; // west arrows/branches clear
-   if(viewRoom==="lakeside"||viewRoom==="northwood")continue; // own tree layouts, none in lake
+   if(viewRoom==="lakeside"||viewRoom==="northwood"||viewRoom==="forgeclearing"||viewRoom==="mountains")continue; // own tree layouts, none in lake / on the west path
    depthObj(y,()=>gbaTree(x,y,sc,viewRoom==="park"&&x>100&&(y===340||y===570)));}
  {const room=viewRoom;
   GBA_GROUND_BUSH.forEach(([x,y],i)=>{const label="flower bush "+(i+1);
@@ -12326,6 +12578,7 @@ function gbaGround(paths=[],treelineGap=null){const sea=season();
   if(viewRoom==="route3"&&((gx>146&&gx<274&&gy<500)||(gy>382&&gy<494&&gx<274)||(gy>226&&gy<294&&gx<214)))continue;
   if(viewRoom==="lakeside"&&((gx-210)/185)**2+((gy-430)/175)**2<1)continue; // no flowers in lake
   if(viewRoom==="northwood"&&((gy>382&&gy<494)||(gx>172&&gx<248)))continue;
+  if((viewRoom==="forgeclearing"||viewRoom==="mountains")&&(gy>382&&gy<494))continue; // never flowers on the west path
   if(viewRoom==="greenhaven"&&gx>164&&gx<256)continue; // nor on Greenhaven's north road
   if(viewRoom==="park"&&gx>172&&gx<248)continue; // nor on the gazebo north path
   ctx.font="11px serif";ctx.fillText(["🌼","🌸","🌷","🌻"][i%4],gx+gbaSwayPx(gx+i,0.7),gy);}}
@@ -12642,8 +12895,8 @@ function drawNorthwood(){drawSky("northwood");
  const rows=[[36,300],[100,286],[164,300],[256,300],[320,286],[384,300],
   [36,368],[100,356],[320,356],[384,368],
   [36,560],[100,640],[164,700],[256,700],[320,640],[384,560],
-  [52,724],[368,724],[36,452],[100,520],[320,520],[384,640],
-  [68,452],[352,452]]; // dense woods, path + east arrow kept clear
+  [52,724],[368,724],[100,520],[320,520],[384,640],
+  [352,452]]; // dense woods; two west-path trees deleted for the west arrow to the Forge Clearing (nick Dec 20)
  for(const[tx,ty]of rows)depthObj(ty,()=>gbaTree(tx,ty,1.02));
  for(const nd of WOOD_NODES){const st=woodNodeState(nd);
   depthObj(nd.y+16,()=>{ // log pile shows real remaining stock
@@ -12652,6 +12905,79 @@ function drawNorthwood(){drawSky("northwood");
     ctx.fillStyle="#d9b078";ctx.beginPath();ctx.ellipse(lx,ly,4.5,3.4,0,0,7);ctx.fill();
     ctx.strokeStyle="#a9743f";ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(lx,ly,2.4,1.8,0,0,7);ctx.stroke();}
    if(st.n<=0){ctx.fillStyle="#7a4a28";ctx.beginPath();ctx.ellipse(nd.x+30,nd.y+20,10,5,0,0,7);ctx.fill();}});}}
+/* Forge Clearing / Forge / Mountains / Silver Cave (nick Dec 20):
+   west out of Northwood, south of Whisper Forest. Path runs
+   east-west across both clearings; forge building set back north
+   of the path on its plot, cave mouth in the mountain face. */
+function drawForgeClearing(){
+ drawSky("forgeclearing");gbaGround([[0,386,W,104],[178,340,64,150]]);
+ depthObj(398,()=>{gbaAsset("gba-forge-building",210,398,300);});
+ depthObj(612,()=>gbaTree(64,612,1.05,"#2e7d46"));
+ depthObj(612,()=>gbaTree(356,612,1.05,"#2e7d46"));
+ depthObj(340,()=>gbaTree(52,340,0.95,"#256b3c"));
+ depthObj(340,()=>gbaTree(368,340,0.95,"#256b3c"));
+ lampPost(140,520);lampPost(280,520);
+ // chimney smoke while someone is forging inside
+ if(S.silverJob&&S.silverJob.stage==="forging"){
+  ctx.fillStyle="rgba(230,235,245,0.55)";
+  for(let i=0;i<4;i++){const t=((now()/1400)+i/4)%1;
+   ctx.beginPath();ctx.arc(268+Math.sin(t*9)*6,120-t*64,7+t*13,0,7);ctx.fill();}}
+}
+function drawMountains(){
+ drawSky("mountains");gbaGround([[0,386,W,104],[178,356,64,134]]);
+ depthObj(402,()=>{gbaAsset("gba-mountain-cave",210,402,352);});
+ depthObj(620,()=>gbaTree(52,620,1.0,"#2e7d46"));
+ depthObj(620,()=>gbaTree(368,620,1.0,"#2e7d46"));
+ lampPost(140,520);lampPost(280,520);
+}
+function drawForge(){
+ // stone walls + plank floor, warm hearth light
+ ctx.fillStyle="#4a4038";ctx.fillRect(0,0,W,H);
+ ctx.fillStyle="#5a4c40";ctx.fillRect(0,120,W,200);
+ ctx.strokeStyle="rgba(30,24,18,0.5)";ctx.lineWidth=2;
+ for(let y=140;y<320;y+=26){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();
+  for(let x=(y/26%2?30:70);x<W;x+=80){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+26);ctx.stroke();}}
+ ctx.fillStyle="#6b4a2f";ctx.fillRect(0,320,W,H-320);
+ ctx.strokeStyle="rgba(40,24,12,0.55)";
+ for(let y=344;y<H;y+=30){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
+ const forging=S.silverJob&&S.silverJob.stage==="forging";
+ depthObj(362,()=>{gbaAsset("int-forge-hearth",210,362,240);});
+ depthObj(512,()=>{gbaAsset("int-forge-anvil",210,512,180);});
+ // tool bench + silver shelf with finished pieces waiting
+ depthObj(662,()=>{rr(32,606,88,52,6,"#7a5230");rr(32,606,88,12,6,"#96683c");
+  ctx.font="24px sans-serif";ctx.textAlign="center";
+  ctx.fillText("🔨",56,600);ctx.fillText("🗜️",92,600);});
+ depthObj(662,()=>{rr(300,606,88,52,6,"#7a5230");rr(300,606,88,12,6,"#96683c");
+  ctx.font="22px sans-serif";ctx.textAlign="center";
+  ctx.fillText("💍",326,600);ctx.fillText("📿",362,600);});
+ // wood pile + quench barrel drawn into the anvil asset sides
+ drawGlow(210,300,forging?230:150,"255,150,60",forging?0.34:0.2);
+ if(forging){ // sparks off the anvil
+  ctx.fillStyle="#ffd76a";
+  for(let i=0;i<7;i++){const t=((now()/420)+i/7)%1;
+   ctx.fillRect(206+Math.sin(i*39)*46*t,478-t*44,3,3);}}
+}
+function drawSilverCave(){
+ ctx.fillStyle="#17141f";ctx.fillRect(0,0,W,H);
+ ctx.fillStyle="#221d2e";ctx.fillRect(0,110,W,220);
+ ctx.fillStyle="#2b2438";ctx.fillRect(0,330,W,H-330);
+ // rock facets + crystals on the back wall
+ ctx.fillStyle="rgba(90,80,120,0.35)";
+ for(let i=0;i<26;i++){const x=(i*67)%W,y=120+(i*43)%200;
+  ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+34,y+10);ctx.lineTo(x+12,y+30);ctx.closePath();ctx.fill();}
+ depthObj(330,()=>{ctx.font="40px sans-serif";ctx.textAlign="center";
+  ctx.fillText("💎",210,322);});
+ for(const nd of SILVER_NODES){
+  const st=silverNodeState(nd);
+  depthObj(nd.y+8,()=>{gbaAsset(st.n>0?"gba-silver-deposit":"gba-silver-deposit-empty",
+   nd.x,nd.y+8,118);});}
+ // lanterns by the entrance + cool cave glow
+ drawGlow(210,520,260,"150,170,255",0.13);
+ drawGlow(70,700,90,"255,190,90",0.3);drawGlow(350,700,90,"255,190,90",0.3);
+ ctx.font="30px sans-serif";ctx.textAlign="center";
+ ctx.fillText("🏮",70,706);ctx.fillText("🏮",350,706);
+}
+
 function drawGreenhaven(){drawSky("greenhaven");
  /* Houses shifted out of the way (nick Dec 19): Market Hall west,
     Paw Inn east, City Shop east (Depot west to match), all 164 wide
@@ -12971,6 +13297,10 @@ function drawRoom(){
  else if(r==="route3"){drawRoute3();}
  else if(r==="lakeside"){drawLakeside();}
  else if(r==="northwood"){drawNorthwood();}
+ else if(r==="forgeclearing"){drawForgeClearing();}
+ else if(r==="forge"){drawForge();}
+ else if(r==="mountains"){drawMountains();}
+ else if(r==="silvercave"){drawSilverCave();}
  else if(r==="greenhaven"){drawGreenhaven();}
  else if(r==="easttown"){drawSky(r);gbaGround([[178,340,64,420],[0,386,W,104],[240,490,84,270]]) /* east dirt full to bottom edge, no grass notch (nick Dec 19) */;
    truckTracks("easttown");
@@ -13217,7 +13547,7 @@ function drawRoom(){
        ctx.globalAlpha=.5+.5*srand(i*7+3);ctx.beginPath();ctx.arc(gx,gy,2,0,7);ctx.fill();}
      ctx.globalAlpha=1;}}
  // interior detail pass: trim, pictures, curtains, themed touches
- if(ROOMS[r]?.indoor&&r!=="greenhouse"){ // greenhouse is glass: no window, no curtains/pictures (nick Dec 17)
+ if(ROOMS[r]?.indoor&&!["greenhouse","forge","silvercave"].includes(r)){ // greenhouse is glass, forge/cave are stone: no curtains/pictures (nick Dec 17/20)
    // (skirting/ceiling trim are drawn in wallRoom, behind the furniture)
    // curtains on the window: once the owner crafts theirs, their
    // unique design (nick-approved sheet) replaces the old pink pair.
@@ -14516,6 +14846,9 @@ function villagerActivity(id){
  if(st.swim&&st.swim.phase==="dry")return"☀️ drying off at Lakeside";
  if(st.fishing&&!st.travel)return"🎣 fishing";
  if(st.chopping)return"🪓 chopping wood in Northwood";
+ if(st.mining)return"⛏️ mining silver ore in the Silver Cave";
+ if(S.silverJob&&S.silverJob.who===id&&S.silverJob.stage==="forging")
+  return"🔥 forging a "+craftById(S.silverJob.item).name+" at the forge ("+Math.max(1,Math.ceil((S.silverJob.until-now())/60000))+" min left)";
  if(st.digging&&!st.travel)return"⛏️ digging for worms";
  if(st.kiteFly)return"🪁 flying a kite";
  if(st.yoyoUntil>now())return"🪀 playing with a yo-yo";
@@ -15148,7 +15481,7 @@ function buildDrawer(){
   const roomIcon={living:"🏠",kitchen:"🍳",bedroom:"🛏️",bathroom:"🛁",
    garden:"🌻",town:"🏘️",park:"🌳",southpark:"🌿",comkitchen:"🍲",
    easttown:"🏦",bank:"🏦",libraryrow:"📚",library:"📚",shop:"🐾",greenhouse:"🌱",
-   route1:"🌲",route2:"🌾",route3:"🌲",lakeside:"🌊",northwood:"🌲",greenhaven:"🏙️","gh-inn":"🛎️","gh-shop":"🦝",
+   route1:"🌲",route2:"🌾",route3:"🌲",lakeside:"🌊",northwood:"🌲",forgeclearing:"🔥",forge:"🔥",mountains:"⛰️",silvercave:"🪨",greenhaven:"🏙️","gh-inn":"🛎️","gh-shop":"🦝",
    "gh-market":"🦔","gh-depot":"🚚",ar:"📷"};
   const npcIcon={mochi:"🐱",clover:"🐰",pip:"🐦",bramble:"🦊",penny:"🦉",juniper:"🦌"};
   const iconFor=r=>roomIcon[r]||npcIcon[friendIdOf(r)]
@@ -15352,6 +15685,7 @@ function renderPanel(){
      <path d="M33 46 V60 H42" fill="none" stroke="#c9a86a" stroke-width="2.4"/>
      <path d="M86 34 V14" fill="none" stroke="#c9a86a" stroke-width="2.4"/>
      <path d="M86 24 H62 V16" fill="none" stroke="#c9a86a" stroke-width="2.4"/>
+     <path d="M62 16 C54 20 46 22.5 38 23 H14" fill="none" stroke="#c9a86a" stroke-width="2.4"/>
     </svg>
     <div style="position:absolute;left:3%;top:10.5%;font-size:17px;letter-spacing:3px">🌲🌲</div>
     <div style="position:absolute;left:30%;top:12%;transform:translate(-50%,-50%);font-weight:800;color:#14532d;font-size:10px;white-space:nowrap">🌲 Whisper Forest</div>
@@ -15359,6 +15693,8 @@ function renderPanel(){
     
     ${node("route3","Route 3",86,24,"🌲")}
     ${node("northwood","Northwood",62,14,"🌲")}
+    ${node("forgeclearing","Forge",38,23,"🔥")}
+    ${node("mountains","Mountains",13,23,"⛰️")}
     ${node("lakeside","Lakeside",86,14,"🌊")}
     ${node("living","Chu's House",16,34,"🏠")}
     ${node("town","Town",40,34,"🏘️")}
@@ -15379,6 +15715,8 @@ function renderPanel(){
     <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14)">🌲 <b>Route 3</b><br><span style="opacity:.85">Real visitable dirt road east of Library Row — north to Lakeside, west branch to Northwood.</span></div>
     <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14)">🌲 <b>Northwood</b><br><span style="opacity:.85">Dense woods west off Route 3 — villagers chop real wood here for crafting.</span></div>
     <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14)">🌊 <b>Lakeside</b><br><span style="opacity:.85">Big lake at the north end of Route 3 — fishing shore, trees all around, open shore for more to come.</span></div>
+    <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14)">🔥 <b>Forge Clearing</b><br><span style="opacity:.85">West out of Northwood, south of Whisper Forest — the little forge building. Villagers forge silver rings 💍 (1 hr), bracelets ⛓️ (1.5 hrs) and pendants 📿 (2 hrs) here, locked in at the anvil the whole craft.</span></div>
+    <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14)">⛰️ <b>Mountains &amp; Silver Cave</b><br><span style="opacity:.85">West end of the path — silver deposits in the cave are real stock that regrows slowly. Mined ore + Northwood wood (+ twine/ribbon) becomes silver goods sold at the Town Sell Stall for extra coin.</span></div>
     <div style="padding:7px 2px;border-top:1px solid rgba(255,255,255,.14);opacity:.85">More towns join the region as routes open.</div>
    </div>`;
    body.querySelectorAll("[data-map-room]").forEach(b=>b.onclick=()=>{
@@ -17282,7 +17620,7 @@ function diaryRememberWish(key,label){
   d.wishes.push({key:String(key||label||"wish").slice(0,80),
     label:String(label||key||"").slice(0,120),day:etDay()});
   diaryPrune(d);if(typeof save==="function")save();}catch(e){}}
-const TOWN_HAS="Pawhaven, their town, with a Community Kitchen south of the park where everyone brings ingredients, cooks together and shares meals at a long table (Mochi's wish, you built it), Pip's craft stall in town where villagers craft scarves, bows, plushies, candles and kites and Pip repairs broken kites (Pip's wish, you built it), a community greenhouse on Route 1 with shared year-round plots and a seed bank that helps replenish Chu\u2019s garden (Pip\u2019s wish, you built it), a cozy reading nook inside the Paw Library that is open 24/7 with armchairs and a lamp (Mochi's wish, you built it; Juniper's book-rental desk still keeps 8 AM-4 PM), TV game consoles with two controllers in every living room (Juice Pong, Wack-a-Mole, Six-Shooter, Lasso Dodge), Mochi's bakery, Clover's flower stand, Pip's toy and gift stand, the Paw Shop, the Paw Bank (everyone wants to save silver there toward 1 gold for strong earnings; savings earn 150% APY, interest credited monthly; everyone saves at least 25% of daily earnings there until 1 gold is saved, then that daily 25% goes to their garden seeds instead; savings withdrawn when needed), the Paw Library, the park with its bandstand and fishing pond, the Town Sell Stall on Bank Row beside Penny's house, home gardens and backyards, berry bushes and beehives";
+const TOWN_HAS="Pawhaven, their town, with a Community Kitchen south of the park where everyone brings ingredients, cooks together and shares meals at a long table (Mochi's wish, you built it), Pip's craft stall in town where villagers craft scarves, bows, plushies, candles and kites and Pip repairs broken kites (Pip's wish, you built it), a community greenhouse on Route 1 with shared year-round plots and a seed bank that helps replenish Chu\u2019s garden (Pip\u2019s wish, you built it), a cozy reading nook inside the Paw Library that is open 24/7 with armchairs and a lamp (Mochi's wish, you built it; Juniper's book-rental desk still keeps 8 AM-4 PM), TV game consoles with two controllers in every living room (Juice Pong, Wack-a-Mole, Six-Shooter, Lasso Dodge), Mochi's bakery, Clover's flower stand, Pip's toy and gift stand, the Paw Shop, the Paw Bank (everyone wants to save silver there toward 1 gold for strong earnings; savings earn 150% APY, interest credited monthly; everyone saves at least 25% of daily earnings there until 1 gold is saved, then that daily 25% goes to their garden seeds instead; savings withdrawn when needed), the Paw Library, the park with its bandstand and fishing pond, the Town Sell Stall on Bank Row beside Penny's house, home gardens and backyards, berry bushes and beehives, Northwood west off Route 3 where villagers chop real wood, and west of Northwood (south of Whisper Forest) the Forge Clearing with its little forge building and the Mountains with the Silver Cave — silver deposits are real stock, villagers mine ore and forge silver rings, bracelets and pendants locked in at the forge for 1-2 hours, then sell them at the Town Sell Stall for extra coin";
 const JOY_HOOKS={chu:"Chu loves her garden, muffins and fetch",
  mochi:"Mochi loves baking and cozy food",clover:"Clover loves flowers and hopping races",
  pip:"Pip loves songs, kites and the sky",bramble:"Bramble loves his shop and fair prices",
@@ -21142,7 +21480,11 @@ const TAPZONES={
  southpark:[{r:[75,250,296,220],info:true,fn:()=>browseRoom("comkitchen")}],
  route1:[{r:[70,141,280,245],info:true,fn:()=>browseRoom("greenhouse")}],
  lakeside:[{r:[45,265,330,330],info:true,fn:()=>toast(pondFrozenNow()?"🌊 Lakeside — frozen over! ❄️🎣":"🌊 Lakeside — detailed lake + wide fishing pier, back-to-back spots 🎣")}],
- northwood:[{r:[0,230,420,500],info:true,fn:()=>toast("🌲 Northwood — dense woods, wood stock "+WOOD_NODES.reduce((t,n)=>t+woodNodeState(n).n,0)+" 🪵 villagers chop here for crafting")}],
+ northwood:[{r:[0,230,420,500],info:true,fn:()=>toast("🌲 Northwood — dense woods, wood stock "+WOOD_NODES.reduce((t,n)=>t+woodNodeState(n).n,0)+" 🪵 villagers chop here; west path leads to the Forge Clearing 🔥")}],
+ forgeclearing:[{r:[60,140,300,258],info:true,fn:()=>browseRoom("forge")}],
+ forge:[{r:[60,120,300,250],info:true,fn:()=>toast(S.silverJob&&S.silverJob.stage==="forging"?"🔥 "+MEM_NAMES[S.silverJob.who]+" is forging a "+craftById(S.silverJob.item).name+" — locked in until it's done":"🔥 The Forge — silver rings 💍 bracelets ⛓️ pendants 📿 forged here, 1–2 hours each")}],
+ mountains:[{r:[34,110,352,292],info:true,fn:()=>browseRoom("silvercave")}],
+ silvercave:[{r:[0,230,420,500],info:true,fn:()=>toast("🪨 Silver Cave — silver deposits "+silverStockTotal()+" ore in the rock, regrows slowly; villagers mine here ⛏️")}],
  greenhouse:[{r:[16,250,96,110],info:true,fn:()=>toast("🌱 Seed bank — "+(Object.values(cgState().seedBank).reduce((t,n)=>t+n,0)||0)+" saved seeds for replanting")},
        {r:[308,250,96,110],info:true,fn:()=>toast("🪴 Potting bench — shared plots grow year-round, any season")},
        {r:[40,390,340,220],info:true,fn:()=>toast("🌿 Community plots — "+cgState().plots.filter(Boolean).length+"/8 planted · harvests ×"+(cgState().harvests||0))}],
@@ -21306,7 +21648,7 @@ function frameBody(t){
  if(chu.path.length&&!S.sleeping)sfx("step",chu.room);
  stepPhysics(dt);stepBall(dt);
  travelTick(chu,dt,true);ghCrewTick(dt);
- bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);villagerCareTick(dt);shoppingTick(dt);struggleEarnTick(dt);readingTick(dt);moonTick(dt);skyChatterTick(dt);meteorGatherTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);stormBehaviorTick();fishingTick();xmasTick(dt);eventsTick(dt);bandTick(dt);storyTick(dt);tvTick(dt);lateNightTick(dt);craftTick(dt);woodTick();campfireTick(dt);clothTick(dt);durabilityTick(dt);sickTick(dt);swimTick(dt);bodyTempTick(dt);kiteTick(dt);craftPlayTick(dt);comMealTick(dt);cuddleTick(dt);cgTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);ghTick(dt);
+ bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);villagerCareTick(dt);shoppingTick(dt);struggleEarnTick(dt);readingTick(dt);moonTick(dt);skyChatterTick(dt);meteorGatherTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);stormBehaviorTick();fishingTick();xmasTick(dt);eventsTick(dt);bandTick(dt);storyTick(dt);tvTick(dt);lateNightTick(dt);craftTick(dt);woodTick();silverTick(dt);campfireTick(dt);clothTick(dt);durabilityTick(dt);sickTick(dt);swimTick(dt);bodyTempTick(dt);kiteTick(dt);craftPlayTick(dt);comMealTick(dt);cuddleTick(dt);cgTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);ghTick(dt);
  decayT+=dt;if(decayT>20){decayT=0;applyDecay();stormRoll();}
  hudT+=dt;if(hudT>2){hudT=0;updateHUD();checkMatureCrops();}
  xrTick(dt);arGuestsTick(dt); // tracked AR + guests (desires/play/fetch)
