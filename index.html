@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.55";
+const W=420,H=760,VERSION="1.37.56";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -6878,21 +6878,24 @@ const SPRITES=["gba-campfire-0","gba-campfire-1","gba-campfire-2","gba-campfire-
  ...["cozy","cuddle"].map(a=>"gba-penny-"+a+"-2"),"gba-chu-fetch-2",
  ...["int-bath-arched-door-doormat","int-bath-bathtub","int-bath-hanging-ivy","int-bath-hooks-towel","int-bath-laundry-basket","int-bath-mosaic-floor-tile","int-bath-paw-bath-rug","int-bath-paw-picture","int-bath-potted-flowers","int-bath-potted-plant-stand","int-bath-tiled-wall-panel","int-bath-toilet","int-bath-towel-bar","int-bath-towel-rack","int-bath-towel-stool","int-bath-trash-bin","int-bath-vanity-sink","int-bath-wall-sconce","int-bath-window","int-bath-window-plant","int-bedroom-backpack","int-bedroom-bed","int-bedroom-bookshelf","int-bedroom-dog-bed","int-bedroom-night-window","int-bedroom-nightstand-lamp","int-bedroom-oval-rug","int-bedroom-slippers","int-bedroom-vanity","int-bedroom-wall-panel","int-bedroom-wardrobe","int-bedroom-wood-floor-tile","int-garden-birdbath","int-garden-carrot-bed","int-garden-fence-bush","int-garden-fence-bush-r","int-garden-fence-bush-b","int-garden-fence-bush-l","int-garden-flower-box","int-garden-grass-tile","int-garden-house-door-doormat","int-garden-lamp-post","int-garden-lettuce-bed","int-garden-pond","int-garden-scarecrow","int-garden-stone-path-tile","int-garden-tomato-bed","int-garden-tree","int-garden-wall-lantern","int-garden-watering-can-flowers","int-kitchen-aprons","int-kitchen-basket-coat-stand","int-kitchen-chair-front","int-kitchen-chair-side","int-kitchen-checker-floor-tile","int-kitchen-dining-table","int-kitchen-door-doormat","int-kitchen-fridge","int-kitchen-pantry-hutch","int-kitchen-paw-picture","int-kitchen-pendant-lamp","int-kitchen-pet-bowls","int-kitchen-potted-plant","int-kitchen-prep-counter","int-kitchen-round-rug","int-kitchen-sideboard","int-kitchen-sink-counter","int-kitchen-stool","int-kitchen-stove","int-kitchen-wall-panel","int-kitchen-wall-shelf","int-kitchen-window","int-living-armchair","int-library-nook-armchair","int-library-nook-armchair-r","int-library-nook-armchair-b","int-library-nook-armchair-l","int-library-nook-bookshelf","int-library-counter","int-greenhouse-seed-shelf","int-greenhouse-potting-bench","int-kitchen-long-table","int-living-bookshelf","int-living-christmas-tree-gifts","int-living-coffee-table","int-living-dog-bed","int-living-door-doormat","int-living-fireplace","int-living-floor-lamp","int-living-hanging-ivy","int-living-log-basket-tools","int-living-paw-picture","int-living-paw-rug","int-living-potted-plant","int-living-side-table-teapot","int-living-sofa","int-living-toy-crate","int-living-tv-stand-console","int-living-wall-panel","int-living-window-curtain","int-living-wood-floor-tile","int-living-sofa-r","int-living-sofa-b","int-living-sofa-l","int-living-fireplace-r","int-living-fireplace-b","int-living-fireplace-l","int-living-bookshelf-r","int-living-bookshelf-b","int-living-bookshelf-l","int-living-armchair-r","int-living-armchair-b","int-living-armchair-l","int-bath-bathtub-r","int-bath-bathtub-b","int-bath-bathtub-l","int-living-coffee-table-r","int-living-coffee-table-b","int-living-coffee-table-l","int-kitchen-pantry-hutch-r","int-kitchen-pantry-hutch-b","int-kitchen-pantry-hutch-l","int-kitchen-chair-front-r","int-kitchen-chair-front-b","int-kitchen-chair-front-l","int-kitchen-chair-side-r","int-kitchen-chair-side-b","int-kitchen-chair-side-l","int-bedroom-bed-r","int-bedroom-bed-b","int-bedroom-bed-l","int-bedroom-vanity-r","int-bedroom-vanity-b","int-bedroom-vanity-l","int-bedroom-wardrobe-r","int-bedroom-wardrobe-b","int-bedroom-wardrobe-l","int-bedroom-bookshelf-r","int-bedroom-bookshelf-b","int-bedroom-bookshelf-l","int-living-side-table-teapot-r","int-living-side-table-teapot-b","int-living-side-table-teapot-l","int-kitchen-sideboard-r","int-kitchen-sideboard-b","int-kitchen-sideboard-l","int-living-toy-crate-r","int-living-toy-crate-b","int-living-toy-crate-l","int-bath-vanity-sink-r","int-bath-vanity-sink-b","int-bath-vanity-sink-l","int-kitchen-dining-table-r","int-kitchen-dining-table-b","int-kitchen-dining-table-l"]]; // GBA interiors/backyard set (nick Dec 17)
 /* Birthdays (nick, Dec 12): Chu Dec 12, Mochi Mar 14, Clover Apr 4,
-   Pip Jun 21, Bramble Oct 2. Single source for calendar + events +
-   the temporary birthday table. */
+   Pip Jun 21, Bramble Oct 2. Single source for calendar + events.
+   Parties are held at the Community Kitchen long table (nick
+   Dec 20) — no spawned birthday table in anyone's house. */
 const BIRTHDAYS={chu:[12,12],mochi:[3,14],clover:[4,4],pip:[6,21],bramble:[10,2],penny:[11,18],juniper:[9,9]};
-const birthdayRoomFor=id=>id==="chu"?"living":"friend-"+id;
+const birthdayRoomFor=()=>"comkitchen"; // community hall for every birthday (nick Dec 20)
 function birthdayHostToday(p=etParts()){
  for(const[id,[mo,da]]of Object.entries(BIRTHDAYS))
    if(p.month===mo&&p.day===da)return id;
  return null;}
-/* temporary birthday table (nick, Dec 12): set up in the birthday
-   villager's home for their day only — table, cake, plates, gifts,
-   balloons and a party trash bin — then it all disappears when the
-   birthday is over (midnight). Clear of every doorway. */
-const BDAY_TABLE=[138,428,144,56],BDAY_BIN=[318,384,26,28];
-const BDAY_SPOTS={host:[210,410],guests:[[92,452],[328,452],[130,536],[210,548],[292,528],[368,540]]}; // host + 6 guests = 7 plates
-const BDAY_BIN_SPOT=[331,440];
+/* Birthday party at the hall long table (nick Dec 20): cake,
+   plates and gifts sit ON the existing long table, banner/bunting/
+   balloons decorate the hall, and only the party trash bin is a
+   temporary piece (southeast corner, clear of the table). Host
+   takes the centre far-side spot; guests fill the other long-table
+   spots, same as hall festivals. Spots ride the table if moved. */
+const BDAY_BIN=[378,620,26,28];
+const BDAY_SPOTS={host:[210,420],guests:[[110,420],[310,420],[90,578],[170,578],[250,578],[330,578]]}; // host + 6 guests = 7 plates
+const BDAY_BIN_SPOT=[391,664];
 /* Christmas tree spots (nick, Dec 12; movable Dec 16): centre/base.
    Defined early so Move furniture can treat the tree as a piece. */
 const XMAS_TREE_SPOT={living:[205,652],
@@ -7063,7 +7066,7 @@ const FURN_LABELS=new Set(["couch","bookshelf","bookshelf 2","coffee table","fir
  "seed shelf","library counter","teller counter","reading table","reading table 2",
  "queue bench","vault","plant","plant 2","bench","mailbox","scarecrow","pond",
  "nook armchair","nook armchair 2","nook lamp","nook bookshelf",
- "christmas tree","birthday table","party trash bin"]);
+ "christmas tree","party trash bin"]);
 /* Decor PNGs with no collider are real pieces too (nick Dec 17:
    total decorating control — everything grabbable/deletable).
    Rect = drawn rect; art, tap and delete all follow it. */
@@ -7326,7 +7329,6 @@ function furnDefault(room,label){
  // furniture too (nick, Dec 16: the tree must move like everything else)
  if(label==="christmas tree"){const t=XMAS_TREE_SPOT[room];
   return t?[t[0]-52,t[1]-63,104,69]:null;}
- if(label==="birthday table")return[...BDAY_TABLE];
  if(label==="party trash bin")return[...BDAY_BIN];
  if(label==="paw button")return[...PAW_DEFAULT];
  if(label.startsWith("sign:"))return signDefaultRect(room,label.slice(5));
@@ -7447,7 +7449,7 @@ function furnPieces(room){
  if(treeUp)labels.push("christmas tree");
  try{const bh=birthdayHostToday();
   if(bh&&birthdayRoomFor(bh)===room)
-   labels.push("birthday table","party trash bin");}catch(e){}
+   labels.push("party trash bin");}catch(e){}
  return [...new Set(labels)]
   .filter(l=>!furnGone(room,l))
   .filter(l=>{const par=isSeatLabel(room,l)?seatParent(room,l):null;
@@ -7794,7 +7796,7 @@ function collidersFor(room){
    if(r)c.push([...r,"christmas tree"]);}}catch(e){}
  try{const bh=birthdayHostToday();
    if(bh&&birthdayRoomFor(bh)===room){
-     for(const l of["birthday table","party trash bin"]){
+     for(const l of["party trash bin"]){
       if(furnGone(room,l))continue;
       const r=furnRect(room,l,true);if(r)c.push([...r,l]);}}}catch(e){}
  try{for(const sm of Object.values(ensureSnowmen().built))
@@ -11857,13 +11859,15 @@ function foregroundDecor(room){
     &&XMAS_TREE_SPOT[room]&&!furnGone(room,"christmas tree")){
    const sp=xmasTreeSpot(room);
    if(sp)add(sp[1],()=>drawXmasTree(room));}
- /* birthday table depth-sorted by its base: guests behind it are
-    behind it, guests in front pass over it (nick, Dec 12) */
+ /* birthday cake on the hall long table, depth-sorted just past
+    the tabletop like the Winter Feast dishes: far-side guests
+    behind it, near-side guests in front (nick Dec 20) */
  try{const bh=birthdayHostToday();
    if(bh&&birthdayRoomFor(bh)===room){
-     const br=furnRect(room,"party trash bin"),tr=furnRect(room,"birthday table");
+     const br=furnRect(room,"party trash bin");
+     const tr=furnRect(room,"table")||[46,470,328,64];
      if(br)add(br[1]+br[3],()=>drawBirthdayBin());
-     if(tr)add(tr[1]+tr[3],()=>drawBirthdayTable(bh));}}catch(e){}
+     add(tr[1]+tr[3]+2,()=>drawBirthdayCake(bh));}}catch(e){}
  if(["park","garden","town","easttown","libraryrow","southpark"].includes(room)){
    for(const[who,sm]of Object.entries(ensureSnowmen().built))
      if(sm.room===room)add(sm.y+10,()=>drawSnowman({...sm,who}));
@@ -17329,7 +17333,7 @@ function xmasTreeUp(p){p=p||etParts();
    of every doorway — Chu's bottom-right (bedroom door at x386+,
    bookshelf ends y370), villagers' centre-right (growing-room door
    at x386+, bookshelf on the left wall). */
-/* XMAS_TREE_SPOT is defined up with the birthday table (Dec 16) so
+/* XMAS_TREE_SPOT is defined up with the birthday spots (Dec 16) so
    Move furniture can read it before this section runs. */
 function xmasGiftFor(id){
  if(id==="chu")return (S.inv.ball||0)<=0?"tennis-balls":"starlight-ball";
@@ -17683,8 +17687,8 @@ const EVENTS=[
   reward:{coins:25,item:"sparkler",itemName:"🎇 Sparkler"}}];
 for(const[id,[mo,da]]of Object.entries(BIRTHDAYS))
  EVENTS.push({id:"birthday-"+id,name:CHARNAME[id]+"'s Birthday",icon:"🎂",
-  date:[mo,da],window:[12,18],room:id==="chu"?"living":"friend-"+id,sprite:"birthday",
-  host:id,desc:"Cake, gifts, and everyone singing for "+CHARNAME[id]+".",
+  date:[mo,da],window:[12,18],room:"comkitchen",sprite:"birthday",
+  host:id,desc:"Cake and gifts on the Community Kitchen long table, everyone singing for "+CHARNAME[id]+".",
   lines:["Happy birthday, "+CHARNAME[id]+"!! 🎂💙","Cake time! Make a wish! 🎂✨","Another year of being wonderful! 🎉"],
   reward:{coins:20,item:"party-hat",itemName:"🎉 Party Hat"}});
 const eventDate=(ev,y)=>typeof ev.date==="function"?ev.date(y):ev.date;
@@ -17798,15 +17802,16 @@ function eventsTick(dt){
  if(!isConscious("chu")&&!(ev.host&&ev.host!=="chu"))return;
  startEvent(ev);}
 
-/* ---------- birthday party (nick, Dec 12) ----------
-   A temporary table is set up in the birthday villager's home with
-   the birthday cake and a plate for every guest. Friends come over,
+/* ---------- birthday party (nick, Dec 12; hall Dec 20) ----------
+   The party is held at the Community Kitchen long table — cake
+   and a plate for every guest on the existing table, banner and
+   balloons in the hall, no spawned table. Friends come over,
    each grabs a plate with a slice of cake (fresh cake-plate sprites:
    hold, bite, chew with the slice shrinking, last bite, empty plate
    with crumbs), eats while hanging out and celebrating, then walks
    the empty plate to the party trash bin and tosses it in. Seconds
-   happen. When the birthday is over the table, cake, plates, gifts,
-   balloons and bin all disappear. */
+   happen. When the birthday is over the cake, plates, gifts,
+   balloons and bin all disappear; the long table stays. */
 let birthdayParty=null;
 const BDAY_LINES={
  host:["Best birthday ever!! 🎂💙","I wished for more cake. Obviously. 🎂","Thank you for coming, everyone! 💗","Another slice? Don't mind if I do! 🍰"],
@@ -17825,15 +17830,15 @@ function startBirthdayParty(ev){
    (ev.window[1]-(p.hour+p.minute/60))*3600e3);
  const ids=[host,...ALL_IDS.filter(id=>id!==host)];
  birthdayParty={key,host,room,endMs,lineT:14,platesFx:[],
-   guests:ids.map((id,i)=>{const[ox,oy]=furnOff(room,"birthday table",true);
+   guests:ids.map((id,i)=>{const[ox,oy]=furnOff(room,"table",true); // spots ride the long table
      const base=i===0?BDAY_SPOTS.host:BDAY_SPOTS.guests[i-1];
      return{id,spot:[base[0]+ox,base[1]+oy],
      stage:"coming",stageAt:now(),stagger:i*4200,lastGo:0,nextSliceAt:0};})};
  eventGathered=key;
  try{stinger("birthday",room);}catch(e){}
- toast("🎂 "+ev.name+"! Party at "+(host==="chu"?"Chu's house":CHARNAME[host]+"'s house")+" — cake's on the table! 🍰");
+ toast("🎂 "+ev.name+"! Party at the Community Kitchen — cake's on the long table! 🍰");
  log("🎂 "+ALL_IDS.map(id=>CHARNAME[id]).join(", ")+" celebrated "+
-   CHARNAME[host]+"'s birthday with cake at the party table 🍰🎈");
+   CHARNAME[host]+"'s birthday with cake at the Community Kitchen long table 🍰🎈");
  for(const g of birthdayParty.guests){
    const a=partyActor(g.id);
    if(g.id!=="chu"){a.visitUntil=endMs;a.partyUntil=endMs;}
@@ -17944,28 +17949,17 @@ function partyTick(dt){
    else if(g.stage==="hangout"){
      if(now()>=g.nextSliceAt&&a.room===bp.room)partyGrabPlate(g);}}
  bp.platesFx=bp.platesFx.filter(fx=>(fx.t+=dt)<0.85);}
-/* temporary table + cake + plates + gifts, depth-sorted in the room */
-function drawBirthdayTable(host){
+/* cake + plates + gifts ON the hall long table (nick Dec 20) —
+   no spawned table, no tablecloth; follows the table if moved */
+function drawBirthdayCake(host){
  const room=birthdayRoomFor(host);
- if(furnGone(room,"birthday table"))return;
- const[tx,ty,tw,th]=furnRect(room,"birthday table")||BDAY_TABLE,
+ const[tx,ty,tw,th]=furnRect(room,"table")||[46,470,328,64],
   cx=tx+tw/2,t=performance.now()/1000;
- groundShadow(cx,ty+th+8,tw*.58);
- // legs + tablecloth with scalloped edge
- ctx.fillStyle="#6e4525";
- ctx.fillRect(tx+12,ty+th-16,9,22);ctx.fillRect(tx+tw-21,ty+th-16,9,22);
- rr(tx,ty,tw,th,10,vgrad(ty,th,"#fff6fb","#ffd9ea"));
- ctx.strokeStyle="#e87aa8";ctx.lineWidth=2;
- ctx.beginPath();ctx.roundRect(tx,ty,tw,th,10);ctx.stroke();
- ctx.fillStyle="#ff9ec6";
- for(let i=0;i<9;i++){ctx.beginPath();
-   ctx.arc(tx+10+i*(tw-20)/8,ty+th-2,7,0,Math.PI);ctx.fill();}
- rr(tx+6,ty+5,tw-12,10,5,"#ffffff88");
- // gifts tucked beside the table
+ // gifts flanking the cake on the long table
  ctx.font="24px serif";ctx.textAlign="center";ctx.textBaseline="middle";
- ctx.fillText("🎁",tx-16,ty+th-8);ctx.fillText("🎁",tx+tw+16,ty+th-8);
+ ctx.fillText("🎁",cx-62,ty+26);ctx.fillText("🎁",cx+62,ty+26);
  // the birthday cake: stand, layers, frosting, cherries, lit candles
- const cy=ty+30;
+ const cy=ty+32;
  ctx.beginPath();ctx.ellipse(cx,cy+16,34,8,0,0,7);
  ctx.fillStyle="#dfe9f5";ctx.fill();ctx.strokeStyle="#9db8cc";ctx.lineWidth=1.6;ctx.stroke();
  ctx.fillStyle="#b9c9dc";ctx.fillRect(cx-4,cy+16,8,8);
@@ -17985,11 +17979,11 @@ function drawBirthdayTable(host){
    ctx.fillStyle="#fff3b0";ctx.fill();}
  drawGlow(cx,cy-30,54,"255,190,110",.35);
  // plates with slices — one per guest, fewer as guests grab theirs
- const holding=birthdayParty&&birthdayParty.room===(host==="chu"?"living":"friend-"+host)
+ const holding=birthdayParty&&birthdayParty.room==="comkitchen"
    ?birthdayParty.guests.filter(g=>["eat","trash","toss"].includes(g.stage)).length:0;
  const plates=Math.max(0,7-holding); // a plate for all seven
- const platePos=[[-58,8],[-42,34],[-18,46],[18,46],[42,34],[58,8],[0,50]];
- for(let i=0;i<plates;i++){const[dx,dy]=platePos[i],px=cx+dx,py=ty+dy;
+ const platePos=[[-132,18],[-88,24],[-44,28],[44,28],[88,24],[132,18],[0,34]];
+ for(let i=0;i<plates;i++){const[dx,dy]=platePos[i],px=cx+dx,py=cy+dy;
    ctx.beginPath();ctx.ellipse(px,py,13,5.5,0,0,7);
    ctx.fillStyle="#ffffff";ctx.fill();
    ctx.strokeStyle="#c9d6e8";ctx.lineWidth=1.4;ctx.stroke();
