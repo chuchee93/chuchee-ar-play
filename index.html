@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.59";
+const W=420,H=760,VERSION="1.37.60";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -869,7 +869,7 @@ const craftCoinsOf=id=>id==="chu"?S.coins:S.villagers[id].coins;
 const CRAFT_STALL={x:148,y:626,w:84,h:40,spot:[252,656],pipSpot:[190,704]};
 const COM_SEATS=[[110,452],[210,452],[310,452],[90,562],[170,562],[250,562],[330,562]]; // near seats sit IN the rotated chairs, head/shoulders above the chair back // 7 seats, one per villager (nick Dec 19)
 let craftJob=null,comMeal=null,kiteFly=null,craftCheckT=18,comCheckT=35,wishFlipDone=false;
-function craftFree(id){
+function craftFree(id){if(silverBusy(id))return false;
  if(typeof isSick==="function"&&isSick(id))return false; // sick: rest
  if(!isConscious(id)||onDuty(id)||urgentNeed(id))return false;
  const a=actorOf(id);if(!a||a.travel||a.path.length||a.tvReserved)return false;
@@ -990,7 +990,7 @@ function woodTick(){
  woodNextAt=now()+rnd(20,40)*60e3;
  const h=etParts().hour;if(h<8||h>=19)return;
  const free=ALL_IDS.filter(id=>craftFree(id)
-   &&(craftState(id).mat.wood||0)<2&&!(craftJob&&craftJob.who===id));
+   &&(craftState(id).mat.wood||0)<2&&!(craftJob&&craftJob.who===id)&&!silverBusy(id)); // forger/miner excused, locked in (nick Dec 20)
  if(free.length&&ripeWoodNode())startWoodTrip(pick(free),3);}
 
 /* Silver cave + forge (nick Dec 20): west out of Northwood, south
@@ -1017,6 +1017,7 @@ const silverStockTotal=()=>SILVER_NODES.reduce((t,n)=>t+silverNodeState(n).n,0);
 const ripeSilverNode=()=>SILVER_NODES.filter(n=>silverNodeState(n).n>0)
  .sort(()=>Math.random()-0.5)[0]||null;
 const FORGE_SPOT=[210,552]; // at the anvil, facing the hearth
+function silverBusy(id){return !!(S.silverJob&&S.silverJob.who===id);} // locked in mine/forge/sell trip: unavailable (nick Dec 20)
 function silverMissing(who,cr){const c=craftState(who);
  return Object.fromEntries(Object.entries(cr.mats)
   .filter(([m,n])=>(c.mat[m]||0)<n).map(([m,n])=>[m,n-(c.mat[m]||0)]));}
@@ -1133,8 +1134,10 @@ function silverTick(dt){
    silverAbort(job,"the gathering trip took too long — materials kept for next time "+cr.icon);return;}
   silverDriveGather(job);return;}
  if(job.stage==="buy"){
-  if(craftArrived(who,"shop",ROOMS.shop.spots.counter,64)
-     ||now()-job.stageAt>100000){
+  if(now()-job.stageAt>100000&&!a.travel
+     &&!craftArrived(who,"shop",ROOMS.shop.spots.counter,64)){
+   job.stageAt=now();craftGo(who,"shop",ROOMS.shop.spots.counter,"forge materials");return;}
+  if(craftArrived(who,"shop",ROOMS.shop.spots.counter,64)){
    const missing=silverMissing(who,cr);
    const kindOf={ribbon:"ribbon",yarn:"twine"};
    const cost=Object.entries(missing)
@@ -1251,7 +1254,7 @@ function sickTick(dt){
    if(a.room===viewRoom)particles.push({x:a.x+rnd(-10,10),y:a.y-84,
     vy:-12,vx:rnd(-5,5),life:1.2,emoji:"🤧",room:a.room});
    // mostly stay home eating soup, rest (nick)
-   if(!isBedtime()&&a.room!==homeRoomOf(id)&&!a.travel
+   if(!isBedtime()&&a.room!==homeRoomOf(id)&&!a.travel&&!silverBusy(id)
      &&!(a.path&&a.path.length)){
     craftGo(id,homeRoomOf(id),[210,470],"home sick — soup and rest");
     charSay(id,pick(["Achoo! 🤧 Home, soup, rest… 🍲",
@@ -4504,13 +4507,14 @@ function stormBehaviorTick(){
   if(!isConscious(id))continue;
   const a=actorOf(id);
   if(a.room==="ar")continue;
+  if(silverBusy(id)&&["forge","silvercave"].includes(a.room))continue; // stone forge/cave = shelter, stays locked in
   if(OUTDOOR_ROOMS.includes(a.room)){
    if(id==="chu"){chu.scaredUntil=now()+10*60e3;
     if(!chu.travel)chuGo("living",[240,470],null,{purpose:"bunker home"});}
    else if(!a.travel){const npc=NPCS.find(n=>n.id===id);
     npcGo(npc,npc.home,[240,470],null,{purpose:"bunker home"});}
   }else if(id!=="chu"&&!onDuty(id)&&!isFriendRoom(a.room)&&!a.travel
-     &&!["shop","bank","library"].includes(a.room)){
+     &&!["shop","bank","library","forge","silvercave"].includes(a.room)){
    const npc=NPCS.find(n=>n.id===id);
    npcGo(npc,npc.home,[240,470],null,{purpose:"bunker home"});
   }
@@ -11469,7 +11473,9 @@ function drawLightingOverlay(room){
    if(L.warm>.25&&L.alt>-4){ctx.fillStyle=`rgba(255,150,70,${(L.warm-.25)*.16*L.weatherDim})`;
      ctx.fillRect(0,0,W,H);}
    // window light shaft, slanting with the sun's azimuth, long when low
-   if(L.alt>0.5){
+   if(room==="forge")drawGlow(210,300,S.silverJob&&S.silverJob.stage==="forging"?240:160,"255,150,60",0.30); // hearth glow over the darkening
+   if(room==="silvercave")drawGlow(210,520,280,"150,170,255",0.12);
+   if(L.alt>0.5&&!["forge","silvercave"].includes(room)){ // stone forge/cave: no window shaft
      const dx=clamp((180-L.az)*1.15,-150,150);
      const len=clamp(430-L.alt*4.6,190,430);
      const a=.30*L.sunI;
@@ -15195,6 +15201,9 @@ function chuActivity(){
  if(chu.swim&&chu.swim.phase==="in")return"🏊 swimming at Lakeside";
  if(chu.swim&&chu.swim.phase==="dry")return"☀️ drying off at Lakeside";
  if(chu.fishing)return"🎣 fishing";
+ if(chu.mining)return"⛏️ mining silver ore in the Silver Cave";
+ if(S.silverJob&&S.silverJob.who==="chu"&&S.silverJob.stage==="forging")
+  return"🔥 forging a "+craftById(S.silverJob.item).name+" at the forge ("+Math.max(1,Math.ceil((S.silverJob.until-now())/60000))+" min left)";
  if(chu.cuddlePair&&chu.cuddlePair.active)return"💗 cuddling with "+MEM_NAMES[chu.cuddlePair.partner]+(chu.cuddlePair.kind==="ground"?" under a blanket":chu.cuddlePair.kind==="bench"?" on the bench":" on the couch");
  if(chu.couchUntil>now())return chu.couchKind==="cuddle"?"💗 cuddling on the couch"
   :chu.couchKind==="read"?"📖 reading on the couch":"🛋️ relaxing on the couch";
@@ -16208,7 +16217,7 @@ const COUCH_SEATS=[[78,374],[162,374]],COUCH_CENTER=[120,374];
 const COUCH_MINS=35; // a proper sit-down, not a blink
 const actorOf=id=>id==="chu"?chu:npcState[id];
 const committed=id=>{const a=actorOf(id);
- return !!a&&(a.cuddlePair||a.couchUntil>now()||a.activityUntil>now()||a.bathUntil>now()||a.cookUntil>now()||a.eatUntil>now()||a.brushUntil>now()||a.fridgeBusy||a.tvReserved);}; // bath counts: couch must never interrupt a bubble bath (nick Dec 18)
+ return !!a&&(silverBusy(id)||a.cuddlePair||a.couchUntil>now()||a.activityUntil>now()||a.bathUntil>now()||a.cookUntil>now()||a.eatUntil>now()||a.brushUntil>now()||a.fridgeBusy||a.tvReserved);}; // bath counts: couch must never interrupt a bubble bath (nick Dec 18)
 function urgentNeed(id){
  if(id==="chu"){const n=S.needs;
   return n.bathroom>=85||n.hunger<=25||n.cleanliness<=25||n.energy<=25;}
@@ -16631,7 +16640,7 @@ function villagerRoutine(){
    for(const npc of NPCS){const st=npcState[npc.id];
      const stayPut=st.stormHangoutUntil>now()
        ||((tornadoState()==="warning"||isHailing()||isHurricane())&&isFriendRoom(st.room));
-     if(!stayPut&&friendIdOf(st.room)!==npc.id&&!st.travel){
+     if(!stayPut&&!silverBusy(npc.id)&&friendIdOf(st.room)!==npc.id&&!st.travel){
        logAct(npc.id,"storm-home",npc.name+" hurried home from the storm 🌩️🏠",720);
        npcGo(npc,npc.home,[240,470],null,{purpose:"home from storm"});}}
    return;}
@@ -16640,7 +16649,7 @@ function villagerRoutine(){
    if(h>=6&&h<12&&st.wakeMemDay!==etDay()&&!npcAsleep(npc.id)){
      st.wakeMemDay=etDay();stormMorningMemory(npc.id);
      if(st.sleepMemDay)logAct(npc.id,"wake",npc.name+" woke up in the morning ☀️",1200);}
-   if(st.travel)continue;
+   if(st.travel||silverBusy(npc.id))continue; // forge/mine lock-in beats duty reclaim (nick Dec 20)
    if(committed(npc.id)&&!urgentNeed(npc.id)&&!isWindDown()
       &&!(onDuty(npc.id)&&st.room!==({bramble:"shop",penny:"bank",juniper:"library"})[npc.id]))
      continue; // settled in a long activity
@@ -17647,7 +17656,7 @@ function townBriefing(aId,bId){
    +". Their plan is real and already happening: fish for coin at the pond, craft goods for the Town Sell Stall, sell surplus, then buy seeds and grow again. Talk about pulling through that way. ";}catch(e){}
  text+=(campfireLit()?"A shared campfire is lit in "+ROOMNAMES[S.campfire.room]+" (built by "+MEM_NAMES[S.campfire.builder]+"), villagers gather there to warm up. ":"")+"Villager temperature comfort: "+ALL_IDS.map(id=>MEM_NAMES[id]+" "+Math.round(bodyTempOf(id))+"F "+tempLabel(bodyTempOf(id))+(coldExposureOf(id)>5?" cold-exposed "+Math.round(coldExposureOf(id))+"min":heatExposureOf(id)>5?" heat-exposed "+Math.round(heatExposureOf(id))+"min":"")).join(", ")+". ";
  text+="On hot days (80F+) villagers swim and splash-play at Lakeside; outdoors in real rain villagers who crafted a rain umbrella (3 wood, 2 cloth woven from cotton they grew, 1 honey wax) carry their own coloured umbrella; those without one get wet and want to craft one. Cloth crafts: picnic blanket, beach towel, bed blanket, tote, kite sail, curtains, tablecloth, festival flags, Mochi apron. ";
- text+="Route 3 east of Library Row leads north to Lakeside (big fishing lake) and west to Northwood (dense woods where villagers chop wood for crafting); Pawhaven villagers walk Route 3. ";
+ text+="Route 3 east of Library Row leads north to Lakeside (big fishing lake) and west to Northwood (dense woods, wood chopping); west out of Northwood, south of Whisper Forest, is the Forge Clearing with the little forge, then the Mountains and Silver Cave where villagers mine silver ore and forge rings, bracelets and pendants locked in at the forge for 1-2 hours to sell for extra coin; Pawhaven villagers walk Route 3. ";
  text+="Greenhaven is a real town south down Route 2 where Bramwell the badger driver, Marigold the goat innkeeper, Rocco the raccoon shopkeeper, Hettie the hedgehog market keeper and Otis the otter mechanic live and work; Pawhaven villagers never walk Route 2. Goods left at the Town Sell Stall are picked up by Bramwell in the Greenhaven truck at 1:00 AM and paid into bank accounts, then wallets, by 6 AM. Never invent other place names, orders, letters or suppliers. ";
  try{const tl=tvState().last;
   if(tl&&Date.now()-tl.at<3*864e5&&(tl.host===aId||tl.host===bId||tl.partner===aId||tl.partner===bId))
@@ -18128,7 +18137,7 @@ function startEvent(ev){
    ev.id.startsWith("birthday")?"birthday":"festival",ev.room);}catch(e){}
  toast(ev.icon+" "+ev.name+" today! "+ev.desc);
  log(ev.icon+" "+ev.name+" — everyone gathers in the "+ROOMNAMES[ev.room],ALL_IDS);
- const ids=ALL_IDS.filter(id=>isConscious(id));
+ const ids=ALL_IDS.filter(id=>isConscious(id)&&!silverBusy(id)); // forger excused
  ids.forEach((id,i)=>{
    const spot=(EVENT_SPOTS_BY_ROOM[ev.room]||EVENT_SPOTS_FRIEND)[i];
    const arrive=()=>{
@@ -18217,7 +18226,7 @@ function startBirthdayParty(ev){
  const host=ev.host,room=ev.room;
  const p=etParts(),endMs=now()+Math.max(60000,
    (ev.window[1]-(p.hour+p.minute/60))*3600e3);
- const ids=[host,...ALL_IDS.filter(id=>id!==host)];
+ const ids=[host,...ALL_IDS.filter(id=>id!==host&&!silverBusy(id))]; // forger excused (nick Dec 20)
  birthdayParty={key,host,room,endMs,lineT:14,platesFx:[],
    guests:ids.map((id,i)=>{const[ox,oy]=furnOff(room,"table",true); // spots ride the long table
      const base=i===0?BDAY_SPOTS.host:BDAY_SPOTS.guests[i-1];
@@ -19285,7 +19294,7 @@ function brushTick(dt){
  if(!S.sleeping&&!chu.travel&&chu.room!=="ar"&&!brushDone("chu",slot)
     &&!chu.pose&&now()>=chu.busyUntil)chuBrush(slot);
  for(const npc of NPCS){const st=npcState[npc.id];
-   if(brushDone(npc.id,slot)||st.travel||st.brushUntil>now()
+   if(brushDone(npc.id,slot)||st.travel||silverBusy(npc.id)||st.brushUntil>now()
       ||st.cookUntil>now()||st.eatUntil>now())continue;
    npcBrush(npc,slot);}}
 
@@ -19316,7 +19325,7 @@ function bathTick(dt){bathT-=dt;if(bathT>0)return;bathT=25;
  NPCS.forEach((npc,idx)=>{const st=npcState[npc.id];
   if(p.minute<idx*7)return; // stagger through the hour
   S.bathDay=S.bathDay||{};if(S.bathDay[npc.id]===etDay())return;
-  if(st.travel||st.path.length||st.couchUntil>now()||st.cookUntil>now()
+  if(st.travel||st.path.length||silverBusy(npc.id)||st.couchUntil>now()||st.cookUntil>now()
      ||st.eatUntil>now()||st.brushUntil>now()||st.bathUntil>now()
      ||st.bandFrame!=null||st.cakeFrame!=null||!isConscious(npc.id))return;
   startVillagerBath(npc,90);});}
@@ -19347,7 +19356,7 @@ function villagerCareTick(dt){
     logAct(npc.id,"power-nap",npc.name+" woke from a power nap ⚡💤",240);
     npcGo(npc,npc.home,[240,470],null,{purpose:"up from power nap"});
     continue;}
-  if(!isConscious(npc.id)||st.travel)continue;
+  if(!isConscious(npc.id)||st.travel||silverBusy(npc.id))continue; // locked in forge/mine: needs wait (nick Dec 20)
   if(now()<(S.villagers[npc.id].careCdUntil||0))continue;
   if(st.cookUntil>now()||st.eatUntil>now()||st.bathUntil>now()
      ||st.brushUntil>now()||st.bandFrame!=null||st.cakeFrame!=null
