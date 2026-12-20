@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.60";
+const W=420,H=760,VERSION="1.37.61";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -1004,20 +1004,42 @@ function woodTick(){
    time (one forge), persisted in S.silverJob so a reload resumes
    it instead of losing consumed materials. Nothing faked. */
 const SILVER_NODES=[
- {id:"sc-1",x:78,y:452,spot:[132,492],max:3},
- {id:"sc-2",x:342,y:452,spot:[288,492],max:3},
- {id:"sc-3",x:78,y:632,spot:[132,652],max:3},
- {id:"sc-4",x:342,y:632,spot:[288,652],max:3}];
+ {id:"sc-1",label:"silver deposit 1",x:78,y:452,spot:[132,492],max:3},
+ {id:"sc-2",label:"silver deposit 2",x:342,y:452,spot:[288,492],max:3},
+ {id:"sc-3",label:"silver deposit 3",x:78,y:632,spot:[132,652],max:3},
+ {id:"sc-4",label:"silver deposit 4",x:342,y:632,spot:[288,652],max:3}];
+/* Deposits + forge furniture are Move pieces (nick Dec 20): mining
+   spots and the anvil stand-spot follow wherever nick puts them;
+   a deleted deposit is out of the rock until restored. */
+function silverNodeSpot(nd){try{const r=furnRect("silvercave",nd.label);
+ if(r)return[r[0]+r[2]/2+(r[0]+r[2]/2<210?54:-54),r[1]+r[3]+40];}catch(e){}
+ return nd.spot;}
+function silverNodeGone(nd){try{return furnGone("silvercave",nd.label);}catch(e){return false;}}
 function silverNodeState(nd){S.silverNodes=S.silverNodes||{};
  if(!S.silverNodes[nd.id])S.silverNodes[nd.id]={n:nd.max,regrowAt:0};
  const st=S.silverNodes[nd.id];
  if(st.n<nd.max&&st.regrowAt&&now()>=st.regrowAt){st.n=nd.max;st.regrowAt=0;}
  return st;}
 const silverStockTotal=()=>SILVER_NODES.reduce((t,n)=>t+silverNodeState(n).n,0);
-const ripeSilverNode=()=>SILVER_NODES.filter(n=>silverNodeState(n).n>0)
+const ripeSilverNode=()=>SILVER_NODES.filter(n=>silverNodeState(n).n>0&&!silverNodeGone(n))
  .sort(()=>Math.random()-0.5)[0]||null;
-const FORGE_SPOT=[210,552]; // at the anvil, facing the hearth
-function silverBusy(id){return !!(S.silverJob&&S.silverJob.who===id);} // locked in mine/forge/sell trip: unavailable (nick Dec 20)
+const FORGE_SPOT=[210,552]; // default at the anvil, facing the hearth
+function forgeSpot(){try{const r=furnRect("forge","anvil");
+ if(r)return[r[0]+60,r[1]+r[3]+40];}catch(e){}return FORGE_SPOT;} // anvil face, barrel to its right
+/* Bedtime pause (nick Dec 20): a forge job crossing 10 PM stops for
+   the night with its remaining time kept — worker goes home to bed,
+   resumes at the anvil next morning. Reloading past bedtime (or
+   past the whole timer) pauses the same way instead of completing
+   on the timer overnight. */
+function silverBedtimeBoundary(from){
+ try{const f=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",
+  hour:"numeric",minute:"numeric",second:"numeric",hour12:false});
+  const p={};for(const x of f.formatToParts(new Date(from)))p[x.type]=+x.value;
+  const mins=(p.hour%24)*60+p.minute+p.second/60;
+  let delta=(22*60-mins+1440)%1440;if(delta===0)delta=1440;
+  return from+delta*60000;}catch(e){return from+12*3600e3;}}
+function silverBusy(id){return !!(S.silverJob&&S.silverJob.who===id
+ &&S.silverJob.stage!=="paused");} // locked in mine/forge/sell trip; paused overnight = free to sleep (nick Dec 20)
 function silverMissing(who,cr){const c=craftState(who);
  return Object.fromEntries(Object.entries(cr.mats)
   .filter(([m,n])=>(c.mat[m]||0)<n).map(([m,n])=>[m,n-(c.mat[m]||0)]));}
@@ -1061,7 +1083,7 @@ function silverDriveGather(job){
   if(!nd){silverAbort(job,"the silver deposits are tapped out — they need time to regrow 🪨");return;}
   job.node=nd.id;job.stageAt=now();
   a.mineTrip={node:nd.id,need:missing.silverore,startedAt:now()};
-  craftGo(who,"silvercave",nd.spot,"mine silver ore");
+  craftGo(who,"silvercave",silverNodeSpot(nd),"mine silver ore");
   charSay(who,"To the Silver Cave! ⛏️🪨",3.4);save();return;}
  if(missing.wood){
   job.stageAt=now();
@@ -1082,7 +1104,7 @@ function silverDriveGather(job){
   charSay(who,"Just need "+shopBits.map(([m,n])=>CRAFT_MATS[m].icon+"×"+n).join(" ")+" from the Paw Shop 🎀",3.4);
   save();return;}
  job.stage="forge-go";job.stageAt=now();
- craftGo(who,"forge",FORGE_SPOT,"forge a "+cr.name);
+ craftGo(who,"forge",forgeSpot(),"forge a "+cr.name);
  charSay(who,"Got everything — to the forge! 🔥"+cr.icon,3.6);save();}
 let silverCheckT=0;
 function silverTick(dt){
@@ -1098,11 +1120,18 @@ function silverTick(dt){
  if(a.mineTrip&&!a.mining&&!a.travel&&a.room==="silvercave"
     &&(!a.path||!a.path.length)){
   const nd=SILVER_NODES.find(n=>n.id===a.mineTrip.node);
-  if(nd&&Math.hypot(a.x-nd.spot[0],a.y-nd.spot[1])<70){
-   a.x=nd.spot[0];a.y=nd.spot[1];a.face=nd.x<a.x?"left":"right";
+  const mspot=nd?silverNodeSpot(nd):null;
+  if(nd&&!silverNodeGone(nd)&&Math.hypot(a.x-mspot[0],a.y-mspot[1])<70){
+   a.x=mspot[0];a.y=mspot[1];
+   const mr=furnRect("silvercave",nd.label);
+   a.face=(mr?mr[0]+mr[2]/2:nd.x)<a.x?"left":"right";
    a.mining={until:now()+45000,node:nd.id};
-   a.activityUntil=a.mining.until;
+   a.activityUntil=a.mining.until;a._mineSfxAt=now();
+   try{sfx("mine","silvercave");}catch(e){}
    if(isConscious(who))charSay(who,"Pick pick… silver! ⛏️✨",3);}}
+ if(a.mining&&now()<(a._mineSfxAt||0)+2800){}
+ else if(a.mining){a._mineSfxAt=now();try{sfx("mine","silvercave");}catch(e){}}
+ if(a.mining&&isBedtime())a.mining.until+=Math.max(0,dt)*1000; // pick rests overnight too
  if(a.mining&&now()>=a.mining.until){
   const nd=SILVER_NODES.find(n=>n.id===a.mining.node);
   const trip=a.mineTrip;a.mining=null;a.mineTrip=null;
@@ -1120,7 +1149,29 @@ function silverTick(dt){
   if(job.stage==="gather")silverDriveGather(job);
   return;}
  if(a.warmTrip)return; // warming up first; the job resumes after
- if(!isConscious(who)&&job.stage!=="forging")return;
+ /* Bedtime pause: forging stops at 10 PM with time remaining kept,
+    even if the game was closed/reloaded across bedtime or across
+    the whole timer — never completes overnight (nick Dec 20). */
+ if(job.stage==="forging"&&!job.bedtimeWaived){
+  const boundary=job.bedtimeAt||silverBedtimeBoundary(job.stageAt||job.startedAt||now());
+  if(job.until>boundary&&now()>=boundary){
+   job.remainingMs=Math.max(60e3,job.until-boundary);
+   job.stage="paused";job.pausedAt=now();job.until=0;
+   a.craftPose=null;a.activityUntil=0;
+   if(who==="chu")chu.busyUntil=0;else a.visitUntil=0;
+   logAct(who,"silver-pause",MEM_NAMES[who]+" banked the forge fire for the night — "
+    +Math.ceil(job.remainingMs/60000)+" min left on the "+cr.name+" tomorrow 🌙🔥",720);
+   save();return;}}
+ if(job.stage==="paused"){
+  if(isBedtime()||!isConscious(who))return; // asleep: job waits, worker free
+  job.stage="forge-go";job.stageAt=now();
+  craftReserve(who,30);
+  charSay(who,"Back to the forge — finishing my "+cr.name+"! 🔥"+cr.icon,3.8);
+  logAct(who,"silver-resume",MEM_NAMES[who]+" headed back to the forge to finish the "
+   +cr.name+" ("+Math.ceil((job.remainingMs||0)/60000)+" min left) 🔥",720);
+  craftGo(who,"forge",forgeSpot(),"finish forging "+cr.name);save();return;}
+ if(isBedtime()){job.stageAt=now();return;} // other stages hold overnight, no timeout abort at dawn
+ if(!isConscious(who))return;
  // stay reserved/unavailable for the whole job (nick Dec 20)
  if(job.stage==="forging"){
   a.activityUntil=job.until;
@@ -1155,23 +1206,29 @@ function silverTick(dt){
    silverDriveGather(job);}
   return;}
  if(job.stage==="forge-go"){
-  if(craftArrived(who,"forge",FORGE_SPOT,64)){
+  if(craftArrived(who,"forge",forgeSpot(),64)){
    const c=craftState(who);
-   if(Object.keys(silverMissing(who,cr)).length){
+   if(!job.matsConsumed&&Object.keys(silverMissing(who,cr)).length){
     job.stage="gather";job.stageAt=now();silverDriveGather(job);return;}
-   for(const[m,n]of Object.entries(cr.mats))
-    c.mat[m]=Math.max(0,(c.mat[m]||0)-n);
-   a.travel=null;a.path=[];a.x=FORGE_SPOT[0];a.y=FORGE_SPOT[1];
-   a.face="back";a.craftPose=cr.id;
+   if(!job.matsConsumed){for(const[m,n]of Object.entries(cr.mats))
+     c.mat[m]=Math.max(0,(c.mat[m]||0)-n);
+    job.matsConsumed=true;}
+   const fs=forgeSpot();
+   a.travel=null;a.path=[];a.x=fs[0];a.y=fs[1];
+   a.face="back";a.craftPose=cr.id;a._forgeSfxAt=0;
    job.stage="forging";job.stageAt=now();
-   job.until=now()+cr.hours*3600e3;
+   job.until=now()+(job.remainingMs||cr.hours*3600e3);
+   job.remainingMs=0;
+   job.bedtimeAt=silverBedtimeBoundary(now());
+   try{job.bedtimeWaived=!!eventBedtimeWaived();}catch(e){job.bedtimeWaived=false;}
    a.activityUntil=job.until;
-   charSay(who,"Forge lit! "+cr.hours+" hr on the "+cr.name+" — no interruptions 🔥"+cr.icon,4);
+   try{sfx("forge","forge");}catch(e){}
+   charSay(who,"Forge lit! "+Math.ceil((job.until-now())/60000)+" min on the "+cr.name+" — no interruptions 🔥"+cr.icon,4);
    logAct(who,"silver-forge",MEM_NAMES[who]+" lit the forge and started "
-    +"a "+cr.name+" "+cr.icon+" — locked in for "+cr.hours+" hr 🔥",720);
+    +"a "+cr.name+" "+cr.icon+" — locked in at the anvil 🔥",720);
    save();return;}
   if(now()-job.stageAt>20*60e3&&!a.travel){
-   job.stageAt=now();craftGo(who,"forge",FORGE_SPOT,"forge a "+cr.name);}
+   job.stageAt=now();craftGo(who,"forge",forgeSpot(),"forge a "+cr.name);}
   return;}
  if(job.stage==="forging"){
   if(now()>=job.until){
@@ -1179,6 +1236,7 @@ function silverTick(dt){
    c.items[cr.id]=(c.items[cr.id]||0)+1;c.made++;
    if(!S.craftUnlocks[who].includes(cr.id))S.craftUnlocks[who].push(cr.id);
    a.craftPose=null;
+   try{sfx("silverdone","forge");}catch(e){}
    charSay(who,"Done! A real "+cr.name+"! "+cr.icon+"✨",4);
    hearts(a.x,a.y-110,8,cr.icon,"forge");
    logAct(who,"silver-done",MEM_NAMES[who]+" finished forging a "
@@ -1186,12 +1244,14 @@ function silverTick(dt){
    job.stage="sell-go";job.stageAt=now();save();
    craftGo(who,sellStall().room,sellStall().spot,"sell "+cr.name);
    return;}
+  if(now()>=(a._forgeSfxAt||0)+3400){a._forgeSfxAt=now();
+   try{sfx("forge","forge");}catch(e){}} // hammer + fire, trapped to the forge
   // anchored at the anvil the whole craft; resume after a reload
   if(a.room==="forge"&&!a.travel){
-   a.path=[];a.x=FORGE_SPOT[0];a.y=FORGE_SPOT[1];
+   const fs=forgeSpot();a.path=[];a.x=fs[0];a.y=fs[1];
    a.face="back";a.craftPose=cr.id;}
   else if(!a.travel&&isConscious(who)&&!isBedtime())
-   craftGo(who,"forge",FORGE_SPOT,"back to the forge");
+   craftGo(who,"forge",forgeSpot(),"back to the forge");
   return;}
  if(job.stage==="sell-go"){
   if(craftArrived(who,sellStall().room,sellStall().spot,64)
@@ -7235,9 +7295,8 @@ const ROOMS={
   spots:{street:[210,492],grass:[110,620],door:[210,392]}},
  /* The Forge interior: hearth north, anvil centre, quench + wood
     pile; whoever forges stands at the anvil facing the hearth. */
- forge:{indoor:true,colliders:[[130,250,160,110,"forge hearth"],
-   [176,462,68,44,"anvil"],[36,470,70,80,"quench barrel"],
-   [316,470,70,80,"wood pile"],[36,600,80,60,"tool bench"],
+ forge:{indoor:true,colliders:[[95,230,230,132,"forge hearth"],
+   [150,440,160,72,"anvil"],[36,600,80,60,"tool bench"],
    [308,600,80,60,"silver shelf"]],
   spots:{anvil:[210,552],door:[210,680]}},
  /* Mountains (nick Dec 20): west end of the path, big rock face
@@ -7247,9 +7306,9 @@ const ROOMS={
   spots:{street:[210,492],grass:[110,620],cave:[210,408]}},
  /* Silver Cave: dark rock interior, four silver deposits with
     real stock; warm + sheltered (indoor for temperature). */
- silvercave:{indoor:true,colliders:[[36,392,84,60,"silver deposit 1"],
-   [300,392,84,60,"silver deposit 2"],[36,572,84,60,"silver deposit 3"],
-   [300,572,84,60,"silver deposit 4"],[176,250,68,44,"cave crystals"]],
+ silvercave:{indoor:true,colliders:[[24,382,108,78,"silver deposit 1"],
+   [288,382,108,78,"silver deposit 2"],[24,562,108,78,"silver deposit 3"],
+   [288,562,108,78,"silver deposit 4"],[176,278,68,44,"cave crystals"]],
   spots:{door:[210,700],centre:[210,560]}},
  greenhaven:{indoor:false,colliders:[[12,200,144,160,"market hall"],[264,200,144,160,"inn"],[12,530,144,150,"depot"],[264,545,144,135,"city shop"],[26,488,10,20,"lamp-1"],[384,488,10,20,"lamp-2"]],spots:{street:[210,492],plaza:[132,512]}},
  /* Greenhaven interiors (nick, Dec 19): each crew member's own
@@ -7317,7 +7376,9 @@ const FURN_LABELS=new Set(["couch","bookshelf","bookshelf 2","coffee table","fir
  "seed shelf","library counter","teller counter","reading table","reading table 2",
  "queue bench","vault","plant","plant 2","bench","mailbox","scarecrow","pond",
  "nook armchair","nook armchair 2","nook lamp","nook bookshelf",
- "christmas tree","party trash bin"]);
+ "forge hearth","anvil","tool bench","silver shelf",
+ "silver deposit 1","silver deposit 2","silver deposit 3","silver deposit 4",
+ "cave crystals","christmas tree","party trash bin"]);
 /* Decor PNGs with no collider are real pieces too (nick Dec 17:
    total decorating control — everything grabbable/deletable).
    Rect = drawn rect; art, tap and delete all follow it. */
@@ -7449,6 +7510,8 @@ function extraPieces(room){
  if(sub==="grow")return{birdbath:[318,646,62,78],"lamp post":[28,636,34,88],
   "watering can":[92,676,76,48],"garden tree 1":[2,252,86,106],
   "garden tree 2":[332,252,86,106]};
+ if(room==="silvercave")return{"cave lantern 1":[44,668,52,52],
+  "cave lantern 2":[324,668,52,52]};
  if(isFriendLiving(room))return{"dog bed decor":[118,606,84,56]};
  return{};}
 /* 4-direction rotation (nick Dec 17): real models that look 2D —
@@ -7487,6 +7550,7 @@ function wallPieces(room){
   "wall lantern 1":[132,216,30,44],"wall lantern 2":[258,216,30,44],
   "flower box 1":[44,252,76,40],"flower box 2":[300,252,76,40]};
  if(!ROOMS[room]?.indoor)return{};
+ if(room==="forge"||room==="silvercave")return{}; // stone rooms: no ghost wall pieces
  const out={"wall picture 1":[52,84,56,68],"wall picture 2":[336,84,56,68],
   "curtain 1":curtainRect(room,1),"curtain 2":curtainRect(room,2),
   window:[154,60,112,140],"window flower box":[172,196,76,30]};
@@ -11129,6 +11193,13 @@ function sfx(name,room){
   case"catch":N(0.35,1200,0.09,0,"bandpass");T(mf(79),0.2,"triangle",0.1,0.1);
     T(mf(84),0.28,"triangle",0.1,0.22);break;
   case"rinse":N(0.5,1800,0.045,0,"highpass");T(700,0.2,"sine",0.04,0.3);break;
+  case"mine":N(0.07,3400,0.10,0,"highpass");T(rnd(2100,2600),0.16,"triangle",0.07);
+    N(0.12,700,0.08,0.02,"lowpass");T(rnd(1500,1900),0.12,"sine",0.04,0.05);break;
+  case"forge":N(0.5,900,0.035,0,"lowpass"); // fire bed under the hammer
+    T(rnd(1700,2100),0.22,"triangle",0.09,0.03);T(rnd(2400,2900),0.14,"sine",0.05,0.03);
+    N(0.06,2600,0.07,0.03,"highpass");break;
+  case"silverdone":T(mf(88),0.5,"sine",0.10);T(mf(93),0.6,"sine",0.09,0.12);
+    T(mf(96),0.8,"triangle",0.09,0.24);break;
  }}
 /* event stingers */
 function stinger(kind,room){
@@ -11473,7 +11544,8 @@ function drawLightingOverlay(room){
    if(L.warm>.25&&L.alt>-4){ctx.fillStyle=`rgba(255,150,70,${(L.warm-.25)*.16*L.weatherDim})`;
      ctx.fillRect(0,0,W,H);}
    // window light shaft, slanting with the sun's azimuth, long when low
-   if(room==="forge")drawGlow(210,300,S.silverJob&&S.silverJob.stage==="forging"?240:160,"255,150,60",0.30); // hearth glow over the darkening
+   if(room==="forge"){const hr=furnRect("forge","forge hearth");
+    if(hr)drawGlow(hr[0]+hr[2]/2,hr[1]+70,S.silverJob&&S.silverJob.stage==="forging"?240:160,"255,150,60",0.30);} // hearth glow follows the piece
    if(room==="silvercave")drawGlow(210,520,280,"150,170,255",0.12);
    if(L.alt>0.5&&!["forge","silvercave"].includes(room)){ // stone forge/cave: no window shaft
      const dx=clamp((180-L.az)*1.15,-150,150);
@@ -12915,6 +12987,29 @@ function drawNorthwood(){drawSky("northwood");
    west out of Northwood, south of Whisper Forest. Path runs
    east-west across both clearings; forge building set back north
    of the path on its plot, cave mouth in the mountain face. */
+/* Forge/cave Move pieces (nick Dec 20): art, depth, glow and sparks
+   all follow the piece rect; deleted = gone, rotation turns in plane. */
+function pieceAsset(room,label,asset,wScale,basePad=0){
+ if(furnGone(room,label))return;
+ const r=furnRect(room,label);if(!r)return;
+ const cx=r[0]+r[2]/2,base=r[1]+r[3]+basePad,dir=furnDir(room,label);
+ depthObj(base,()=>{ctx.save();
+  if(dir){ctx.translate(cx,r[1]+r[3]/2);ctx.rotate(dir*Math.PI/2);
+   ctx.translate(-cx,-(r[1]+r[3]/2));}
+  gbaAsset(asset,cx,base,r[2]*wScale);ctx.restore();});}
+function pieceBox(room,label,icons){
+ if(furnGone(room,label))return;
+ const r=furnRect(room,label);if(!r)return;
+ const dir=furnDir(room,label);
+ depthObj(r[1]+r[3]+2,()=>{ctx.save();
+  if(dir){ctx.translate(r[0]+r[2]/2,r[1]+r[3]/2);ctx.rotate(dir*Math.PI/2);
+   ctx.translate(-(r[0]+r[2]/2),-(r[1]+r[3]/2));}
+  rr(r[0]-4,r[1]+6,r[2]+8,r[3]-8,6,"#7a5230");
+  rr(r[0]-4,r[1]+6,r[2]+8,12,6,"#96683c");
+  ctx.font="24px sans-serif";ctx.textAlign="center";
+  icons.forEach((ic,i)=>ctx.fillText(ic,
+   r[0]+r[2]*(icons.length===1?0.5:0.28+0.44*i),r[1]+2));
+  ctx.restore();});}
 function drawForgeClearing(){
  drawSky("forgeclearing");gbaGround([[0,386,W,104],[178,340,64,150]]);
  depthObj(398,()=>{gbaAsset("gba-forge-building",210,398,300);});
@@ -12947,21 +13042,20 @@ function drawForge(){
  ctx.strokeStyle="rgba(40,24,12,0.55)";
  for(let y=344;y<H;y+=30){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();}
  const forging=S.silverJob&&S.silverJob.stage==="forging";
- depthObj(362,()=>{gbaAsset("int-forge-hearth",210,362,240);});
- depthObj(512,()=>{gbaAsset("int-forge-anvil",210,512,180);});
+ pieceAsset("forge","forge hearth","int-forge-hearth",240/230);
+ pieceAsset("forge","anvil","int-forge-anvil",180/160);
  // tool bench + silver shelf with finished pieces waiting
- depthObj(662,()=>{rr(32,606,88,52,6,"#7a5230");rr(32,606,88,12,6,"#96683c");
-  ctx.font="24px sans-serif";ctx.textAlign="center";
-  ctx.fillText("🔨",56,600);ctx.fillText("🗜️",92,600);});
- depthObj(662,()=>{rr(300,606,88,52,6,"#7a5230");rr(300,606,88,12,6,"#96683c");
-  ctx.font="22px sans-serif";ctx.textAlign="center";
-  ctx.fillText("💍",326,600);ctx.fillText("📿",362,600);});
- // wood pile + quench barrel drawn into the anvil asset sides
- drawGlow(210,300,forging?230:150,"255,150,60",forging?0.34:0.2);
- if(forging){ // sparks off the anvil
+ pieceBox("forge","tool bench",["🔨","🗜️"]);
+ pieceBox("forge","silver shelf",["💍","📿"]);
+ // quench barrel + bellows are part of the hearth/anvil art
+ const hr=furnRect("forge","forge hearth");
+ if(hr)drawGlow(hr[0]+hr[2]/2,hr[1]+70,forging?230:150,"255,150,60",forging?0.34:0.2);
+ if(forging){ // sparks off the anvil, wherever nick put it
+  const ar=furnRect("forge","anvil"),ax=ar?ar[0]+ar[2]/2-4:206,
+   ay=ar?ar[1]+38:478;
   ctx.fillStyle="#ffd76a";
   for(let i=0;i<7;i++){const t=((now()/420)+i/7)%1;
-   ctx.fillRect(206+Math.sin(i*39)*46*t,478-t*44,3,3);}}
+   ctx.fillRect(ax+Math.sin(i*39)*46*t,ay-t*44,3,3);}}
 }
 function drawSilverCave(){
  ctx.fillStyle="#17141f";ctx.fillRect(0,0,W,H);
@@ -12971,17 +13065,30 @@ function drawSilverCave(){
  ctx.fillStyle="rgba(90,80,120,0.35)";
  for(let i=0;i<26;i++){const x=(i*67)%W,y=120+(i*43)%200;
   ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+34,y+10);ctx.lineTo(x+12,y+30);ctx.closePath();ctx.fill();}
- depthObj(330,()=>{ctx.font="40px sans-serif";ctx.textAlign="center";
-  ctx.fillText("💎",210,322);});
+ if(!furnGone("silvercave","cave crystals")){
+  const cr=furnRect("silvercave","cave crystals");
+  if(cr)depthObj(cr[1]+cr[3],()=>{ctx.save();
+   const dir=furnDir("silvercave","cave crystals");
+   if(dir){ctx.translate(cr[0]+cr[2]/2,cr[1]+cr[3]/2);
+    ctx.rotate(dir*Math.PI/2);ctx.translate(-(cr[0]+cr[2]/2),-(cr[1]+cr[3]/2));}
+   ctx.font="40px sans-serif";ctx.textAlign="center";
+   ctx.fillText("💎",cr[0]+cr[2]/2,cr[1]+cr[3]);ctx.restore();});}
  for(const nd of SILVER_NODES){
   const st=silverNodeState(nd);
-  depthObj(nd.y+8,()=>{gbaAsset(st.n>0?"gba-silver-deposit":"gba-silver-deposit-empty",
-   nd.x,nd.y+8,118);});}
- // lanterns by the entrance + cool cave glow
+  pieceAsset("silvercave",nd.label,
+   st.n>0?"gba-silver-deposit":"gba-silver-deposit-empty",118/108);}
+ // lanterns by the entrance + cool cave glow (lanterns are Move pieces)
  drawGlow(210,520,260,"150,170,255",0.13);
- drawGlow(70,700,90,"255,190,90",0.3);drawGlow(350,700,90,"255,190,90",0.3);
- ctx.font="30px sans-serif";ctx.textAlign="center";
- ctx.fillText("🏮",70,706);ctx.fillText("🏮",350,706);
+ for(const ll of["cave lantern 1","cave lantern 2"]){
+  if(furnGone("silvercave",ll))continue;
+  const lr=furnRect("silvercave",ll);if(!lr)continue;
+  const cx=lr[0]+lr[2]/2,cy=lr[1]+lr[3]/2;
+  drawGlow(cx,cy,90,"255,190,90",0.3);
+  depthObj(lr[1]+lr[3],()=>{ctx.save();
+   const dir=furnDir("silvercave",ll);
+   if(dir){ctx.translate(cx,cy);ctx.rotate(dir*Math.PI/2);ctx.translate(-cx,-cy);}
+   ctx.font="30px sans-serif";ctx.textAlign="center";
+   ctx.fillText("🏮",cx,cy+12);ctx.restore();});}
 }
 
 function drawGreenhaven(){drawSky("greenhaven");
@@ -14853,6 +14960,8 @@ function villagerActivity(id){
  if(st.fishing&&!st.travel)return"🎣 fishing";
  if(st.chopping)return"🪓 chopping wood in Northwood";
  if(st.mining)return"⛏️ mining silver ore in the Silver Cave";
+ if(S.silverJob&&S.silverJob.who===id&&S.silverJob.stage==="paused")
+  return"🌙 forge paused for the night — "+craftById(S.silverJob.item).name+" finishes tomorrow";
  if(S.silverJob&&S.silverJob.who===id&&S.silverJob.stage==="forging")
   return"🔥 forging a "+craftById(S.silverJob.item).name+" at the forge ("+Math.max(1,Math.ceil((S.silverJob.until-now())/60000))+" min left)";
  if(st.digging&&!st.travel)return"⛏️ digging for worms";
@@ -15202,6 +15311,8 @@ function chuActivity(){
  if(chu.swim&&chu.swim.phase==="dry")return"☀️ drying off at Lakeside";
  if(chu.fishing)return"🎣 fishing";
  if(chu.mining)return"⛏️ mining silver ore in the Silver Cave";
+ if(S.silverJob&&S.silverJob.who==="chu"&&S.silverJob.stage==="paused")
+  return"🌙 forge paused for the night — "+craftById(S.silverJob.item).name+" finishes tomorrow";
  if(S.silverJob&&S.silverJob.who==="chu"&&S.silverJob.stage==="forging")
   return"🔥 forging a "+craftById(S.silverJob.item).name+" at the forge ("+Math.max(1,Math.ceil((S.silverJob.until-now())/60000))+" min left)";
  if(chu.cuddlePair&&chu.cuddlePair.active)return"💗 cuddling with "+MEM_NAMES[chu.cuddlePair.partner]+(chu.cuddlePair.kind==="ground"?" under a blanket":chu.cuddlePair.kind==="bench"?" on the bench":" on the couch");
@@ -15296,6 +15407,23 @@ function rawNotifications(){
     desc:"Worn items last about a season, then break and need recrafting. "
      +( ["scarf","mittens"].includes(item)?"Warmth fades as it wears — replacement is prioritized. ":"")
      +"Tap for the Care Book.",tabs:["chu","book"]});}
+ const sj=S.silverJob;
+ if(sj){const scr=craftById(sj.item),sname=MEM_NAMES[sj.who];
+  const sdesc=sj.stage==="paused"
+   ?sname+" banked the forge fire for the night — "+Math.ceil((sj.remainingMs||0)/60000)
+     +" min left on the "+scr.name+" tomorrow morning. Tap to look at the forge."
+   :sj.stage==="forging"
+   ?sname+" is locked in at the anvil forging a "+scr.name+" — "
+     +Math.max(1,Math.ceil((sj.until-now())/60000))+" min left. Tap to look at the forge."
+   :sj.stage==="gather"
+   ?sname+" is mining silver ore / gathering materials for a "+scr.name
+     +". Tap to look at the Silver Cave."
+   :sname+" is on a silver job ("+scr.name+"). Tap to look.";
+  out.push({id:"silver-"+sj.startedAt+"-"+sj.stage,icon:scr.icon,
+   title:sj.stage==="paused"?"🔥 Forge paused for the night — "+scr.name
+    :sj.stage==="forging"?"🔥 Forging a "+scr.name+" at the forge"
+    :"⛏️ Silver job — "+scr.name,
+   desc:sdesc,tabs:["town","book"]});}
  const ready=maturePlots();
  if(ready.length)out.push({id:"garden",icon:"🌟",
   title:ready.length+" crop"+(ready.length>1?"s":"")+" ready in Chu's garden",
@@ -15316,6 +15444,9 @@ function goNotification(id){
   closePanel();pawTab="chu";buildDrawer();$("drawer").classList.add("open");}
  else if(id==="wishes")openPanel("wishes");
  else if(id.startsWith("event-"))openPanel("events");
+ else if(id.startsWith("silver-")){closePanel();
+  browseRoom(S.silverJob&&S.silverJob.stage==="gather"?"silvercave":"forge");
+  closeDrawer();}
  else if(id==="garden"){closePanel();browseRoom("garden");closeDrawer();}
  else if(id.startsWith("dur-"))openPanel("care");
  else if(id.startsWith("sick-")){closePanel();pawTab="chu";buildDrawer();
@@ -21491,7 +21622,7 @@ const TAPZONES={
  lakeside:[{r:[45,265,330,330],info:true,fn:()=>toast(pondFrozenNow()?"🌊 Lakeside — frozen over! ❄️🎣":"🌊 Lakeside — detailed lake + wide fishing pier, back-to-back spots 🎣")}],
  northwood:[{r:[0,230,420,500],info:true,fn:()=>toast("🌲 Northwood — dense woods, wood stock "+WOOD_NODES.reduce((t,n)=>t+woodNodeState(n).n,0)+" 🪵 villagers chop here; west path leads to the Forge Clearing 🔥")}],
  forgeclearing:[{r:[60,140,300,258],info:true,fn:()=>browseRoom("forge")}],
- forge:[{r:[60,120,300,250],info:true,fn:()=>toast(S.silverJob&&S.silverJob.stage==="forging"?"🔥 "+MEM_NAMES[S.silverJob.who]+" is forging a "+craftById(S.silverJob.item).name+" — locked in until it's done":"🔥 The Forge — silver rings 💍 bracelets ⛓️ pendants 📿 forged here, 1–2 hours each")}],
+ forge:[{r:()=>furnRect("forge","forge hearth")||[60,120,300,250],info:true,fn:()=>toast(S.silverJob&&S.silverJob.stage==="paused"?"🌙 Forge banked for the night — "+MEM_NAMES[S.silverJob.who]+" finishes the "+craftById(S.silverJob.item).name+" tomorrow ("+Math.ceil((S.silverJob.remainingMs||0)/60000)+" min left)":S.silverJob&&S.silverJob.stage==="forging"?"🔥 "+MEM_NAMES[S.silverJob.who]+" is forging a "+craftById(S.silverJob.item).name+" — locked in until it's done":"🔥 The Forge — silver rings 💍 bracelets ⛓️ pendants 📿 forged here, 1–2 hours each")}],
  mountains:[{r:[34,110,352,292],info:true,fn:()=>browseRoom("silvercave")}],
  silvercave:[{r:[0,230,420,500],info:true,fn:()=>toast("🪨 Silver Cave — silver deposits "+silverStockTotal()+" ore in the rock, regrows slowly; villagers mine here ⛏️")}],
  greenhouse:[{r:[16,250,96,110],info:true,fn:()=>toast("🌱 Seed bank — "+(Object.values(cgState().seedBank).reduce((t,n)=>t+n,0)||0)+" saved seeds for replanting")},
