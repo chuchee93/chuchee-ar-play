@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.37.70";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.37.73";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.72";
+const W=420,H=760,VERSION="1.37.73";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -976,9 +976,10 @@ function woodTick(){
    const nd=WOOD_NODES.find(n=>n.id===a.woodTrip.node);
    if(nd&&Math.hypot(a.x-nd.spot[0],a.y-nd.spot[1])<70){
     a.x=nd.spot[0];a.y=nd.spot[1];a.face=nd.x<a.x?"left":"right";
-    a.chopping={until:now()+40000,node:nd.id};
+    a.chopping={until:now()+40000,node:nd.id};a._chopSfxAt=now();try{sfx("chop","northwood");}catch(e){}
     a.activityUntil=a.chopping.until;
     if(isConscious(id))charSay(id,"Chop chop… 🪓🪵",3);}}
+  if(a.chopping&&now()>=(a._chopSfxAt||0)+1860){a._chopSfxAt=now();try{sfx("chop","northwood");}catch(e){}}
   if(a.chopping&&now()>=a.chopping.until){
    const nd=WOOD_NODES.find(n=>n.id===a.chopping.node);
    const trip=a.woodTrip;a.chopping=null;a.woodTrip=null;a.activityUntil=0;
@@ -2921,10 +2922,11 @@ function clothTick(dt){
   if(job.stage==="coal"){
    const node=FORAGE_NODES.find(n=>n.id===job.node);
    if(!node||!arrived(node.room,forageSpot(node)))return;
-   a.face="back";a.mining=true;
+   a.face=(node.x||210)<a.x?"left":"right";a.mining={until:job.mineUntil||now()+6000,coal:true};
+   if(!a._mineSfxAt||now()-a._mineSfxAt>1860){a._mineSfxAt=now();try{sfx("mine","silvercave");}catch(e){}}
    if(!job.mineUntil){job.mineUntil=now()+6000;return;}
    if(now()<job.mineUntil)return;
-   a.mining=false;
+   a.mining=null;
    const got=pickForage(node);
    if(got){addCarried(who,"produce","coal",1);
     charSay(who,"Coal! Torch fuel ⚫🔥",3.6);
@@ -7449,6 +7451,7 @@ const SPRITES=["gba-forge-building","gba-mountain-canyon","gba-mountain-cave","i
     villagers, wired in currentSprite/npcSprite/actionPose below. */
  ...ALL_IDS.flatMap(id=>["swim","swim-2","swim-back","swim-left"].map(a=>"gba-"+id+"-"+a)), // Lakeside swimming set (nick Dec 19)
  ...ALL_IDS.flatMap(id=>["torch-pull","torch-light","torch-away","torch-front","torch-back","torch-left","torch-right"].map(a=>"gba-"+id+"-"+a)), // approved torch set (nick Dec 20)
+ ...ALL_IDS.flatMap(id=>["pickaxe-windup","pickaxe-swing","pickaxe-strike","pickaxe-collect","axe-windup","axe-swing","axe-strike","axe-collect"].map(a=>"gba-"+id+"-"+a)), // approved pickaxe/axe set (nick Dec 20)
  ...ALL_IDS.flatMap(id=>["fish-bait","fish-cast","fish-bite","fish-struggle","fish-pull","fish-pocket","fish-front","fish-back"].map(a=>"gba-"+id+"-"+a)), // 4-direction fishing (nick Dec 19): front/back redrawn in-sprite, original rods
  ...ALL_IDS.flatMap(id=>["band","bath","bench-sit","blink","chair-sit","cheer","cook","couch-sit","cozy","craft","cuddle","dig","eat","fishing","garden-water","harvest","hop","kite","read","seated-read","seated-eat","scared","shop","sleep","talk","tv-seated","fetch"].map(a=>"gba-"+id+"-"+a)),
  ...ALL_IDS.flatMap(id=>["band","bath","cheer","cook","craft","dig","eat","fishing","garden-water","hop","kite","scared","shop","sleep","talk","tv-seated"].map(a=>"gba-"+id+"-"+a+"-2")), // shop-2 = coin held up paying, alternates with bag frame for every villager (nick Dec 19)
@@ -8768,7 +8771,13 @@ function actionPose(a,id){
    rot=dirSign*0.05*b;sy=1-0.04*b;} // tuck fish into pocket
   else{rot=Math.sin(t*1.8+a.x)*0.012;sy=1+Math.sin(t*2.2+a.x)*0.008;} // wait: gentle sway/breath
   return{name,flip,rot,sx,sy,lift,dx};}
- if((a.digging||a.chopping||a.mining)&&!a.travel)return gbaAct(id,"dig",2.6);
+ if((a.chopping||a.mining)&&!a.travel){ // approved pickaxe/axe (nick Dec 20): windup->swing->strike loop, collect at the end
+  const tool=a.mining?"pickaxe":"axe",st=a.mining||a.chopping;
+  const until=typeof st==="object"?st.until:0;
+  const fr=until&&until-now()<2600?"collect":["windup","swing","strike"][Math.floor(performance.now()/620)%3];
+  const name="gba-"+id+"-"+tool+"-"+fr;
+  if(IMG[name])return{name,flip:a.face==="left"};}
+ if(a.digging&&!a.travel)return gbaAct(id,"dig",2.6);
  if(a.wormUntil>now())return{name:"gba-"+id+"-worm"};
  if(a.bunkerUntil>now()&&(isHailing()||tornadoState()==="warning")
    &&!a.travel)return gbaAct(id,"scared",3);
@@ -11512,6 +11521,7 @@ function sfx(name,room){
   case"catch":N(0.35,1200,0.09,0,"bandpass");T(mf(79),0.2,"triangle",0.1,0.1);
     T(mf(84),0.28,"triangle",0.1,0.22);break;
   case"rinse":N(0.5,1800,0.045,0,"highpass");T(700,0.2,"sine",0.04,0.3);break;
+  case"chop":N(0.09,900,0.13,0,"lowpass");T(rnd(150,190),0.14,"triangle",0.10);break;
   case"mine":N(0.07,3400,0.10,0,"highpass");T(rnd(2100,2600),0.16,"triangle",0.07);
     N(0.12,700,0.08,0.02,"lowpass");T(rnd(1500,1900),0.12,"sine",0.04,0.05);break;
   case"forge":N(0.5,900,0.035,0,"lowpass"); // fire bed under the hammer
@@ -14939,7 +14949,7 @@ function drawSprite(name,x,y,h=FIGH,flip=false,sx=1,sy=1,rot=0){
       320px tall (480x320 fishing) with the same 248px standard figure
       inside, feet at canvas y=301 — nothing chopped at the edges,
       figure screen size/feet anchor unchanged. */
-   const tall=/-fish-(front|back)$/.test(name)||/-kite(-2)?$/.test(name)||/-bath(-2)?$/.test(name); // 480x430 canvas, feet 410, rod/kite unclipped, body stays 248; bath bather scaled to approved card ratio vs real tub, bubbles at rim (nick Dec 19)
+   const tall=/-fish-(front|back)$/.test(name)||/-kite(-2)?$/.test(name)||/-bath(-2)?$/.test(name)||/-(pickaxe|axe)-(windup|swing|strike|collect)$/.test(name); // 480x430 canvas, feet 410, rod/kite unclipped, body stays 248; bath bather scaled to approved card ratio vs real tub, bubbles at rim (nick Dec 19)
    const ch=gs*(tall?430:320)/256,gw=ch*(im.naturalWidth/im.naturalHeight);
    const vim=wornVariantSprite(name,im); // exact worn-combo variant, baked in
    ctx.save();ctx.translate(x,y);if(rot)ctx.rotate(rot);
