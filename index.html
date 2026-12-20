@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.46";
+const W=420,H=760,VERSION="1.37.47";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -1911,6 +1911,13 @@ function craftTick(dt){
     if(craftCoinsOf(who)<job.cost||!bizOpen("shop")){
      charSay(who,"Can't get the materials right now… "+cr.icon,3.4);
      craftRelease(who);craftJob=null;return;}
+    for(const[m,n]of Object.entries(job.missing)){
+     const kind={ribbon:"ribbon",cloth:"cloth",cotton:"cotton",
+      yarn:"twine",paper:"seasonal",wax:"baking"}[m];
+     if(kind&&!pawShopTake(kind,n)){
+      charSay(who,"Paw Shop is out of "+PAW_SHOP_LABEL[kind]
+       +" — order's in with Greenhaven! 📦",3.6);
+      craftRelease(who);craftJob=null;save();return;}}
     spendCoins(who,job.cost,"Craft materials for "+cr.name);
     if(who!=="bramble")earnCoins("bramble",job.cost,"Craft material sale to "+MEM_NAMES[who]);
     for(const[m,n]of Object.entries(job.missing))c.mat[m]=(c.mat[m]||0)+n;
@@ -2457,6 +2464,10 @@ function clothTick(dt){
   if(job.stage==="buy"){
    if(!arrived("shop",ROOMS.shop.spots.counter,64))return;
    if(craftCoinsOf(who)<job.cost||!bizOpen("shop")){clothEndJob();return;}
+   for(const[m,n]of job.buyMissing){
+    const kind={ribbon:"ribbon",yarn:"twine",cloth:"cloth",
+     cotton:"cotton"}[m];
+    if(kind&&!pawShopTake(kind,n)){clothEndJob();return;}}
    spendCoins(who,job.cost,"Craft bits");
    if(who!=="bramble")earnCoins("bramble",job.cost,"Craft bits sale to "+MEM_NAMES[who]);
    const c=craftState(who);
@@ -4883,15 +4894,26 @@ const ghName=who=>who==="chu"?"Chu":(NPCS.find(n=>n.id===who)||{}).name||who;
    through Bank Row and Town to the Paw Shop door before loading
    the stall goods for the return to Greenhaven. Delivery adds
    the ordered counts exactly once (by 1 AM cutoff). */
-const PAW_SHOP_TARGET={seeds:72,bait:14,supplies:30};
-const PAW_SHOP_LOW={seeds:36,bait:6,supplies:14};
-const PAW_SHOP_WHOLESALE={seeds:3,bait:6,supplies:4};
+/* Supply lines (nick, Dec 19): seeds + bait plus raw cotton,
+   cloth, twine, ribbon, baking staples and seasonal goods. */
+const PAW_SHOP_TARGET={seeds:72,bait:14,cotton:24,cloth:18,
+ twine:18,ribbon:18,baking:24,seasonal:18};
+const PAW_SHOP_LOW={seeds:36,bait:6,cotton:12,cloth:9,
+ twine:9,ribbon:9,baking:12,seasonal:9};
+const PAW_SHOP_WHOLESALE={seeds:3,bait:6,cotton:4,cloth:6,
+ twine:3,ribbon:3,baking:4,seasonal:5};
+const PAW_SHOP_LABEL={seeds:"seed packets",bait:"bait tins",
+ cotton:"raw cotton",cloth:"cloth",twine:"twine",ribbon:"ribbon",
+ baking:"baking staples",seasonal:"seasonal goods"};
+const PAW_SHOP_ICON={seeds:"🌱",bait:"🪱",cotton:"☁️",cloth:"🧵",
+ twine:"🧶",ribbon:"🎀",baking:"🧁",seasonal:"🍂"};
 function pawShopState(){const g=greenhouseState();
  g.pawShop=g.pawShop||{stock:{...PAW_SHOP_TARGET},order:null,
   lastOrderDay:null,lastDeliveredCutoff:null,deliveries:0};
  const ps=g.pawShop;ps.stock=ps.stock||{...PAW_SHOP_TARGET};
  for(const k of Object.keys(PAW_SHOP_TARGET))
   if(typeof ps.stock[k]!=="number")ps.stock[k]=PAW_SHOP_TARGET[k];
+ if(typeof ps.stock.supplies==="number")delete ps.stock.supplies;
  return ps;}
 function pawShopTake(kind,n){
  const ps=pawShopState();n=Math.max(0,Math.round(n||1));
@@ -4901,16 +4923,27 @@ function pawShopStock(kind){return pawShopState().stock[kind]||0;}
 function pawShopOrderLines(){
  const ps=pawShopState(),lines=[];
  const need=k=>Math.max(0,PAW_SHOP_TARGET[k]-(ps.stock[k]||0));
- if(need("seeds"))lines.push({shop:"gh-market",shopName:"Market Hall",
-  keeper:"hettie",kind:"seeds",label:"seed packets",qty:need("seeds")});
- if(need("supplies")){const half=Math.ceil(need("supplies")/2);
-  lines.push({shop:"gh-inn",shopName:"Paw Inn",keeper:"marigold",
-   kind:"supplies",label:"shop supplies",qty:half});
-  lines.push({shop:"gh-shop",shopName:"City Shop",keeper:"rocco",
-   kind:"supplies",label:"shop supplies",qty:need("supplies")-half});}
- if(need("bait"))lines.push({shop:"gh-shop",shopName:"City Shop",
-  keeper:"rocco",kind:"bait",label:"bait tins",qty:need("bait")});
- return lines.filter(l=>l.qty>0);}
+ const add=(shop,shopName,keeper,kind,qty)=>{
+  if(qty>0)lines.push({shop,shopName,keeper,kind,
+   label:PAW_SHOP_LABEL[kind],qty});};
+ /* Market Hall: seeds, seasonal goods, half the baking staples */
+ add("gh-market","Market Hall","hettie","seeds",need("seeds"));
+ add("gh-market","Market Hall","hettie","seasonal",need("seasonal"));
+ add("gh-market","Market Hall","hettie","baking",
+  Math.ceil(need("baking")/2));
+ /* Paw Inn: cloth, ribbon, half the twine (linens and notions) */
+ add("gh-inn","Paw Inn","marigold","cloth",need("cloth"));
+ add("gh-inn","Paw Inn","marigold","ribbon",need("ribbon"));
+ add("gh-inn","Paw Inn","marigold","twine",
+  Math.ceil(need("twine")/2));
+ /* City Shop: raw cotton, bait, rest of baking + twine */
+ add("gh-shop","City Shop","rocco","cotton",need("cotton"));
+ add("gh-shop","City Shop","rocco","bait",need("bait"));
+ add("gh-shop","City Shop","rocco","baking",
+  need("baking")-Math.ceil(need("baking")/2));
+ add("gh-shop","City Shop","rocco","twine",
+  need("twine")-Math.ceil(need("twine")/2));
+ return lines;}
 function pawShopMaybeOrder(force){
  const ps=pawShopState();
  if(ps.order&&!ps.order.delivered)return ps.order;
@@ -5002,7 +5035,8 @@ function pawShopDeliver(cutoffMs){
  if(!order||order.delivered){save();return 0;}
  let units=0;
  for(const crate of order.crates)for(const l of crate.lines){
-  ps.stock[l.kind]=(ps.stock[l.kind]||0)+l.qty;units+=l.qty;}
+  const kind=l.kind==="supplies"?"ribbon":l.kind;
+  ps.stock[kind]=(ps.stock[kind]||0)+l.qty;units+=l.qty;}
  order.delivered=true;order.deliveredCutoff=cutoffMs;
  ps.deliveries=(ps.deliveries||0)+1;
  log("📦 Bramwell delivered the Paw Shop order on foot — "
@@ -15244,7 +15278,7 @@ function renderPanel(){
        <button id="townRestoreBtn" style="min-height:44px;width:100%;margin-top:6px;border-radius:12px;border:1.5px solid #ffffff3d;background:#ffffff1c;color:#fff;font-weight:700;cursor:pointer">Restore town from code</button>
       </div>`+
      `<h3 style="color:#ffe9a8">🧺 Town Sell Stall & Ledger</h3>
-      <div class="card" style="margin-bottom:6px">🐾 <b>Paw Shop</b> is open <b>8 AM–3 PM</b> (${bizStatus("shop")}) with Bramble at the counter; outside hours nobody goes inside — customers leave before close, Bramble leaves at close, and even your camera is turned away. The stall on Bank Row beside Penny's house <b>always buys</b> — Chu and every villager sell there, so nobody depends on a neighbour having coins. Goods wait in the stall stockpile until <b>🚚 Bramwell</b> collects the Paw Shop's order from Greenhaven's three shops — Market Hall, Paw Inn and City Shop — loads the crates, drives north up Route 2 (villagers never walk that road — it is the truck's alone), west through Library Row and Bank Row to the pickup box arriving at <b>1:00 AM</b>, delivers the crates <b>on foot</b> west through Town to the Paw Shop door, then loads everything left at the stall before 1 AM and drives back to Greenhaven; by <b>6 AM</b> the money lands in each seller's bank account and instantly into their wallet. Paw Shop shelves are real stock (🌱 seeds ${pawShopStock("seeds")} · 🪱 bait ${pawShopStock("bait")} · 🧺 supplies ${pawShopStock("supplies")}); Bramble orders from Greenhaven when a line runs low; the community funds the supplies (everyone chips in above a safety reserve) and Bramwell delivers <b>within one hour</b> of the order being placed.${(()=>{const o=pawShopState().order;return o&&!o.delivered?`<br>📦 Open order: 🪙${o.funded}/${o.cost} funded by ${Object.keys(o.contributions||{}).length} neighbours — due within the hour of ${new Date(o.placedAt).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}.`:""})()} Mochi & Clover still pay premium bonuses instantly at their counters for their favourites.<br>
+      <div class="card" style="margin-bottom:6px">🐾 <b>Paw Shop</b> is open <b>8 AM–3 PM</b> (${bizStatus("shop")}) with Bramble at the counter; outside hours nobody goes inside — customers leave before close, Bramble leaves at close, and even your camera is turned away. The stall on Bank Row beside Penny's house <b>always buys</b> — Chu and every villager sell there, so nobody depends on a neighbour having coins. Goods wait in the stall stockpile until <b>🚚 Bramwell</b> collects the Paw Shop's order from Greenhaven's three shops — Market Hall, Paw Inn and City Shop — loads the crates, drives north up Route 2 (villagers never walk that road — it is the truck's alone), west through Library Row and Bank Row to the pickup box arriving at <b>1:00 AM</b>, delivers the crates <b>on foot</b> west through Town to the Paw Shop door, then loads everything left at the stall before 1 AM and drives back to Greenhaven; by <b>6 AM</b> the money lands in each seller's bank account and instantly into their wallet. Paw Shop shelves are real stock (${Object.keys(PAW_SHOP_TARGET).map(k=>PAW_SHOP_ICON[k]+" "+PAW_SHOP_LABEL[k]+" "+pawShopStock(k)).join(" · ")}); Bramble orders from Greenhaven when a line runs low; the community funds the supplies (everyone chips in above a safety reserve) and Bramwell delivers <b>within one hour</b> of the order being placed.${(()=>{const o=pawShopState().order;return o&&!o.delivered?`<br>📦 Open order: 🪙${o.funded}/${o.cost} funded by ${Object.keys(o.contributions||{}).length} neighbours — due within the hour of ${new Date(o.placedAt).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})}.`:""})()} Mochi & Clover still pay premium bonuses instantly at their counters for their favourites.<br>
       <b>Today's prices:</b> ${Object.entries(SELL_CATS).map(([c,n])=>n+" "+Math.round(stallWobble(c)*100)+"%").join(" · ")}</div>
       <div class="grid2">
        <div class="card">💙 <b>Chuchee</b><br>🪙 ${S.coins} coins${ghPending("chu")?`<br>🚚 Awaiting Greenhaven truck: 🪙${ghPending("chu")} (paid by 6 AM)`:""}<br>Earned 🪙${ledgerOf("chu").earned} · Spent 🪙${ledgerOf("chu").spent}</div>
@@ -18922,6 +18956,13 @@ function wantCatalog(id){
    out.push({keeper:"pip",name:t.name,icon:t.icon,price:t.price,kind:"toy",toy:t});
  for(const d of DECOR_ITEMS)
    out.push({keeper:d.keeper,name:d.name,icon:d.icon,price:d.price,kind:"decor",decor:d});
+ for(const[kind,name,icon,price]of[
+   ["cotton","Raw Cotton","☁️",8],["cloth","Cloth","🧵",12],
+   ["twine","Twine","🧶",6],["ribbon","Ribbon","🎀",5],
+   ["baking","Baking Staples","🧁",9],
+   ["seasonal","Seasonal Goods","🍂",10]])
+   out.push({keeper:"bramble",name,icon,price,kind:"decor",
+    stockKind:kind});
  for(const fl of FLOWERS.slice(0,6))
    out.push({keeper:"clover",name:fl.name+" Bouquet",icon:fl.icon,
      price:Math.max(10,Math.round((fl.sell||16)*0.8)),kind:"flower"});
@@ -19016,8 +19057,8 @@ function shopTripFor(id,want){
    setTimeout(()=>{
      if(a.room!==room||coinsOf(id)<want.price){a.shopTrip=false;goHome();return;}
      if(want.keeper==="bramble"){
-      const stockKind=want.kind==="seeds"?"seeds"
-       :want.kind==="bait"?"bait":"supplies";
+      const stockKind=want.stockKind||(want.kind==="seeds"?"seeds"
+       :want.kind==="bait"?"bait":"seasonal");
       const stockN=want.kind==="seeds"?(want.count||1):1;
       if(!pawShopTake(stockKind,stockN)){
        sayAs("The Paw Shop is out of "+stockKind+" — Bramble has an order in with Greenhaven! 📦");
