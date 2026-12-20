@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.53";
+const W=420,H=760,VERSION="1.37.54";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -10501,19 +10501,40 @@ function audioApplyVol(){
 function audioSetVol(v){AU.vol=clamp(v,0,1);AU.muted=AU.vol===0;audioSave();audioApplyVol();}
 function audioToggleMute(){AU.muted=!AU.muted;audioSave();audioApplyVol();return AU.muted;}
 addEventListener("pointerdown",()=>audioInit(),{passive:true});
-/* ---------- day/night soundtrack randomizer (nick, Dec 18) ----------
+/* ---------- day/night + storm soundtrack randomizer ----------
    Nick's own Suno tracks: 3 daytime, 3 nighttime, category by
    real-sun phase (morning/day/dusk = daytime, phase "night" =
    nighttime). Randomizer picks one of current category's three
    during loading; starts in-game (first tap if iOS blocks).
    On finish randomly picks a DIFFERENT one in same category,
-   over and over. At day<->night change, fades out then starts a
-   fresh random pick from the new category. No synth soundtrack. */
+   over and over. At category change, fades out then starts a
+   fresh random pick from the new category. No synth soundtrack.
+   Storm soundtracks (nick, Dec 20): a normal thunderstorm plays
+   Storm_ST; dangerous weather plays Severe_Storm_ST -- hurricane
+   (incl. tropical system), tornado watch OR warning, hail, a
+   severe thunderstorm warning, or a thunderstorm gusting over
+   60 mph. Severe outranks normal storm, both outrank day/night,
+   and the 1s music tick fades between them as real weather /
+   NWS alerts change. Single-track categories loop seamlessly. */
 const MUSIC_TRACKS={daytime:["assets/music/day-1.mp3","assets/music/day-2.mp3","assets/music/day-3.mp3"],
- nighttime:["assets/music/night-1.mp3","assets/music/night-2.mp3","assets/music/night-3.mp3"]};
+ nighttime:["assets/music/night-1.mp3","assets/music/night-2.mp3","assets/music/night-3.mp3"],
+ storm:["assets/music/storm.mp3"],
+ severe:["assets/music/severe-storm.mp3"]};
 const DAY_TRACKS=MUSIC_TRACKS.daytime;
-function musicCategory(){return phase()==="night"?"nighttime":"daytime";}
-const dayMusic={el:null,idx:0,idxByCat:{daytime:Math.floor(Math.random()*3),nighttime:Math.floor(Math.random()*3)},
+function severeStormMusicNow(){
+ try{
+  if(typeof hurricaneState==="function"&&hurricaneState())return true;
+  if(typeof tornadoState==="function"&&tornadoState())return true; // watch or warning
+  if(typeof isHailing==="function"&&isHailing())return true;
+  if(WXALERT.severe&&(!WXALERT.severeExpires||now()<WXALERT.severeExpires))return true;
+  if(isStorm()&&(WX.gust||0)>60)return true; // thunderstorm, gusts over 60 mph
+ }catch(e){}
+ return false;}
+function musicCategory(){
+ if(severeStormMusicNow())return"severe";
+ try{if(isStorm())return"storm";}catch(e){}
+ return phase()==="night"?"nighttime":"daytime";}
+const dayMusic={el:null,idx:0,idxByCat:{daytime:Math.floor(Math.random()*3),nighttime:Math.floor(Math.random()*3),storm:0,severe:0},
  category:musicCategory(),started:false,unlocked:false,fading:false,fails:0,
  userPaused:false,preloaded:false,preloadCat:null,blobUrl:null,
  nextIdx:null,nextCat:null,nextBlob:null,prefetching:false};
@@ -10528,7 +10549,7 @@ function dayMusicMediaSession(cat,idx){
   cat=cat||dayMusic.category;idx=idx==null?dayMusic.idx:idx;
   const art=src=>new URL(src,location.href).href;
   navigator.mediaSession.metadata=new MediaMetadata({
-   title:"Pawhaven "+(cat==="nighttime"?"Night":"Day")+" "+(idx+1),
+   title:cat==="severe"?"Pawhaven Severe Storm":cat==="storm"?"Pawhaven Storm":"Pawhaven "+(cat==="nighttime"?"Night":"Day")+" "+(idx+1),
    artist:"Chuchee AR Play",album:"Pawhaven Soundtrack",
    artwork:[
     {src:art("icons/icon-512.png?v=1.35.12"),sizes:"512x512",type:"image/png"},
@@ -10543,8 +10564,8 @@ function dayMusicMediaSession(cat,idx){
 dayMusic.idx=dayMusic.idxByCat[dayMusic.category];
 function dayMusicCategory(){return musicCategory();}
 function dayMusicPickDifferent(cat){
- cat=cat||dayMusic.category;const list=MUSIC_TRACKS[cat];let n;
- do{n=Math.floor(Math.random()*list.length);}while(n===dayMusic.idxByCat[cat]);
+ cat=cat||dayMusic.category;const list=MUSIC_TRACKS[cat];let n=0;
+ if(list.length>1)do{n=Math.floor(Math.random()*list.length);}while(n===dayMusic.idxByCat[cat]);
  dayMusic.idxByCat[cat]=n;if(cat===dayMusic.category)dayMusic.idx=n;return n;}
 function dayMusicVolume(){
  if(AU.muted)return 0;
@@ -10560,6 +10581,7 @@ function dayMusicLoad(idx,cat,blobUrl){
  cat=cat||dayMusic.category;dayMusic.idxByCat[cat]=idx;dayMusic.idx=idx;
  if(dayMusic.blobUrl&&dayMusic.blobUrl!==blobUrl){try{URL.revokeObjectURL(dayMusic.blobUrl);}catch(e){}}
  dayMusic.blobUrl=blobUrl||null;
+ el.loop=MUSIC_TRACKS[cat].length===1; // storm/severe: one track, loop it
  el.src=blobUrl||MUSIC_TRACKS[cat][idx];el.load();
  dayMusicMediaSession(cat,idx); // artwork/title follow every track
  if(dayMusic.started)setTimeout(dayMusicPrefetchNext,4000);}
@@ -10581,7 +10603,7 @@ async function dayMusicFetchBlob(cat,idx,onProg){
    instantly -- no fetch, no delay. */
 async function dayMusicPreloadFirst(onProg){
  const cat=musicCategory();dayMusic.category=cat;
- for(let tries=0;tries<3;tries++){
+ for(let tries=0;tries<MUSIC_TRACKS[cat].length;tries++){
   const idx=dayMusic.idxByCat[cat];
   try{
    const blob=await dayMusicFetchBlob(cat,idx,onProg);
@@ -10598,7 +10620,8 @@ async function dayMusicPreloadFirst(onProg){
 async function dayMusicPrefetchNext(){
  if(dayMusic.prefetching||dayMusic.nextBlob||!dayMusic.started)return;
  const cat=musicCategory();let n;
- do{n=Math.floor(Math.random()*3);}while(n===dayMusic.idxByCat[cat]);
+ if(MUSIC_TRACKS[cat].length<2)return; // single track loops; nothing to prefetch
+ do{n=Math.floor(Math.random()*MUSIC_TRACKS[cat].length);}while(n===dayMusic.idxByCat[cat]);
  dayMusic.prefetching=true;
  try{dayMusic.nextBlob=await dayMusicFetchBlob(cat,n);
   dayMusic.nextIdx=n;dayMusic.nextCat=cat;}
@@ -10614,6 +10637,7 @@ function dayMusicPlayNext(){
  dayMusicLoad(dayMusicPickDifferent(cat),cat);dayMusicPlay();}
 function dayMusicSwitchTo(cat){
  dayMusic.category=cat;dayMusic.fails=0;dayMusic.fading=false;
+ dayMusic.nextBlob=null;dayMusic.nextIdx=null;dayMusic.nextCat=null; // no stale prefetch across categories (storm stays exclusive)
  dayMusicLoad(dayMusicPickDifferent(cat),cat);
  if(dayMusic.started&&!dayMusic.userPaused)dayMusicPlay();} // plays in background too
 function dayMusicEnsure(){
