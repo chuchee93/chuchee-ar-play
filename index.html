@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.37.77";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.37.78";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.77";
+const W=420,H=760,VERSION="1.37.78";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -3239,11 +3239,83 @@ function drawCurtainPanel(rect,owner,closed,side){
   ctx.beginPath();ctx.ellipse(tx,ty,6,4.4,side*.5,0,7);ctx.stroke();}}
 function drawCurtainRod(owner,closed){
  const d=CURTAIN_DESIGNS[owner]||CURTAIN_DESIGNS.chu;
- ctx.fillStyle="#8a5a33";ctx.fillRect(114,42,192,6);
+ // wall brackets holding the rod off the wall
+ for(const bx of[140,272]){ctx.fillStyle="#6e4525";ctx.fillRect(bx,36,5,12);
+  ctx.beginPath();ctx.arc(bx+2.5,45,4.6,0,7);
+  ctx.strokeStyle="#6e4525";ctx.lineWidth=2.4;ctx.stroke();}
+ ctx.fillStyle=vgrad(42,6,"#a9744f","#6e4525");ctx.fillRect(114,42,192,6);
  ctx.fillStyle="rgba(255,255,255,.35)";ctx.fillRect(114,42,192,2);
- for(const fx of[112,308]){ctx.fillStyle=d.trim;
+ // curtain rings riding the rod over each panel
+ ctx.strokeStyle="#c9a44a";ctx.lineWidth=1.8;
+ for(let rx=126;rx<=294;rx+=14){ctx.beginPath();
+  ctx.arc(rx,45,4.2,0,7);ctx.stroke();}
+ for(const fx of[112,308]){ctx.fillStyle=d.trim; // ball finials
   ctx.beginPath();ctx.arc(fx,45,6.5,0,7);ctx.fill();
-  ctx.strokeStyle="#8a5a33";ctx.lineWidth=1.6;ctx.stroke();}}
+  ctx.fillStyle="rgba(255,255,255,.5)";
+  ctx.beginPath();ctx.arc(fx-2,42.6,2,0,7);ctx.fill();
+  ctx.strokeStyle="#8a5a33";ctx.lineWidth=1.6;
+  ctx.beginPath();ctx.arc(fx,45,6.5,0,7);ctx.stroke();}}
+/* Default pink curtains, detailed to match the crafted sets (nick
+   Dec 20): gathered shape pinched at the tieback, fold shading,
+   scalloped valance + hem, stitching, tieback knot + tassel.
+   Same place/size as the old flat pair in every interior. */
+function drawDefaultCurtain(x,y,w,h,side){
+ const pinchY=y+h*.58;
+ const shape=()=>{ctx.beginPath();
+  ctx.moveTo(x,y);ctx.lineTo(x+w,y);
+  ctx.quadraticCurveTo(x+w-3,pinchY,x+w-1,y+h-6);
+  for(let sx=x+w-1;sx>x;sx-=7)ctx.arc(sx-3.5,y+h-6,3.5,0,Math.PI);
+  ctx.quadraticCurveTo(x+3,pinchY,x,y);ctx.closePath();};
+ ctx.save();shape();ctx.clip();
+ ctx.fillStyle=vgrad(y,h,"#ffb3d1","#ff8fbc");ctx.fillRect(x,y,w,h);
+ for(let i=0;i<w;i+=6){ // fold light/shadow bands
+  const g=ctx.createLinearGradient(x+i,0,x+i+6,0);
+  g.addColorStop(0,"rgba(160,40,90,.34)");g.addColorStop(.45,"rgba(255,255,255,.30)");
+  g.addColorStop(1,"rgba(160,40,90,.34)");
+  ctx.fillStyle=g;ctx.fillRect(x+i,y,6,h);}
+ // tiny stitched hearts down the panel
+ ctx.fillStyle="rgba(255,90,158,.75)";
+ for(let hy=y+34;hy<y+h-24;hy+=30){
+  const hx=x+w/2;ctx.beginPath();
+  ctx.arc(hx-2.4,hy,2.6,0,7);ctx.arc(hx+2.4,hy,2.6,0,7);ctx.fill();
+  ctx.beginPath();ctx.moveTo(hx-4.6,hy+1);ctx.lineTo(hx+4.6,hy+1);
+  ctx.lineTo(hx,hy+7);ctx.closePath();ctx.fill();}
+ // scalloped valance + hem band
+ ctx.fillStyle="#ff8fbc";ctx.fillRect(x,y,w,12);
+ for(let vx=x+5;vx<x+w;vx+=10){ctx.beginPath();
+  ctx.arc(vx,y+12,5,0,Math.PI);ctx.fill();
+  ctx.strokeStyle="#e85a96";ctx.lineWidth=1.5;ctx.stroke();}
+ ctx.fillStyle="#ff5a9e";ctx.fillRect(x,y+h-13,w,7);
+ ctx.strokeStyle="rgba(255,255,255,.8)";ctx.lineWidth=1.2;
+ ctx.setLineDash([3,3]);ctx.beginPath();
+ ctx.moveTo(x+2,y+h-9.5);ctx.lineTo(x+w-2,y+h-9.5);ctx.stroke();
+ ctx.setLineDash([]);
+ ctx.restore();
+ shape();ctx.strokeStyle="#d64f8c";ctx.lineWidth=2;ctx.stroke();
+ // tieback band, knot and tassel gathering the panel
+ const tx=side<0?x+w-4:x+4;
+ ctx.strokeStyle="#e85a96";ctx.lineWidth=4;ctx.lineCap="round";
+ ctx.beginPath();ctx.ellipse(x+w/2,pinchY,w/2-1,4.6,side*.35,0,7);ctx.stroke();
+ ctx.beginPath();ctx.arc(tx,pinchY+3,3.4,0,7);
+ ctx.fillStyle="#ff5a9e";ctx.fill();
+ ctx.strokeStyle="#d64f8c";ctx.lineWidth=1.6;
+ for(const dx of[-2.4,0,2.4]){ctx.beginPath();
+  ctx.moveTo(tx,pinchY+6);ctx.lineTo(tx+dx,pinchY+15);ctx.stroke();}}
+function drawDefaultCurtainRod(){
+ for(const bx of[150,264]){ctx.fillStyle="#6e4525";ctx.fillRect(bx,40,5,12);
+  ctx.beginPath();ctx.arc(bx+2.5,49,4.4,0,7);
+  ctx.strokeStyle="#6e4525";ctx.lineWidth=2.4;ctx.stroke();}
+ ctx.fillStyle=vgrad(46,6,"#a9744f","#6e4525");ctx.fillRect(130,46,160,6);
+ ctx.fillStyle="rgba(255,255,255,.35)";ctx.fillRect(130,46,160,2);
+ ctx.strokeStyle="#c9a44a";ctx.lineWidth=1.8;
+ for(const rx of[140,149,158,262,271,280]){ctx.beginPath();
+  ctx.arc(rx,49,4,0,7);ctx.stroke();}
+ for(const fx of[128,292]){ctx.fillStyle="#ff5a9e";
+  ctx.beginPath();ctx.arc(fx,49,6.2,0,7);ctx.fill();
+  ctx.fillStyle="rgba(255,255,255,.55)";
+  ctx.beginPath();ctx.arc(fx-2,46.6,1.9,0,7);ctx.fill();
+  ctx.strokeStyle="#8a5a33";ctx.lineWidth=1.6;
+  ctx.beginPath();ctx.arc(fx,49,6.2,0,7);ctx.stroke();}}
 function drawFestivalFlags(){
  const cols=["#ff5a6e","#ffd94d","#7ee08a","#6fc3ff","#ff9ec6"];
  const t=performance.now()/1000;
@@ -12736,14 +12808,7 @@ function wallRoom(wall,floor){
  /* window: REAL Clinton sky inside a pixel wooden frame + flower box.
     Window, flower box and every wall-decor item are Move-tool
     pieces (nick Dec 17): select/move/delete/rotate. */
- wallPiece(viewRoom,"window",()=>{
-  drawInteriorWindow(158,64,104,132);
-  ctx.strokeStyle="#8a5a33";ctx.lineWidth=7;
-  ctx.strokeRect(154,60,112,140);
-  ctx.lineWidth=4;ctx.beginPath();
-  ctx.moveTo(210,60);ctx.lineTo(210,200);
-  ctx.moveTo(154,130);ctx.lineTo(266,130);ctx.stroke();
-  rr(146,198,128,10,4,"#a9744f");}); // sill
+ wallPiece(viewRoom,"window",()=>drawInteriorWindow(158,64,104,132));
  wallPiece(viewRoom,"window flower box",
   ()=>intDraw("int-garden-flower-box",172,196,76,30));
  if(kind==="living")wallPiece(viewRoom,"hanging ivy",
@@ -12873,19 +12938,98 @@ function drawInteriorWindow(x,y,w,h){
      const bx=x+w*.68;ctx.beginPath();ctx.moveTo(bx,y+6);
      ctx.lineTo(bx-9,y+h*.3);ctx.lineTo(bx+2,y+h*.32);
      ctx.lineTo(bx-11,y+h*.58);ctx.stroke();}}
- // glass sheen: one soft diagonal reflection, never a color wash
- ctx.fillStyle="rgba(255,255,255,.10)";
- ctx.beginPath();ctx.moveTo(x+w*.14,y+h);ctx.lineTo(x+w*.48,y);
- ctx.lineTo(x+w*.68,y);ctx.lineTo(x+w*.34,y+h);ctx.closePath();ctx.fill();
+ // glass sheen: a soft diagonal reflection in EACH pane, offset
+ // pane to pane like real glass, never a colour wash over the sky
+ for(const[px,py]of[[x,y],[x+w/2,y],[x,y+h/2],[x+w/2,y+h/2]]){
+  ctx.save();ctx.beginPath();ctx.rect(px,py,w/2,h/2);ctx.clip();
+  ctx.fillStyle="rgba(255,255,255,.11)";
+  ctx.beginPath();ctx.moveTo(px+w*.06,py+h/2);ctx.lineTo(px+w*.30,py);
+  ctx.lineTo(px+w*.42,py);ctx.lineTo(px+w*.18,py+h/2);ctx.closePath();ctx.fill();
+  ctx.fillStyle="rgba(255,255,255,.06)";
+  ctx.beginPath();ctx.moveTo(px+w*.22,py+h/2);ctx.lineTo(px+w*.44,py);
+  ctx.lineTo(px+w*.48,py);ctx.lineTo(px+w*.27,py+h/2);ctx.closePath();ctx.fill();
+  ctx.restore();}
+ // inner shadow where glass meets frame, all four edges
+ const ish=ctx.createLinearGradient(0,y,0,y+14);
+ ish.addColorStop(0,"rgba(40,24,10,.28)");ish.addColorStop(1,"rgba(40,24,10,0)");
+ ctx.fillStyle=ish;ctx.fillRect(x,y,w,14);
+ const ish2=ctx.createLinearGradient(x,0,x+12,0);
+ ish2.addColorStop(0,"rgba(40,24,10,.22)");ish2.addColorStop(1,"rgba(40,24,10,0)");
+ ctx.fillStyle=ish2;ctx.fillRect(x,y,12,h);
  ctx.restore();
- // frame, muntins, sill with a plant — drawn AFTER the sky with no
- // warm glow over them (the old lamp glow tinted the whole window
- // yellow/green in nick's bedroom screenshot)
- ctx.strokeStyle="#8a5a33";ctx.lineWidth=8;ctx.strokeRect(x,y,w,h);
- ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(x+w/2,y);ctx.lineTo(x+w/2,y+h);
- ctx.moveTo(x,y+h/2);ctx.lineTo(x+w,y+h/2);ctx.stroke();
- rr(x-8,y+h-2,w+16,11,5,vgrad(y+h-2,11,"#c99a68","#8a5a33"));
- drawPottedPlant(x+w-22,y+h+1,.9);
+ // Detailed wooden frame (nick Dec 20): layered casing with mitred
+ // corners + grain, bevelled sash and muntins, brass latch and sash
+ // locks, a real sill with corbels. Drawn AFTER the sky with no warm
+ // glow over it. Same footprint/Move piece in every interior.
+ const wood=(yy,hh,c1,c2)=>vgrad(yy,hh,c1,c2);
+ const grain=(gx,gy,gw,gh,vert,seed)=>{ctx.save();
+  ctx.beginPath();ctx.rect(gx,gy,gw,gh);ctx.clip();
+  ctx.strokeStyle="rgba(90,52,22,.35)";ctx.lineWidth=1;
+  for(let i=0;i<5;i++){const o=2+srand(seed+i*7)*(vert?gw-4:gh-4);
+   ctx.beginPath();
+   if(vert){ctx.moveTo(gx+o,gy);ctx.quadraticCurveTo(gx+o+1.6,gy+gh/2,gx+o,gy+gh);}
+   else{ctx.moveTo(gx,gy+o);ctx.quadraticCurveTo(gx+gw/2,gy+o+1.6,gx+gw,gy+o);}
+   ctx.stroke();}
+  ctx.restore();};
+ // soft shadow the casing casts on the wall
+ rr(x-9,y-7,w+20,h+18,6,"rgba(60,36,16,.20)");
+ // outer casing boards
+ rr(x-11,y-11,w+22,13,3,wood(y-11,13,"#c08a54","#8a5a33"));grain(x-11,y-11,w+22,13,false,3);
+ rr(x-11,y+h-2,w+22,13,3,wood(y+h-2,13,"#a9744f","#7c4f2a"));grain(x-11,y+h-2,w+22,13,false,11);
+ rr(x-11,y-11,13,h+22,3,wood(y-11,h+22,"#b57f4c","#8a5a33"));grain(x-11,y-11,13,h+22,true,19);
+ rr(x+w-2,y-11,13,h+22,3,wood(y-11,h+22,"#a9744f","#7c4f2a"));grain(x+w-2,y-11,13,h+22,true,27);
+ // mitre seams at the casing corners
+ ctx.strokeStyle="rgba(70,40,16,.55)";ctx.lineWidth=1.4;
+ for(const[cx,cy,sx,sy]of[[x-11,y-11,1,1],[x+w+11,y-11,-1,1],
+     [x-11,y+h+11,1,-1],[x+w+11,y+h+11,-1,-1]]){
+  ctx.beginPath();ctx.moveTo(cx,cy+13*sy);ctx.lineTo(cx+13*sx,cy);ctx.stroke();}
+ // casing edge highlights (top/left) and shade (bottom/right)
+ ctx.fillStyle="rgba(255,230,190,.5)";ctx.fillRect(x-11,y-11,w+22,2);
+ ctx.fillRect(x-11,y-11,2,h+22);
+ ctx.fillStyle="rgba(50,28,10,.35)";ctx.fillRect(x-11,y+h+9,w+22,2);
+ ctx.fillRect(x+w+9,y-11,2,h+22);
+ // inner sash frame: dark recess, bevel light on top/left
+ ctx.strokeStyle="#6e4525";ctx.lineWidth=7;ctx.strokeRect(x+1,y+1,w-2,h-2);
+ ctx.strokeStyle="rgba(255,224,178,.65)";ctx.lineWidth=2;
+ ctx.beginPath();ctx.moveTo(x-1,y+h-2);ctx.lineTo(x-1,y-1);ctx.lineTo(x+w+1,y-1);ctx.stroke();
+ ctx.strokeStyle="rgba(46,26,10,.5)";
+ ctx.beginPath();ctx.moveTo(x+w+1,y-1);ctx.lineTo(x+w+1,y+h+1);ctx.lineTo(x-1,y+h+1);ctx.stroke();
+ // muntins: bevelled bars, meeting rail a touch thicker
+ const muntin=(mx,my,mw,mh,vert)=>{
+  ctx.fillStyle=vert?vgrad(my,mh,"#9c6a3e","#7c4f2a"):vgrad(my,mh,"#b57f4c","#7c4f2a");
+  ctx.fillRect(mx,my,mw,mh);
+  ctx.fillStyle="rgba(255,224,178,.55)";
+  if(vert)ctx.fillRect(mx,my,1.8,mh);else ctx.fillRect(mx,my,mw,1.8);
+  ctx.fillStyle="rgba(46,26,10,.45)";
+  if(vert)ctx.fillRect(mx+mw-1.8,my,1.8,mh);else ctx.fillRect(mx,my+mh-1.8,mw,1.8);};
+ muntin(x+w/2-3.5,y,7,h,true);
+ muntin(x,y+h/2-4.5,w,9,false);
+ // pane bead: thin highlight inside every pane edge
+ ctx.strokeStyle="rgba(255,240,210,.35)";ctx.lineWidth=1.2;
+ for(const[px,py]of[[x+4,y+4],[x+w/2+4,y+4],[x+4,y+h/2+5],[x+w/2+4,y+h/2+5]])
+  ctx.strokeRect(px,py,w/2-8,h/2-9);
+ // brass sash locks on the meeting rail + centre latch with lever
+ for(const lx of[x+w*.26,x+w*.74]){
+  rr(lx-7,y+h/2-3,14,6,2.4,vgrad(y+h/2-3,6,"#e8c268","#a87c2e"));
+  ctx.beginPath();ctx.arc(lx,y+h/2,2.2,0,7);ctx.fillStyle="#8a5f00";ctx.fill();}
+ rr(x+w/2-5,y+h/2-9,10,18,3,vgrad(y+h/2-9,18,"#e8c268","#a87c2e"));
+ ctx.strokeStyle="#7c5a14";ctx.lineWidth=2.6;ctx.lineCap="round";
+ ctx.beginPath();ctx.moveTo(x+w/2,y+h/2);ctx.lineTo(x+w/2+9,y+h/2+6);ctx.stroke();
+ ctx.beginPath();ctx.arc(x+w/2+10,y+h/2+7,3,0,7);
+ ctx.fillStyle="#e8c268";ctx.fill();ctx.strokeStyle="#7c5a14";ctx.lineWidth=1.2;ctx.stroke();
+ // sill: lit top surface, grained front face, end caps, corbels
+ ctx.beginPath();ctx.moveTo(x-14,y+h+8);ctx.lineTo(x-9,y+h+2);
+ ctx.lineTo(x+w+9,y+h+2);ctx.lineTo(x+w+14,y+h+8);ctx.closePath();
+ ctx.fillStyle=wood(y+h+2,6,"#d8ab74","#c08a54");ctx.fill();
+ rr(x-14,y+h+8,w+28,9,3,wood(y+h+8,9,"#b57f4c","#7c4f2a"));
+ grain(x-14,y+h+8,w+28,9,false,41);
+ ctx.fillStyle="rgba(255,230,190,.45)";ctx.fillRect(x-14,y+h+8,w+28,1.8);
+ for(const bx of[x+8,x+w-20]){ // corbel brackets under the sill
+  ctx.beginPath();ctx.moveTo(bx,y+h+17);ctx.lineTo(bx+12,y+h+17);
+  ctx.lineTo(bx+9,y+h+27);ctx.quadraticCurveTo(bx+6,y+h+21,bx+3,y+h+27);
+  ctx.closePath();ctx.fillStyle=wood(y+h+17,10,"#a9744f","#6e4525");ctx.fill();
+  ctx.strokeStyle="rgba(70,40,16,.5)";ctx.lineWidth=1.1;ctx.stroke();}
+ drawPottedPlant(x+w-22,y+h+3,.9);
 }
 function drawSteam(x,y){const t=performance.now()/1000;
  ctx.save();ctx.strokeStyle="#ffffffcc";ctx.lineWidth=3;ctx.lineCap="round";
@@ -14460,10 +14604,10 @@ function drawRoom(){
     if(!furnGone(r,"curtain 1")||!furnGone(r,"curtain 2"))
      drawCurtainRod(cOwner,closed);
    }else{
-    wallPiece(r,"curtain 1",()=>rr(138,52,22,140,9,"#ff9ec6cc"));
-    wallPiece(r,"curtain 2",()=>rr(260,52,22,140,9,"#ff9ec6cc"));
-    if(!furnGone(r,"curtain 1")||!furnGone(r,"curtain 2")){
-     ctx.fillStyle="#8a5a33";ctx.fillRect(132,46,156,7);}}
+    wallPiece(r,"curtain 1",()=>drawDefaultCurtain(138,52,22,140,-1));
+    wallPiece(r,"curtain 2",()=>drawDefaultCurtain(260,52,22,140,1));
+    if(!furnGone(r,"curtain 1")||!furnGone(r,"curtain 2"))
+     drawDefaultCurtainRod();}
    // framed pictures either side of the window
    const pics={living:["🌻","🐾"],kitchen:["🧁","🍓"],bathroom:["🫧","🦆"],
      bedroom:["🌙","⭐"],shop:["🐾","🪙"],
