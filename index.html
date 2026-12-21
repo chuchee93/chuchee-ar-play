@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.37.85";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.37.86";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.85";
+const W=420,H=760,VERSION="1.37.86";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -1475,7 +1475,8 @@ function waterRects(room){
  if(room==="garden"){rects.push([14,664,104,62]); // garden pond
   rects.push([322,640,64,84]);} // birdbath
  if(/-grow$/.test(room))rects.push([318,646,62,78]); // backyard birdbath
- if(room==="lakeside")rects.push([168,380,84,240]); // pier deck = over the lake
+ if(room==="lakeside"){rects.push([40,268,338,326]); // lake water itself
+  rects.push([168,380,84,240]);} // pier deck = over the lake
  return rects;}
 function campfireOverWater(room,x,y,pad=36){
  for(const r of waterRects(room)){
@@ -1700,17 +1701,24 @@ function swimTick(dt){
   if(sw.phase==="go"){
    if(!a.travel&&a.room==="lakeside"&&(!a.path||!a.path.length)){
     sw.phase="in";sw.until=now()+rnd(4,7)*60e3;a.activityUntil=sw.until+90000;
-    a.x=210;a.y=628;sw.target=pick(SWIM_POINTS);
+    // enter from where they stand on the shore/pier end and swim
+    // around the pier end to either side — no teleport into the
+    // lake, pier deck is the only dry crossing (nick Dec 21)
+    sw.target=pick(SWIM_POINTS);sw.waypoint=[210,640];
     if(isConscious(id))charSay(id,"In I go! 🌊",3);}
    else if(now()> (sw.startedAt||(sw.startedAt=now()))+20*60e3){a.swim=null;a.activityUntil=0;}
    continue;}
   if(sw.phase==="in"||sw.phase==="out"){
-   if(sw.phase==="in"&&(!swimWeatherOk()||now()>=sw.until)){sw.phase="out";sw.target=[210,628];}
-   const dx=sw.target[0]-a.x,dy=sw.target[1]-a.y,d=Math.hypot(dx,dy);
+   if(sw.phase==="in"&&(!swimWeatherOk()||now()>=sw.until)){sw.phase="out";sw.target=[210,628];sw.waypoint=[210,640];}
+   if(sw.waypoint&&Math.hypot(sw.waypoint[0]-a.x,sw.waypoint[1]-a.y)<10)sw.waypoint=null;
+   const goal=sw.waypoint||sw.target;
+   const dx=goal[0]-a.x,dy=goal[1]-a.y,d=Math.hypot(dx,dy);
    if(d>4){const sp=30*dt;a.x+=dx/d*Math.min(sp,d);a.y+=dy/d*Math.min(sp,d);
     a.face=dir8(dx,dy);}
    else if(sw.phase==="in"){
-    if(now()>=sw.nextAt){sw.target=pick(SWIM_POINTS);sw.nextAt=now()+rnd(14,30)*1e3;}
+    if(now()>=sw.nextAt){const nt=pick(SWIM_POINTS);
+     if((nt[0]<168)!==(a.x<168)&&(nt[0]>252)!==(a.x>252))sw.waypoint=[210,640];
+     sw.target=nt;sw.nextAt=now()+rnd(14,30)*1e3;}
     const pa=sw.partner?actorOf(sw.partner):null;
     if(pa&&pa.swim&&pa.swim.phase==="in"&&Math.hypot(pa.x-a.x,pa.y-a.y)<120
        &&now()>=sw.splashAt){
@@ -1722,8 +1730,8 @@ function swimTick(dt){
       logAct(id,"swim",MEM_NAMES[id]+" swam and splash-played at Lakeside 🏊💦",720);}}}
    else{ // out: reached pier, towel dry-off on south shore
     const ownTowel=(craftState(id).items.towel||0)>0;
-    sw.phase="dry";sw.until=now()+(ownTowel?15000:30000);a.activityUntil=sw.until;
-    a.x=150+(ALL_IDS.indexOf(id)%3)*60;a.y=668;a.face="front";a.path=[];
+    sw.phase="dry";sw.until=now()+(ownTowel?15000:30000)+20000;a.activityUntil=sw.until;
+    actorWalk(a,150+(ALL_IDS.indexOf(id)%3)*60,668);a.face="front";
     if(isConscious(id))charSay(id,ownTowel?"My own beach towel… all dried off 🏖️☀️"
      :"No towel — shake shake shake! 💦 I should craft one…",3.4);
     if(!ownTowel&&typeof clothWant==="function")clothWant(id,"towel","dripping after a swim");}
@@ -5098,9 +5106,17 @@ function startFishing(id,spot,partner,opts={}){
   spot,partner:partner||null,castAt:0,mode:earn?"earn":"casual",
   score:st.score,reason:struggleReasonText(st)};
  a.activityUntil=a.fishing.until;
+ let arriveTries=0;
  const arrive=()=>{if(!a.fishing)return;
   if(fishingBlocked()){endFishing(id);return;}
-  a.x=spot[0];a.y=spot[1];a.path=[];a.face=spot[2];
+  // Walk around the pond/lake edge to the spot — NEVER teleport
+  // across the water (nick Dec 21). Path ended short (blocked
+  // lane): repath around the edge; still can't reach = give up
+  // fishing where they stand, no snap to the spot.
+  if(a.room!==(spot[4]||"park")||Math.hypot(a.x-spot[0],a.y-spot[1])>14){
+   if(++arriveTries>24||a.room!==(spot[4]||"park")){endFishing(id);return;}
+   actorWalk(a,spot[0],spot[1]);setTimeout(arrive,600);return;}
+  a.path=[];a.face=spot[2];
   a.fishing.bait=useBait(id);
   if(!a.fishing.bait){endFishing(id);
    if(isConscious(id)){const l="Out of bait! Need worms first. 🪱";
@@ -7503,7 +7519,7 @@ let _loadedSprites=0;
    (unchanged sprites keep their cache). */
 const ASSET_BUST={"gba-pond-frozen":"1.36.26","gba-grass":"1.36.25","gba-grass-spring":"1.37.16","gba-grass-summer":"1.37.16","gba-grass-fall":"1.37.16","gba-grass-winter":"1.37.16","gba-grass-snow":"1.37.10","gba-dirt":"1.36.25","gba-beehive":"1.36.24","gba-beehive-stopped":"1.36.24","gba-tree-spring":"1.37.12","gba-tree-summer":"1.37.12","gba-tree-fall":"1.37.12","gba-tree-winter":"1.37.12","gba-tree-snow":"1.37.12","gba-tree-big":"1.37.12","gba-tree":"1.37.12","gba-appletree-spring":"1.37.12","gba-appletree-summer":"1.37.12","gba-appletree-fall":"1.37.12","gba-appletree-winter":"1.37.12","gba-appletree-snow":"1.37.12","gh-tree-pine-spring":"1.36.24","gh-tree-pine-winter":"1.36.24","gba-berrybush-spring":"1.37.11","gba-berrybush-summer":"1.37.11","gba-berrybush-fall":"1.37.11","gba-berrybush-winter":"1.37.11","gba-flowerbush-spring":"1.37.11","gba-flowerbush-fall":"1.37.11","gba-flowerbush-winter":"1.37.11","gba-berrybush-snow":"1.37.11","gba-flowerbush-snow":"1.37.11","gba-flowerbush-summer":"1.37.11","gba-bench":"1.36.22","int-living-sofa":"1.36.09","int-living-armchair":"1.36.09","int-library-nook-armchair":"1.37.50","int-library-nook-armchair-r":"1.37.50","int-library-nook-armchair-b":"1.37.50","int-library-nook-armchair-l":"1.37.50","int-library-nook-bookshelf":"1.37.50","int-library-counter":"1.37.51","int-bank-counter":"1.37.70","int-bank-desk":"1.37.70","int-bank-vault":"1.37.70","int-gh-counter-inn":"1.37.72","int-gh-counter-shop":"1.37.72","int-gh-counter-market":"1.37.72","int-gh-shelf-inn-a":"1.37.72","int-gh-shelf-inn-b":"1.37.72","int-gh-shelf-shop-a":"1.37.72","int-gh-shelf-shop-b":"1.37.72","int-gh-crates-market-a":"1.37.72","int-gh-crates-market-b":"1.37.72","int-gh-crates-shop":"1.37.72","int-gh-crates-depot":"1.37.72","int-gh-bed-pink":"1.37.72","int-gh-bed-blue":"1.37.72","int-gh-bed-green":"1.37.72","int-gh-bed-orange":"1.37.72","int-gh-bed-steel":"1.37.72","int-gh-bed-rust":"1.37.72","int-gh-table-inn":"1.37.72","int-gh-table-shop":"1.37.72","int-gh-table-market":"1.37.72","int-gh-table-depot":"1.37.72","int-gh-workbench":"1.37.72","int-gh-toolboard":"1.37.72","int-gh-tires":"1.37.72","int-greenhouse-seed-shelf":"1.37.53","int-greenhouse-potting-bench":"1.37.52","int-kitchen-long-table":"1.37.57","int-kitchen-long-table-near-chairs":"1.37.57","gba-forge-building":"1.37.65","int-forge-anvil":"1.37.65","gba-mountain-canyon":"1.37.63","gba-coal-deposit":"1.37.64","gba-house-purple":"1.36.09","gba-bandstand":"1.36.72","int-living-sofa-r":"1.35.74","int-living-sofa-b":"1.35.74","int-living-sofa-l":"1.35.74","int-living-fireplace":"1.35.74","int-living-fireplace-r":"1.35.74","int-living-fireplace-b":"1.35.74","int-living-fireplace-l":"1.35.74","int-living-bookshelf":"1.35.74","int-living-bookshelf-r":"1.35.74","int-living-bookshelf-b":"1.35.74","int-living-bookshelf-l":"1.35.74","int-living-armchair-r":"1.35.74","int-living-armchair-b":"1.35.74","int-living-armchair-l":"1.35.74","int-bath-bathtub":"1.35.74","int-bath-bathtub-r":"1.35.74","int-bath-bathtub-b":"1.35.74","int-bath-bathtub-l":"1.35.74","int-living-coffee-table":"1.35.74","int-living-coffee-table-r":"1.35.74","int-living-coffee-table-b":"1.35.74","int-living-coffee-table-l":"1.35.74","int-kitchen-pantry-hutch":"1.35.74","int-kitchen-pantry-hutch-r":"1.35.74","int-kitchen-pantry-hutch-b":"1.35.74","int-kitchen-pantry-hutch-l":"1.35.74","int-kitchen-chair-front":"1.35.74","int-kitchen-chair-front-r":"1.35.74","int-kitchen-chair-front-b":"1.35.74","int-kitchen-chair-front-l":"1.35.74","int-kitchen-chair-side":"1.35.74","int-kitchen-chair-side-r":"1.35.74","int-kitchen-chair-side-b":"1.35.74","int-kitchen-chair-side-l":"1.35.74","int-bedroom-bed":"1.35.74","int-bedroom-bed-r":"1.35.74","int-bedroom-bed-b":"1.35.74","int-bedroom-bed-l":"1.35.74","int-bedroom-vanity":"1.35.74","int-bedroom-vanity-r":"1.35.74","int-bedroom-vanity-b":"1.35.74","int-bedroom-vanity-l":"1.35.74","int-bedroom-wardrobe":"1.35.74","int-bedroom-wardrobe-r":"1.35.74","int-bedroom-wardrobe-b":"1.35.74","int-bedroom-wardrobe-l":"1.35.74","int-bedroom-bookshelf":"1.35.74","int-bedroom-bookshelf-r":"1.35.74","int-bedroom-bookshelf-b":"1.35.74","int-bedroom-bookshelf-l":"1.35.74","int-living-side-table-teapot":"1.35.74","int-living-side-table-teapot-r":"1.35.74","int-living-side-table-teapot-b":"1.35.74","int-living-side-table-teapot-l":"1.35.74","int-kitchen-sideboard":"1.35.74","int-kitchen-sideboard-r":"1.35.74","int-kitchen-sideboard-b":"1.35.74","int-kitchen-sideboard-l":"1.35.74","int-living-toy-crate":"1.35.74","int-living-toy-crate-r":"1.35.74","int-living-toy-crate-b":"1.35.74","int-living-toy-crate-l":"1.35.74","int-bath-vanity-sink":"1.35.74","int-bath-vanity-sink-r":"1.35.74","int-bath-vanity-sink-b":"1.35.74","int-bath-vanity-sink-l":"1.35.74","int-kitchen-dining-table":"1.35.74","int-kitchen-dining-table-r":"1.35.74","int-kitchen-dining-table-b":"1.35.74","int-kitchen-dining-table-l":"1.35.74","dir-nw":"1.35.14","gh-depot-truck-stop":"1.36.61","truck-north":"1.36.61","truck-south":"1.36.61","truck-west":"1.36.61","truck-east":"1.36.61"}; // restored Dec 18: v1.36.35 deleted this declaration, ReferenceError killed startup ("Taking too long")
 for(const _id of["chu","mochi","clover","pip","bramble","penny","juniper"])for(const _d of["front","back","left","right","se","sw","ne","nw"])for(const _s of["","-w1","-w2"])ASSET_BUST["gba-"+_id+"-"+_d+_s]="1.36.36"; // high-res directional standard (nick Dec 17)
-const assetURL=name=>"assets/"+name+".png"+(/-carry(-w[12])?$/.test(name)?"?v=1.37.83":/^gba-juniper-/.test(name)?"?v=1.37.77":/-torch-(pull|light|away|front|back|left|right)$/.test(name)?"?v=1.37.68":/^gba-(chu|mochi|clover|pip|bramble|penny|juniper)-sleep(-2)?$/.test(name)?"?v=1.37.49":/^gba-cuddle-/.test(name)?"?v=1.37.80":/^gba-(chu|mochi|clover|pip|bramble|penny|juniper)-/.test(name)?"?v=1.37.45":/-(bench-sit|chair-sit|couch-sit|seated-read|seated-eat|cozy|cuddle|tv-seated)(-2)?$/.test(name)?"?v=1.37.30":/-fish-(front|back)$/.test(name)||/^gba-juniper-back(-w1)?$/.test(name)?"?v=1.37.27":/^(gba-(tree|appletree|berrybush|flowerbush|bush|grass)|int-garden-(fence-bush|tree)|gh-tree-pine)/.test(name)?"?v=1.37.13":/-swim/.test(name)?"?v=1.36.85":/^gba-campfire-/.test(name)?"?v=1.37.24":/-sleep(-2)?$/.test(name)?"?v=1.36.78":/^greenhaven\//.test(name)?"?v=1.36.61":/^gba-chu-(front|back|left|right|se|sw|ne|nw)(-w[12])?$/.test(name)?"?v=1.36.36":/^gba-chu-/.test(name)?"?v=1.36.41":/^gba-(mochi|clover|pip|bramble|penny|juniper)-/.test(name)?"?v=1.36.45":ASSET_BUST[name]?"?v="+ASSET_BUST[name]:""); // other villagers deep-saturated to their action standard incl. front/directional (nick Dec 18, Juniper screenshots); Chu skipped, keeps her busts
+const assetURL=name=>"assets/"+name+".png"+(/-carry(-w[12])?$/.test(name)?"?v=1.37.83":/^gba-juniper-/.test(name)?"?v=1.37.86":/-torch-(pull|light|away|front|back|left|right)$/.test(name)?"?v=1.37.68":/^gba-(chu|mochi|clover|pip|bramble|penny|juniper)-sleep(-2)?$/.test(name)?"?v=1.37.49":/^gba-cuddle-/.test(name)?"?v=1.37.80":/^gba-(chu|mochi|clover|pip|bramble|penny|juniper)-/.test(name)?"?v=1.37.45":/-(bench-sit|chair-sit|couch-sit|seated-read|seated-eat|cozy|cuddle|tv-seated)(-2)?$/.test(name)?"?v=1.37.30":/-fish-(front|back)$/.test(name)||/^gba-juniper-back(-w1)?$/.test(name)?"?v=1.37.27":/^(gba-(tree|appletree|berrybush|flowerbush|bush|grass)|int-garden-(fence-bush|tree)|gh-tree-pine)/.test(name)?"?v=1.37.13":/-swim/.test(name)?"?v=1.36.85":/^gba-campfire-/.test(name)?"?v=1.37.24":/-sleep(-2)?$/.test(name)?"?v=1.36.78":/^greenhaven\//.test(name)?"?v=1.36.61":/^gba-chu-(front|back|left|right|se|sw|ne|nw)(-w[12])?$/.test(name)?"?v=1.36.36":/^gba-chu-/.test(name)?"?v=1.36.41":/^gba-(mochi|clover|pip|bramble|penny|juniper)-/.test(name)?"?v=1.36.45":ASSET_BUST[name]?"?v="+ASSET_BUST[name]:""); // other villagers deep-saturated to their action standard incl. front/directional (nick Dec 18, Juniper screenshots); Chu skipped, keeps her busts
 /* Gold coin (nick Dec 17): the coin emoji renders silver on iOS — every
    coin shown is this gold paw coin instead, DOM and canvas alike. */
 const coinImgHTML=n=>'<img class="coinIco" src="assets/'+coinIconFor(n)+'-coin.png?v=1.36.00" alt="C">';
@@ -7693,9 +7709,13 @@ const ROOMS={
  route3:{indoor:false,colliders:[[356,300,24,40,"tree-2"],[40,640,24,40,"tree-3"],[356,640,24,40,"tree-4"]],spots:{street:[210,492],grass:[110,600]}},
  /* Lakeside (nick Dec 19): big lake, trees AROUND it never in it,
     fishing shore + open south shore for future activities. */
- lakeside:{indoor:false,colliders:[[80,292,260,88,"lake"],[52,380,116,180,"lake"],[252,380,116,180,"lake"],
-   [80,560,88,60,"lake"],[252,560,88,60,"lake"], // pier deck x168-252 walkable, water either side
-   [24,286,24,40,"tree-1"],[372,286,24,40,"tree-2"],[16,540,24,40,"tree-3"],[380,540,24,40,"tree-4"]],
+ lakeside:{indoor:false,colliders:[/* lake water collides as its real
+   shoreline polygon in blocked() (nick Dec 21) — the old big rects
+   sealed the west/north shore spots off, so fishers teleported to
+   them. Shore lane now runs all the way around the edge; the pier
+   deck is the only dry crossing. Tree trunks collide at core only
+   so the shore lane passes them. */
+   [33,312,6,14,"tree-1"],[381,312,6,14,"tree-2"],[25,566,6,14,"tree-3"],[389,566,6,14,"tree-4"]],
   spots:{street:[210,680],grass:[110,680],shore:[210,640]}},
  /* Northwood (nick Dec 19): dense woods, real wood gathering. */
  northwood:{indoor:false,colliders:[[52,286,24,40,"tree-1"],[132,286,24,40,"tree-2"],[292,286,24,40,"tree-3"],[356,286,24,40,"tree-4"],
@@ -8547,12 +8567,25 @@ function collidersFor(room){
     :col[4]==="flower bed"?"flower bed "+(++_bedN):col[4];
    if(furnGone(room,label))return[];
    const[ox,oy]=furnOff(room,label,true);
+   if(room==="park"&&col[0]===178&&col[1]===670)
+    return[[190+ox,682+oy,40,28,label]]; // bush core only: west-bank fishing spot stays on the bank (nick Dec 21)
    if(room==="park"&&label==="flower bed 1"&&!ox&&!oy)
     return[[120,404,58,16,label],[242,404,58,16,label]]; // centre gap = gazebo through-path north (nick Dec 19)
    return[[col[0]+ox,col[1]+oy,col[2],col[3],label]];}
   if(furnRoomOk(room)&&(FURN_LABELS.has(col[4])||OUT_LABELS.has(col[4]))){
    if(furnGone(room,col[4]))return[]; // deleted: walk right through
    const r=furnRect(room,col[4],true);
+   // Park pond collider = the WATER itself (nick Dec 21): the old
+   // rect covered the north-bank fishing spots and left the west/
+   // south water walkable, so fishers teleported in / walked
+   // through the pond. Water rect leaves west lane (x252) + north
+   // (y610) + south (y714) banks free: everyone walks AROUND the
+   // edges to spots on every side, never across.
+   if(room==="park"&&col[4]==="pond"&&r){
+     const[ox,oy]=furnOff(room,"pond",true);
+     const dir=typeof furnDir==="function"?furnDir(room,"pond"):0;
+     const w=dir%2?80:146,h=dir%2?146:80;
+     return[[335-w/2+ox,660-h/2+oy,w,h,"pond"]];}
    // Park bench sits centered in front of the bandstand steps: at
    // its default spot its collider splits with a narrow center gap
    // aligned to the stairs, so performers/teller squeeze behind the
@@ -8578,8 +8611,22 @@ function collidersFor(room){
  try{for(const sm of Object.values(ensureSnowmen().built))
    if(sm.room===room)c.push([sm.x-13,sm.y-10,26,18,"snowman"]);}catch(e){}
  _collCache.map[room]=c;return c;}
+/* Lakeside water = the drawn shoreline (scaled .94 = wet-sand rim
+   stays walkable shore), pier deck excepted: walk AROUND the edge
+   to shore spots on every side, cross only on the pier (nick
+   Dec 21). Swim points are in the water on both pier sides. */
+const LAKE_WATER_PTS=[[210,268],[268,278],[322,306],[360,352],[378,410],[372,472],[342,532],[292,574],[238,594],[182,592],[128,572],[80,532],[48,478],[40,416],[56,356],[98,310],[152,282]]
+ .map(([x,y])=>[210+(x-210)*.94,430+(y-430)*.94]);
+function inLakeWater(x,y){
+ if(x>=166&&x<=254&&y>=396&&y<=632)return false; // pier deck
+ let inside=false;
+ for(let i=0,j=LAKE_WATER_PTS.length-1;i<LAKE_WATER_PTS.length;j=i++){
+  const[xi,yi]=LAKE_WATER_PTS[i],[xj,yj]=LAKE_WATER_PTS[j];
+  if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)inside=!inside;}
+ return inside;}
 function blocked(room,x,y){
  if(x<26||x>W-26||y<190||y>H-30)return true;
+ if(room==="lakeside"&&inLakeWater(x,y))return true;
  for(const[cx,cy,cw,ch]of collidersFor(room))
    if(x>cx-7&&x<cx+cw+7&&y>cy-5&&y<cy+ch+9)return true;
  return false;}
@@ -8601,8 +8648,8 @@ function nearestFree(room,x,y){
    if(blocked(room,gx,gy))continue;
    const d=(gx-x)**2+(gy-y)**2;if(d<bd){bd=d;best=[gx,gy];}}
  return best||[210,610];}
-function findPath(room,sx,sy,tx,ty){
- const cell=14,gw=Math.ceil(W/cell),gh=Math.ceil(H/cell);
+function findPath(room,sx,sy,tx,ty,cell=14){
+ const gw=Math.ceil(W/cell),gh=Math.ceil(H/cell);
  const key=(x,y)=>y*gw+x;
  const start=[clamp(Math.round(sx/cell),0,gw-1),clamp(Math.round(sy/cell),0,gh-1)];
  const goal=[clamp(Math.round(tx/cell),0,gw-1),clamp(Math.round(ty/cell),0,gh-1)];
@@ -8621,6 +8668,11 @@ function findPath(room,sx,sy,tx,ty){
    for(const k of prev.keys()){const x=k%gw,y=(k-x)/gw;
      if(!free(x,y))continue;
      const d=(x-goal[0])**2+(y-goal[1])**2;if(d<bd){bd=d;dest=[x,y];}}}
+ // Narrow shore lanes (pond north bank y610 between bench + water)
+ // fall between 14px grid rows: retry on a 7px grid before giving
+ // up and ending short of the spot (nick Dec 21, no teleporting).
+ if(cell>7&&Math.hypot(dest[0]*cell-tx,dest[1]*cell-ty)>cell*1.05)
+  return findPath(room,sx,sy,tx,ty,7);
  const raw=[];let cur=dest;
  while(cur){raw.unshift([cur[0]*cell,cur[1]*cell]);cur=prev.get(key(...cur));}
  while(raw.length>1&&blocked(room,raw[0][0],raw[0][1]))raw.shift();
@@ -8701,7 +8753,12 @@ function watchdogTick(actor,dt,isChu){
    return;}
  // give up gracefully: travel lands at its spot, plain walks just stop
  actor._stuck=null;actor.path=[];
- if(t){const spot=t.stage==="walk-door"?doorPoint(actor.room,t.route[t.leg+1]):t.target;
+ if(t&&/fishing|swimming/.test(t.purpose||"")){
+   // pond/lake trips walk around the edge or not at all — the
+   // watchdog must never teleport a fisher/swimmer across the
+   // water to their spot (nick Dec 21); fishing sweep ends it.
+   actor.travel=null;}
+ else if(t){const spot=t.stage==="walk-door"?doorPoint(actor.room,t.route[t.leg+1]):t.target;
    const[fx,fy]=nearestFree(actor.room,spot[0],spot[1]);actor.x=fx;actor.y=fy;}
  else if(isChu&&ball&&ball.state==="thrown")giveUpFetch();}
 /* Move along path with collision sliding: never walk INTO a solid
