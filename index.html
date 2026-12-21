@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.37.84";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.37.85";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.84";
+const W=420,H=760,VERSION="1.37.85";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -15644,7 +15644,7 @@ function actFetch(player=true){
    if(player)say("Hold the ball and toss it! 🎾",3);return;}
  if(ball&&["thrown","return"].includes(ball.state))return;
  ball=dropBallAtSpot(chu.room,{z:190,player});
- if(typeof xr!=="undefined"&&xr.active&&xr.anchor&&chu.room==="ar")xrBallDrop(ball);
+ if(typeof xr!=="undefined"&&xr.active&&chu.room==="ar"&&xrEnsureAnchor())xrBallDrop(ball);
  chu.pose=null;
  say(player?"Hold the ball and toss it for me! 🎾":"Fetch time! 🎾",3.4);
  if(!player)setTimeout(()=>{if(ball&&ball.state==="idle")throwBall(rnd(-750,750),rnd(-260,-80));},1400);}
@@ -15655,14 +15655,14 @@ function actFetchVillager(id){
  if(ball&&["thrown","return"].includes(ball.state))return;
  if(st.cuddlePair&&typeof clearCuddlePair==="function")clearCuddlePair(id); // fetch breaks cuddle
  ball=dropBallAtSpot(st.room,{z:190,player:true,actor:st.room==="ar"?null:id});
- if(st.room==="ar"&&typeof xr!=="undefined"&&xr.active&&xr.anchor)xrBallDrop(ball);
+ if(st.room==="ar"&&typeof xr!=="undefined"&&xr.active&&xrEnsureAnchor())xrBallDrop(ball);
  npcSay(id,st.room==="ar"?"Group fetch! Toss it for all of us! 🎾💗":"Hold the ball and toss it for me! 🎾",3.4);}
 function throwBall(vx,vy){
  if(!ball)return;
  {const fid=ball.actor||"chu",fa=actorOf(fid);
   if(fa&&fa.cuddlePair&&typeof clearCuddlePair==="function")clearCuddlePair(fid);} // tossed while cuddling: pair ends, fetcher stands free
  const speed=Math.hypot(vx,vy);
- if(typeof xr!=="undefined"&&xr.active&&xr.anchor&&ball.room==="ar"&&speed<=LOST_SPEED){
+ if(typeof xr!=="undefined"&&xr.active&&ball.room==="ar"&&speed<=LOST_SPEED&&xrEnsureAnchor()){
    xrThrowBall(vx,vy,speed);return;}
  ball.vx=vx;ball.vy=vy;ball.vz=clamp(speed*0.5,130,540);
  ball.state=speed>LOST_SPEED?"lost":"thrown";ball.grabbed=false;ball.rest=false;ball.chaseT=0;
@@ -15754,7 +15754,12 @@ function dropCarriedBallAtFeet(actor,id){
  ball={x:clamp(actor.x+30,36,W-36),y:clamp(actor.y+12,320,H-48),
   room:actor.room,z:24,vx:0,vy:0,vz:0,roll:0,state:"drop",rest:false,
   bounces:0,chaseT:0,grabbed:false,player,actor:id||null};
- if(actor.room==="ar"&&typeof xr!=="undefined"&&xr.active&&xr.anchor)xrBallDrop(ball);}
+ if(actor.room==="ar"&&typeof xr!=="undefined"&&xr.active&&xrEnsureAnchor()){
+  // drop at her feet in the room, never teleport toward the camera
+  if(id&&npcState[id]&&npcState[id].ar){ball.wx=xr.anchor.x+npcState[id].ar.wx;ball.wz=xr.anchor.z+npcState[id].ar.wz;}
+  else if(!id){ball.wx=xr.anchor.x+xr.wx;ball.wz=xr.anchor.z+xr.wz;}
+  else xrBallDrop(ball);
+  if(ball.wx!=null){ball.wy=xr.anchor.y+0.42;ball.wvx=ball.wvy=ball.wvz=0;}}}
 function stepBall(dt){
  if(chu.carryBall&&(!ball||ball.actor||ball.state!=="return"))chu.carryBall=false;
  for(const id in npcState){const st=npcState[id];
@@ -15774,7 +15779,7 @@ function stepBall(dt){
    ||(ball.returnAt&&now()-ball.returnAt>30000);
   if(interrupted){dropCarriedBallAtFeet(chu,null);return;}}
  if(ball.room!==chu.room&&!(ball.room==="ar"&&viewRoom==="ar"))return;
- if(typeof xr!=="undefined"&&xr.active&&xr.anchor&&ball.room==="ar"){xrStepBall(dt);return;}
+ if(typeof xr!=="undefined"&&xr.active&&ball.room==="ar"&&xrEnsureAnchor()){xrStepBall(dt);return;}
  if(ball.state==="held"||ball.state==="carried"||ball.state==="guestReturn")return;
  ball.vz-=GRAV*dt;ball.z+=ball.vz*dt;
  ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;ball.roll+=ball.vx*dt/16;
@@ -21846,7 +21851,7 @@ function npcLife(dt){
    best-effort. */
 let arStream=null,arContext="living",followMode=false,stepCount=0,lastStep=0;
 const xr={active:false,starting:false,modulesAdded:false,pose:null,proj:null,
- anchor:null,placing:false,scale:1,behind:0,lastReality:0,startedAt:0,
+ anchor:null,anchorEstimated:false,placing:false,scale:1,behind:0,lastReality:0,startedAt:0,
  wx:0,wz:0,tx:0,tz:0,pauseUntil:0,moving:false,moveDir:null,failed:false,
  points:[],obstacles:[],occlPolys:[],baseY:null,act:null,lastScan:0,nextClimb:0};
 const XR_ENGINE_URL="https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1/dist/xr.js";
@@ -21937,9 +21942,10 @@ async function xrStart(){
          if(r.intrinsics&&r.intrinsics.length>=16)xr.proj=Array.from(r.intrinsics);
          else if(!xr.proj){const f=1.73;xr.proj=[f/(420/760),0,0,0,0,f,0,0,0,0,-1,-1,0,0,-0.02,0];} // estimate until real intrinsics arrive
          xr.lastReality=now();
-         if(xr.active&&!xr.anchor&&now()-xr.startedAt>1600)xrAutoPlace();}}}]);
+         if(xr.active&&ball&&ball.room==="ar"&&!xr.anchor)xrEnsureAnchor();
+         else if(xr.active&&(!xr.anchor||xr.anchorEstimated)&&now()-xr.startedAt>1600)xrAutoPlace();}}}]);
    xr.modulesAdded=true;}
-  xr.pose=null;xr.proj=null;xr.anchor=null;xr.wx=xr.wz=xr.tx=xr.tz=0;
+  xr.pose=null;xr.proj=null;xr.anchor=null;xr.anchorEstimated=false;xr.wx=xr.wz=xr.tx=xr.tz=0;
   xr.startedAt=now();xr.lastReality=0;
   canvas.style.display="block";xr.active=true;
   try{const dev=XR8.XrConfig&&XR8.XrConfig.device&&XR8.XrConfig.device().ANY;
@@ -21963,7 +21969,7 @@ function xrFail(why){
     arStream=st;const v=$("cam");v.srcObject=st;v.style.display="block";updateARBar();})
   .catch(()=>updateARBar());}
 function xrStop(){
- xr.active=false;xr.placing=false;xr.anchor=null;xr.behind=0;xr.moving=false;
+ xr.active=false;xr.placing=false;xr.anchor=null;xr.anchorEstimated=false;xr.behind=0;xr.moving=false;
  xr.points=[];xr.obstacles=[];xr.occlPolys=[];xr.occlHide=false;xr.act=null;xr.baseY=null;
  $("xrcanvas").style.display="none";
  try{window.XR8&&XR8.stop&&XR8.stop();}catch(e){}}
@@ -21990,8 +21996,17 @@ function xrHitFloor(nx,ny){
   const pool=surf.length?surf:good;
   pool.sort((a,b)=>Math.abs(a.distance-1.9)-Math.abs(b.distance-1.9));
   return{pos:pool[0].position,type:pool[0].type};}catch(e){return null;}}
-function xrSetAnchor(pos,announce=true){
- xr.anchor={x:pos.x,y:pos.y,z:pos.z};xr.wx=xr.wz=xr.tx=xr.tz=0;xr.baseY=pos.y;xr.act=null;
+function xrSetAnchor(pos,announce=true,estimated=false,preserve=false){
+ if(preserve&&xr.anchor){ // estimated floor upgraded to a real surface:
+  // shift offsets so Chu/guests stay exactly where they stand in the room
+  const dx=xr.anchor.x-pos.x,dy=pos.y-xr.anchor.y,dz=xr.anchor.z-pos.z;
+  xr.wx+=dx;xr.wz+=dz;xr.tx+=dx;xr.tz+=dz;if(xr.baseY!=null)xr.baseY+=dy;
+  for(const gid of arGuests){const g=npcState[gid]&&npcState[gid].ar;
+   if(g){g.wx+=dx;g.wz+=dz;g.tx+=dx;g.tz+=dz;if(g.baseY!=null)g.baseY+=dy;}}
+  xr.anchor={x:pos.x,y:pos.y,z:pos.z};xr.anchorEstimated=estimated;xr.placing=false;
+  updateARBar();return;}
+ xr.anchor={x:pos.x,y:pos.y,z:pos.z};xr.anchorEstimated=estimated;
+ xr.wx=xr.wz=xr.tx=xr.tz=0;xr.baseY=pos.y;xr.act=null;
  xr.nextClimb=now()+25000;
  xr.pauseUntil=now()+2500;xr.placing=false;
  if(announce&&chu.room==="ar"&&isConscious("chu")){
@@ -21999,16 +22014,25 @@ function xrSetAnchor(pos,announce=true){
    "Ooh, solid floor! I live here now 💗","Found the floor! Watch me walk! 🐾"]),3.6);
   hearts(chu.x,chu.y-120,6,"💙","ar");}
  updateARBar();}
+function xrEnsureAnchor(){ // floor missing never blocks fetch (nick Dec 21):
+ // plant an estimated floor (1.8m ahead, 1.35m below the phone) so the
+ // ball/Chu have a room to play in; a real surface upgrades it in place.
+ if(xr.anchor)return true;
+ if(!xr.active||!xr.pose)return false;
+ const{fwd}=xrCamBasis(),c=xr.pose.position;
+ const fl=Math.hypot(fwd[0],fwd[2])||1;
+ xrSetAnchor({x:c.x+fwd[0]/fl*1.8,y:c.y-1.35,z:c.z+fwd[2]/fl*1.8},false,true);
+ return true;}
 function xrAutoPlace(){
  if(!xr.pose)return;
  const hit=xrHitFloor(0.5,0.72)||xrHitFloor(0.5,0.6);
+ if(xr.anchorEstimated){ // only a real surface replaces the estimate
+  if(hit&&hit.type!=="FEATURE_POINT")xrSetAnchor(hit.pos,false,false,true);
+  return;}
  // surfaces right away; raw feature points only once SLAM has settled,
  // so she doesn't plant on a wall/furniture point in the first seconds
  if(hit&&(hit.type!=="FEATURE_POINT"||now()-xr.startedAt>5000)){xrSetAnchor(hit.pos);return;}
- if(now()-xr.startedAt>8000){ // estimate: 1.8m ahead, floor 1.35m below phone
-  const{fwd}=xrCamBasis(),c=xr.pose.position;
-  const fl=Math.hypot(fwd[0],fwd[2])||1;
-  xrSetAnchor({x:c.x+fwd[0]/fl*1.8,y:c.y-1.35,z:c.z+fwd[2]/fl*1.8});}}
+ if(now()-xr.startedAt>8000)xrEnsureAnchor();}
 function xrPlaceAt(nx,ny){
  const hit=xrHitFloor(nx,ny);
  if(hit){xrSetAnchor(hit.pos);say("New spot! 💙",2.6);}
@@ -22204,9 +22228,13 @@ function xrTick(dt){
  if(ball&&ball.room==="ar"&&ball.wx!=null)xrProjectBall();}
 function xrProjectBall(){
  const bp=xrProjectPoint(xr.pose,xr.proj,[ball.wx,xr.anchor.y,ball.wz]);
- if(bp&&!bp.behind){ball.x=bp.x;ball.y=bp.y;
+ if(bp&&!bp.behind){ball.behind=false;ball.x=bp.x;ball.y=bp.y;
    const top=xrProjectPoint(xr.pose,xr.proj,[ball.wx,ball.wy,ball.wz]);
-   ball.z=top&&!top.behind?Math.max(0,bp.y-top.y):0;}}
+   ball.z=top&&!top.behind?Math.max(0,bp.y-top.y):0;}
+ else if(["idle","drop"].includes(ball.state)){
+  // ball behind the camera / floor lost: pin it to the grab spot above
+  // the paw button so nick can always grab it — no recenter needed
+  const sp=ballRestSpot();ball.behind=true;ball.x=sp.x;ball.y=sp.y;ball.z=0;}}
 function xrBallDrop(b){
  const{fwd}=xrCamBasis(),fl=Math.hypot(fwd[0],fwd[2])||1;
  b.wx=xr.anchor.x-fwd[0]/fl*0.45;b.wz=xr.anchor.z-fwd[2]/fl*0.45;
@@ -22246,10 +22274,13 @@ function xrStepBall(dt){
    const d=Math.hypot(xr.wx-0,xr.wz-0);
    const{fwd}=xrCamBasis(),fl=Math.hypot(fwd[0],fwd[2])||1;
    const homeD=Math.hypot(xr.wx+fwd[0]/fl*0.55,xr.wz+fwd[2]/fl*0.55);
-   if(homeD<0.16&&!chu.pose){chu.carryBall=false;
-     ball={x:210,y:640,room:"ar",z:56,vx:0,vy:0,vz:0,roll:0,state:"drop",
-       player:ball.player,bounces:0,chaseT:0,grabbed:false};
-     xrBallDrop(ball);
+   if((homeD<0.28||(ball.returnAt&&now()-ball.returnAt>12000))&&chu.pose!=="fetchgrab"){
+     chu.carryBall=false;
+     // she drops it from her mouth where she stands; it falls to the
+     // floor and settles grabbable — never teleports toward the camera
+     ball.state="drop";ball.grabbed=false;ball.rest=false;
+     ball.wx=xr.anchor.x+xr.wx;ball.wz=xr.anchor.z+xr.wz;
+     ball.wy=xr.anchor.y+0.42;ball.wvx=ball.wvy=ball.wvz=0;ball.bounces=0;
      chu.wagUntil=now()+3400;startHop(42);
      say(pick(["Again again! *happy tail wag* 🎾","Your turn! *happy tail wag* 💙",
        "Throw it again! *happy tail wag* 🎾"]),3.4);
@@ -22396,9 +22427,13 @@ function arGroupFetchGrab(id){
 function arGuestFetchDone(id){
  const st=npcState[id],npc=NPCS.find(n=>n.id===id);
  st.carryBall=false;
+ const g=st.ar;
  ball={x:210,y:640,room:"ar",z:56,vx:0,vy:0,vz:0,roll:0,state:"drop",
    player:true,bounces:0,chaseT:0,grabbed:false};
- if(typeof xr!=="undefined"&&xr.active&&xr.anchor)xrBallDrop(ball);
+ if(typeof xr!=="undefined"&&xr.active&&xrEnsureAnchor()){
+  if(g){ball.wx=xr.anchor.x+g.wx;ball.wz=xr.anchor.z+g.wz;
+   ball.wy=xr.anchor.y+0.42;ball.wvx=ball.wvy=ball.wvz=0;}
+  else xrBallDrop(ball);}
  npcHop(st,42);npcSay(id,"Again again! Throw it for all of us! 🎾💗",3.4);
  hearts(st.x,st.y-120,7,"💗","ar");
  S.friends[id]=clamp((S.friends[id]||0)+0.3,0,10);
@@ -22444,7 +22479,7 @@ function arGuestsTick(dt){
    if(ball&&ball.state==="guestReturn"&&ball.actor===id){
      const{fwd}=xrCamBasis(),fl=Math.hypot(fwd[0],fwd[2])||1;
      target=[-fwd[0]/fl*0.55,-fwd[2]/fl*0.55];speed=0.95;
-     if(Math.hypot(g.wx-target[0],g.wz-target[1])<0.18){arGuestFetchDone(id);continue;}}
+     if(Math.hypot(g.wx-target[0],g.wz-target[1])<0.28||(ball.returnAt&&now()-ball.returnAt>12000)){arGuestFetchDone(id);continue;}}
    else if(ballChase&&ball.wx!=null){
      target=[ball.wx-xr.anchor.x,ball.wz-xr.anchor.z];speed=1.05;
      const d=Math.hypot((xr.anchor.x+g.wx)-ball.wx,(xr.anchor.z+g.wz)-ball.wz);
@@ -22581,7 +22616,10 @@ function updateARBar(){
      if(xr.placing)toast("Tap open floor where they should stand 📍");
      updateARBar();},xr.placing?"pink":"ghost");
    mk("↺ Recenter",()=>{try{XR8.XrController.recenter();}catch(e){}
-     xr.anchor=null;xr.startedAt=now()-2000;toast("Recentering… 📷");});}
+     xr.anchor=null;xr.anchorEstimated=false;xr.startedAt=now()-10000;
+     if(ball&&ball.room==="ar"&&["idle","drop"].includes(ball.state)){
+      const sp=ballRestSpot();ball.x=sp.x;ball.y=sp.y;ball.z=0;ball.behind=true;}
+     toast("Recentering… ball stays grabbable 🎾");});}
  if(xr.active&&chu.room==="ar")mk("🧗 Climb & sit",()=>{
      if(!xrTryClimb(true))say(xr.obstacles.length?
        "Hmm, nothing climbable near me… 🐾":"I haven't spotted furniture yet — walk me around! 👀💙",3.4);});
@@ -22721,11 +22759,13 @@ cv.addEventListener("pointerdown",e=>{
  const p=stagePos(e);
  if(furnMode){try{cv.setPointerCapture(e.pointerId);}catch(_){}
   furnPointerDown(p);return;}
- if(typeof xr!=="undefined"&&xr.active&&xr.placing&&viewRoom==="ar"){xrPlaceAt(p.x/W,p.y/H);return;}
- if(ball&&ball.room===viewRoom&&ball.state==="idle"&&
-    Math.hypot(p.x-ball.x,p.y-(ball.y-12))<44){
+ // ball grab wins over floor placement: floor missing/placing/recenter
+ // never blocks grabbing it (nick Dec 21); AR radius is generous
+ if(ball&&ball.room===viewRoom&&["idle","drop"].includes(ball.state)&&
+    Math.hypot(p.x-ball.x,p.y-(ball.y-8-(ball.z||0)))<(viewRoom==="ar"?84:44)){
    ball.state="held";ball.rest=false;ball.z=44;ballDrag={samples:[{x:p.x,y:p.y,t:performance.now()}]};
    say("Throw it throw it! 🎾",2.4);return;}
+ if(typeof xr!=="undefined"&&xr.active&&xr.placing&&viewRoom==="ar"){xrPlaceAt(p.x/W,p.y/H);return;}
  const rc=chuRect();
  if(chu.room===viewRoom&&p.x>rc.left-8&&p.x<rc.right+8&&p.y>rc.top-8&&p.y<rc.bottom){
    if(S.sleeping||chu.pose==="sleep"){wake();return;}
