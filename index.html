@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.37.80";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.37.81";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.80";
+const W=420,H=760,VERSION="1.37.81";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -5344,6 +5344,10 @@ const BOB_SPOT=[[315,645],[322,660],[315,675],[330,642],[325,648],[350,648],[325
 const _rope={};
 function drawFishingGear(){
  for(const id of ALL_IDS){const a=actorOf(id);
+  /* Area-trapped line (nick Dec 21): gear only renders in the area
+     being viewed — a Lakeside fisher's line was drawing over the
+     Park gazebo/bench at the same coordinates (and vice versa). */
+  if(typeof viewRoom!=="undefined"&&a.room!==viewRoom){delete _rope[id];continue;}
   if(!fishingAtPond(id)){delete _rope[id];continue;}
   const pose=a.fishing.pose;
   if(pose==="pocket"||pose==="catch")continue; // fish in hand/pocket: no line
