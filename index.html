@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.37.83";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.37.84";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.83";
+const W=420,H=760,VERSION="1.37.84";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -9163,7 +9163,7 @@ function toast(t){const el=$("toast");el.textContent=t;el.style.display="block";
    moments default to her room. */
 function hearts(x,y,n=6,emoji="💙",room){for(let i=0;i<n;i++)particles.push({x:x+rnd(-24,24),y:y+rnd(-10,10),vy:rnd(-46,-26),vx:rnd(-12,12),life:1.4,emoji,room:room||chu.room});}
 function goTo(x,y,speed=120){endFishing("chu");chu._dest=[x,y];chu.path=findPath(chu.room,chu.x,chu.y,x,y);chu.speed=speed;chu.pose=null;}
-function goRoom(room,x=210,y=560){endFishing("chu");cancelTravel(chu);chu.room=room;S.room=room;chu.x=x;chu.y=y;chu.path=[];chu.pose=null;ball=null;
+function goRoom(room,x=210,y=560){endFishing("chu");cancelTravel(chu);chu.room=room;S.room=room;chu.x=x;chu.y=y;chu.path=[];chu.pose=null;ball=null;chu.carryBall=false;
  viewRoom=room;followTarget="chu";followChu=true;updateARBar();save();}
 // nick browsing: camera ONLY. Chu and every villager stay exactly put.
 function browseRoom(room){
@@ -9174,7 +9174,7 @@ function browseRoom(room){
  sendAllGuestsHome();exitAR();
  if(chu.room==="ar"){ // leaving AR hangout: she heads back home
    endFishing("chu");cancelTravel(chu);chu.room="living";S.room="living";chu.x=210;chu.y=560;
-   chu.path=[];chu.pose=null;ball=null;}
+   chu.path=[];chu.pose=null;ball=null;chu.carryBall=false;}
  viewRoom=room;if(typeof camPan!=="undefined"){camSnap=true;updateCamera();}
  followChu=false;
  updateARBar();updateHUD();save();}
@@ -9562,7 +9562,7 @@ function travelTick(actor,dt,isChu){
    actor.face="front";actor.path=[];
    t.stage="door-in";t.wait=0.45;
    actor.doorFade=t.wait?0:1;
-   if(isChu){S.room=actor.room;ball=null;
+   if(isChu){S.room=actor.room;ball=null;chu.carryBall=false;
      updateHUD();save();} // camera follow handled by followTick
    return;}
  if(t.stage==="door-in"){
@@ -14799,7 +14799,7 @@ function currentSprite(){
  if(chu.eventSprite&&!chu.path.length&&IMG[chu.eventSprite])
    return{name:chu.eventSprite}; // high-res event set
  if(chu.pose==="fetchgrab")return{name:"gba-chu-fetch"}; // bend + grab ball with paws (nick Dec 17)
- if(chu.carryBall)return gbaCarryDir(chu); // ball in mouth, real walk cycle (nick Dec 21: no glide)
+ if(chu.carryBall&&ball&&ball.state==="return"&&!ball.actor&&!(chu.pose&&chu.pose!=="fetchgrab"))return gbaCarryDir(chu); // ball in mouth, real walk cycle (nick Dec 21: no glide)
  if(chu.swim&&(chu.swim.phase==="in"||chu.swim.phase==="out"))return swimSpriteFor(chu,"chu");
  const cfp=forgeSpriteFor("chu",chu);if(cfp)return cfp; // forge stations (nick Dec 20)
  const ctp=torchSpriteFor("chu",chu);if(ctp)return ctp; // lit torch (nick Dec 20)
@@ -15356,7 +15356,7 @@ function drawChu(){
  if(chu.swim&&(chu.swim.phase==="in"||chu.swim.phase==="out"))drawSwimWaterline(chu.x,chu.y);
  if(chu.swim&&chu.swim.phase==="dry"){ctx.fillStyle="#ff9ec6";ctx.beginPath();ctx.ellipse(chu.x,chu.y+4,34,9,0,0,7);ctx.fill();ctx.fillStyle="#fff";ctx.beginPath();ctx.ellipse(chu.x,chu.y+4,22,5.5,0,0,7);ctx.fill();}
  drawWornCrafts("chu",chu.x,chu.y-lift*AS,chu.face,AS,{spr:name,sx,sy,seated:!!chu.tvSit,gba:name.startsWith("gba-")});
- if(chu.carryBall&&!name.includes("-carry")&&!name.startsWith("gba-chu-fetch")&&!name.startsWith("gba-cuddle-")&&name!=="__cuddle_hidden"){ctx.font=Math.round(15*AS)+"px serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("🎾",chu.x+11*AS,chu.y-28*AS);}
+ if(chu.carryBall&&ball&&ball.state==="return"&&!ball.actor&&!name.includes("-carry")&&!name.startsWith("gba-chu-fetch")&&!name.startsWith("gba-cuddle-")&&name!=="__cuddle_hidden"){ctx.font=Math.round(15*AS)+"px serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("🎾",chu.x+11*AS,chu.y-28*AS);}
  if(!(craftState("chu").items.basket>0))drawBasket(chu.x,chu.y-lift*AS,chu.face,chu.carryBasket,AS);
  if(chu.carryBag){ctx.font="18px serif";ctx.fillText("🛍️",chu.x+20*AS,chu.y-30*AS-lift*AS);
    ctx.font="11px serif";ctx.fillText(chu.carryBag.icon,chu.x+20*AS,chu.y-45*AS-lift*AS);}
@@ -15438,7 +15438,7 @@ function drawNPCs(){
      ctx.fillText(st.heldFood.icon,st.x+16*ns,st.y-33*ns-lift);}
    if(st.coffeeUntil>now())drawCoffeeMug(st.x,st.y-lift,ns,st.face,spr);
    if(st.brushUntil>now())drawToothbrush(st.x,st.y-lift,ns,st.brushStart,sinkBasin(st.room));
-   if(st.carryBall&&spr!=="__cuddle_hidden"&&!spr.startsWith("gba-cuddle-")){ctx.font=Math.round(13*ns)+"px serif";ctx.textAlign="center";
+   if(st.carryBall&&ball&&ball.actor===npc.id&&["return","guestReturn"].includes(ball.state)&&spr!=="__cuddle_hidden"&&!spr.startsWith("gba-cuddle-")){ctx.font=Math.round(13*ns)+"px serif";ctx.textAlign="center";
      ctx.textBaseline="middle";ctx.fillText("🎾",st.x+11*ns,st.y-28*ns);}
    if(npcAsleep(npc.id))hushNpc(npc.id); // zzz only; bubbles in updateBubbles()
    ctx.globalAlpha=1;}}
@@ -15742,9 +15742,37 @@ function collideBall(){if(ball.rest&&(ball.state==="drop"||ball.state==="idle"))
    if(ball.vz===0&&Math.hypot(ball.vx,ball.vy)>40)ball.vz=90; // little hop out
    try{sfx("bounce",ball.room);}catch(e){}
    return;}}
+/* Fetch interrupt (nick Dec 21): another activity/travel/sleep taking
+   over mid-return used to strand carryBall — the fetch sprite (which
+   outranks activity sprites) stayed stuck for the whole activity, and
+   travel setting ball=null stranded it forever. Now she drops the
+   ball at her feet and the activity owns her sprite; stale carryBall
+   flags self-heal every frame. */
+function dropCarriedBallAtFeet(actor,id){
+ actor.carryBall=false;
+ const player=ball?ball.player:true;
+ ball={x:clamp(actor.x+30,36,W-36),y:clamp(actor.y+12,320,H-48),
+  room:actor.room,z:24,vx:0,vy:0,vz:0,roll:0,state:"drop",rest:false,
+  bounces:0,chaseT:0,grabbed:false,player,actor:id||null};
+ if(actor.room==="ar"&&typeof xr!=="undefined"&&xr.active&&xr.anchor)xrBallDrop(ball);}
 function stepBall(dt){
+ if(chu.carryBall&&(!ball||ball.actor||ball.state!=="return"))chu.carryBall=false;
+ for(const id in npcState){const st=npcState[id];
+  if(st.carryBall&&(!ball||ball.actor!==id||!["return","guestReturn"].includes(ball.state)))st.carryBall=false;}
  if(!ball)return;
- if(ball.actor){stepBallVillager(dt);return;}
+ if(ball.actor){const st=npcState[ball.actor];
+  if(st&&st.carryBall&&["return","guestReturn"].includes(ball.state)
+   &&(st.travel||st.room!==ball.room
+    ||(ball.returnAt&&now()-ball.returnAt>30000))){
+   dropCarriedBallAtFeet(st,ball.actor);return;}
+  stepBallVillager(dt);return;}
+ if(ball.state==="return"&&chu.carryBall){
+  const interrupted=S.sleeping||chu.travel||chu.room!==ball.room
+   ||(chu.pose&&chu.pose!=="fetchgrab")
+   ||(chu.cuddlePair&&chu.cuddlePair.active)||chu.swim||chu.fishing
+   ||chu.carryBag||chu.carryBasket||chu.tvSit||chu.kiteFly
+   ||(ball.returnAt&&now()-ball.returnAt>30000);
+  if(interrupted){dropCarriedBallAtFeet(chu,null);return;}}
  if(ball.room!==chu.room&&!(ball.room==="ar"&&viewRoom==="ar"))return;
  if(typeof xr!=="undefined"&&xr.active&&xr.anchor&&ball.room==="ar"){xrStepBall(dt);return;}
  if(ball.state==="held"||ball.state==="carried"||ball.state==="guestReturn")return;
@@ -15779,7 +15807,7 @@ function stepBall(dt){
      if(Math.hypot(chu.x-ball.x,chu.y-ball.y)<130&&Math.random()<0.4)startHop(26);}
    const d=Math.hypot(chu.x-ball.x,chu.y-(ball.y+14));
    if(!ball.grabbed&&d<44&&ball.z<46&&speed<330){
-     ball.grabbed=true;ball.passTo=null;ball.state="return";chu.carryBall=true;ball.vx=ball.vy=0;
+     ball.grabbed=true;ball.passTo=null;ball.state="return";ball.returnAt=now();chu.carryBall=true;ball.vx=ball.vy=0;
      setPose("fetchgrab",0.95);say("Got it! 🎾💙",2.2);
      setTimeout(()=>{if(ball&&ball.state==="return"){const sp=ballRestSpot();goTo(sp.x+58,sp.y+16,205);}},600);}
    return;}
@@ -15828,7 +15856,7 @@ function stepBallVillager(dt){
      actorWalk(st,clamp(ball.x,36,W-36),clamp(ball.y+14,320,H-40),238);}
    const d=Math.hypot(st.x-ball.x,st.y-(ball.y+14));
    if(!ball.grabbed&&d<44&&ball.z<46&&speed<330){
-     ball.grabbed=true;ball.state="return";st.carryBall=true;ball.vx=ball.vy=0;
+     ball.grabbed=true;ball.state="return";ball.returnAt=now();st.carryBall=true;ball.vx=ball.vy=0;
      npcAnim(st,"cheer",0.95);
      if(isConscious(id))npcSay(id,"Got it! 🎾💗",2.2);
      setTimeout(()=>{if(ball&&ball.state==="return"){const sp=ballRestSpot();actorWalk(st,sp.x+58,sp.y+16,205);}},600);}
@@ -22266,7 +22294,7 @@ function xrStepBall(dt){
      chu.carryBall=false;ball.state="drop";xrBallDrop(ball);return;}
    const d=Math.hypot((xr.anchor.x+xr.wx)-ball.wx,(xr.anchor.z+xr.wz)-ball.wz);
    if(!ball.grabbed&&d<0.3&&Math.abs(ball.wy-(xr.baseY??xr.anchor.y))<0.45&&spd<1.6){
-     ball.grabbed=true;ball.passTo=null;ball.state="return";chu.carryBall=true;
+     ball.grabbed=true;ball.passTo=null;ball.state="return";ball.returnAt=now();chu.carryBall=true;
      ball.wvx=ball.wvz=0;setPose("fetchgrab",0.95);say("Got it! 🎾💙",2.2);}}
  xrProjectBall();}
 
@@ -22363,7 +22391,7 @@ function arGroupFetchGrab(id){
    S.bonds[bondKey(id,to)]=clamp(bondOf(id,to)+0.2,0,10);
    logAct(id,"ar-fetch-pass",arGuestName(id)+" passed the ball to "+
      arGuestName(to)+" in your room 🎾💗",180,[id,to]);return;}
- ball.state="guestReturn";ball.actor=id;ball.wvx=ball.wvz=0;
+ ball.state="guestReturn";ball.returnAt=now();ball.actor=id;ball.wvx=ball.wvz=0;
  npcAnim(st,"cheer",0.95);npcSay(id,"Got it! Bringing it back! 🎾💗",2.4);}
 function arGuestFetchDone(id){
  const st=npcState[id],npc=NPCS.find(n=>n.id===id);
