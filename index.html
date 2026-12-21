@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.37.78";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.37.79";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.78";
+const W=420,H=760,VERSION="1.37.79";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -6063,8 +6063,23 @@ function ghTimelines(){
    blocks[i].walkDur=blocks[i].segs.reduce((t,s)=>t+s.dur,0);}
   _ghTimelines[c.id]=blocks;}
  return _ghTimelines;}
-function ghSecOfDay(){const p=etParts();
- return(p.hour%24)*3600+p.minute*60+(p.second||0)+(Date.now()%1000)/1000;}
+let _ghEtOffset=null,_ghEtOffsetAt=0;
+function ghSecOfDay(){ /* smooth + monotonic ET second-of-day (nick
+   Dec 21: truck/walk teleporting back and forth). The old version
+   mixed etParts' cached whole second (stale up to 1s) with the live
+   fractional ms, so time sawtoothed backward ~1s every second and
+   every pure-function-of-time position jumped back, then forward.
+   Fix: derive the ET offset once a minute, then run off Date.now()
+   directly so seconds advance smoothly and never go backward. */
+ const t=Date.now();
+ if(_ghEtOffset==null||t-_ghEtOffsetAt>60000){
+  const p=etParts(); // p describes _etCache.t, not necessarily t
+  const pt=(_etCache&&_etCache.t)||t;
+  const wall=Date.UTC(p.year,p.month-1,p.day,p.hour%24,p.minute,p.second||0);
+  _ghEtOffset=Math.round((wall-Math.floor(pt/1000)*1000)/3600000)*3600000;
+  _ghEtOffsetAt=t;}
+ const sec=((t+_ghEtOffset)/1000)%86400;
+ return sec<0?sec+86400:sec;}
 /* Pure schedule position for a crew member at an ET second-of-day.
    Bramwell's 1 AM run overrides his depot wait (see ghRunPosAt). */
 function ghCrewPosAt(id,secOfDay,items){
@@ -6196,12 +6211,14 @@ function drawGhCrewOne(id){
    then NORTH out of Greenhaven between Market Hall and the Inn
    through the treeline gap (nick Dec 19: houses shifted west/east
    clear of the road, 3 X'd trees deleted), in at the south end
-   of Route 2 heading north, in at the east end of Library Row
-   heading west, through Bank Row to the pickup box arriving
+   of Route 2 heading north, in at the SOUTH end of Library Row
+   heading north up the central road, turning west at the street,
+   through Bank Row to the pickup box arriving
    1:00:00 AM. He gets out, checks the stall, carries crates to
    the back of the truck trip by trip (or flashlights the empty
    box: "well there's nothing here"), gets back in, turns
-   around, east out of Library Row, south down Route 2, in at
+   around, east through Bank Row into Library Row, turning south
+   at the central road, south down Route 2, in at
    the NORTH end of Greenhaven heading south down the central
    road, west at the bottom, stop, backs up turning to face
    south into the parking spot, engine off, walks back inside
@@ -6312,7 +6329,7 @@ function ghRunTimeline(items,opts={}){
   ghDrivePhase("greenhaven",[[210,712],[210,108]],
    GH_DRIVE_SPEED,{phase:"out"}),
   ghDrivePhase("route2",[[210,782],[210,108]],GH_DRIVE_SPEED,{phase:"out"}),
-  ghDrivePhase("libraryrow",[[432,424],[-12,424]],GH_DRIVE_SPEED,{phase:"out"}),
+  ghDrivePhase("libraryrow",[[210,782],[210,424],[-12,424]],GH_DRIVE_SPEED,{phase:"out"}), // in from the south (Route 2), north up the central road, turn west (nick Dec 21)
   ghDrivePhase("easttown",[[432,424],[stopX,424]],GH_DRIVE_SPEED,{phase:"out"})];
  const preDur=pre.reduce((t,p)=>t+p.dur,0);
  const post=[
@@ -6386,7 +6403,7 @@ function ghRunTimeline(items,opts={}){
    activity:"🚚 Bramwell climbing into the truck"},
   ghDrivePhase("easttown",[[stopX,424],[stopX-24,436],[stopX-24,460],
    [stopX,460],[432,460]],GH_MANEUVER_SPEED,{phase:"back"}),
-  ghDrivePhase("libraryrow",[[-12,460],[432,460]],GH_DRIVE_SPEED,{phase:"back"}),
+  ghDrivePhase("libraryrow",[[-12,460],[210,460],[210,782]],GH_DRIVE_SPEED,{phase:"back"}), // east to the central road, turn south back to Route 2 (nick Dec 21)
   ghDrivePhase("route2",[[210,108],[210,782]],GH_DRIVE_SPEED,{phase:"back"}),
   ghDrivePhase("greenhaven",[[210,108],[210,724]],
    GH_DRIVE_SPEED,{phase:"back"}),
@@ -6458,8 +6475,8 @@ function ghRunPosAt(sec,items,opts){
     d-=s.len;x=s.x2;y=s.y2;face=ghDir8(s.x2-s.x1,s.y2-s.y1);}
    const truck=sec<0?{...GH_PARKED_POS,items}
     :truckAt("easttown",tl.stopX,424,-1,0,0,"loading");
-   if(sec>=0&&p.room==="greenhaven")
-    Object.assign(truck,{...GH_PARKED_POS,items});
+   if(sec>=0&&(p.room==="greenhaven"||p.room==="gh-depot"))
+    Object.assign(truck,{...GH_PARKED_POS,items}); // parked at depot while he walks inside, never back at the stall
    return{...truck,bramwell:{room,x,y,face,pose:p.pose,
     walking:p.pose==="walk"||p.pose==="carry",walkDist:f*p.len,
     visible:true,alpha:1,activity:p.activity}};}
@@ -13280,12 +13297,13 @@ function truckTracks(room){
   ctx.setLineDash([3,10]);ctx.beginPath();build();ctx.stroke();
   ctx.setLineDash([]);};
  if(room==="libraryrow"){
-  // outer rut: west along y=400, curve south down x=276
-  rutPath(()=>{ctx.moveTo(-6,400);ctx.lineTo(228,400);
-   ctx.quadraticCurveTo(276,400,276,448);ctx.lineTo(276,H+6);});
-  // inner rut: west along y=448, curve south down x=228
-  rutPath(()=>{ctx.moveTo(-6,448);ctx.lineTo(180,448);
-   ctx.quadraticCurveTo(228,448,228,496);ctx.lineTo(228,H+6);});
+  // outer rut: west along y=400, curve south down x=234
+  // (truck centre x=210 on the central road, wheels +-24; nick Dec 21)
+  rutPath(()=>{ctx.moveTo(-6,400);ctx.lineTo(186,400);
+   ctx.quadraticCurveTo(234,400,234,448);ctx.lineTo(234,H+6);});
+  // inner rut: west along y=448, curve south down x=186
+  rutPath(()=>{ctx.moveTo(-6,448);ctx.lineTo(138,448);
+   ctx.quadraticCurveTo(186,448,186,496);ctx.lineTo(186,H+6);});
  }else if(room==="easttown"){
   const stopX=Math.max(190,Math.min(330,sellStall().x));
   // same pair continues west to the stall, rounded ends = turnaround
