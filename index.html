@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.37.86";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.37.87";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.86";
+const W=420,H=760,VERSION="1.37.87";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -3534,6 +3534,17 @@ function comMealTick(dt){
    the bank, and when Chu's own garden is running low the harvester
    physically carries the crop to her garden and hands it over. */
 const CG_PLOTPOS=Array.from({length:8},(_,i)=>[60+(i%4)*100,438+Math.floor(i/4)*128]);
+/* Watering stand (nick Dec 22): whoever waters, whatever the plot —
+   greenhouse, Chu's garden, any villager backyard — they stand
+   DIRECTLY OVER the plot being watered, feet centred in its soil,
+   never beside/below it or watering a whole row from one spot.
+   Plots are walk-through (no colliders), so this is pathable. */
+function waterStand(pos){return[pos[0],pos[1]+16];}
+function overPlot(room,x,y){
+ const list=room==="greenhouse"?CG_PLOTPOS:room==="garden"?PLOTPOS
+  :friendSubOf(room)==="grow"?VPLOTPOS:null;
+ if(!list)return false;
+ return list.some(([px,py])=>Math.abs(x-px)<=40&&y>=py-8&&y<=py+28);}
 let cgJob=null,cgCheckT=25,cgFlipDone=false;
 function cgState(){
  if(!S.communityGreenhouse||typeof S.communityGreenhouse!=="object")S.communityGreenhouse={};
@@ -3574,7 +3585,7 @@ function cgPlantChoice(who){
  if(bizOpen("shop")&&craftCoinsOf(who)>=best.seed+15)
    return{pl:best,source:"buy"};
  return null;}
-function cgRelease(who){const a=actorOf(who);if(a)a.cgPose=null;craftRelease(who);}
+function cgRelease(who){const a=actorOf(who);if(a){a.cgPose=null;a.greenhousePose=null;}if(who==="chu"){chu.waterTarget=null;if(chu.pose==="water")chu.pose=null;}craftRelease(who);}
 function startGhJob(){
  if(cgJob||tvGame||storyNight||bandPerf||birthdayParty)return false;
  if(isBedtime()||isWindDown())return false;
@@ -3592,6 +3603,7 @@ function startGhJob(){
    who=id;break;}
  if(!who)return false;
  cgJob={who,...task,pl:choice?choice.pl.id:null,source:choice?choice.source:null,
+   queue:task.kind==="water"?(task.all||[]).slice(1):[],done:0,
    stage:choice&&choice.source==="buy"?"shop":"go",stageAt:now(),startedAt:now()};
  craftReserve(who,10);
  const pl=choice?choice.pl:null;
@@ -3603,8 +3615,48 @@ function startGhJob(){
  else craftGo(who,"greenhouse",cgStand(task),"community greenhouse");
  return true;}
 function cgStand(task){
- if(task.kind==="water")return[210,505];
+ if(task.kind==="water")return waterStand(CG_PLOTPOS[task.idx]);
  const[x,y]=CG_PLOTPOS[task.idx];return[x,y+54];}
+/* Backyard tending walk (nick Dec 22): a villager in their own
+   backyard walks bed to bed and waters each planted plot standing
+   DIRECTLY OVER it — no watering sprite from the path below the
+   plots. Real waterPlot credit when a watering is due; the visual
+   tending continues through their morning garden time. */
+function backyardWaterTick(dt){
+ for(const npc of NPCS){const st=npcState[npc.id],v=S.villagers[npc.id];
+  if(!v||st.room!==friendSub(npc.id,"grow")||!isConscious(npc.id))continue;
+  if(st.travel||st.fishing||st.cuddlePair||st.tvSit||st.bandFrame!=null
+    ||st.eventSprite||st.warmTrip||silverBusy(npc.id))continue;
+  if(now()<(st.activityUntil||0)&&!st._tendOwn)continue;
+  const hh=etParts().hour+etParts().minute/60;
+  if(hh>=9.5&&!st._tendTarget){ // morning tending done: release to routine
+    if(st._tendOwn){st._tendOwn=false;st.activityUntil=0;}continue;}
+  if(st.cookUntil>now()||st.eatUntil>now()||st.bathUntil>now()
+    ||st.couchUntil>now()||st.readUntil>now())continue;
+  if(st._tendTarget){
+    const[tx,ty,idx]=st._tendTarget;
+    if(st.path.length){if(now()>(st._tendDeadline||0)){
+      st.path=[];st._tendTarget=null;st._tendWaitUntil=now()+1500;}continue;}
+    if(Math.hypot(st.x-tx,st.y-ty)>30){ // ended short: walk the rest
+      if(now()>(st._tendDeadline||0)){st._tendTarget=null;
+        st._tendWaitUntil=now()+1500;continue;}
+      actorWalk(st,tx,ty);continue;}
+    st.x=tx;st.y=ty;st.face="front";st._tendTarget=null;
+    st._tendWaitUntil=now()+2100;st.activityUntil=now()+120000;
+    npcAnim(st,"flavor",1.9);
+    const pl=v.plots[idx];
+    if(pl&&waterPlot(pl)){const[x,y]=VPLOTPOS[idx];
+      hearts(x,y-30,3,"💧",st.room);save();}
+    continue;}
+  if(st.path.length||now()<(st._tendWaitUntil||0))continue;
+  if(st.anim&&now()<st.animUntil)continue;
+  const planted=v.plots.map((pl,i)=>pl&&!pl.withered?i:-1).filter(i=>i>=0);
+  if(!planted.length)continue;
+  st._tendIdx=((st._tendIdx??-1)+1)%planted.length;
+  const idx=planted[st._tendIdx],[sx,sy]=waterStand(VPLOTPOS[idx]);
+  st._tendTarget=[sx,sy,idx];st._tendDeadline=now()+25000;
+  st._tendOwn=true;st.activityUntil=now()+120000; // routine lets her finish
+  actorWalk(st,sx,sy);}}
 function cgTick(dt){
  if(!cgFlipDone){cgFlipDone=true;
   try{registerWishFulfilled("greenhouse",
@@ -3634,22 +3686,36 @@ function cgTick(dt){
      craftGo(who,"greenhouse",cgStand(job),"community greenhouse");}
    return;}
  if(job.stage==="go"){
-   if(craftArrived(who,"greenhouse",cgStand(job),70)||now()-job.stageAt>120000){
-     a.travel=null;a.path=[];const[tx,ty]=cgStand(job);a.x=tx;a.y=ty;a.face="back";
-     a.cgPose=job.kind==="water"?"garden-water":job.kind==="harvest"?"harvest":"dig";
-     if(who==="chu")setPose(job.kind==="water"?"water":"grab",4.5);
-     job.stage="work";job.stageAt=now();job.nextAt=now()+4200;}
+   const stand=cgStand(job);
+   if(craftArrived(who,"greenhouse",stand,job.kind==="water"?26:70)
+     ||(a.room==="greenhouse"&&!a.travel&&!a.path.length&&now()-job.stageAt>20000)
+     ||now()-job.stageAt>120000){
+     a.travel=null;a.path=[];const[tx,ty]=stand;a.x=tx;a.y=ty;
+     a.face=job.kind==="water"?"front":"back";
+     a.cgPose=a.greenhousePose=job.kind==="water"?"garden-water":job.kind==="harvest"?"harvest":"dig";
+     if(who==="chu"){setPose(job.kind==="water"?"water":"grab",4.5);
+       if(job.kind==="water"){const[px,py]=CG_PLOTPOS[job.idx];
+         chu.waterTarget={x:px,y:py+14};}}
+     job.stage="work";job.stageAt=now();
+     job.nextAt=now()+(job.kind==="water"?1900:4200);}
    return;}
  if(job.stage==="work"){
    if(now()<job.nextAt)return;
-   a.cgPose=null;
+   a.cgPose=null;a.greenhousePose=null;
    if(job.kind==="water"){
-     let n=0;for(const i of plotsNeedingWater(g.plots))
-       if(waterPlot(g.plots[i])){n++;
-         const[x,y]=CG_PLOTPOS[i];
-         hearts(x,y-30,3,"💧","greenhouse");}
-     if(n){sfx("water","greenhouse");
-       charSay(who,"All watered, little sprouts! 💧🌱",3.4);
+     // one plot at a time, standing directly over it (nick Dec 22):
+     // water this bed, then walk to the next thirsty bed and repeat
+     const i=job.idx,[x,y]=CG_PLOTPOS[i];
+     if(g.plots[i]&&waterPlot(g.plots[i])){job.done=(job.done||0)+1;
+       sfx("water","greenhouse");hearts(x,y-30,3,"💧","greenhouse");}
+     if(who==="chu")chu.waterTarget=null;
+     const rest=(job.queue||[]).filter(j=>g.plots[j]&&canWater(g.plots[j]));
+     if(rest.length){job.idx=rest[0];job.queue=rest.slice(1);
+       job.stage="go";job.stageAt=now();
+       craftGo(who,"greenhouse",cgStand(job),"community greenhouse watering");
+       save();return;}
+     const n=job.done||0;
+     if(n){charSay(who,"All watered, little sprouts! 💧🌱",3.4);
        logAct(who,"greenhouse-water",MEM_NAMES[who]+" watered "+n
          +" community greenhouse plot"+(n>1?"s":"")+" 💧🌱",240);}
      cgRelease(who);cgJob=null;save();return;}
@@ -9027,13 +9093,18 @@ function npcSprite(npc,st){
    if(an==="sit")return gbaAct(id,
      st.room==="library"?"chair-sit":isOutdoorRoom(st.room)?"bench-sit":"couch-sit",0.8);
    if(an==="flavor"){
-     if(friendSubOf(st.room)==="grow"||st.room==="garden")
+     // watering sprite ONLY standing directly over a plot (nick Dec 22)
+     if((friendSubOf(st.room)==="grow"||st.room==="garden"||st.room==="greenhouse")
+       &&overPlot(st.room,st.x,st.y))
        return gbaAct(id,"garden-water",2.2);
      return gbaAct(id,"talk",3);}
    return gbaAct(id,"cheer",3);}
  if(st.hopping||st.airY>0)return gbaAct(id,"hop",4);
- /* tending their own backyard: watering / harvesting in turns */
- if(friendSubOf(st.room)==="grow"&&id===friendIdOf(st.room)){
+ /* tending their own backyard: watering / harvesting in turns —
+    only while standing directly over a plot (nick Dec 22); the
+    backyardWaterTick walks them bed to bed to earn this sprite */
+ if(friendSubOf(st.room)==="grow"&&id===friendIdOf(st.room)
+   &&overPlot(st.room,st.x,st.y)){
    const cyc=Math.floor(now()/14000+id.length)%3;
    return gbaAct(id,cyc===2?"harvest":"garden-water",2.2);}
  if(st.heldFood)return gbaAct(id,"shop",1.4); // carrying food, not eating it standing
@@ -15957,6 +16028,7 @@ function actSitLay(pose){
  gainHappy(3);logChu("couch","Chu "+(pose==="lay"?"flopped on the couch":"sat and dangled her feet")+" 🛋️💙",240);
  afterCare();}
 function actWater(plotIdx){
+ if(chu._watering)return; // one watering round at a time, never doubled
  if(chu.room!=="garden"){chuGo("garden",[210,680],()=>actWater(plotIdx));return;}
  // exactly two waterings a day: never bother with a third
  let targets=plotIdx!=null?[plotIdx]:plotsNeedingWater(S.plots);
@@ -15965,17 +16037,20 @@ function actWater(plotIdx){
    say(rainWateringNow()&&S.plots.some(Boolean)?"Rain's watering my garden for me! 🌧️🌱":
      S.plots.some(Boolean)?"Already watered twice today! 💧💧":"Nothing planted yet! 🌱");
    return;}
- convince("water",()=>{let i=0;
-   const next=()=>{if(i>=targets.length){say("Watered! Twice a day keeps them growing 💧🌱");
+ convince("water",()=>{let i=0;chu._watering=true;busy(targets.length*5+4);
+   const next=()=>{if(i>=targets.length){chu._watering=false;
+     say("Watered! Twice a day keeps them growing 💧🌱");
      logChu("water","Chu watered her garden 💧🌱",240);afterCare();return;}
      const[x,y]=PLOTPOS[targets[i]];
-     // stand below-right of the plot so the can spout (chu.x-34) is exactly
-     // over the plant and the pour lands on it, not beside it
-     const[sx,sy]=plotStand(targets[i],58);
-     goTo(sx,sy);
-     const w=setInterval(()=>{if(chu.path.length===0){clearInterval(w);
-       chu.x=sx;chu.y=sy;chu.face="left";
-       chu.waterTarget={x,y:y+12};
+     // stand DIRECTLY OVER the plot being watered (nick Dec 22):
+     // feet centred in its soil, pour lands on the same bed
+     const[sx,sy]=waterStand([x,y]);
+     goTo(sx,sy);let retries=0;
+     const w=setInterval(()=>{if(chu.path.length===0){
+       if(Math.hypot(chu.x-sx,chu.y-sy)>28&&retries++<3){goTo(sx,sy);return;}
+       clearInterval(w);
+       chu.x=sx;chu.y=sy;chu.face="front";
+       chu.waterTarget={x,y:y+14};
        setPose("water",1.6);sfx("water","garden");const p=S.plots[targets[i]];if(p)waterPlot(p);
        save();updateHUD();
        i++;setTimeout(()=>{chu.waterTarget=null;next();},1700);}},180);};
@@ -17723,14 +17798,25 @@ function friendshipEvent(){
      setTimeout(arrive,1500);return;}
    // help water host plots that still need one of today's two waterings
    const need=plotsNeedingWater(hv.plots);
-   if(need.length){const[x,y]=VPLOTPOS[need[0]];
-     // into the host's backyard to help water the plots there
-     npcGo(visitor,friendSub(host.id,"grow"),[x,y+52],()=>{
-       if(waterPlot(hv.plots[need[0]])){
-         npcAnim(vs,"flavor",1.8);hearts(x,y-30,6,"💧",friendSub(host.id,"grow"));
-         log(visitor.name+" helped water "+host.name+"'s garden 💧🌱",[visitor.id,host.id]);
-         save();}},
-       {purpose:"help water in backyard"});}
+   if(need.length){
+     // into the host's backyard, then bed to bed: stand DIRECTLY
+     // OVER each plot watered, never beside it (nick Dec 22)
+     let hi=0,done=0;
+     const nextPlot=()=>{
+       const rest=need.slice(hi).filter(j=>hv.plots[j]&&canWater(hv.plots[j]));
+       if(!rest.length){
+         if(done){log(visitor.name+" helped water "+host.name+"'s garden 💧🌱",[visitor.id,host.id]);save();}
+         return;}
+       const j=rest[0];hi=need.indexOf(j)+1;
+       const[x,y]=VPLOTPOS[j],[sx,sy]=waterStand([x,y]);
+       npcGo(visitor,friendSub(host.id,"grow"),[sx,sy],()=>{
+         vs.x=sx;vs.y=sy;vs.face="front";
+         if(waterPlot(hv.plots[j])){done++;
+           npcAnim(vs,"flavor",1.8);
+           hearts(x,y-30,6,"💧",friendSub(host.id,"grow"));save();}
+         setTimeout(nextPlot,1900);},
+         {purpose:"help water in backyard"});};
+     nextPlot();}
    else vs.path=findPath(vs.room,vs.x,vs.y,240,470);
    setTimeout(()=>{npcAnim(vs,"cheer",1.8);npcAnim(hs,"cheer",1.8);
      npcHop(vs,40);npcHop(hs,40);hearts(hs.x,hs.y-120,8,"💗",host.home);},2400);
@@ -21804,7 +21890,9 @@ function npcLife(dt){
      const g=birthdayParty.guests.find(g=>g.id===npc.id);
      if(!g||!["coming","trash","return"].includes(g.stage))st.path=[];}
    else if(isBedtime()){/* hard bedtime: no wander/hop/anim; routine walks them home */}
-   else if(committed(npc.id)&&!urgentNeed(npc.id)){st.path=[];st.t=rnd(30,60);}
+   else if(committed(npc.id)&&!urgentNeed(npc.id)){
+     if(!st._tendTarget)st.path=[]; // backyard tending walk IS the activity (nick Dec 22)
+     st.t=rnd(30,60);}
    else if(st.t<=0){st.t=rnd(45,90);const roll=Math.random();
      if(roll<0.45)st.path=findPath(st.room,st.x,st.y,rnd(60,W-60),st.room==="park"?rnd(585,H-90):rnd(400,H-90)); // park wander stays off the bandstand (nick Dec 17)
      else if(roll<0.55)npcAnim(st,"wave",2); // idle: planted, no bounce hop (nick Dec 17)
@@ -22946,7 +23034,7 @@ function frameBody(t){
  if(chu.path.length&&!S.sleeping)sfx("step",chu.room);
  stepPhysics(dt);stepBall(dt);
  travelTick(chu,dt,true);ghCrewTick(dt);
- bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);villagerCareTick(dt);shoppingTick(dt);struggleEarnTick(dt);readingTick(dt);moonTick(dt);skyChatterTick(dt);meteorGatherTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);stormBehaviorTick();fishingTick();xmasTick(dt);eventsTick(dt);bandTick(dt);storyTick(dt);tvTick(dt);lateNightTick(dt);craftTick(dt);woodTick();silverTick(dt);campfireTick(dt);clothTick(dt);torchTick(dt);durabilityTick(dt);sickTick(dt);swimTick(dt);bodyTempTick(dt);kiteTick(dt);craftPlayTick(dt);comMealTick(dt);cuddleTick(dt);cgTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);ghTick(dt);
+ bizCloseTick(dt);couchTick();autonomy(dt);npcLife(dt);brushTick(dt);bathTick(dt);villagerCareTick(dt);shoppingTick(dt);struggleEarnTick(dt);readingTick(dt);moonTick(dt);skyChatterTick(dt);meteorGatherTick(dt);arDesireTick(dt);snowPlayTick(dt);stormWakeTick(dt);stormBehaviorTick();fishingTick();xmasTick(dt);eventsTick(dt);bandTick(dt);storyTick(dt);tvTick(dt);lateNightTick(dt);craftTick(dt);woodTick();silverTick(dt);campfireTick(dt);clothTick(dt);torchTick(dt);durabilityTick(dt);sickTick(dt);swimTick(dt);bodyTempTick(dt);kiteTick(dt);craftPlayTick(dt);comMealTick(dt);cuddleTick(dt);backyardWaterTick(dt);cgTick(dt);partyTick(dt);libraryTick(dt);wishTick(dt);ghTick(dt);
  decayT+=dt;if(decayT>20){decayT=0;applyDecay();stormRoll();}
  hudT+=dt;if(hudT>2){hudT=0;updateHUD();checkMatureCrops();}
  xrTick(dt);arGuestsTick(dt); // tracked AR + guests (desires/play/fetch)
