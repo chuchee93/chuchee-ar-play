@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.37.87";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.37.88";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.87";
+const W=420,H=760,VERSION="1.37.88";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -4389,8 +4389,10 @@ function save(){if(window.__townAdopting)return; // adopting server town: don't 
    out of hand). Existing undated string entries migrate once: recent
    ones group under today (they were capped at 30, so they are recent),
    the move-in entry keeps the born date, and legacy entries show no
-   fabricated time. Prune: newest 2,000 kept, nothing older than
-   3 years — recent memories are never dropped by the age rule. */
+   fabricated time. Prune (nick, Dec 23): newest 2,000 kept PER
+   VILLAGER (a shared memory counts toward everyone in it), nothing
+   ordinary older than 3 years — milestones, firsts and birthdays
+   are never dropped and don't count toward the cap. */
 const MEM_CAP=2000,MEM_MAX_AGE=3*365*864e5;
 /* Memories are categorized per villager (nick, Dec 12): every entry
    carries who[] participant ids; a shared memory appears under each
@@ -4424,9 +4426,22 @@ function memWhoOf(e){
  if(w.length===1&&w[0]==="town"){const inf=memInferWho(e.msg);
    if(!(inf.length===1&&inf[0]==="town"))return inf;}
  return w;}
+/* Milestones, firsts and birthdays are kept forever (nick, Dec 23):
+   exempt from the per-villager cap and the 3-year age rule. */
+function memProtected(e){
+ const kind=String(e.kind||""),msg=String(e.msg||"");
+ if(/:(first|birthday|bank-goal|milestone)/.test(kind))return true;
+ return /birthday|🎂|Achievement:|moved in|anniversary|keepsake|reached the savings goal|of the way to 1 gold|Paw Park Band is formed|town's first|first notes together/i.test(msg);}
 function pruneMemories(){
- const cutoff=now()-MEM_MAX_AGE;
- S.log=S.log.filter((e,i)=>i<100||e.t>=cutoff).slice(0,MEM_CAP);}
+ const cutoff=now()-MEM_MAX_AGE,counts={},out=[];
+ S.log.forEach((e,i)=>{
+  if(memProtected(e)){out.push(e);return;}
+  if(i>=100&&e.t<cutoff)return; // ordinary memories age out at 3 years
+  const who=memWhoOf(e);
+  if(who.some(id=>(counts[id]||0)>=MEM_CAP))return; // fits every participant
+  who.forEach(id=>counts[id]=(counts[id]||0)+1);
+  out.push(e);});
+ S.log=out;}
 /* Repeat memories on the same day collapse into one entry with a
    ×2, ×3… counter (nick, Dec 13) instead of endless duplicates. */
 function memDayStamp(t){
@@ -17109,7 +17124,7 @@ function renderPanel(){
      ACH.map(a=>`<div class="shopitem"><div class="ic">${S.ach[a.id]?"🏆":"🔒"}</div>
        <div class="inf"><div class="nm">${a.name}</div><div class="ds">${a.desc}</div></div></div>`).join("")+
      `<h3 style="color:#9fd0ff">📝 Memories (${S.log.length})</h3>`+memoriesHTML()+
-     `<p class="small">Newest 2,000 memories kept, up to 3 years. Shared memories appear under everyone in them. Tap a villager, year, or day to open or close it. 💙</p>`;
+     `<p class="small">Newest 2,000 memories kept per villager, up to 3 years — milestones, firsts and birthdays are kept forever. Shared memories appear under everyone in them. Tap a villager, year, or day to open or close it. 💙</p>`;
    body.querySelectorAll("[data-mem-toggle]").forEach(b=>b.onclick=()=>{
      const k=b.dataset.memToggle,sc=body.scrollTop;
      if(memOpen.has(k))memOpen.delete(k);else memOpen.add(k);
