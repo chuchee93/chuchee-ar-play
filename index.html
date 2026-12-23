@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.37.88";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.37.89";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.88";
+const W=420,H=760,VERSION="1.37.89";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -7748,7 +7748,7 @@ const ROOMS={
    [176,540,68,40,"nook bookshelf"],[196,592,36,56,"nook lamp"],
    [116,600,64,56,"nook armchair"],[240,600,64,56,"nook armchair 2"]],
    spots:{counter:[210,425],read:[144,548]}},
- park:{indoor:false,colliders:[[63,330,14,58,"tree-1"],[343,330,14,58,"tree-2"],[158,558,104,37,"bench"],[279,601,112,68,"pond"],
+ park:{indoor:false,colliders:[[63,330,14,58,"tree-1"],[343,330,14,58,"tree-2"],[52,708,24,40,"pine-1"],[344,708,24,40,"pine-2"],[158,558,104,37,"bench"],[279,601,112,68,"pond"],
    /* Corner bushes collide at their core only, and the park fences
       stop short at both ends: the lanes around the OUTSIDE of the
       bandstand pillars stay passable, so everyone can walk behind
@@ -7787,7 +7787,7 @@ const ROOMS={
  /* Route 3 (nick Dec 19): east of Library Row, dirt road north
     to Lakeside, west branch to Northwood, both coming soon.
     Open grass, plain packed dirt, no tire tracks, design later. */
- route3:{indoor:false,colliders:[[356,300,24,40,"tree-2"],[40,640,24,40,"tree-3"],[356,640,24,40,"tree-4"]],spots:{street:[210,492],grass:[110,600]}},
+ route3:{indoor:false,colliders:[[356,300,24,40,"tree-2"],[40,640,24,40,"tree-3"],[356,640,24,40,"tree-4"],[318,412,24,40,"pine-1"],[318,520,24,40,"pine-2"],[116,660,24,40,"pine-3"],[280,660,24,40,"pine-4"]],spots:{street:[210,492],grass:[110,600]}},
  /* Lakeside (nick Dec 19): big lake, trees AROUND it never in it,
     fishing shore + open south shore for future activities. */
  lakeside:{indoor:false,colliders:[/* lake water collides as its real
@@ -7796,7 +7796,7 @@ const ROOMS={
    them. Shore lane now runs all the way around the edge; the pier
    deck is the only dry crossing. Tree trunks collide at core only
    so the shore lane passes them. */
-   [33,312,6,14,"tree-1"],[381,312,6,14,"tree-2"],[25,566,6,14,"tree-3"],[389,566,6,14,"tree-4"]],
+   [33,312,6,14,"tree-1"],[381,312,6,14,"tree-2"],[25,566,6,14,"tree-3"],[389,566,6,14,"tree-4"],[116,684,24,40,"pine-1"],[280,684,24,40,"pine-2"]],
   spots:{street:[210,680],grass:[110,680],shore:[210,640]}},
  /* Northwood (nick Dec 19): dense woods, real wood gathering. */
  northwood:{indoor:false,colliders:[[52,286,24,40,"tree-1"],[132,286,24,40,"tree-2"],[292,286,24,40,"tree-3"],[356,286,24,40,"tree-4"],
@@ -7808,7 +7808,8 @@ const ROOMS={
     east back to Northwood, west on to the Mountains. */
  forgeclearing:{indoor:false,colliders:[[110,216,200,140,"forge building"],
    [52,560,24,40,"tree-1"],[356,560,24,40,"tree-2"],
-   [52,300,24,40,"tree-3"],[356,300,24,40,"tree-4"]],
+   [52,300,24,40,"tree-3"],[356,300,24,40,"tree-4"],
+   [100,660,24,40,"pine-1"],[296,660,24,40,"pine-2"]],
   spots:{street:[210,492],grass:[110,620],door:[210,392]}},
  /* The Forge interior: hearth north, anvil centre, quench + wood
     pile; whoever forges stands at the anvil facing the hearth. */
@@ -13388,6 +13389,14 @@ function gbaTree(x,y,s=1,apple=false){
     trees): blossoms/green apples/RED harvestable fall apples. */
  if(gbaAsset(treeSeasonAsset(apple),x,y+8,118*s,0.9*s))return;
  gbaAsset("gba-tree-summer",x,y+8,118*s,0.9*s);}
+/* Seasonal pine (nick Dec 23, 22-pine sprinkle): winter snow-dusted,
+   spring fresh, summer/fall standard evergreen. Same base line and
+   sway as round trees; narrower/taller silhouette. */
+function pineSeasonAsset(){return season()==="winter"||snowOnGround()?"gh-tree-pine-winter":season()==="spring"?"gh-tree-pine-spring":"gh-tree-pine";}
+function gbaPine(x,y,s=1){
+ ctx.fillStyle="#0000002e";ctx.beginPath();ctx.ellipse(x,y+5,30*s,8*s,0,0,7);ctx.fill();
+ if(gbaAsset(pineSeasonAsset(),x,y+8,82*s,0.9*s))return;
+ gbaAsset("gh-tree-pine",x,y+8,82*s,0.9*s);}
 /* Detailed seasonal grass (nick approved design sheet Dec 19):
    spring vibrant+flowers+thick, summer -25% no flowers, fall faded
    green+brown spots, winter mixed green+brown (nick photo Dec 19),
@@ -13639,7 +13648,11 @@ function drawRoute3(){drawSky("route3");
  const cov=snowCoverAmt();if(cov>0){ctx.fillStyle=`rgba(238,246,253,${0.18+0.4*cov})`;
   ctx.fillRect(150,150,120,340);ctx.fillRect(0,386,270,104);ctx.fillRect(0,230,210,60);}
  depthObj(356,()=>{gbaTree(368,356,0.95);});
- depthObj(700,()=>{gbaTree(52,700,0.95);gbaTree(368,700,0.95);});}
+ depthObj(700,()=>{gbaTree(52,700,0.95);gbaTree(368,700,0.95);});
+ /* 4 new pines (nick Dec 23): east + south grass only, west arrows
+    and the dirt road stay clear. */
+ for(const[px,py]of[[330,452],[330,560],[128,700],[292,700]])
+  depthObj(py,()=>gbaPine(px,py,0.95));}
 
 function drawLakeside(){drawSky("lakeside");drawFishingGear(); // line/bait at Lakeside too (was park-only)
  /* Lakeside (nick Dec 19): very detailed lake — irregular natural
@@ -13742,9 +13755,12 @@ function drawLakeside(){drawSky("lakeside");drawFishingGear(); // line/bait at L
  },"ground");
  /* trees ring the lake — trunks on shore/grass, never in water;
     mid-side pair deleted per nick's X marks */
- for(const[tx,ty,sc]of[[36,326,0.95],[384,326,0.95],
-   [28,580,0.95],[392,580,0.95],[70,724,0.95],[350,724,0.95]])
-  depthObj(ty,()=>gbaTree(tx,ty,sc,tx===70&&ty===724));}
+ for(const[tx,ty,sc]of[[28,580,0.95],[392,580,0.95],[70,724,0.95],[350,724,0.95]])
+  depthObj(ty,()=>gbaTree(tx,ty,sc,tx===70&&ty===724));
+ /* Pines (nick Dec 23): north-shore corner trees converted, plus
+    2 new south-corner pines; shore lane/pier/south path clear. */
+ for(const[px,py]of[[36,326],[384,326],[128,724],[292,724]])
+  depthObj(py,()=>gbaPine(px,py,0.95));}
 function drawNorthwood(){drawSky("northwood");
  /* Northwood (nick Dec 19): heavily dense woods where villagers
     get wood. Dirt path in from the east, centre clearing, wood
@@ -13755,7 +13771,10 @@ function drawNorthwood(){drawSky("northwood");
   [36,560],[100,640],[164,700],[256,700],[320,640],[384,560],
   [52,724],[368,724],[100,520],[320,520],[384,640],
   [352,452]]; // dense woods; two west-path trees deleted for the west arrow to the Forge Clearing (nick Dec 20)
- for(const[tx,ty]of rows)depthObj(ty,()=>gbaTree(tx,ty,1.02));
+ /* 8 of the 22 round trees are pines now (nick Dec 23) — same
+    spots/colliders, no crowding, wood nodes unchanged. */
+ const pineSpots=new Set(["100,286","320,286","36,368","384,368","36,560","384,560","164,700","256,700"]);
+ for(const[tx,ty]of rows)depthObj(ty,()=>pineSpots.has(tx+","+ty)?gbaPine(tx,ty,1.02):gbaTree(tx,ty,1.02));
  for(const nd of WOOD_NODES){const st=woodNodeState(nd);
   depthObj(nd.y+16,()=>{ // log pile shows real remaining stock
    for(let i=0;i<Math.min(3,st.n);i++){const lx=nd.x+18+i*13,ly=nd.y+18-(i===1?7:0);
@@ -13812,8 +13831,12 @@ function drawGrassSway(room){
 function drawForgeClearing(){
  drawSky("forgeclearing");gbaGround([[0,386,W,104],[178,340,64,150]]);drawGrassSway("forgeclearing");
  depthObj(404,()=>{gbaAsset("gba-forge-building",210,404,312);}); // option A cozy stone (nick Dec 20): cobble apron, fence, quench barrels, lantern barrel
- depthObj(612,()=>gbaTree(64,612,1.05,"#2e7d46"));
- depthObj(612,()=>gbaTree(356,612,1.05,"#2e7d46"));
+ /* Pines (nick Dec 23): south trees converted + 2 new south-grass
+    pines; forge plot and east-west path clear. */
+ depthObj(612,()=>gbaPine(64,612,1.05));
+ depthObj(612,()=>gbaPine(356,612,1.05));
+ depthObj(700,()=>gbaPine(112,700,0.95));
+ depthObj(700,()=>gbaPine(308,700,0.95));
  depthObj(340,()=>gbaTree(52,340,0.95,"#256b3c"));
  depthObj(340,()=>gbaTree(368,340,0.95,"#256b3c"));
  lampPost(140,520);lampPost(280,520);
@@ -14740,6 +14763,10 @@ function drawRoom(){
    depthObj(580+poy,()=>pondDraw("park",335,706,170),"ground");}
    if(!furnGone(r,"tree-1")){const[a,b]=fp(r,"tree-1",70,330);tree(a,b,1.1);}
    if(!furnGone(r,"tree-2")){const[a,b]=fp(r,"tree-2",350,330);tree(a,b,1.1);}
+   /* 2 new south-corner pines (nick Dec 23): below the bottom lane
+      and pond, clear of bandstand/bench/west arrow lane. */
+   depthObj(748,()=>gbaPine(64,748,0.95));
+   depthObj(748,()=>gbaPine(356,748,0.95));
    // park fences + bandstand are depth-sorted layers (foregroundDecor),
    // never painted flat over/under actors regardless of where they stand
    flowerBedPiece("park","flower bed 1",120,404,58);flowerBedPiece("park","flower bed 1",242,404,58); // split: centre gap is the through-path
