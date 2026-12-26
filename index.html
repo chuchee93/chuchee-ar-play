@@ -10,7 +10,7 @@
    while the inline loading artwork is already on screen, and swap to it
    in place. Same origin/path, so localStorage (the save) is untouched.
    Bump this version together with VERSION + version.json. */
-(function(){var V="1.37.89";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
+(function(){var V="1.37.90";try{fetch("version.json?t="+Date.now(),{cache:"no-store"})
  .then(function(r){return r.json()}).then(function(j){
   if(!j.version||j.version===V)return;
   var k="chu-upd-"+j.version,last=+sessionStorage.getItem(k)||0;
@@ -201,7 +201,7 @@ button.act.ghost{background:#ffffff1c}
 </div></div>
 <script>
 "use strict";
-const W=420,H=760,VERSION="1.37.89";
+const W=420,H=760,VERSION="1.37.90";
 /* Currency (nick Dec 17): balances are silver units. 1000 silver = 1 gold.
    Display is decimal gold with a C, never the word coins: 54 silver shows
    "54 C" with the silver coin; 1100 silver (1 gold + 100 silver) shows
@@ -269,7 +269,7 @@ const FORAGE=[
 {id:"apple",name:"Apple",icon:"🍎",sell:16,seasons:["fall"],kind:"forage"},
 {id:"honey",name:"Honey",icon:"🍯",sell:30,seasons:["spring"],kind:"forage"},
 {id:"mushroom",name:"Mountain Mushrooms",icon:"🍄",sell:22,seasons:["spring","summer","fall"],kind:"forage"},
-{id:"coal",name:"Coal",icon:"⚫",sell:14,seasons:["spring","summer","fall","winter"],kind:"forage"},
+{id:"coal",name:"Coal",icon:"⚫",sell:14,seasons:["spring","summer","fall","winter"],kind:"forage",material:true}, // forge/torch material, NEVER food (nick Dec 26)
 {id:"coffeebeans",name:"Coffee Beans",icon:"🫘",sell:6,seasons:["spring","summer","fall","winter"],kind:"forage"}];
 const plantById=id=>ALLPLANTS.find(p=>p.id===id)||FORAGE.find(p=>p.id===id)||fishMeta(id);
 /* FISH/fishById are declared later (fishing section); fridge migration
@@ -594,7 +594,7 @@ function isFridgeable(kind,id){
  if(kind!=="produce")return false;
  if(id==="cottonoil")return true;
  const pl=plantById(id);
- return !!pl&&pl.kind!=="flower"&&!pl.fiber;}
+ return !!pl&&pl.kind!=="flower"&&!pl.fiber&&!pl.material;}
 function itemMeta(kind,id){
  if(id==="cottonoil")return{icon:"🫒",name:"Cottonseed Oil"};
  const m=kind==="food"?FOODS.find(f=>f.id===id)
@@ -665,7 +665,33 @@ function fridgeContentsText(id){
  return"🧊 "+MEM_NAMES[id]+"'s fridge: "+Object.values(by)
   .map(x=>x.icon+" "+x.name+" ×"+x.qty).join(" · ")
   +" ("+fridgeTotal(id)+"/"+FRIDGE_CAP+")";}
+/* Coal is a forge/torch MATERIAL, never food (nick, Dec 26): it was
+   defined as forage, so it landed in fridges, spoiled like groceries
+   and could be eaten ("yum yum" coal). Move every existing lump --
+   carried produce + fridge lots, every household + shared fridge --
+   into craft material storage (mat.coal). Idempotent: once moved,
+   produce/fridge coal is zero, so re-running moves nothing. Direct
+   S.crafts access: craftState() is not safe this early (TDZ). */
+function migrateCoalMaterial(){
+ let moved=0;
+ const addMat=(id,n)=>{if(n<=0)return;S.crafts=S.crafts||{};
+  if(!S.crafts[id])S.crafts[id]={mat:{},items:{},worn:{},placed:[],brokenKite:0,made:0};
+  const c=S.crafts[id];c.mat=c.mat||{};
+  c.mat.coal=(c.mat.coal||0)+n;moved+=n;};
+ for(const id of ALL_IDS){
+  const bag=bagOf(id,"produce");
+  if(bag.coal>0){addMat(id,bag.coal);bag.coal=0;}
+  const fr=fridgeOf(id);
+  for(const lot of fr.items)
+   if(lot.kind==="produce"&&lot.id==="coal"){addMat(id,lot.qty);lot.qty=0;}
+  fr.items=fr.items.filter(l=>l.qty>0);}
+ const com=fridgeOf("community");
+ for(const lot of com.items)
+  if(lot.kind==="produce"&&lot.id==="coal"){addMat("chu",lot.qty);lot.qty=0;}
+ com.items=com.items.filter(l=>l.qty>0);
+ return moved;}
 try{migrateFridges();}catch(e){console.error("fridge migration",e);}
+try{if(migrateCoalMaterial()>0)save();}catch(e){console.error("coal migration",e);}
 /* fridge door runtime state (not saved): ownerId -> open-until ms */
 const fridgeDoorOpen={};
 const kitchenRoomOf=id=>id==="chu"?"kitchen":friendSub(id,"kitchen");
@@ -2961,7 +2987,7 @@ function clothTick(dt){
    if(now()<job.mineUntil)return;
    a.mining=null;
    const got=pickForage(node);
-   if(got){addCarried(who,"produce","coal",1);
+   if(got){const c=craftState(who);c.mat.coal=(c.mat.coal||0)+1;
     charSay(who,"Coal! Torch fuel ⚫🔥",3.6);
     logAct(who,"coal",MEM_NAMES[who]+" mined coal ⚫ in the Silver Cave for a torch 🔥",360);}
    save();job.stage="assess";clothAssess(job);return;}
@@ -5255,7 +5281,7 @@ function edibleStock(id){
  for(const f of FOODS)n+=totalCount(id,"food",f.id);
  for(const r of RECIPES)n+=totalCount(id,"products",r.id);
  for(const pl of ALLPLANTS)if(pl.kind==="crop"&&!pl.fiber)n+=totalCount(id,"produce",pl.id);
- for(const f of FORAGE)if(f.id!=="coffeebeans")n+=totalCount(id,"produce",f.id);
+ for(const f of FORAGE)if(f.id!=="coffeebeans"&&!f.material)n+=totalCount(id,"produce",f.id);
  for(const f of FISH)n+=totalCount(id,"produce",f.id);
  return n;}
 function struggleState(id){
@@ -17275,7 +17301,8 @@ function villagerTendDay(id,at=now()){const v=S.villagers[id];
  // (nick, Dec 17) — same hard gate as live picks
  for(const f of FORAGE)if((f.id==="honey"?["spring"]:f.seasons)
    .includes(season())&&Math.random()<0.5){
-   v.produce[f.id]=(v.produce[f.id]||0)+1;did.forage++;}
+   if(f.material){const c=craftState(id);c.mat[f.id]=(c.mat[f.id]||0)+1;}
+   else v.produce[f.id]=(v.produce[f.id]||0)+1;did.forage++;}
  // offline stall sale: surplus goes to the universal Town Sell Stall,
  // which always buys — income never depends on a neighbour's coins
  v.products=v.products||{};
@@ -20548,9 +20575,10 @@ function selfCare(){
      chuGo(node.room,forageSpot(node),()=>{
        chu.face="back";setPose("grab",2.6);
        setTimeout(()=>{const got=pickForage(node);
-         if(got){S.inv.produce[got]=(S.inv.produce[got]||0)+1;
+         if(got){if(got==="coal"){const c=craftState("chu");c.mat.coal=(c.mat.coal||0)+1;}
+           else S.inv.produce[got]=(S.inv.produce[got]||0)+1;
            S.counts.forage=(S.counts.forage||0)+1;
-           say("Got "+ing.icon+" "+ing.name+"! "+(got==="honey"?"Thank you, bees! 🐝💙":"Yum yum! 💙"),3.4);
+           say("Got "+ing.icon+" "+ing.name+"! "+(got==="honey"?"Thank you, bees! 🐝💙":got==="coal"?"Forge fuel! ⚫🔥":"Yum yum! 💙"),3.4);
            hearts(chu.x,chu.y-120,7,ing.icon);
            log("Chu foraged "+ing.name+" "+ing.icon);afterCare();}
          else say("Aww, all picked already… 🥺",3);},2600);
@@ -21210,7 +21238,8 @@ function struggleEarnTick(dt){
    npcGo(npc,node.room,forageSpot(node),()=>{
      npcAnim(a,"flavor",2.6);
      setTimeout(()=>{const got=pickForage(node);
-       if(got){produce[got]=(produce[got]||0)+1;
+       if(got){if(got==="coal"){const c=craftState(id);c.mat.coal=(c.mat.coal||0)+1;}
+         else produce[got]=(produce[got]||0)+1;
          logAct(id,"forage",CHARNAME[id]+" foraged "
            +plantById(got).name+" to earn coins 🫐🪙",240);save();}
        S.careCd[id+"-struggle-earn"]=0;save();},2600);
@@ -21962,7 +21991,8 @@ function npcLife(dt){
          npcAnim(st,"flavor",2.6);
          setTimeout(()=>{const got=pickForage(node);
            if(got){const v=S.villagers[npc.id];
-             v.produce[got]=(v.produce[got]||0)+1;
+             if(got==="coal"){const c=craftState(npc.id);c.mat.coal=(c.mat.coal||0)+1;}
+             else v.produce[got]=(v.produce[got]||0)+1;
              if(st.room===chu.room){npcSay(npc.id,"Got "+ing.icon+" "+ing.name+"!",3.2);
                hearts(st.x,st.y-110,6,ing.icon,st.room);}
              log(npc.name+" foraged "+ing.name+" "+ing.icon);save();}
